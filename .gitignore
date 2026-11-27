@@ -10,6 +10,8 @@ KICKOFF*.md
 public/set-media/
 .dev.vars
 .wrangler/
+# Claude Code's own folder here: the preview's launch.json, drawings, notes; nothing for the repo (session 68)
+.claude/
 
 # local-only copies from the old Berlin hackathon folder
 archive/

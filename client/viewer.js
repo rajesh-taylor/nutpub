@@ -763,7 +763,7 @@ async function tip(button) {
   button.disabled = false;
   balance();
 }
-$('tip').onclick = () => tip($('tip'));
+$('tip').onclick = () => { cardBox?.close(); tip($('tip')); };
 
 // ---- A Nutzap (NIP-61, server/nutzap.js): a tip with your Nostr name, in public. Only for a fan signed in with Nostr,
 // once the artist has turned Nutzaps on. The wallet locks the sats to the artist (the same 402 as a tip), the fan's
@@ -950,7 +950,7 @@ if (WALLET_CARD) {
   // The picture, the gig's line, then the tabs.
   line.after($('tabs'));
   // All the goals met: a ₿ button by them goes to the sats in the comment box.
-  $('goal-more').onclick = () => { unlockAudio(); intoView($('say')); $('say-sats').focus({ preventScroll: true }); };
+  $('goal-more').onclick = () => { unlockAudio(); cardBox?.close(); intoView($('say')); $('say-sats').focus({ preventScroll: true }); };
 } else if (AS === 'home') $('money').after($('goal'));
 // The Tip card: the stretch goal and the tip button. On a phone it's the Tip tab; on a laptop a card in the row under
 // the picture, after the ticket's cards (Rajesh 15 Nov: with no tip button there, tipping hid in the comment box).
@@ -973,10 +973,11 @@ PHONE.addEventListener('change', phoneMoves);
 // Session 62b: the comment box's ₿ | £ card switch (byCard, cardtip.js cardWords); every card tip goes in the chat once
 // Stripe says paid, so the chat asks again soon after.
 var byCard = null; // var: drawUnit can run before this line
+var cardBox = null; // the card box (cardtip.js): a sats button closes it (session 68)
 const cardPaid = (pence) => { cardHere += pence; try { localStorage.setItem(`nutpub-card${KEEP}`, JSON.stringify({ pence: cardHere, at: Date.now() })); } catch {} meter(); setTimeout(() => tick().catch(() => {}), 300); };
 const cardHeaders = () => ({ 'X-Pass': pass, ...modH() });
 if (cardTipsOn) import('./cardtip.js').then(({ cardTips, cardWords }) => {
-  cardTips({ row: $('tip-btns'), button: $('card-tip'), also: [$('goal-card')], ...cardTipsOn, artist: show.artist, headers: cardHeaders,
+  cardBox = cardTips({ row: $('tip-btns'), button: $('card-tip'), also: [$('goal-card')], ...cardTipsOn, artist: show.artist, headers: cardHeaders,
     chat: () => { if (PHONE.matches) showTab('chat'); intoView($('say')); $('say-text').focus({ preventScroll: true }); },
     paid: cardPaid });
   byCard = cardWords({ form: $('say'), text: $('say-text'), amount: $('say-sats'), unit: $('say-unit'), ...cardTipsOn, artist: show.artist,
@@ -985,6 +986,7 @@ if (cardTipsOn) import('./cardtip.js').then(({ cardTips, cardWords }) => {
 // Your amount (Rajesh 15 Nov, late): the comment box's sats field is a tip of any amount; this puts the cursor there.
 $('tip-own').onclick = () => {
   unlockAudio();
+  cardBox?.close();
   if (PHONE.matches) body.dataset.tab = 'tip'; // the Tip tab keeps the comment box under it
   intoView($('say-sats'));
   $('say-sats').focus({ preventScroll: true });

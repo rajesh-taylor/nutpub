@@ -144,6 +144,8 @@ export function cardTips({ row, button: oldButton, also = [], pk, account, artis
   };
 
   for (const b of also) { b.classList.add('on'); b.textContent = 'Tip by card'; b.removeAttribute('title'); b.onclick = () => { split.scrollIntoView({ block: 'center', behavior: 'smooth' }); pick('500'); }; }
+  // Session 68 (Rajesh's Safari): a sats button pressed while the card box is open closes it; the fan chose sats.
+  return { close: () => { if (box && !box.hidden) { box.querySelector('.card-thanks')?.remove(); close(); } } };
 }
 
 // Words by card (session 62b, as drawn in "Below the Player"): the comment box gets a ₿ | £ card switch. £ card: the
