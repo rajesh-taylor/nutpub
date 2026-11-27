@@ -1,4 +1,6 @@
 -- The NutPub's tables, in D1. Applied with: wrangler d1 execute nutpub --remote --file schema.sql
+-- "Added: x-migration.sql" below: the one-off file that added it to the live database; deleted in session 67 (27 Nov),
+-- in git history. The two the tests still read are in test/fixtures/.
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS shows (id TEXT PRIMARY KEY, settings TEXT NOT NULL, updated TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS templates (name TEXT PRIMARY KEY, settings TEXT NOT NULL, updated TEXT NOT NULL);
@@ -23,7 +25,7 @@ CREATE TABLE IF NOT EXISTS live_paid (pass TEXT PRIMARY KEY, until INTEGER NOT N
 -- until it's deleted, 7 days on. replay_free: the passes that held a ticket at End night (they watch free).
 -- replay_bought: who has bought it (sats 0: a ticket's free way in), with the seconds of recording handed out so far
 -- (twice through at most) and when the current token runs out; replay_pieces: a clip's 10-second pieces played.
--- Live payments don't count. Deleted with the replay. Added: scripts/replay-migration.sql
+-- Live payments don't count. Deleted with the replay. Added: replay-migration.sql
 CREATE TABLE IF NOT EXISTS replay_free (pass TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS replay_bought (pass TEXT PRIMARY KEY, sats INTEGER NOT NULL, watched INTEGER NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS replay_pieces (pass TEXT NOT NULL, piece INTEGER NOT NULL, sats INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY (pass, piece));
@@ -33,15 +35,15 @@ CREATE INDEX IF NOT EXISTS watchers_until ON watchers (until);
 CREATE TABLE IF NOT EXISTS tips (pass TEXT, sats INTEGER NOT NULL, at TEXT NOT NULL);
 -- kind: 'room' (the room ticket) or 'home' (the Online ticket). Added 7 Nov: ALTER TABLE tickets ADD COLUMN kind TEXT NOT NULL DEFAULT 'room';
 -- code: the door's code for a room ticket (its QR), never the pass; checked_at: when the door scanned it. Added 10 Nov:
--- ALTER TABLE tickets ADD COLUMN code TEXT; ALTER TABLE tickets ADD COLUMN checked_at TEXT; (scripts/door-migration.sql)
--- secret: unused since session 57 (it held the old RFC 6238 time code's secret; the door QR is BIP-340 now). Added 11 Nov: scripts/totp-migration.sql
+-- ALTER TABLE tickets ADD COLUMN code TEXT; ALTER TABLE tickets ADD COLUMN checked_at TEXT; (door-migration.sql)
+-- secret: unused since session 57 (it held the old RFC 6238 time code's secret; the door QR is BIP-340 now). Added 11 Nov: totp-migration.sql
 CREATE TABLE IF NOT EXISTS tickets (pass TEXT PRIMARY KEY, sats INTEGER NOT NULL, at TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'room', code TEXT, checked_at TEXT, secret TEXT);
 CREATE UNIQUE INDEX IF NOT EXISTS tickets_code ON tickets (code);
 -- Blind-signed venue tickets (server/blind.js, session 39). blinded: the blinded ticket (B_) a phone sent with its 402
 -- and tonight's gig key's signature on it, with its DLEQ proof (JSON): neither says what the ticket is. door_in: the
 -- fingerprint (Y) of each ticket let in, so none gets in twice; it can't be matched to a purchase. door_words: the
 -- words a ticket showed instead of its QR (No scanner?), ten minutes each. All three go at New night, with the gig key.
--- Added 20 Nov: scripts/blind-migration.sql
+-- Added 20 Nov: blind-migration.sql
 CREATE TABLE IF NOT EXISTS blinded (pass TEXT PRIMARY KEY, blind TEXT NOT NULL, signed TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS door_in (y TEXT PRIMARY KEY, at TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS door_words (word TEXT PRIMARY KEY, y TEXT NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID;
@@ -51,13 +53,13 @@ CREATE TABLE IF NOT EXISTS messages (
   deleted INTEGER NOT NULL DEFAULT 0,
   mod TEXT,                        -- a moderator's name; null for a guest. Added 10 Nov: ALTER TABLE messages ADD COLUMN mod TEXT;
   mod_icon TEXT,                   -- their icon then. Added 10 Nov: ALTER TABLE messages ADD COLUMN mod_icon TEXT;
-  nostr TEXT,                      -- a guest's Nostr name then, if signed in. Added 12 Nov: scripts/nostr-migration.sql
+  nostr TEXT,                      -- a guest's Nostr name then, if signed in. Added 12 Nov: nostr-migration.sql
   pence INTEGER NOT NULL DEFAULT 0 -- a card tip's pounds, in pence (session 62b). Added 25 Nov by db.js addColumns, on first use
 );
 -- Nostr sign-in for the chat (server/nostr.js): the phone's pass, its Nostr public key and profile name, for the night.
 CREATE TABLE IF NOT EXISTS nostr (pass TEXT PRIMARY KEY, pubkey TEXT NOT NULL, name TEXT, at TEXT NOT NULL);
 -- Nutzaps (server/nutzap.js, 13 Nov): which tip (locked) and chat message was a Nutzap, the fan's key and name, and the
--- signed public note. Deleted with the night's records (closing.js). Added: scripts/nutzap-migration.sql
+-- signed public note. Deleted with the night's records (closing.js). Added: nutzap-migration.sql
 CREATE TABLE IF NOT EXISTS nutzaps (locked INTEGER PRIMARY KEY, message INTEGER, pubkey TEXT NOT NULL, name TEXT, event TEXT NOT NULL, at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS nutzaps_message ON nutzaps (message);
 -- Moderators: a name and the SHA-256 of their link's key (the key itself is never kept).
@@ -72,13 +74,13 @@ CREATE INDEX IF NOT EXISTS locked_tips ON locked (at) WHERE kind = 'tip';
 CREATE INDEX IF NOT EXISTS messages_gone ON messages (id) WHERE deleted = 1;
 -- Passkeys for tickets (server/passkey.js): the public key and which ticket's pass it opens; nothing about the person.
 -- count: the passkey's sign count (0 for synced ones); synced: its password manager backs it up. Added 12 Nov:
--- scripts/passkey-migration.sql. challenges: WebAuthn challenges already used (kept five minutes, so none is used twice).
+-- passkey-migration.sql. challenges: WebAuthn challenges already used (kept five minutes, so none is used twice).
 CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, pass TEXT NOT NULL, pubkey TEXT NOT NULL, alg INTEGER NOT NULL,
   count INTEGER NOT NULL DEFAULT 0, synced INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, used TEXT);
 CREATE INDEX IF NOT EXISTS passkeys_pass ON passkeys (pass);
 CREATE TABLE IF NOT EXISTS challenges (value TEXT PRIMARY KEY, at INTEGER NOT NULL);
 -- The front door (server/stages.js, 14 Nov), on Longy's D1 only: the list of artists' stages (each a Durable Object of
--- its own at <id>.thenutpub.com) and the passkey that opens each, its public key only. Added: scripts/stages-migration.sql
+-- its own at <id>.thenutpub.com) and the passkey that opens each, its public key only. Added: stages-migration.sql
 CREATE TABLE IF NOT EXISTS stages (id TEXT PRIMARY KEY, created TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS stage_keys (id TEXT PRIMARY KEY, stage TEXT NOT NULL, pubkey TEXT NOT NULL, alg INTEGER NOT NULL,
   count INTEGER NOT NULL DEFAULT 0, synced INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, used TEXT);
@@ -88,7 +90,7 @@ CREATE INDEX IF NOT EXISTS stage_keys_stage ON stage_keys (stage);
 -- the page gave it ("NutPub · Artist · 22 Nov"), nothing about the person. key_stages: which stages it opens, and as what
 -- (artist; producer and mod after session 55). artist_links: a link code per browser (its SHA-256), which can only add
 -- the stage that browser starts, never open one. stage_claims: a stage started before its passkey was made, and the
--- SHA-256 of the code its browser keeps, so the passkey made later adds it. Added: scripts/artist-keys-migration.sql
+-- SHA-256 of the code its browser keeps, so the passkey made later adds it. Added: test/fixtures/artist-keys-migration.sql
 CREATE TABLE IF NOT EXISTS artist_keys (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', pubkey TEXT NOT NULL,
   alg INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, synced INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, used TEXT,
   artist TEXT);
@@ -100,7 +102,7 @@ CREATE INDEX IF NOT EXISTS artist_links_key ON artist_links (key);
 CREATE TABLE IF NOT EXISTS stage_claims (stage TEXT PRIMARY KEY, hash TEXT NOT NULL);
 -- Session 54b (22 Nov): a passkey added from another device. artist_keys.artist: the artist it belongs to (the first
 -- passkey's id), which key_stages.key holds, so an artist's passkeys open the same gigs. artist_adds: the SHA-256 of a
--- code a device with the passkey shows for 5 minutes (until, in ms), spent once. Added: scripts/add-device-migration.sql
+-- code a device with the passkey shows for 5 minutes (until, in ms), spent once. Added: test/fixtures/add-device-migration.sql
 -- (no index on artist here: stages run this file on tables made before the column).
 CREATE TABLE IF NOT EXISTS artist_adds (hash TEXT PRIMARY KEY, artist TEXT NOT NULL, until INTEGER NOT NULL);
 -- Session 55 (22 Nov): the artist's crew, invited from Cellar: show producers (and moderators, session 55b). Stages only.

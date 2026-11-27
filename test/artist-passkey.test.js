@@ -190,8 +190,8 @@ test('a passkey with no stage left is forgotten 7 days after it was last used', 
 test('the old stage passkeys move across: each opens its one stage', async () => {
   db.exec("INSERT INTO stages (id, created) VALUES ('aw57e9', '2026-11-22T09:00:00Z')");
   db.exec("INSERT INTO stage_keys (id, stage, pubkey, alg, count, synced, created) VALUES ('old-key', 'aw57e9', 'pk', -7, 0, 1, '2026-11-22T09:00:00Z')");
-  db.exec(readFileSync('scripts/artist-keys-migration.sql', 'utf8'));
-  db.exec(readFileSync('scripts/artist-keys-migration.sql', 'utf8')); // twice is harmless
+  db.exec(readFileSync('test/fixtures/artist-keys-migration.sql', 'utf8'));
+  db.exec(readFileSync('test/fixtures/artist-keys-migration.sql', 'utf8')); // twice is harmless
   assert.deepEqual(db.prepare('SELECT id, name, synced FROM artist_keys').all().map((r) => ({ ...r })), [{ id: 'old-key', name: 'My NutPub stage', synced: 1 }]);
   assert.deepEqual(opens('old-key'), ['aw57e9']);
 });
@@ -319,16 +319,16 @@ test('an artist with gigs keeps every passkey; one with none forgets each 7 days
 test('the migration gives every passkey its own artist, and they keep their gigs', async () => {
   const old = new DatabaseSync(':memory:');
   old.exec('CREATE TABLE stage_keys (id TEXT PRIMARY KEY, stage TEXT NOT NULL, pubkey TEXT NOT NULL, alg INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, synced INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, used TEXT)');
-  old.exec(readFileSync('scripts/artist-keys-migration.sql', 'utf8')); // the tables as session 53 made them
+  old.exec(readFileSync('test/fixtures/artist-keys-migration.sql', 'utf8')); // the tables as session 53 made them
   old.exec("INSERT INTO artist_keys (id, name, pubkey, alg, created) VALUES ('k1', 'NutPub · Artist · 22 Nov', 'pk', -7, '2026-11-22')");
   old.exec("INSERT INTO key_stages (key, stage, role, created) VALUES ('k1', 'x7k2p9', 'artist', '2026-11-22')");
-  old.exec(readFileSync('scripts/add-device-migration.sql', 'utf8'));
+  old.exec(readFileSync('test/fixtures/add-device-migration.sql', 'utf8'));
   assert.deepEqual({ ...old.prepare('SELECT id, artist FROM artist_keys').get() }, { id: 'k1', artist: 'k1' });
   assert.equal(old.prepare('SELECT COUNT(*) AS n FROM artist_adds').get().n, 0);
   // And schema.sql still runs on a stage made before the column (every statement IF NOT EXISTS, no index on it).
   const stage = new DatabaseSync(':memory:');
   stage.exec('CREATE TABLE stage_keys (id TEXT PRIMARY KEY, stage TEXT NOT NULL, pubkey TEXT NOT NULL, alg INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, synced INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, used TEXT)');
-  stage.exec(readFileSync('scripts/artist-keys-migration.sql', 'utf8'));
+  stage.exec(readFileSync('test/fixtures/artist-keys-migration.sql', 'utf8'));
   stage.exec(readFileSync('schema.sql', 'utf8'));
   assert.equal(stage.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('artist_keys') WHERE name = 'artist'").get().n, 0);
 });
