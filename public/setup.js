@@ -649,7 +649,10 @@ async function drawMods() {
   }
   $('mod-rows').replaceChildren(...rows);
   $('mod-make').textContent = crewOn ? 'Invite a moderator' : '+ Make a link';
-  $('mod-make').disabled = list.length + waiting.length >= max;
+  const modsFull = list.length + waiting.length >= max; // at the cap: the add row gives way to a line (session 67)
+  $('mod-make').disabled = modsFull;
+  $('mod-make').parentElement.hidden = modsFull;
+  $('mod-full').hidden = !modsFull;
 }
 // ---- Producers (session 55): an invite each, a link that works once, for 7 days (thenutpub.com/crew#i=<stage>.<code>).
 // The server keeps its SHA-256; this browser keeps the link so it can be copied again until it's used.
@@ -719,7 +722,10 @@ async function drawCrew() {
     row.append(el('b', { textContent: m.name }), what, copy, share, drop);
     return row;
   }));
-  $('crew-make').disabled = producers.length >= (max?.producer || 2);
+  const crewFull = producers.length >= (max?.producer || 2); // at the cap: the add row gives way to a line (session 67)
+  $('crew-make').disabled = crewFull;
+  $('crew-make').parentElement.hidden = crewFull;
+  $('crew-full').hidden = !crewFull;
   $('crew-card').hidden = false;
 }
 $('crew-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('crew-make').click(); } });
