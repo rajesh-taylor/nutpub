@@ -75,6 +75,18 @@ test('an earlier night’s chat and tips go 7 days on; tonight’s stay', async 
   assert.equal(await count('tips'), 0);
 });
 
+test('session 68: a card tip never checked loses its words 7 days on; a pass nothing points at goes too', async () => {
+  await kv.set('nightStart', '2026-11-20T00:00:00.000Z');
+  await kv.set('cardSaid:pi_old', { pass: 'p1', text: 'cheers', at: '2026-11-10T22:00:00.000Z' });
+  await kv.set('cardSaid:pi_new', { pass: 'p2', text: 'tonight', at: '2026-11-20T21:00:00.000Z' });
+  await run("INSERT INTO passes (id, created) VALUES ('old', '2026-11-01T00:00:00.000Z'), ('kept', '2026-11-01T00:00:00.000Z'), ('new', '2026-11-20T20:00:00.000Z')");
+  await run("INSERT INTO replay_bought (pass, sats, watched, until) VALUES ('kept', 500, 0, 0)"); // still watching the replay
+  await closeNights(T0);
+  assert.equal(await kv.get('cardSaid:pi_old'), null);
+  assert.equal((await kv.get('cardSaid:pi_new')).text, 'tonight');
+  assert.deepEqual((await (await import('../server/db.js')).all('SELECT id FROM passes ORDER BY id')).map((r) => r.id), ['kept', 'new']);
+});
+
 test('Finish gig keeps the one-line totals first, once, then clears the gig', async () => {
   await night();
   await nextGig();

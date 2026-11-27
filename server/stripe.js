@@ -8,7 +8,7 @@
 import { kv, one, siteUrl } from './db.js';
 import { current } from './shows.js';
 import { STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, FEE_PERCENT } from './config.js';
-import { json, body } from './http.js';
+import { json, body, now } from './http.js';
 import { addMessage, noGuestLinks } from './door.js';
 import { noBadWords } from './wordlist.js';
 import { modOf } from './mods.js';
@@ -187,7 +187,7 @@ export function mountStripe(route, admin, pass) {
       } });
       const mod = await modOf(c);
       await kv.set(`cardSaid:${pi.id}`, { pass: c.pass, text: show?.comments === false ? '' : await cardText(c),
-        mod: mod ? { name: mod.name, icon: mod.icon || null } : null });
+        mod: mod ? { name: mod.name, icon: mod.icon || null } : null, at: now() }); // at: cleared 7 days on if never checked (closing.js)
       return json({ secret: pi.client_secret });
     } catch (e) { return json({ error: e.message }, 502); }
   });

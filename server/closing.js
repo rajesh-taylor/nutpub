@@ -10,6 +10,8 @@ import { closeReplay } from './replay.js';
 import { cardMoney } from './stripe.js';
 
 export const KEEP_DAYS = 7;
+// Every table that points at a pass: a pass still named in one of them stays.
+const PASS_TABLES = ['paid', 'live_paid', 'replay_free', 'replay_bought', 'replay_pieces', 'watchers', 'tips', 'tickets', 'blinded', 'drinks', 'messages', 'nostr', 'passkeys'];
 const DAY = 86_400_000;
 
 // The night's records, all at once (the gig ended 7 days ago).
@@ -72,7 +74,7 @@ export async function closeNights(at = Date.now()) {
   if (over && !ended) ended = await kv.set('endedAt', new Date(at).toISOString());
   if (ended && ended < cutoff && (await kv.get('clearedFor')) !== ended) {
     await keepGigLine(ended);
-    await batch([...NIGHT.map((t) => sql(`DELETE FROM ${t}`)), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql('DELETE FROM locked WHERE collected_at IS NOT NULL')]); // seal: the sealed tickets' copies (session 59) go with their passkeys
+    await batch([...NIGHT.map((t) => sql(`DELETE FROM ${t}`)), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"),sql('DELETE FROM locked WHERE collected_at IS NOT NULL')]); // seal: the sealed tickets' copies (session 59) go with their passkeys
     await kv.set('clearedFor', ended); // once per gig
     done.push('night');
   }
@@ -81,7 +83,12 @@ export async function closeNights(at = Date.now()) {
   if (since) {
     const old = since < cutoff ? since : cutoff;
     await batch([sql('DELETE FROM messages WHERE at < ?', old), sql('DELETE FROM tips WHERE at < ?', old),
-      sql('DELETE FROM paid WHERE at < ?', old), sql('DELETE FROM locked WHERE collected_at IS NOT NULL AND at < ?', old)]);
+      sql('DELETE FROM paid WHERE at < ?', old), sql('DELETE FROM locked WHERE collected_at IS NOT NULL AND at < ?', old),
+      // Session 68: a card tip whose Stripe box was closed before it was checked leaves the fan's words behind; and a
+      // pass nothing points at any more (a random id and a time) has no reason to stay. The page makes a new one.
+      sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%' AND json_extract(value, '$.at') < ?", old),
+      // One NOT EXISTS a table: D1 refuses a UNION of this many.
+      sql(`DELETE FROM passes WHERE created < ? ${PASS_TABLES.map((t) => `AND NOT EXISTS (SELECT 1 FROM ${t} WHERE ${t}.pass = passes.id)`).join(' ')}`, old)]);
   }
   await closeReplay(at);
   // The recordings: each one 7 days after it was made. One that's still recording is left alone.
