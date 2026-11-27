@@ -76,7 +76,9 @@ export function newStageId() {
 // The stage's address, as the browser sees this site (the page's own Origin), and its sign-in link. A crew member's
 // (session 55) carries their own one-time code (#c=), which the gig trades for a key of their own, never the setup key.
 function stageLink(c, id, code, hash = 'h') {
-  const from = new URL(c.req.headers.get('Origin') || c.url.origin);
+  // A browser may send Origin: null (some privacy settings): then the address the request came to (session 68).
+  let from = c.url;
+  try { const o = new URL(c.req.headers.get('Origin') || c.url.origin); if (/^https?:$/.test(o.protocol)) from = o; } catch {}
   return `${from.protocol}//${id}.${from.host}/#${hash}=${code}`;
 }
 const fail = (e) => json({ error: 'passkey', detail: String(e.message || e) }, 400);

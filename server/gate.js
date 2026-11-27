@@ -12,6 +12,7 @@ import { showOf } from './shows.js';
 import { json, randomHex, now } from './http.js';
 
 const norm = (url) => String(url || '').replace(/\/+$/, '');
+export const MAX_COINS = 64;
 
 // The mint's keyset ids (token v4 carries short ids), kept for 10 minutes per Worker.
 let keysets = { ids: [], at: 0 };
@@ -114,7 +115,13 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], owner =
     try { meta = getTokenMetadata(token); } catch (e) { return refuse(c, 400, 'bad_token', e.message); }
     if (norm(meta.mint) !== MINT_URL) return refuse(c, 400, 'wrong_mint', `${meta.mint} is not this show's mint`);
     if ((meta.unit || 'sat') !== 'sat') return refuse(c, 400, 'wrong_unit', meta.unit);
+    // Session 68: at most 64 coins (the database takes 100 values a question, and each coin costs CPU to check).
+    const coins = meta.incompleteProofs?.length ?? 0;
+    if (!coins || coins > MAX_COINS) return refuse(c, 400, 'too_many_coins', `${coins} coins; ${MAX_COINS} at most`);
     if (Number(meta.amount) < amount) return refuse(c, 400, 'too_little', `${meta.amount} < ${amount} sats`);
+    // Never more than asked, bar a sat a coin for the mint's fee: wallets lock exactly the amount (a swap), and a
+    // forged coin can't put a fortune in the chat or on Takings (the gate has no DLEQ check: see the top).
+    if (Number(meta.amount) > amount + coins) return refuse(c, 400, 'too_much', `${meta.amount} > ${amount} sats`);
 
     let proofs;
     try { proofs = getDecodedToken(token, await keysetIds()).proofs; } catch (e) {

@@ -5,7 +5,7 @@
 import QRCode from 'qrcode';
 import { configure, MINT_URL, MINT_TEST, VERSION, ASSETS } from './config.js';
 import { kv, stageDb, adminKey, siteUrl } from './db.js';
-import { json, chain, body } from './http.js';
+import { json, chain, body, same } from './http.js';
 import { mountSet } from './set.js';
 import { mountDoor, barKey } from './door.js';
 import { mountTakings, artistKey } from './takings.js';
@@ -80,17 +80,19 @@ route('GET', '/api/health', async (c) => {
     const info = await fetch(`${MINT_URL}/v1/info`, { signal: AbortSignal.timeout(3000), cf: { cacheTtl: 300 } }).then((r) => r.json());
     mint = { ok: true, url: MINT_URL, name: info.name, description: info.description, version: info.version };
   } catch (e) {
-    mint = { ok: false, url: MINT_URL, error: String(e.message || e) };
+    // A public page: the mint's own error goes to the log, a plain word to the page (session 68).
+    console.log(`health: mint ${String(e.message || e).slice(0, 120)}`);
+    mint = { ok: false, url: MINT_URL, error: e.name === 'TimeoutError' ? 'timed out' : 'no answer' };
   }
   return json({ ok: mint.ok, firstBoot: await kv.get('firstBoot'), mint: { ...mint, test: MINT_TEST }, site: siteUrl(c) });
 });
 
 // ---- The host's pages (/setup.html#k=<admin key>): the account holder's settings for the show.
-const isAdmin = (c) => !!adminKey() && c.req.headers.get('X-Admin') === adminKey();
-const admin = (c) => (isAdmin(c) ? null : json({ error: 'forbidden' }, 403));
+const isAdmin = (c) => same(c.req.headers.get('X-Admin'), adminKey()); // in the same time, right or wrong (session 68)
+const admin = async (c) => ((await isAdmin(c)) ? null : json({ error: 'forbidden' }, 403));
 // Session 55: the artist (the setup key) or their show producer (a key of their own, crew.js). Only the routes on the
 // producer's list take `crew`; every other admin route stays the artist's alone.
-const roleOf = async (c) => (isAdmin(c) ? 'artist' : (await producerOf(c)) ? 'producer' : null);
+const roleOf = async (c) => ((await isAdmin(c)) ? 'artist' : (await producerOf(c)) ? 'producer' : null);
 const crew = async (c) => ((await roleOf(c)) ? null : json({ error: 'forbidden' }, 403));
 const keep = async (c) => ((await roleOf(c)) === 'producer' ? { keep: true } : {}); // a producer's save keeps the artist's own fields
 const unsplit = (show) => ({ ...show, lightning: '', splits: [] }); // empty, so the page's own code runs as for the artist
