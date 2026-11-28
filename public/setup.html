@@ -292,6 +292,7 @@
     .board .mod-row input { margin: 0; font-size: 14px; }
     .board .mod-row .btn, .board .mod-add .btn { font-size: 15px; padding: 8px 12px; }
     .board .mod-add { display: flex; gap: 8px; align-items: flex-end; margin: 0 0 14px; }
+    .board .mod-add[hidden] { display: none; } /* at the cap: a line in its place (session 67) */
     /* Session 55c: Words to keep out, and the Nostr mute list, under the moderators. */
     .board .keep-out { border-top: 1px solid rgb(239 227 200 / .14); padding-top: 14px; }
     .board .keep-out textarea { display: block; width: 100%; box-sizing: border-box; min-height: 72px; padding: 8px 10px; border: 1px solid rgb(239 227 200 / .25); border-radius: 4px; background: var(--deep); color: var(--cream); font: 15px/1.4 var(--body); resize: vertical; }
@@ -368,8 +369,9 @@
     <!-- The fan's page, one click from every artist page (Rajesh 15 Nov), in a tab of its own. -->
     <a class="btn quiet head-fan" id="head-fan" href="/" target="_blank" rel="noopener" hidden>Fan’s page ↗</a>
     <script type="module">
-      let key = null;
-      try { key = localStorage.getItem('nutpub-admin'); } catch {}
+      // The private link's key (#k=) first: on a first visit setup.js hasn't kept it yet (session 67).
+      let key = new URLSearchParams(location.hash.slice(1)).get('k');
+      try { key ||= localStorage.getItem('nutpub-admin'); } catch {}
       const r = key && await fetch('/api/admin/setlist', { headers: { 'X-Admin': key } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       if (r?.path) { const a = document.getElementById('head-fan'); a.href = r.fan || r.path; a.hidden = false; }
       // A show producer (session 55): their chip by the tabs; the artist's own parts aren't drawn (app.css, data-artist).
@@ -733,7 +735,7 @@
             <h2>Producers</h2>
             <p class="switch-note">Someone you trust to run your nights: Plan gig, Show Time, your stream and Pub TV. Never your 12 words, your takings, splits or invites. Up to two.</p>
             <div class="mod-rows" id="crew-rows"></div>
-            <div class="mod-add"><label class="field">Name<input id="crew-name" maxlength="24" placeholder="e.g. Jo" autocomplete="off"></label><button type="button" class="btn quiet" id="crew-make">Invite a producer</button></div>
+            <div class="mod-add"><label class="field">Name<input id="crew-name" maxlength="24" placeholder="e.g. Jo" autocomplete="off"></label><button type="button" class="btn quiet" id="crew-make">Invite a producer</button></div><p class="switch-note" id="crew-full" hidden>Two producers, the most a gig has. Cancel or remove one to invite someone else.</p>
           </section>
 
           <section class="panel wide" data-room="cellar" data-artist>
@@ -742,7 +744,7 @@
             <!-- Session 55b: Invite a moderator: a link that works once, for 7 days, opening the gig page; they say yes with
                  Nostr there, or a mod passkey on thenutpub.com. Links made before keep working until cancelled. -->
             <div class="mod-rows" id="mod-rows"></div>
-            <div class="mod-add"><select id="mod-icon" aria-label="The new moderator's icon"></select><label class="field">Name<input id="mod-name" maxlength="24" placeholder="e.g. Kat" autocomplete="off"></label><button type="button" class="btn quiet" id="mod-make">Invite a moderator</button></div>
+            <div class="mod-add"><select id="mod-icon" aria-label="The new moderator's icon"></select><label class="field">Name<input id="mod-name" maxlength="24" placeholder="e.g. Kat" autocomplete="off"></label><button type="button" class="btn quiet" id="mod-make">Invite a moderator</button></div><p class="switch-note" id="mod-full" hidden>Three moderators, the most a gig has. Cancel or remove one to invite someone else.</p>
             <!-- Session 55c: the artist's own words to keep out, and their Nostr mute list (NIP-51), on top of the
                  NutPub's own list of slurs. Saved on their own, not with the form. -->
             <div class="keep-out">

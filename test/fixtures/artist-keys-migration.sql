@@ -1,3 +1,4 @@
+-- Kept as a test fixture since session 67 (test/artist-passkey.test.js); already applied live, never run it again.
 -- 22 Nov (session 53): the artist's passkey, one for every stage it starts, on Longy's D1. stage_keys stays, unread.
 -- Run once, before npm run deploy: npx wrangler d1 execute nutpub --remote --file scripts/artist-keys-migration.sql
 CREATE TABLE IF NOT EXISTS artist_keys (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', pubkey TEXT NOT NULL,
