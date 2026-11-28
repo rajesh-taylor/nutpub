@@ -1,0 +1,466 @@
+// The setup page: read the show, edit it, save it to the server. Templates save and load whole shows.
+import { tell } from '/js/ask.js';
+import { templates, fixAfterSale, pricesStart } from './prices.js';
+import { larix, photos, goalPreview, mediaStart } from './media.js';
+import { drawMods, drawCrew, keepOut, doorLink, drawDoorQr, crewStart1, crewStart2 } from './crew.js';
+
+const LANGS = { en: 'English', de: 'Deutsch', es: 'Español*', fr: 'Français*', pt: 'Português*' };
+const PROBLEMS = {
+  artist: 'artist (in Cellar)', venue: 'venue', 'stream.perMinute': 'price a minute', 'goal.amount': 'goal', 'ticket.price': 'ticket price', 'online.price': 'Watch online price', streamEnds: 'the stream\u2019s end time (Ends at)', 'free.viewers': 'the most viewers at once (Free to watch)', unpaid: 'pay for the free stream (Free to watch)',
+  date: 'date', 'date.past': 'a date that hasn\u2019t passed', 'drink.price': 'drink price', 'drink.over': 'a drink price below the ticket price (the drink is included in it)', lastOrders: 'date and last orders',
+};
+
+// The admin key comes after the # (so it never reaches a server log), then is kept on this computer only.
+const hashArgs = new URLSearchParams(location.hash.slice(1));
+let key = hashArgs.get('k');
+// Sign in on your phone: the QR's one-time code (#h=), traded once for the key.
+const handoff = hashArgs.get('h');
+if (location.hash) history.replaceState(null, '', location.pathname);
+if (!key && handoff) {
+  try {
+    const r = await fetch('/api/handoff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: handoff }) });
+    if (r.ok) key = (await r.json()).key;
+  } catch {}
+}
+try {
+  if (key) localStorage.setItem('nutpub-admin', key);
+  else key = localStorage.getItem('nutpub-admin');
+} catch {}
+
+const $ = (id) => document.getElementById(id);
+const form = $('form');
+// The Nutzap buttons' emoji (the server's list, server/shows.js NUTZAP_EMOJI), filled before the fields are read.
+const NUTZAP_EMOJI = ['⚡', '🥜', '🍺', '🎸', '🎤', '🔥', '❤️', '🙌'];
+for (const sel of form.querySelectorAll('.nz-emoji')) sel.innerHTML = NUTZAP_EMOJI.map((e) => `<option>${e}</option>`).join('');
+const fields = [...form.querySelectorAll('[data-path]')];
+let show = null;
+let dirty = false;
+const markDirty = () => { dirty = true; }; // typing in the form (setup/prices.js) marks it too
+let artistReady = true;
+
+async function api(method, path, body) {
+  const r = await fetch(path, {
+    method,
+    headers: { 'X-Admin': key || '', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || r.statusText), { status: r.status, detail: data.detail });
+  return data;
+}
+
+const get = (obj, path) => path.split('.').reduce((o, k) => o?.[k], obj);
+function set(obj, path, value) {
+  const keys = path.split('.');
+  const last = keys.pop();
+  keys.reduce((o, k) => (o[k] ??= {}), obj)[last] = value;
+}
+
+// ---- Show -> form
+function fill(s) {
+  show = structuredClone(s);
+  for (const el of fields) {
+    if (el === document.activeElement) continue; // still being typed in
+    const v = get(show, el.dataset.path);
+    if (el.type === 'checkbox') el.checked = !!v;
+    else if (el.type === 'radio') el.checked = el.value === String(v);
+    else if (el.tagName !== 'SELECT' || el.classList.contains('nz-emoji')) el.value = v ?? '';
+  }
+  $('langs').innerHTML = Object.entries(LANGS).map(([code, name]) =>
+    `<label class="choice inline"><input type="checkbox" data-lang="${code}"${show.languages.includes(code) ? ' checked' : ''}> ${name}</label>`).join('');
+  languageChoices();
+  drawSplits();
+  drawGoals();
+  refresh();
+}
+
+// The second stretch goal shows once it's filled in or + Add a stretch is pressed (two at most, Rajesh 13 Nov).
+let secondGoal = false;
+function drawGoals() {
+  const two = secondGoal || !!(show.goals?.[1]?.label || show.goals?.[1]?.at);
+  $('goal-2').hidden = !two;
+  $('add-goal').hidden = two;
+}
+$('add-goal').onclick = () => { secondGoal = true; drawGoals(); $('goal-2').querySelector('input').focus(); };
+
+// The artist's own Lightning address is an ordinary field; the rows are drawn round it.
+const fieldLightning = Object.assign(document.createElement('input'), { type: 'email', placeholder: 'e.g. longy@walletofsatoshi.com', maxLength: 120, ariaLabel: 'The artist\u2019s Lightning address' });
+fieldLightning.dataset.path = 'lightning';
+fieldLightning.dataset.g = 'artist';
+fieldLightning.autocapitalize = 'off'; fieldLightning.spellcheck = false;
+fields.push(fieldLightning);
+$('add-split').onclick = () => {
+  if (show.splits.length >= 8) return status('Eight splits at most.', 'bad');
+  show.splits.push({ name: '', percent: null, lightning: '' });
+  drawSplits();
+  refresh();
+  $('split-rows').querySelector(`[data-split="${show.splits.length - 1}"] .name`).focus();
+};
+
+// ---- The show's splits: the artist gets what's left of 95%, and The NutPub's 5% never changes.
+const NUTPUB = 5;
+const artistShare = () => 100 - NUTPUB - (show.splits || []).reduce((sum, s) => sum + (s.percent || 0), 0);
+function drawSplits() {
+  const box = $('split-rows');
+  const rows = box.querySelectorAll('[data-split]');
+  if (box.children.length && rows.length === show.splits.length) { // same rows: new values only, not under the typing
+    rows.forEach((row, i) => {
+      for (const [cls, k] of [['name', 'name'], ['share', 'percent'], ['to', 'lightning']]) {
+        const el = row.querySelector(`.${cls}`);
+        const to = cls === 'to' ? box.querySelector(`[data-of="${i}"]`) : el;
+        if (to !== document.activeElement) to.value = show.splits[i][k] ?? '';
+      }
+    });
+    orderSplits();
+    return;
+  }
+  const line = (kids, g) => { const d = document.createElement('div'); d.className = 'who-share'; d.dataset.g = g; d.append(...kids); return d; };
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  const lightning = fieldLightning;
+  box.replaceChildren(
+    make('span', { className: 'head' }), make('span', { className: 'head', textContent: 'Lightning address' }),
+    line([make('b', { id: 'split-artist' }), make('span', { className: 'pct', id: 'split-artist-pct' })], 'artist'), lightning,
+  );
+  show.splits.forEach((s, i) => {
+    const row = make('div', { className: 'who-share' });
+    row.dataset.split = i;
+    row.dataset.g = i;
+    const drop = make('button', { type: 'button', className: 'btn quiet drop', textContent: '✕' });
+    drop.setAttribute('aria-label', 'Remove this split');
+    drop.onclick = () => { show.splits.splice(i, 1); drawSplits(); refresh(); form.requestSubmit(); };
+    const share = make('span', { className: 'share-box' });
+    share.append(make('input', { className: 'share', type: 'number', min: 1, max: 94, step: 1, inputMode: 'numeric', value: s.percent ?? '', ariaLabel: 'Their share, in percent' }), '%');
+    row.append(make('input', { className: 'name', value: s.name ?? '', placeholder: 'e.g. the drummer', maxLength: 40, ariaLabel: 'Who' }), share);
+    const to = make('input', { className: 'to', type: 'email', value: s.lightning ?? '', placeholder: 'name@wallet.example', maxLength: 120, ariaLabel: 'Their Lightning address' });
+    to.autocapitalize = 'off'; to.spellcheck = false;
+    to.dataset.of = i;
+    const toBox = make('div', { className: 'to-box' });
+    toBox.dataset.g = i;
+    toBox.append(to, drop);
+    box.append(row, toBox);
+  });
+  const ours = make('input', { placeholder: 'Fixed', readOnly: true, tabIndex: -1, ariaLabel: 'The NutPub\u2019s 5% is fixed' }); // a box like the Lightning address's, with nothing to type
+  ours.dataset.g = 'nutpub';
+  box.append(line([make('b', { textContent: 'The NutPub' }), make('span', { className: 'pct', textContent: `${NUTPUB}%` })], 'nutpub'), ours);
+  orderSplits();
+}
+
+// Most to least, The NutPub after anyone on the same 5%. Not while a share is being typed: the row moves when it's done.
+function orderSplits(force) {
+  if (!force && document.activeElement?.classList.contains('share')) return;
+  const rank = [['artist', artistShare()], ...show.splits.map((s, i) => [String(i), s.percent || 0]), ['nutpub', NUTPUB]]
+    .sort((a, b) => b[1] - a[1]);
+  const place = new Map(rank.map(([g], i) => [g, i + 1]));
+  for (const el of $('split-rows').querySelectorAll('[data-g]')) el.style.order = place.get(el.dataset.g);
+}
+$('split-rows').addEventListener('change', (e) => { if (e.target.classList.contains('share')) { read(); orderSplits(true); } });
+
+function languageChoices() {
+  const sel = $('language');
+  sel.innerHTML = show.languages.map((c) => `<option value="${c}">${LANGS[c].replace('*', '')}</option>`).join('');
+  sel.value = show.language;
+}
+
+// ---- Form -> show
+function read() {
+  for (const el of fields) {
+    if (el.type === 'radio' && !el.checked) continue;
+    const v = el.type === 'checkbox' ? el.checked
+      : el.type === 'number' ? (el.value === '' ? null : Number(el.value))
+      : el.value;
+    set(show, el.dataset.path, v);
+  }
+  show.splits = [...$('split-rows').querySelectorAll('[data-split]')].map((row) => {
+    const percent = row.querySelector('.share').value;
+    return { name: row.querySelector('.name').value, percent: percent === '' ? null : Number(percent),
+      lightning: $('split-rows').querySelector(`[data-of="${row.dataset.split}"]`).value };
+  });
+  show.tip.label = `Tip ${show.artist || 'the artist'}`; // the button takes the artist's name
+  show.languages = [...$('langs').querySelectorAll('[data-lang]:checked')].map((el) => el.dataset.lang);
+  if (!show.languages.length) show.languages = ['en'];
+  if (!show.languages.includes(show.language)) show.language = show.languages[0];
+}
+
+// Show or hide the fields that belong to a choice; redraw the tip button preview.
+// The kind of night (Rajesh 11 Nov): Room only, Room + live stream, Live stream only. It's not saved itself: it sets
+// Venue tickets and the stream's mode, which are.
+const nightOf = (s) => (s.ticket.on ? (s.stream.mode === 'off' ? 'room' : 'both') : s.stream.mode === 'off' ? '' : 'stream');
+let lastMode = 'free'; // the stream's way to pay, kept while a Room only night has it off
+function applyNight(kind) {
+  $('ticket-on').checked = kind !== 'stream';
+  const mode = kind === 'room' ? 'off' : show.stream.mode !== 'off' ? show.stream.mode : lastMode;
+  form.querySelector(`[data-path="stream.mode"][value="${mode}"]`).checked = true;
+}
+function refresh() {
+  const night = nightOf(show);
+  if (show.stream.mode !== 'off') lastMode = show.stream.mode;
+  for (const el of form.querySelectorAll('[name="night"]')) el.checked = el.value === night;
+  for (const el of form.querySelectorAll('[data-night]')) el.hidden = !el.dataset.night.split(' ').includes(night);
+  for (const el of form.querySelectorAll('[data-when]')) {
+    const [path, want] = el.dataset.when.split('=');
+    const v = get(show, path);
+    el.hidden = want ? String(v) !== want : !v;
+  }
+  $('split-artist').textContent = show.artist || 'The artist';
+  $('split-artist-pct').textContent = `${artistShare()}%`;
+  $('takings-link').textContent = `${show.artist || 'The artist'}’s takings`;
+  // The small poster follows the form, like the A4 one.
+  $('mini-artist').textContent = show.artist || '';
+  $('mini-title').textContent = (show.title || '').replace(show.artist || '\u0000', '').replace(/^\s*[·-]?\s*/, '');
+  const d = show.date ? new Date(`${show.date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  $('mini-when').textContent = [d, show.streams].filter(Boolean).join(' · ');
+  const n = (v) => Number(v || 0).toLocaleString('en-GB');
+  $('tip-preview').textContent = `Tip ${show.artist || 'the artist'} · ${n(show.tip.price)} sats`;
+  const drink = show.drink?.mode === 'artist' ? show.drink.price || 0 : 0;
+  // The drink's price stays in sight; it only counts (and can only be typed) when the free drink is on.
+  for (const box of $('drink-price').querySelectorAll('input')) box.disabled = show.drink?.mode !== 'artist';
+  $('drink-on').checked = show.drink?.mode === 'artist';
+  // When its QR reaches the phone (Rajesh 18 Nov): no time, when the show starts.
+  for (const r of form.querySelectorAll('[name="drink-when"]')) r.checked = r.value === (show.drink?.at ? 'time' : 'show');
+  $('drink-at').hidden = !show.drink?.at;
+  // Short (Rajesh 18 Nov): the rest is the judges' story line.
+  replayCard();
+  freeCard();
+  $('ends-note').hidden = show.stream.mode === 'off';
+  $('split').textContent = drink ? `Included in the ticket price. Not poured by ${show.lastOrders || 'the end'}? It goes to ${show.artist || 'the artist'}.` : '';
+}
+
+// The show's length as people say it: "a 2-hour show", "a 2 h 10 show".
+const lengthOf = (mins) => (!mins ? '' : mins % 60 ? `a ${Math.floor(mins / 60)} h ${mins % 60} show` : `a ${mins / 60}-hour show`);
+const pounds = (p) => `£${(p / 100).toFixed(2).replace(/\.00$/, '')}`;
+const satsText = (n) => `${Number(n || 0).toLocaleString('en-GB')} sats`;
+
+// The Replay card (sessions 34-35): Off or one price, £ ≈ sats as Watch online, starting at the minimum for the
+// show's length and never below it (/api/show's replay: server/shows.js replayPrice, which the server holds to).
+let replayNow = { minPence: 0, minSats: 0 };
+let replayWarn = ''; // "Back to £4": kept through the save it causes, until the price is typed in again
+function replayCard() {
+  const mode = show.stream.mode;
+  const paid = mode === 'pay' || mode === 'ticket';
+  $('replay-card').hidden = !paid; // a free stream has the Free to watch card here instead; Room only, neither
+  const on = show.replay?.mode === 'on';
+  const mins = minutesOf(show);
+  const min = replayNow.minPence;
+  $('replay-min').classList.toggle('low', !!replayWarn);
+  $('replay-min').textContent = replayWarn && on ? replayWarn : !on ? '' : !mins ? 'Fill in Ends at above: the lowest price goes by the show\u2019s length.'
+    : min ? `${pounds(min)} is the lowest for ${lengthOf(mins)}.` : '';
+  $('replay-note').textContent = !on ? 'Off: after End night the page says Cheers, as now.'
+    : 'Ticket holders watch free. Everyone else pays once. Each fan can watch it twice through.';
+}
+// The show's length in minutes (shows.js showMinutes): past midnight counts.
+function minutesOf(s) {
+  const t = /^\d\d:\d\d$/;
+  if (!t.test(s.streams || '') || !t.test(s.lastOrders || '')) return 0;
+  const m = (x) => Number(x.slice(0, 2)) * 60 + Number(x.slice(3));
+  return (m(s.lastOrders) - m(s.streams) + 1440) % 1440;
+}
+// Turned on, or left below the minimum: back to the minimum, and say so.
+function replayFloorCheck(why) {
+  if (show.replay?.mode !== 'on' || !replayNow.minSats) return false;
+  const sats = Number($('replay-sats').value) || 0;
+  if (sats >= replayNow.minSats) return false;
+  const low = sats > 0 && sats < replayNow.minSats;
+  $('replay-fiat').value = (replayNow.minPence / 100).toFixed(2);
+  $('replay-sats').value = replayNow.minSats;
+  form.querySelector('[data-path="replay.locked"]').checked = false;
+  if (low || why === 'typed') replayWarn = `The lowest for ${lengthOf(minutesOf(show))} is ${pounds(replayNow.minPence)}. Back to ${pounds(replayNow.minPence)}.`;
+  return true;
+}
+for (const id of ['replay-fiat', 'replay-sats']) $(id).addEventListener('input', () => { replayWarn = ''; });
+for (const id of ['replay-fiat', 'replay-sats']) $(id).addEventListener('change', () => { if (replayFloorCheck('typed')) { read(); form.requestSubmit(); } });
+
+// The Free to watch card (session 35): the most viewers at once, the price (by viewers and hours, plus the spare
+// hour) and one Pay, from the artist's own wallet in this browser (client/upfront.js), locked to the NutPub's key.
+let freeNow = null;
+function freeCard() {
+  const on = show.stream.mode === 'free' && !!freeNow?.upfront; // off for NutNovember (server/config.js UPFRONT)
+  $('free-card').hidden = !on;
+  if (!on || !freeNow) return;
+  const f = freeNow;
+  const v = show.free?.viewers;
+  const mins = minutesOf(show);
+  const hours = (m) => (m % 60 ? `${Math.floor(m / 60)} h ${m % 60}` : `${m / 60} hour${m === 60 ? '' : 's'}`);
+  const ready = !!(v && mins && f.pence);
+  $('free-sum').hidden = !ready || (f.covered && !f.due);
+  $('free-what').textContent = ready ? `${v} viewers × ${hours(mins + 60)}` : '';
+  $('free-why').textContent = ready ? `your ${lengthOf(mins).replace(/^a /, '')}, plus a spare hour` : '';
+  $('free-pounds').textContent = ready ? pounds(f.due || f.pence) : '';
+  $('free-sats').textContent = ready ? `≈ ${satsText(f.dueSats)}` : '';
+  const paid = f.paid;
+  $('free-paid').hidden = !paid;
+  if (paid) {
+    const day = new Date(paid.at).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    $('free-paid').textContent = `✓ Paid ${pounds(paid.pence)} · ${satsText(paid.sats)} · ${day} · up to ${paid.viewers} viewers at once`;
+  }
+  $('free-pay-row').hidden = !ready || f.covered;
+  $('free-pay').textContent = paid ? `Pay the difference: ${pounds(f.due)}` : `Pay ${pounds(f.due)}`;
+  $('free-note').textContent = !mins ? 'Fill in Ends at above: the price goes by the show\u2019s length.'
+    : !v ? 'How many people may watch at once? You pay for that many.'
+      : paid && !f.covered ? 'More viewers or a longer show: you pay the difference. Fewer: nothing back.'
+        : `Past ${v}, new viewers see Full. Nobody watching is ever cut off, even if you overrun.${f.covered ? '' : ' Paid from your wallet on this page, locked to the NutPub\u2019s key.'}`;
+}
+$('free-pay').onclick = async () => {
+  $('free-pay').disabled = true;
+  const say = (t) => { $('free-say').textContent = t; };
+  try {
+    const { payUpfront } = await import('/js/upfront.js');
+    freeNow = await payUpfront(key, say);
+    say('');
+    freeCard();
+    saved(await api('GET', '/api/show'));
+    status('Paid: the free stream is ready.', 'ok');
+  } catch (e) { say(`Not paid: ${e.message}`); }
+  $('free-pay').disabled = false;
+};
+
+function status(text, kind = '') {
+  $('status').textContent = text;
+  $('status').className = kind;
+}
+
+// ---- Share the show: its public address (the tunnel's, not this page's, when there is one).
+let site = location.origin;
+function shareLink(path) {
+  const link = `${site}${path}`;
+  $('site-host').textContent = `${site.replace(/^https?:\/\//, '')}/`;
+  $('open-show').href = link;
+  $('poster-link').href = `${path}/poster`;
+  $('qr').src = `/api/show/qr.svg?t=${Date.now()}`;
+  $('share-link').hidden = !navigator.share;
+  $('copy-link').onclick = async () => {
+    try { await navigator.clipboard.writeText(link); status('Link copied.', 'ok'); } catch { status(link); }
+  };
+  $('share-link').onclick = () => navigator.share({ title: show.title || 'The NutPub', url: link }).catch(() => {});
+}
+
+let phoneKind = '';
+let practice = false; // a judge's practice gig: its Nostr listing starts off (session 55d)
+function saved(res) {
+  if (res.replay) replayNow = res.replay;
+  if (res.free) freeNow = res.free;
+  if (typeof res.practice === 'boolean') practice = res.practice;
+  fill(res.show);
+  // Not saved yet: on, but off on a practice gig (the server decides the same way, nostrlive.js).
+  if (res.show.nostrLive == null) form.querySelector('[data-path="nostrLive"]').checked = !practice;
+  $('nostr-practice').hidden = !practice;
+  if (replayFloorCheck('start')) { read(); setTimeout(() => form.requestSubmit(), 0); } // turned on: it starts at the minimum
+  shareLink(res.path);
+  larix();
+  dirty = false;
+  // The phone shows the door or the home view by these two: reload it when either changes.
+  const kind = `${res.show.ticket.on}/${res.show.stream.mode}`;
+  if (phoneKind && kind !== phoneKind) $('preview-frame').contentWindow?.location.reload();
+  phoneKind = kind;
+  const at = res.updated ? new Date(res.updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  const todo = [...res.problems, ...(res.free && !res.free.covered && res.free.pence ? ['unpaid'] : [])].map((p) => PROBLEMS[p] || p);
+  const head = res.updated ? `Saved ${at}.` : 'A new show.';
+  if ('artistKey' in res) artistReady = !!res.artistKey;
+  if (!artistReady) todo.push('open Cellar once (it makes the key payments lock to; nothing can be sold until then)');
+  status(todo.length ? `${head} Still to do before going live: ${todo.join(', ')}.` : `${head} Ready to go live.`,
+    todo.length ? 'todo' : 'ok');
+  // The box under the page's title says the same, where the artist starts.
+  $('ready-box').classList.toggle('ok', !todo.length);
+  $('ready-head').textContent = todo.length ? 'Still to fill in' : 'Ready to go live';
+  const list = todo.join(', ');
+  $('ready-text').textContent = todo.length ? `${list[0].toUpperCase()}${list.slice(1)}.` : 'Everything is filled in.';
+}
+// ---- Prices, the date warning and templates (setup/prices.js)
+pricesStart();
+// ---- Photos, the goal's bar, the stream key and Larix (setup/media.js)
+mediaStart();
+// ---- Moderators, producers and the door link (setup/crew.js)
+crewStart1();
+
+// A judge's stage (session 36): turning the door on makes the door scanner at once and shows its DOOR pass, so the
+// judge's phone can scan it straight away. No venue to ask there.
+let judgeStage = false;
+// ---- Moderators, producers and the door link (setup/crew.js)
+crewStart2();
+
+// ---- The show: page 2 (a plain link). Inside the old demo page it switches the tab instead.
+$('doors-open').onclick = (e) => {
+  if (top === self) return;
+  e.preventDefault();
+  parent.postMessage({ nutpub: 'tab', tab: '2' }, location.origin);
+};
+
+// ---- Start: the key must work, or the page stays locked.
+try {
+  site = (await fetch('/api/health').then((r) => r.json())).site || location.origin;
+  await templates();
+  const first = await api('GET', '/api/show');
+  // A show producer (session 55): the artist's own parts aren't drawn (app.css, data-artist); the server keeps them as stored.
+  const producer = first.role === 'producer';
+  if (producer) {
+    document.body.dataset.crew = 'producer';
+    const who = first.show.artist || 'the artist';
+    $('crew-intro').textContent = `The stream is here. ${who === 'the artist' ? 'The artist’s' : `${who}’s`} passkey, 12 words, photos and crew stay with ${who}.`;
+    $('next-gig').querySelector('p').textContent = `This gig is over. ${who === 'the artist' ? 'The artist moves' : `${who} moves`} the money and presses Finish gig on Takings; then Plan gig opens for the next one, same settings. Or give the next gig its date here.`;
+  }
+  saved(first);
+  judgeStage = !!first.judge;
+  // Rajesh 19 Nov: on a judge's stage the drink is Longy's deal with the venue, already in the ticket: no Drink at bar card.
+  // An artist's own stage keeps it (venue deals: Refueler Pass, after 27 Nov).
+  if (judgeStage) document.querySelector('.drink-step')?.style.setProperty('display', 'none');
+  photos(first.photos);
+  const sold = await api('GET', '/api/admin/sold');
+  fixAfterSale((sold.room || 0) + (sold.home || 0));
+  $('next-gig').hidden = !sold.over;
+  $('mini-photo').style.backgroundImage = `url("${first.photo || '/img/fp-32.jpg'}")`;
+  $('takings-link').href = '/takings'; // 3 · Takings (the old artist-only page forwards there)
+  $('bar-link').href = `/bar.html#k=${encodeURIComponent(key)}`;
+  form.hidden = false;
+  // The phone beside the form: the real show page. Not inside the demo page, which has its own phone.
+  // The phone beside the form: the real show page. Inside the demo page, the demo's own phone is beside it instead.
+  if (top === self) { $('preview-frame').src = `${first.path}?view=ticket`; $('preview').hidden = false; }
+  else document.querySelector('.board-head')?.remove(); // inside the old demo page, which has its own tabs
+  goalPreview();
+  setInterval(goalPreview, 5000);
+  $('phone-in-row').hidden = false;
+  drawMods().catch(() => {});
+  // Cellar (session 46): the artist's key, made here the first time, and its 12 words (client/cellar.js).
+  if (document.body.dataset.room === 'cellar' && !producer) drawCrew().catch(() => {}); // stages only: Longy's own has no crew (404)
+  if (document.body.dataset.room === 'cellar' && !producer) keepOut().catch(() => {});
+  if (document.body.dataset.room === 'cellar' && !producer) {
+    import('/js/cellar.js').then((m) => m.cellarWords(key)).catch((e) => { $('words-line').textContent = `Couldn’t open this browser’s wallet: ${e.message || e}`; });
+  }
+  api('GET', '/api/admin/door-link').then((d) => { doorLink(d.made); if (judgeStage && $('door-on').checked && !$('copy-door').disabled) drawDoorQr(true); }).catch(() => {});
+} catch (err) {
+  // An artist's stage, signed out (session 54): its front page has both ways in, Back to your gigs and the 12 words.
+  if (err.status === 403 && /^(?=[a-z0-9]*\d)[a-z][a-z0-9]{5}$/.test(location.hostname.split('.')[0])) { location.replace('/'); throw err; }
+  $('locked').hidden = false;
+  if (err.status !== 403) $('signin-note').textContent = `Couldn't reach the server: ${err.message}`;
+  else if (key) $('signin-note').textContent = 'That link didn’t work. Check it and try again.';
+}
+// Sign in: the private link (or just its key), kept in this browser like the link itself would be.
+$('locked').onsubmit = (e) => {
+  e.preventDefault();
+  const v = $('signin-link').value.trim();
+  const k = new URLSearchParams(v.split('#')[1] || '').get('k') || v;
+  try { localStorage.setItem('nutpub-admin', k); } catch {}
+  location.reload();
+};
+
+// ---- Sign in on your phone: a QR with a one-time code, made on tap and gone after 5 minutes or Done.
+let phoneInTimer = null;
+$('phone-in-btn').onclick = async () => {
+  $('phone-in-btn').disabled = true;
+  try {
+    const { code, ms } = await api('POST', '/api/admin/handoff');
+    const { qrSvg } = await import('/js/qr.js');
+    $('phone-in-qr').src = `data:image/svg+xml,${encodeURIComponent(await qrSvg(`${location.origin}/setup#h=${code}`))}`;
+    $('phone-in').hidden = false;
+    $('phone-in-row').hidden = true;
+    clearTimeout(phoneInTimer);
+    phoneInTimer = setTimeout(() => $('phone-in-close').onclick(), ms);
+  } catch (e) { tell('Couldn’t make the QR', e.message); }
+  $('phone-in-btn').disabled = false;
+};
+$('phone-in-close').onclick = () => {
+  clearTimeout(phoneInTimer);
+  $('phone-in').hidden = true;
+  $('phone-in-qr').removeAttribute('src');
+  $('phone-in-row').hidden = false;
+};
+
+export { $, show, form, applyNight, read, languageChoices, refresh, markDirty, status, saved, api, dirty, key, site, judgeStage };

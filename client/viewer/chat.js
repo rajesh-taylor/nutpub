@@ -1,0 +1,268 @@
+// The gig page's live chat: the stretch goal, links, the mod bar, the pinned line, the messages and sending one.
+import { ask } from '../ask.js';
+import { tipped, MOD, show, opened, stage, modH, free, tippedHere, body, tick, byCard, paidFetch, refusal, balance, pass } from '../viewer.js';
+import { $, STAGE_ID, say, AS, T } from './base.js';
+import { inFiat, fiat, reads } from './money.js';
+import { IN_SHOW, homeHello, todoMark } from './judge-box.js';
+import { next, unlockAudio } from './player.js';
+import { thank, satsIn, feeNote } from './tips.js';
+import { split } from './ticket.js';
+import { el } from './nostr-sign-in.js';
+
+let feed; // set in chatStart1()
+let lastMsg = 0;
+// Short amounts for the goals: 25k, 4.2k, 1.5M.
+const short = (n) => (n < 1000 ? String(n) : n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`);
+// Stretch goals: one track from 0 to the last goal, a small notch at each, gold filling along it. Every goal on one line.
+let notchesFor = '';
+let lastGoal = null; // redrawn when ₿ / £ / $ changes
+const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
+let WIDE_CARD; // set in chatStart1()
+function goal(tipped, goals, thanks) {
+  // Desktop has the room for whole figures (25,000 sats); a phone gets 25k.
+  lastGoal = [tipped, goals, thanks];
+  const fiatOn = inFiat();
+  const fig = fiatOn ? fiat : WIDE_CARD.matches ? (n) => Number(n).toLocaleString('en-GB') : short;
+  const word = fiatOn ? '' : ' sats';
+  const list = [...goals].sort((a, b) => a.at - b.at).slice(0, 3);
+  const top = list[list.length - 1];
+  $('goal').hidden = $('ov-goal').hidden = !top;
+  const spot = top ? $('goal') : $('wallet-link'); // the switch sits by the goal figure, or by the balance on a gig with no goals
+  if ($('unit') && $('unit').parentNode !== spot) spot.append($('unit'));
+  if (!top) return;
+  const next = list.find((x) => tipped < x.at) || top;
+  const allMet = tipped >= top.at;
+  $('goal-sum').textContent = allMet
+    ? `${fig(tipped)}${word} · all goal${list.length > 1 ? 's' : ''} met`
+    : `${fig(tipped)} / ${fig(next.at)}${WIDE_CARD.matches ? word : ''}`;
+  $('goal-more-row').hidden = !allMet; // the goals are done, the tips needn't be
+  $('goal-label').hidden = allMet; // and the list of what they were folds away
+  // Every goal met and the artist wrote a thank-you: the message instead of the bar.
+  const done = tipped >= top.at && !!thanks;
+  $('goal-thanks').hidden = !done;
+  $('goal-thanks').textContent = thanks || '';
+  $('goal-track').hidden = $('goal-sum').hidden = done;
+  $('goal-bar').style.width = `${Math.min(100, (tipped / top.at) * 100)}%`;
+  const key = list.map((g) => g.at).join();
+  if (key !== notchesFor) { // redrawn only when the goals change
+    notchesFor = key;
+    $('goal-track').querySelectorAll('.notch').forEach((x) => x.remove());
+    for (const g of list) {
+      const mic = Object.assign(document.createElement('s'), { className: 'notch mic', title: g.label });
+      mic.style.left = `${(g.at / top.at) * 100}%`;
+      mic.dataset.at = g.at;
+      mic.innerHTML = MIC; // our own fixed icon, never the artist's text
+      $('goal-track').append(mic);
+    }
+  }
+  $('goal-track').querySelectorAll('.mic').forEach((m) => m.classList.toggle('met', tipped >= Number(m.dataset.at)));
+  $('goal-label').replaceChildren(...list.flatMap((g, i) => {
+    const el = Object.assign(document.createElement('span'), { className: tipped >= g.at ? 'met' : '', textContent: `${tipped >= g.at ? '✓ ' : ''}${g.label} ${fig(g.at)}` });
+    return i ? [' · ', el] : [el];
+  }));
+  const ov = fiatOn ? fiat : short;
+  $('ov-goal').textContent = allMet ? `All goals met · ${ov(tipped)}` : `${next.label} · ${ov(tipped)} / ${ov(next.at)}`;
+}
+// A mod's links: http(s) only, opened in a new tab, the rest of the words as text.
+const LINKS = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|uk|me|app|xyz|link|ly|gg|tv|fm|shop|store|info|biz|music|band|live|events?)\b(?:\/\S*)?/gi;
+function withLinks(text) {
+  const out = [];
+  let at = 0;
+  for (const m of text.matchAll(LINKS)) {
+    const url = m[0].replace(/[.,!?;:)\]]+$/, '');
+    out.push(text.slice(at, m.index));
+    const a = Object.assign(document.createElement('a'), { href: /^https?:\/\//i.test(url) ? url : `https://${url}`, textContent: url, target: '_blank', rel: 'noopener noreferrer nofollow ugc' });
+    out.push(a);
+    at = m.index + url.length;
+  }
+  out.push(text.slice(at));
+  return out.filter((x) => x !== '');
+}
+// The mod's strip over the chat (their name, slow mode), and the line guests see while slow mode is on. busy: a busy
+// chat turned it on by itself (session 55c).
+function modBar(slow, busy = false) {
+  $('slow-note').hidden = !slow || !!MOD;
+  $('slow-note').textContent = busy ? 'Busy chat: one message every 30 seconds.' : 'Slow mode: one message every 30 seconds.';
+  $('mod-bar').hidden = !MOD;
+  $('im-mod').hidden = !!MOD || !STAGE_ID || top !== self || show.comments === false; // fans: "I'm a mod" (session 55b)
+  if (!MOD) return;
+  $('mod-who').replaceChildren(`${MOD.icon || ''} ${MOD.name} `.trimStart(), Object.assign(document.createElement('span'), { className: 'mod-tag', textContent: 'Mod' })); // session 56: the chat's own Mod tag
+  $('pin-btn').hidden = !MOD.main;
+  $('mod-out').hidden = MOD.via !== 'passkey'; // a Nostr mod signs out of Nostr; a link stays the mod's own
+  $('mod-page').hidden = false; // the Mod page (session 55e): the chat and the player, a page of its own
+  $('slow-btn').textContent = `Slow mode · ${slow ? 'on' : 'off'}${busy ? ' · busy' : ''}`;
+  $('slow-btn').setAttribute('aria-pressed', !!slow);
+  $('mod-say').textContent = !opened && stage !== 'closed' ? 'Viewers see the countdown: you see the stream already.' : '';
+}
+// The pinned message, beside "Live chat": the artist's (Plan gig) or the main mod's. Links work in it.
+let pinNow = null;
+function pin(text = '') {
+  if (text === pinNow) return;
+  pinNow = text;
+  $('pin').hidden = !text;
+  $('pin-text').replaceChildren(...withLinks(text));
+  $('pin').title = text;
+}
+// Session 55c: comments need a tip while none of the artist's mods is on (their switch on Plan gig; on for a free
+// stream). The note over the chat says so, and ➤ with words and no sats asks for the tip instead of sending.
+let TIP_ONLY = null;
+function tipWords(on) {
+  on = !!on && !MOD;
+  if (on === TIP_ONLY) return;
+  TIP_ONLY = on;
+  $('tip-note').hidden = !on;
+  $('say-text').placeholder = on ? 'Your comment, with a tip' : 'Leave a comment';
+  if (!$('say-sats-box').classList.contains('fiat') && !$('say-sats-box').classList.contains('paycard')) $('say-sats').placeholder = on ? '21+ sats' : 'sats';
+}
+const TIP_FIRST = 'Add a tip to send it: 21 sats or more.';
+// Session 58 (Rajesh 23 Nov): gig 3's phone on Show Time holds its chat still until the fan's hello with a tip has gone:
+// nothing new comes in while they read and type. Held lines aren't lost: the next tick after asks from the same place.
+const holdChat = () => IN_SHOW && AS === 'room' && free && !!split().drink && !(tippedHere > 0 || homeHello());
+function chat(r) {
+  if (holdChat()) r = { ...r, messages: r.messages.filter((m) => m.id <= lastMsg) }; // Undo's lines back still show
+  for (const m of r.messages) {
+    // Two ticks crossing: already shown. A line back after Undo (session 56) is older: shown again, in its place.
+    if (m.id <= lastMsg && !(m.back && !feed.querySelector(`[data-id="${m.id}"]`))) continue;
+    const li = document.createElement('li');
+    li.dataset.id = m.id;
+    const who = document.createElement('span');
+    who.className = m.nostr ? 'from nostr' : 'from';
+    who.textContent = m.who;
+    li.append(who, ' ');
+    if (m.mod) { // the name first, then the artist's icon for them and the Mod tag
+      if (m.icon) li.append(Object.assign(document.createElement('span'), { className: `mod-icon${m.icon === '₿' ? ' btc' : ''}`, textContent: m.icon }), ' ');
+      li.append(Object.assign(document.createElement('span'), { className: 'mod-tag', textContent: 'Mod' }), ' ');
+    }
+    if (m.nutzap) li.append(Object.assign(document.createElement('span'), { className: 'nutzap-tag', textContent: 'Nutzap', title: 'A tip with their Nostr name, in public' }), ' ');
+    if (m.sats) { // the name first, then what they tipped, in gold
+      li.className = 'tipped';
+      const amt = document.createElement('b');
+      amt.className = 'amt';
+      amt.dataset.sats = m.sats;
+      amt.textContent = inFiat() ? fiat(m.sats) : m.sats.toLocaleString('en-GB');
+      li.append(amt, ' ');
+    } else if (m.pence) { // a card tip (session 62b): its pounds, never turned into sats
+      li.className = 'tipped';
+      li.append(Object.assign(document.createElement('b'), { className: 'by-card', textContent: `£${m.pence % 100 ? (m.pence / 100).toFixed(2) : m.pence / 100} by card` }), ' ');
+    }
+    if (m.mod) li.classList.add('mod');
+    if (m.text) li.append(...(m.mod ? withLinks(m.text) : [m.text])); // only a mod's links are links
+    if (MOD) {
+      const del = Object.assign(document.createElement('button'), { type: 'button', className: 'del', textContent: '×', title: 'Delete this message' });
+      del.setAttribute('aria-label', 'Delete this message');
+      del.onclick = async () => {
+        const r = await fetch(`/api/mod/messages/${m.id}`, { method: 'DELETE', headers: modH() });
+        if (r.ok) li.remove(); else say('Not deleted: are you still a mod on this gig?');
+      };
+      li.append(del);
+      if (!m.mod && !m.cue) { // Quiet (session 55c): that phone's words stay out of the chat tonight; the artist can undo it
+        const hush = Object.assign(document.createElement('button'), { type: 'button', className: 'del hush', textContent: '🔇', title: 'Quiet this phone tonight' });
+        hush.setAttribute('aria-label', 'Quiet this phone tonight');
+        hush.onclick = async () => {
+          const r = await fetch('/api/mod/quiet', { method: 'POST', headers: { ...modH(), 'Content-Type': 'application/json' }, body: JSON.stringify({ message: m.id }) });
+          if (r.ok) li.remove(); else say((await r.json().catch(() => ({}))).detail || 'Not quietened: are you still a mod on this gig?');
+        };
+        li.append(hush);
+      }
+    }
+    if (m.id < lastMsg) feed.insertBefore(li, [...feed.children].find((x) => Number(x.dataset.id) > m.id) || null);
+    else feed.append(li);
+    lastMsg = Math.max(lastMsg, m.id);
+  }
+  for (const id of r.deleted) feed.querySelector(`[data-id="${id}"]`)?.remove();
+  modBar(r.slow, r.busy);
+  tipWords(r.tipOnly);
+  pin(r.pin);
+  while (feed.children.length > 60) feed.firstElementChild.remove();
+  // Session 58 (Rajesh 23 Nov): while a fan types, the chat holds still (new lines wait below); it catches up once they've sent.
+  if (!document.activeElement?.closest?.('#say') || feedCatchUp) { feed.scrollTop = feed.scrollHeight; feedCatchUp = false; }
+  goal(r.tipped, r.goals, r.thanks);
+}
+let vv; // set in chatStart1()
+function tipAboveKeyboard() {
+  const typing = body.classList.contains('full') && document.activeElement === $('own-sats') && matchMedia('(pointer: coarse)').matches;
+  body.classList.toggle('tip-typing', typing);
+  $('own-form').style.top = typing ? `${(vv?.offsetTop || 0) + 8}px` : '';
+}
+// What the message box says goes with the next tip (highlighted), or on its own with Send.
+// The words stay in the box until the tip has gone through, so a failed tip loses nothing.
+function said() {
+  const text = $('say-text').value.trim();
+  return text ? { 'X-Message': encodeURIComponent(text) } : {};
+}
+var feedCatchUp = false; // var: the chat can draw before this line runs. Set by a send: the chat scrolls to the newest line once, even with the box still focused
+function sent() {
+  feedCatchUp = true;
+  if ($('say-text').value.trim()) todoMark('hello');
+  $('say-text').value = '';
+  setTimeout(() => tick().catch(() => {}), 300);
+}
+
+// Run by the main file where this code was, so everything happens in the same order as before.
+export function chatStart1() {
+  // ---- The live chat. Every message is set as text, never as HTML.
+  feed = $('feed');
+  WIDE_CARD = matchMedia('(min-width: 900px)');
+  $('pin-btn').onclick = async () => {
+    const text = await ask({ title: 'Pin a message', text: 'It sits over the chat for everyone. 140 characters; links work. Empty it to take it down.', field: { value: pinNow || '', maxLength: 140, label: 'The pinned message' }, yes: 'Pin it', no: 'Cancel' });
+    if (text === null) return;
+    const r = await fetch('/api/mod/pin', { method: 'POST', headers: { ...modH(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    if (r.ok) pin((await r.json()).pin); else say((await r.json().catch(() => ({}))).detail || 'Not pinned.');
+  };
+  $('mod-out').onclick = async () => { // this browser only: "I'm a mod" brings them back
+    await fetch('/api/mod/me', { method: 'DELETE', headers: modH() }).catch(() => {});
+    try { localStorage.removeItem('nutpub-mod'); } catch {}
+    location.reload();
+  };
+  $('slow-btn').onclick = async () => {
+    const on = $('slow-btn').getAttribute('aria-pressed') !== 'true';
+    const r = await fetch('/api/mod/slow', { method: 'POST', headers: { ...modH(), 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) });
+    if (r.ok) { const o = await r.json(); modBar(o.slow, o.busy); } else say('Slow mode not changed: are you still a mod on this gig?');
+  };
+  // Full screen on a phone: the keyboard covers the tip box (sideways it leaves only a strip), so while typing the box
+  // goes to the top of the part still visible, and the bars get out of its way.
+  vv = window.visualViewport;
+  $('own-sats').addEventListener('focus', () => { tipAboveKeyboard(); setTimeout(tipAboveKeyboard, 350); });
+  $('own-sats').addEventListener('blur', tipAboveKeyboard);
+  vv?.addEventListener('resize', tipAboveKeyboard);
+  vv?.addEventListener('scroll', tipAboveKeyboard);
+}
+
+// Run by the main file where this code was, so everything happens in the same order as before.
+export function chatStart2() {
+  // The comment box: words, sats or both. Enter (or Send) sends them together; no sats is a free comment.
+  $('say').onsubmit = async (e) => {
+    e.preventDefault();
+    unlockAudio();
+    if (byCard?.on()) { const why = byCard.send(); if (why) thank(why); return; } // £ card: Stripe's box, above
+    const box = $('say-sats');
+    const n = satsIn(box);
+    if (box.value.trim() && !n) { say(T.refused.too_small); box.focus(); return; }
+    if (n) {
+      $('say-send').disabled = $('say-free').disabled = true;
+      $('say-send').textContent = '…'; // session 51: the mint can take a few seconds; the button says it's on its way
+      try {
+        const res = await paidFetch(`/api/tip/${n}`, said());
+        if (res.ok) { sent(); tipped(res); box.value = ''; thank(T.ownDone(reads(n)) + feeNote()); } else {
+          const why = await res.clone().json().catch(() => ({})); // a word on the list: said under the box, where the words are (session 56)
+          (why.error === 'not_welcome' ? thank : say)(await refusal(res));
+        }
+      } catch (err) {
+        say(/insufficient|not enough|balance/i.test(err.message) ? T.empty : err.message);
+      }
+      $('say-send').disabled = $('say-free').disabled = false;
+      $('say-send').textContent = '➤';
+      balance();
+      return;
+    }
+    const text = $('say-text').value.trim();
+    if (!text) { if (show.comments === false) box.focus(); return; }
+    if (TIP_ONLY) { thank(TIP_FIRST); box.focus(); return; } // nothing sent, nothing paid
+    const r = await fetch('/api/message', { method: 'POST', headers: { 'X-Pass': pass, ...modH(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    if (r.ok) { $('say-text').value = ''; todoMark('hello'); tick().catch(() => {}); return; }
+    const why = await r.json().catch(() => ({}));
+    if (why.error === 'tip_words') { tipWords(true); thank(TIP_FIRST); box.focus(); } else if (why.error === 'not_welcome') thank(why.detail); else say(why.detail || 'Not sent.');
+  };
+}
+
+export { sent, lastMsg, chat, lastGoal, goal, feed, TIP_ONLY, said };

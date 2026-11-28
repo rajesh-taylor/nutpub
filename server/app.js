@@ -42,7 +42,7 @@ const page = (file) => async (c) => {
   const res = await ASSETS.fetch(new URL(`/${file}`, c.url));
   if (!res.ok) return null;
   let html = await res.text();
-  html = html.replace(/(["'])(\/(?:app\.css|(?:js\/)?[a-z-]+\.js))\1/g, `$1$2?v=${VERSION}$1`);
+  html = html.replace(/(["'])(\/(?:[a-z-]+\.css|(?:js\/)?[a-z-]+\.js))\1/g, `$1$2?v=${VERSION}$1`);
   // Rajesh 18 Nov: one strip on every page, the same short words; no name or line on the home page.
   const strip = 'Test mint · test sats';
   if (MINT_TEST) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`

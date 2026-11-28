@@ -1,0 +1,412 @@
+// The gig page's player: the sound and picture bought 10 seconds at a time, live video, stop, volume and full screen.
+import { liveSpentSoFar, resumeAt, showPhotos, showPhoto, cover, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, paidFetch, wallet, setReplay, replay, render, setFreeUntil, refusal, addSpent, meter, balance, replayLines, cues, pass, modH, showTab, body } from '../viewer.js';
+import { KEEP, $, T, ONE, say, AS, BUY_AHEAD, PIECE, PLAYER } from './base.js';
+import { reads } from './money.js';
+import { TODO, todo, todoDraw, todoMark } from './judge-box.js';
+import { ownForm } from './tips.js';
+import { el } from './nostr-sign-in.js';
+
+let agreed = false;   // said yes to paying: tapped Keep watching, or pressed Play once the free part was over
+// The mint's fee on live minutes: it leaves the wallet too, so it counts towards the limit. Only this browser knows it.
+let liveFees = 0;
+// ---- The player. Sound: Web Audio, each piece scheduled back to back on the audio clock, so the joins are seamless.
+// Picture: two video elements taking turns, each loaded before its piece starts.
+let ctx = null;
+let master = null;
+let sources = [];
+let playing = false;
+let run = 0;
+let next; // set in playerStart2()
+const nextPiece = (n) => { next = n; }; // the replay starts the clip from its own place (tick)
+let vids; // set in playerStart2()
+// The picture's shape comes from the video itself: however the artist holds the phone, nothing is cropped.
+const fit = ({ target: { videoWidth: w, videoHeight: h } }) => {
+  if (!w || !h) return;
+  document.body.style.setProperty('--ratio', w / h);
+  document.body.dataset.shape = h > w ? 'tall' : 'wide';
+};
+function unlockAudio() {
+  // At the very start of a tap, before any await, or iOS stays silent.
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+  ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+  if (ctx.state !== 'running') ctx.resume().catch(() => {}); // Safari also says 'interrupted' (another tab or frame took the sound)
+  return ctx;
+}
+// Session 59 (Rajesh 23 Nov, Safari, gig 3's phone: ■ on, no sound): a set whose sound never starts, or stops on
+// its own, stops too, so the button says play again and no piece is bought for silence. The next tap brings it back.
+const silent = () => { if (playing && ctx && ctx.state !== 'running' && !document.body.classList.contains('live-video')) stop(T.noSound); };
+const watchSound = (ac) => { if (!ac.onstatechange) ac.onstatechange = () => setTimeout(silent, 1500); setTimeout(silent, 2500); };
+// ---- The background photo: the account holder's own; or the Berlin picks, one before Play and three taking
+// turns while the set plays.
+const BERLIN = { before: ['/img/peggy-5-1372.jpg'], playing: ['/img/fp-32.jpg', '/img/fp-37.jpg', '/img/peggy-17-8266.jpg'] };
+let layers; // set in playerStart2()
+let shown = 0;
+let turn = null;
+const backdropTo = (url) => {
+  const img = new Image();
+  img.onload = () => {
+    shown = 1 - shown;
+    layers[shown].style.backgroundImage = `url("${url}")`;
+    layers[shown].classList.add('on');
+    layers[1 - shown].classList.remove('on');
+  };
+  img.src = url; // a missing file (a fresh clone has no Berlin picks) just leaves midnight
+};
+function backdrop(on) {
+  clearInterval(turn);
+  // The home page has no backdrop: photos only on the ticket, the poster and the player before Play.
+  if (ONE) return;
+  // Two tall photos for phones, two wide for screens: the first until it plays, then they take turns.
+  const mine = (matchMedia('(orientation: landscape)').matches ? [showPhotos.wide1, showPhotos.wide2] : [showPhotos.tall1, showPhotos.tall2]).filter(Boolean);
+  const list = mine.length ? (on ? mine : mine.slice(0, 1)) : showPhoto ? [showPhoto] : on ? BERLIN.playing : BERLIN.before;
+  let i = 0;
+  backdropTo(list[0]);
+  if (list.length > 1) turn = setInterval(() => backdropTo(list[(i += 1) % list.length]), 20_000);
+}
+// Gig 2's strip counts 10 seconds down after Stop (Rajesh 20 Nov), then asks for play again.
+let stoppedAt = 0;
+function controls(on) {
+  if (!on && playing && TODO && !todo.again) {
+    stoppedAt = Date.now();
+    const t = setInterval(() => { todoDraw(); if (Date.now() - stoppedAt > 10_500) clearInterval(t); }, 1000);
+  }
+  if (on) todoMark(todo.stopped ? 'again' : 'played'); else if (playing) todoMark('stopped');
+  playing = on;
+  if (TODO) todoDraw(); // gig 2's full-screen step asks for play when it's stopped
+  if (on) say(''); // playing again: the "Stopped" line goes
+  backdrop(on);
+  // The cover photo is for before Play: once playing, plain black behind the picture.
+  $('player').style.backgroundImage = on ? 'none' : `url("${cover}")`;
+  $('play').setAttribute('aria-label', on ? (document.body.classList.contains('live-video') ? 'Pause' : T.stop) : T.play);
+  document.body.classList.toggle('playing', on);
+}
+let Hls = null;
+let hls = null;
+let liveToken = '';
+let liveSpent; // set in playerStart3()
+const readyLive = () => { if (liveOn && !Hls) import('hls.js').then((m) => { Hls = m.default; }).catch(() => {}); };
+const withToken = (url) => (replaying()
+  ? url.replace(/^(https:\/\/[^/]+\/)[\w-]+\.[\w-]+\.[\w-]+(\/)/, `$1${liveToken}$2`) // the recording: every link carries the token
+  : url.replace(/^(https:\/\/[^/]+\/)[^/]+(\/manifest\/)/, `$1${liveToken}$2`));
+// The viewer's limit for the night, kept in this browser. Tickets and free shows pay nothing, so have none.
+const pays = () => !free && !online && !door.ticket && !MOD; // a mod watches free
+const budget = () => Number($('budget').value) || 0;
+let SCREEN; // set in playerStart3()
+// One token: free for a ticket or a free show, otherwise a 402. Returns its reply, or null with the picture stopped.
+async function renew(mine, first, rp = false) {
+  if (!rp && pays() && !agreed && freeUntil && freeLeft() <= 0) { freeOver(); return null; } // nobody starts paying without saying so
+  if (!rp && pays() && agreed && liveSpent + liveFees + show.stream.perMinute > budget()) { stop(T.budget(liveSpent + liveFees)); return null; }
+  const res = await paidFetch(rp ? '/api/replay/token' : `/api/live/token${first ? '?start=1' : ''}`, rp ? {} : { 'X-Screen': SCREEN, ...(pays() && !agreed ? { 'X-Free-Only': '1' } : {}) });
+  if (res.paidWith) {
+    liveFees += wallet.lastFee;
+    try { localStorage.setItem(`nutpub-fees${KEEP}`, liveFees); } catch {}
+  }
+  if (mine !== run) return null; // paused while it was on its way
+  const why = res.status === 409 ? (await res.clone().json()).error : '';
+  if (rp && res.status === 410) { // the recording has gone, or the artist deleted it: the page says which
+    setReplay({ ...replay, state: (await res.json().catch(() => ({}))).error === 'deleted' ? 'deleted' : 'gone' });
+    stop(' '); render(); return null;
+  }
+  if (!rp && why === 'not_live') return { off: true };
+  if (why === 'free_over') { setFreeUntil((await res.json()).freeUntil || freeUntil); freeOver(); return null; }
+  if (!res.ok) { stop(await refusal(res)); return null; }
+  const reply = await res.json();
+  if (rp) { if (reply.paid) { addSpent(reply.paid); meter(); balance(); } }
+  else {
+    if (reply.freeUntil) setFreeUntil(reply.freeUntil);
+    if (reply.spent != null) { addSpent(reply.spent - liveSpent); liveSpent = reply.spent; meter(); balance(); }
+  }
+  liveToken = new URL(reply.url).pathname.split('/')[1];
+  return reply;
+}
+// The free minutes are up and this viewer hasn't said yes to paying: the picture stops under one question.
+function freeOver() {
+  stop(' ');
+  $('free-over').dataset.for = 'free';
+  $('free-over').querySelector('b').textContent = 'The free part is over';
+  $('free-over-price').textContent = T.perMinute(show.stream.perMinute);
+  $('keep-watching').textContent = 'Keep watching';
+  $('free-over').hidden = false;
+}
+// A Watch online gig, no ticket yet (Rajesh 15 Nov: Play did nothing, then "No price a minute set yet"): Play asks for
+// the ticket on the picture itself, one tap to buy, and the set starts once it's paid.
+const needsTicket = () => AS === 'home' && online && !door.ticket && !MOD;
+function askTicket() {
+  $('free-over').dataset.for = 'ticket';
+  $('free-over').querySelector('b').textContent = `Watch ${show.artist || 'the show'} online`;
+  $('free-over-price').textContent = 'One price for the whole show';
+  $('keep-watching').textContent = `Watch online · ${reads(show.online?.price || 0)}`;
+  $('free-over').hidden = false;
+}
+async function playLive(rp = false) {
+  if (freeLeft() <= 0) agreed = true; // Play with the free part over (or none) is a yes, as before free minutes
+  $('free-over').hidden = true;
+  const v = vids[0];
+  v.muted = muted;
+  v.volume = volume;
+  if (!Hls?.isSupported()) return say(T.noLive);
+  const mine = ++run;
+  v.play().catch(() => {}); // in the tap itself, or the sound stays off; the picture comes once it's paid for
+  document.body.classList.add('live-video');
+  controls(true);
+  say('');
+  let started = false;
+  let off = 0;
+  while (playing && mine === run) {
+    const at = Date.now();
+    let reply = null;
+    try {
+      reply = await renew(mine, !started, rp);
+      if (!reply) break;
+      off = reply.off ? off + 1 : 0;
+      if (off >= 3) { stop(T.liveEnded); break; } // the artist has stopped
+      if (reply.url && !started) {
+        started = true;
+        hls = new Hls({ lowLatencyMode: false, xhrSetup: (xhr, url) => xhr.open('GET', withToken(url)) });
+        hls.on(Hls.Events.ERROR, (_, e) => { if (e.fatal && mine === run) stop(T.liveLost); });
+        hls.loadSource(reply.url);
+        hls.attachMedia(v);
+        v.play().then(() => v.classList.add('on')).catch(() => say(T.tapVideo));
+      }
+    } catch (e) {
+      if (/insufficient|not enough|balance/i.test(e.message)) { stop(T.empty); break; }
+      if (mine === run) say(T.retrying); // the network: the token has 20 s of slack, so try again soon
+    }
+    await new Promise((r) => setTimeout(r, Math.max(0, (reply?.every || 5) * 1000 - (Date.now() - at))));
+  }
+}
+// The replay's one payment (session 35): a 402 for the whole replay, before the first play. A ticket gets in free.
+async function buyReplay() {
+  if (replay.bought) return true;
+  say('');
+  let res;
+  try { res = await paidFetch('/api/replay/buy'); } catch (e) { say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message); return false; }
+  if (!res.ok) { say(await refusal(res)); return false; }
+  const b = await res.json();
+  setReplay({ ...replay, bought: true });
+  if (b.paid) { addSpent(b.paid); meter(); balance(); }
+  replayLines(true);
+  return true;
+}
+async function play() {
+  if (replaying() && !(await buyReplay())) return;
+  if (replaying() && replay.recorded) return playLive(true);
+  if (liveOn && !replaying()) return playLive();
+  const ac = unlockAudio();
+  const mine = ++run;
+  controls(true);
+  watchSound(ac);
+  say('');
+  master = ac.createGain();
+  master.gain.value = muted ? 0 : volume;
+  master.connect(ac.destination);
+  const out = master;
+  let startAt = ac.currentTime + 0.4;
+
+  while (playing && mine === run) {
+    const wait = (startAt - ac.currentTime - BUY_AHEAD) * 1000;
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    if (!playing || mine !== run) break;
+
+    let res;
+    try {
+      res = await paidFetch(`/api/set/audio/${next}`);
+    } catch (e) {
+      stop(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
+      break;
+    }
+    if (!res.ok) { stop(await refusal(res)); break; }
+    if (res.paidWith) { addSpent(Math.ceil(show.stream.perMinute / 6)); meter(); balance(); }
+    const buf = await ac.decodeAudioData(await res.arrayBuffer());
+    if (!playing || mine !== run) break; // stopped while it was on its way: don't start it
+    if (startAt < ac.currentTime) startAt = ac.currentTime + 0.05; // fell behind (slow network): start now
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    src.connect(out);
+    src.start(startAt);
+    sources.push(src);
+    src.onended = () => (sources = sources.filter((s) => s !== src));
+    picture(next, startAt, mine);
+    cueAt(next, startAt);
+    next += 1;
+    startAt += PIECE;
+  }
+}
+// An example gig's chat line (Aaron of Essex 5 s into Longy's clip, a guest on Frankie's): due in this piece, asked
+// for at its second. The server posts each once, for everyone (setlist.js cue()).
+function cueAt(n, startAt) {
+  cues.forEach((after, i) => {
+    if (Math.floor(after / PIECE) !== n) return;
+    setTimeout(() => {
+      if (playing) fetch('/api/cue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ n: i }) }).catch(() => {});
+    }, Math.max(0, (startAt + (after % PIECE) - ctx.currentTime) * 1000));
+  });
+}
+// The picture for a paid piece, started when its sound starts.
+async function picture(n, startAt, mine) {
+  try {
+    const r = await fetch(`/api/set/video/${n}`, { headers: { 'X-Pass': pass, ...modH() } }); // a mod's picture is free too (session 55e)
+    if (!r.ok) return;
+    const v = vids[n % 2];
+    const old = v.src;
+    v.src = URL.createObjectURL(await r.blob());
+    if (old.startsWith('blob:')) URL.revokeObjectURL(old);
+    v.load();
+    const go = () => {
+      if (!playing || mine !== run) return;
+      v.currentTime = 0;
+      v.play().then(() => {
+        v.classList.add('on');
+        vids[(n + 1) % 2].classList.remove('on');
+      }).catch(() => say(T.tapVideo));
+    };
+    const ms = (startAt - ctx.currentTime) * 1000;
+    if (ms > 0) setTimeout(go, ms); else go();
+  } catch {}
+}
+// Stop paying: the sound fades out now, not at the end of what was already bought.
+// ---- Volume and mute: the sound is Web Audio, so the page sets its level (phones also have their own buttons).
+let volume = 1;
+let muted = false;
+function level() {
+  if (hls) { vids[0].muted = muted; vids[0].volume = volume; }
+  if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, 0.05);
+  $('mute').setAttribute('aria-label', muted ? 'Sound on' : 'Mute');
+  document.body.classList.toggle('muted', muted);
+}
+function stop(why) {
+  run += 1;
+  const wasLive = document.body.classList.contains('live-video');
+  if (master) {
+    master.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+    for (const s of sources) { try { s.stop(ctx.currentTime + 0.7); } catch {} }
+    sources = [];
+    master = null;
+  }
+  for (const v of vids) { v.pause(); v.classList.remove('on'); }
+  if (hls) { hls.destroy(); hls = null; }
+  vids[0].muted = true;
+  controls(false);
+  document.body.classList.remove('live-video');
+  say(why || (!pays() ? '' : wasLive ? T.paused : T.stopped)); // Rajesh 19 Nov: not with a ticket that covers the show
+}
+// The venue's page with no ticket yet: the video comes with the venue ticket, or with watching online (the other page).
+// A free stream plays on the venue's page too, unless the door's checking tickets (session 36): then Play waits for one.
+const needsVenue = () => ONE && AS === 'room' && !door.ticket && !MOD && (!free || !!show.door?.on);
+const toggle = () => (playing ? stop() : replaying() ? play() : needsTicket() ? askTicket()
+  : needsVenue() ? (showTab('ticket'), say(free ? 'At the venue? Venue ticket first. At home? Watch online instead: free.' : 'A venue ticket plays the show here. Or watch online.')) : play());
+let sideways; // set in playerStart3()
+let wantFull = false;
+let sidewaysOut = false; // a sideways phone starts full screen; the button steps out to the page (comments, wallet) until it's turned again
+let ownSpot; // set in playerStart3()
+let parked; // set in playerStart3()
+function fullMoves(full) {
+  if (!ONE) return;
+  $('strip').hidden = !full;
+  for (const id of ['drink-open', 'tip', 'say']) {
+    const el = $(id);
+    if (full && !parked.has(id)) { const mark = document.createComment(id); el.before(mark); parked.set(id, mark); $('strip').append(el); }
+    if (!full && parked.has(id)) { parked.get(id).replaceWith(el); parked.delete(id); }
+  }
+}
+const layout = () => {
+  const full = wantFull || (sideways.matches && !sidewaysOut);
+  fullMoves(full);
+  if (full) todoMark('full');
+  document.body.classList.toggle('full', full);
+  document.body.classList.toggle('sideways', sideways.matches);
+  $('full').setAttribute('aria-label', full ? T.exitFull : T.full);
+  // In full screen ₿ sits in the bottom bar, and the amount opens on the picture above it.
+  if (full && $('own-form').parentElement !== $('player')) $('player').append($('own-form'));
+  else if (!full && $('own-form').parentElement === $('player')) { ownSpot.after($('own-form')); $('own-form').hidden = true; } // full screen's own: off it, the comment box takes the sats
+  wake();
+};
+// Full screen, playing: the bars fade after 3 seconds without the mouse (or a tap), as on YouTube.
+let idle = 0;
+function wake() {
+  document.body.classList.remove('idle');
+  clearTimeout(idle);
+  idle = setTimeout(() => {
+    const busy = !$('own-form').hidden || $('player').querySelector('.bar:hover');
+    if (document.body.classList.contains('full') && playing && !busy) document.body.classList.add('idle');
+    else if (document.body.classList.contains('full')) wake();
+  }, 3000);
+}
+const leaveFull = () => {
+  if (!body.classList.contains('full')) return;
+  if (sideways.matches && !wantFull) sidewaysOut = true;
+  wantFull = false;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  layout();
+};
+
+// Run by the main file where this code was, so everything happens in the same order as before.
+export function playerStart1() {
+  try { liveFees = liveSpentSoFar ? Number(localStorage.getItem(`nutpub-fees${KEEP}`)) || 0 : 0; } catch {}
+}
+
+// Run by the main file where this code was, so everything happens in the same order as before.
+export function playerStart2() {
+  next = resumeAt; // the next piece to buy (the set loops on the server: piece n is file n % pieces)
+  vids = [$('vid-a'), $('vid-b')];
+  for (const v of vids) { v.addEventListener('loadedmetadata', fit); v.addEventListener('resize', fit); }
+  // The sound went quiet mid-set (Rajesh 19 Nov, Safari: no sound on gigs 2 and 4): any tap on the page brings it back.
+  addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }, { capture: true });
+  layers = [$('bd-a'), $('bd-b')];
+  backdrop(false);
+}
+
+// Run by the main file where this code was, so everything happens in the same order as before.
+export function playerStart3() {
+  liveSpent = liveSpentSoFar;
+  try { $('budget').value = localStorage.getItem(`nutpub-budget${KEEP}`) || ''; } catch {}
+  $('budget').value ||= Math.max(500, (show.stream.perMinute || 0) * 6);
+  $('budget').oninput = () => { try { localStorage.setItem(`nutpub-budget${KEEP}`, $('budget').value); } catch {} };
+  SCREEN = Math.random().toString(36).slice(2); // this page, this time: a ticket opens one screen at a time
+  $('keep-watching').onclick = () => {
+    $('free-over').hidden = true;
+    if ($('free-over').dataset.for === 'ticket') return $('whole').onclick();
+    agreed = true; playLive();
+  };
+  $('mute').onclick = () => { muted = !muted; level(); };
+  $('vol').oninput = () => { volume = Number($('vol').value); muted = volume === 0; level(); };
+  $('play').onclick = toggle;
+  $('big-play').onclick = toggle;
+  // ---- Full screen: the picture fills the screen, with the controls and the tip on it. Phone turned sideways does
+  // it by itself. The button also asks the browser for real full screen where it can (not on iPhone: there the
+  // page alone fills the screen, with Safari's bars still round it).
+  // The Mod page's player (session 56): a short wide frame, never a sideways phone (it went full screen, with "Leave full screen").
+  sideways = PLAYER ? { matches: false, addEventListener() {} } : matchMedia('(orientation: landscape) and (max-height: 540px)');
+  // Where the tip's amount lives off full screen (under the comment box, or under the money buttons).
+  ownSpot = document.createComment('own-form');
+  $('own-form').before(ownSpot);
+  // One screen, full screen (15 Nov): the drink, the tip and the comment box go into the strip along the bottom, and come
+  // back to where they were on the way out. The chat's newest lines sit over the picture (styles).
+  parked = new Map();
+  for (const e of ['mousemove', 'pointerdown', 'keydown']) document.addEventListener(e, wake, { passive: true });
+  $('ov-btc').onclick = () => { unlockAudio(); ownForm($('own-form').hidden); };
+  sideways.addEventListener('change', () => { sidewaysOut = false; layout(); });
+  layout();
+  $('full').onclick = () => {
+    if (sideways.matches && !wantFull) { sidewaysOut = !sidewaysOut; layout(); return; }
+    wantFull = !document.body.classList.contains('full');
+    const doc = document.documentElement;
+    if (wantFull) (doc.requestFullscreen || doc.webkitRequestFullscreen)?.call(doc)?.catch?.(() => {});
+    else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    layout();
+  };
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && wantFull) { wantFull = false; layout(); } // left with Esc or the back gesture
+  });
+  // Esc goes back where the browser has no real full screen (the page alone fills the window).
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && wantFull && !document.fullscreenElement) { wantFull = false; layout(); } });
+  // iPhone (Low Power Mode) may refuse to start a video without a tap: any tap on the picture starts it.
+  // With a mouse, a click on the picture plays and pauses it, as on YouTube (a phone's tap keeps the old way).
+  $('player').addEventListener('click', (e) => {
+    const onPicture = e.target === $('player') || e.target.tagName === 'VIDEO';
+    if (onPicture && e.pointerType === 'mouse' && !$('play').disabled) return toggle();
+    if (e.target.tagName === 'VIDEO') vids.find((v) => v.classList.contains('on') || v.src)?.play().catch(() => {});
+  });
+}
+
+export { liveFees, unlockAudio, playing, backdrop, readyLive, pays, stop, stoppedAt, next, play, nextPiece, leaveFull };

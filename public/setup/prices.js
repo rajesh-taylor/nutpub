@@ -1,0 +1,115 @@
+// Plan gig: £ beside sats, typing saves as you go, the date warning, and templates.
+import { satsFrom } from '/js/money.js';
+import { ask } from '/js/ask.js';
+import { $, show, form, applyNight, read, languageChoices, refresh, markDirty, status, saved, api, dirty } from './main.js';
+
+// ---- Prices: £ beside sats. Typing £ fills the sats from the rate (CoinGecko, kept 30 minutes on the server), unless
+// the lock is on: then the sats are the artist's own figure (some give 5–10% off for bitcoin). Typing in the sats turns
+// the lock on; turning it off fills them from £ again. Once filled, the sats stay put: they don't follow the rate.
+let rate = null;
+async function loadRate() {
+  try { rate = await (await fetch('/api/rate')).json(); } catch { rate = null; }
+  const at = rate?.at ? new Date(rate.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  $('rate-line').textContent = !rate ? 'No bitcoin rate just now: type the sats yourself.'
+    : `1 BTC = £${Math.round(rate.gbp).toLocaleString('en-GB')}` + (rate.at ? ` (last updated: ${at} on ${rate.source === 'coingecko' ? 'CoinGecko' : rate.source})` : ' (a rough figure: the price feeds are out of reach)');
+}
+function priceRow(e) {
+  const row = e.target.closest('[data-price]');
+  if (!row) return;
+  const [fiat, sats, lock] = ['input[step="0.01"]', 'input[step="1"]', 'input[type=checkbox]'].map((q) => row.querySelector(q));
+  if (![fiat, sats, lock].includes(e.target)) return;
+  if (e.target === sats) lock.checked = true;
+  if (!lock.checked && fiat.value !== '' && rate?.gbp) sats.value = satsFrom(fiat.value, rate.gbp) ?? '';
+}
+// After a sale: the name and address are fixed (the server holds to this too); a date can still move, with a warning.
+let soldCount = 0;
+let soldWhen = '';
+const whenNow = () => [show.date, show.streams].join(' ');
+function fixAfterSale(n) {
+  soldCount = n;
+  soldWhen = whenNow();
+  for (const id of ['field-artist', 'field-page']) {
+    const box = $(id);
+    box.classList.toggle('fixed', n > 0);
+    box.title = n > 0 ? 'Locked: tickets have sold. A new date after the gig unlocks it.' : '';
+    box.querySelector('input').readOnly = n > 0;
+  }
+}
+function dateWarning() {
+  const moved = soldCount > 0 && whenNow() !== soldWhen;
+  $('date-warn').hidden = !moved;
+  $('date-warn').textContent = moved ? `${soldCount} ticket${soldCount === 1 ? '' : 's'} sold. Buyers see the new date when they open their link, but nobody is told: announce it yourself too.` : '';
+}
+let autosave;
+// Next gig moved to Takings as Finish gig (13 Nov): the money first, then the next gig.
+
+// ---- Templates
+async function templates(list) {
+  list ??= await api('GET', '/api/admin/templates');
+  // The word Template until there are two saved shows; then the word heads a drop-down, and choosing one loads it.
+  $('tpl-list').innerHTML = `<option value="">Start from a saved gig</option>${list.map((t) => `<option>${t.name.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</option>`).join('')}`;
+  $('tpl-list').hidden = list.length < 2;
+  $('tpl-word').hidden = true; // no word "Template" (Rajesh 11 Nov): the drop-down only, with two or more saved shows
+  $('tpl-box').hidden = list.length < 2;
+  $('tpl-load').disabled = $('tpl-delete').disabled = !list.length;
+}
+
+// Run by the main file where this code was, so everything happens in the same order as before.
+export function pricesStart() {
+  loadRate();
+  setInterval(loadRate, 30 * 60 * 1000);
+  form.addEventListener('input', (e) => {
+    if (e.target.type === 'file' || ['mod-name', 'mod-icon', 'pin-text', 'chat-words', 'mute-npub'].includes(e.target.id) || e.target.closest('.mod-row')) return; // saved on their own, not with the form
+    if (e.target.name === 'night') applyNight(e.target.value);
+    // Comments need a tip: on by default for a free stream, off for the others (session 55c); the artist may change it.
+    const modeNow = form.querySelector('[data-path="stream.mode"]:checked')?.value;
+    if (modeNow && modeNow !== show.stream.mode) form.querySelector('[data-path="tipWords"]').checked = modeNow === 'free';
+    if (e.target.name === 'drink-when') $('drink-at').value = e.target.value === 'time' ? (show.drink?.at || show.streams || '20:00') : '';
+    if (e.target.id === 'drink-on') for (const r of form.querySelectorAll('[name="drink"]')) r.checked = r.value === (e.target.checked ? 'artist' : 'off');
+    priceRow(e);
+    read();
+    dateWarning();
+    if (e.target.dataset.lang) languageChoices();
+    refresh();
+    markDirty();
+    status('Saving…', 'todo');
+    clearTimeout(autosave); // saved as you type, so the ticket page on every phone follows within seconds
+    autosave = setTimeout(() => form.requestSubmit(), 700);
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    read();
+    try {
+      saved(await api('PUT', '/api/admin/show', show));
+      // A new date after the gig has just cleared it: the page starts again for the next one.
+      if (!$('next-gig').hidden && !(await api('GET', '/api/admin/sold')).over) location.reload();
+    } catch (err) { status(`Not saved: ${err.message}`, 'bad'); }
+  });
+  addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
+  $('tpl-list').onchange = () => { $('tpl-load').click(); $('tpl-list').value = ''; };
+  $('tpl-save').addEventListener('click', async () => {
+    read();
+    const name = $('tpl-name').value.trim() || show.title;
+    if (!name) return status('Give the template a name first.', 'bad');
+    try {
+      await templates(await api('POST', '/api/admin/templates', { name, show }));
+      $('tpl-list').value = name;
+      $('tpl-name').value = '';
+      status(`Template “${name}” saved.`, 'ok');
+    } catch (err) { status(err.message, 'bad'); }
+  });
+  $('tpl-load').addEventListener('click', async () => {
+    const name = $('tpl-list').value;
+    if (!name || (dirty && !(await ask({ title: `Load “${name}”?`, text: 'It replaces the changes you haven’t saved.', yes: 'Load it' })))) return;
+    try { saved(await api('POST', '/api/admin/templates/load', { name })); status(`Loaded “${name}”. ${$('status').textContent}`, $('status').className); }
+    catch (err) { status(err.message, 'bad'); }
+  });
+  $('tpl-delete').addEventListener('click', async () => {
+    const name = $('tpl-list').value;
+    if (!name || !(await ask({ title: `Delete “${name}”?`, text: 'The template goes for good.', yes: 'Delete it', no: 'Keep it' }))) return;
+    try { await templates(await api('POST', '/api/admin/templates/delete', { name })); status(`Template “${name}” deleted.`); }
+    catch (err) { status(err.message, 'bad'); }
+  });
+}
+
+export { templates, fixAfterSale };
