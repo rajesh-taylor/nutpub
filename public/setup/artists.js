@@ -52,7 +52,7 @@ export async function drawArtists() {
     const copy = el('button', { type: 'button', className: 'btn quiet', textContent: 'Copy link', hidden: !!a.stage || !link });
     copy.onclick = async () => { try { await navigator.clipboard.writeText(link); copied(copy); status(`${a.name}'s link copied. Send it however you like: it works once, until ${untilDay(a.until)}.`, 'ok'); } catch { status(link, 'ok'); } };
     const share = el('button', { type: 'button', className: 'btn quiet', textContent: 'Share…', hidden: !!a.stage || !link || !navigator.share });
-    share.onclick = () => navigator.share({ title: 'The NutPub', text: 'Your stage on the NutPub', url: link }).catch(() => {});
+    share.onclick = () => navigator.share({ title: 'The NutPub', text: 'Your NutPub stage', url: link }).catch(() => {});
     const cancel = el('button', { type: 'button', className: 'btn quiet', textContent: 'Cancel', hidden: !!a.stage });
     cancel.onclick = async () => {
       if (!(await ask({ title: `Cancel ${a.name}’s invite?`, text: 'The link stops working at once.', yes: 'Cancel the invite', no: 'Keep it' }))) return;

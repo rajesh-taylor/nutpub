@@ -20,6 +20,7 @@
     <p class="mark">THE NUTPU<span class="nb" aria-hidden="true">₿</span><span class="sr">B</span></p>
     <nav class="tabs" aria-label="The artist's pages">
       <a class="tab-cellar" href="/cellar">Cellar</a>
+      <span class="tab-group" aria-hidden="true">This gig</span>
       <a href="/setup">1 · Plan <span class="tab-long" data-artist>your </span>gig</a>
       <a href="/show">2 · Show Time</a>
       <a href="/takings" data-artist>3 · <span class="tab-long">Your </span>takings</a>
@@ -31,7 +32,13 @@
   </header>
   <div class="page">
     <main>
-      <p class="cellar-intro" data-room="cellar" data-artist>What stays the same from gig to gig: you, your passkey, your 12 words, photos, stream, producers and moderators.</p>
+      <!-- Session 70b: Cellar with no gig planned (a new stage, or between gigs): one press, Plan my gig (setup/shelf.js). -->
+      <section class="cellar-welcome" id="cellar-welcome" data-room="cellar" data-artist hidden>
+        <h2>Your stage is ready</h2>
+        <p class="welcome-addr" id="welcome-addr"></p>
+        <a class="btn primary" href="/setup">Plan my gig</a>
+      </section>
+      <p class="cellar-intro" data-room="cellar" data-artist>Set once. Kept for every gig.</p>
       <!-- A show producer's Cellar (session 55): the stream only. -->
       <p class="cellar-intro" data-room="cellar" data-producer id="crew-intro">The stream is here. The passkey, 12 words, photos and crew stay with the artist.</p>
       <div class="top" data-room="night">
@@ -64,10 +71,12 @@
         <p>This gig is over. Move your money on <a href="/takings">Your takings</a>, then press Finish gig there: this page opens for the next one, same settings. Or give the next gig its date here.</p>
       </section>
 
+      <!-- Session 70b: Plan gig before the gig has a date (setup/shelf.js). -->
+      <h2 class="first-gig" id="first-gig" data-room="night" hidden>Your next gig</h2>
       <form id="form" hidden autocomplete="off">
         <div class="grid">
           <!-- Cellar: who the artist is, set once. -->
-          <section class="panel wide" data-room="cellar" data-artist>
+          <section class="panel wide" id="you-card" data-room="cellar" data-artist>
             <h2>You</h2>
             <div class="two">
               <label class="field" id="field-artist">Artist<input data-path="artist" maxlength="60"></label>
@@ -245,7 +254,7 @@
 
           <!-- Comments per gig (Rajesh 21 Nov: a quick 5-minute act may want none); the moderators, people the artist
                trusts, live in Cellar. -->
-          <section class="panel wide" data-room="night">
+          <section class="panel wide" id="comments-card" data-room="night">
             <h2>Comments</h2>
             <label class="choice room-switch"><b>Comments in the live chat</b><input type="checkbox" role="switch" data-path="comments" aria-label="Comments in the live chat"></label>
             <p class="switch-note" data-when="comments=false">Off: tips still show in the chat, without words. No moderators tonight.</p>
@@ -303,7 +312,7 @@
             </div>
           </section>
 
-          <section class="panel wide" data-room="cellar">
+          <section class="panel wide" id="stream-card" data-room="cellar">
             <h2>Live stream</h2>
             <p style="margin: -4px 0 14px; font-size: 15px; color: var(--smoke);">Stream from your phone with <b>Larix Broadcaster</b> (iPhone or Android): install, scan this QR with your phone, then press the red button in Larix. Free Larix puts its name over your video; <b>Larix Premium</b> $9.99/mo removes it.</p>
             <p><button type="button" class="btn quiet" id="make-stream">Make my stream</button></p>
@@ -345,7 +354,7 @@
             <div class="mod-add"><label class="field">Name<input id="crew-name" maxlength="24" placeholder="e.g. Jo" autocomplete="off"></label><button type="button" class="btn quiet" id="crew-make">Invite a producer</button></div><p class="switch-note" id="crew-full" hidden>Two producers, the most a gig has. Cancel or remove one to invite someone else.</p>
           </section>
 
-          <section class="panel wide" data-room="cellar" data-artist>
+          <section class="panel wide" id="mods-card" data-room="cellar" data-artist>
             <h2>Moderators</h2>
             <p class="switch-note">For people you trust, in the room or at home. They see your stream before it opens, chat, post links (guests can't), delete messages and use slow mode. The main mod can change the pin. Never your pages, your takings or your stream key. Up to three.</p>
             <!-- Session 55b: Invite a moderator: a link that works once, for 7 days, opening the gig page; they say yes with
@@ -371,7 +380,7 @@
           </section>
 
           <!-- Images sit just above Pre-roll, the other photos and videos (Rajesh 22 Nov). -->
-          <section class="panel wide" data-room="cellar" data-artist>
+          <section class="panel wide" id="images-card" data-room="cellar" data-artist>
             <h2>Images</h2>
             <p style="margin: -4px 0 14px; font-size: 15px; color: var(--smoke);">Two tall photos for phones, two wide ones for screens. Drop one in, or click. A JPEG, PNG or WebP, up to 5 MB.</p>
             <div class="slots">
@@ -475,6 +484,7 @@
     </aside>
   </div>
   <script type="module" src="/setup.js"></script>
+  <script type="module" src="/gig-stub.js"></script>
   <script type="module" src="/setup-stripe.js"></script>
 </body>
 </html>

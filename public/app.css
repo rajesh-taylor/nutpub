@@ -1497,6 +1497,15 @@ abbr[data-means]:hover::after, abbr[data-means]:focus::after {
 /* Cellar (session 46): the artist's first tab, what's set once; a hairline sets it apart from the night's three. */
 .board-head .tabs .tab-cellar { position: relative; }
 .board-head .tabs .tab-cellar::after { content: ""; position: absolute; top: 30%; bottom: 30%; right: -17px; width: 1px; background: rgb(239 227 200 / .22); }
+/* Session 70b: "This gig" before the night's three tabs, and the gig's stub under them (gig-stub.js): its date (Tonight
+   on the day), venue and start, dashed like a ticket's stub. Cellar is kept for every gig, so it has neither. */
+.board-head .tabs .tab-group { align-self: center; margin-right: -20px; font: 600 11px/1 var(--body); letter-spacing: .14em; text-transform: uppercase; color: rgb(239 227 200 / .45); }
+body.board.first-run .board-head .tabs .tab-group { display: none; }
+.gig-stub { display: flex; width: fit-content; margin: 16px 40px 0; border: 1px dashed rgb(239 227 200 / .4); border-radius: 6px; overflow: hidden; }
+.gig-stub b { display: flex; align-items: center; padding: 8px 12px 6px; font: 400 22px/1 var(--poster); letter-spacing: .06em; font-weight: 400; border-right: 1px dashed rgb(239 227 200 / .4); }
+.gig-stub span { display: grid; gap: 2px; padding: 7px 12px; font-size: 14px; line-height: 1.25; }
+.gig-stub small { font-size: 12px; color: var(--smoke); }
+@media (max-width: 700px) { .board-head .tabs .tab-group { display: none; } .gig-stub { margin: 12px 16px 0; } }
 
 /* ---- A show producer's pages (session 55): what is the artist's alone isn't drawn (the server refuses it anyway), and
    a chip by the tabs says who's signed in. */

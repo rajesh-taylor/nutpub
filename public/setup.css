@@ -345,3 +345,27 @@ dialog.wsheet .err:empty { display: none; }
   .board .three input::-webkit-calendar-picker-indicator { display: none; }
   .board .three input::-webkit-date-and-time-value { text-align: center; }
 }
+
+/* ==== Session 70b: Cellar as a shelf (setup/shelf.js). One column; each card one line: its name, how it stands,
+   + to open, − to close. The whole line is the button. A new stage's welcome on top; the gig tabs wait for a gig. */
+body.board[data-room="cellar"] .grid { grid-template-columns: minmax(0, 1fr); gap: 8px; } /* full width, as Plan gig (Rajesh 28 Nov) */
+.board .panel.shelf { padding: 0; }
+.board .panel.shelf > h2 { margin: 0; }
+.board .shelf-head { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 15px 18px; cursor: pointer; border-radius: 6px; }
+.board .shelf-head:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+.board .shelf-name { flex: 1; display: flex; align-items: center; gap: 10px; font: 400 24px/1 var(--poster); letter-spacing: .1em; color: var(--cream); }
+.board .shelf-state { font: 500 14px/1.2 var(--body); letter-spacing: 0; color: var(--smoke); white-space: nowrap; }
+.board .shelf-state.ok { color: var(--ok); }
+.board .shelf-pm { width: 22px; text-align: center; font: 400 26px/1 var(--body); color: var(--cream); }
+.board .panel.shelf .shelf-body { padding: 2px 18px 8px; }
+.board .panel.shelf.shut .shelf-body { display: none; }
+.board .cellar-welcome { display: grid; gap: 10px; justify-items: start; margin: 0 0 18px; padding: 22px 22px 24px; border: 1px solid rgb(239 227 200 / .4); border-radius: 8px; background: linear-gradient(180deg, #13203a, #0b1427); }
+.board .cellar-welcome[hidden] { display: none; }
+.board .cellar-welcome h2 { margin: 0; font: 400 40px/1 var(--poster); letter-spacing: .04em; color: var(--cream); }
+.board .cellar-welcome .welcome-addr { margin: 0; font-size: 16px; color: var(--smoke); }
+.board .cellar-welcome .btn { margin-top: 6px; font-size: 18px; padding: 14px 22px; }
+body.board.first-run .board-head .tabs a:not(.tab-cellar) { display: none; }
+body.board.first-run .cellar-intro { display: none; }
+@media (max-width: 600px) { .board .cellar-welcome .btn { justify-self: stretch; text-align: center; } .board .shelf-name { font-size: 21px; } }
+.board .first-gig { flex-basis: 100%; margin: 0 0 14px; font: 400 40px/1 var(--poster); letter-spacing: .04em; color: var(--cream); }
+.board .first-gig[hidden] { display: none; }

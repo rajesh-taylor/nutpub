@@ -137,8 +137,9 @@ async function takeClaims(env, key, claims) {
   }
   return linked;
 }
-// What the password manager lists it as, from the page: "NutPub · Artist · 22 Nov". Plain text, 60 characters at most.
-export const nameOf = (text) => String(text || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60) || 'The NutPub · Artist';
+// What the password manager lists it as, from the page: "Jo · The NutPub · 29 Nov ’26" (no role since 70b: one passkey
+// per person). Plain text, 60 characters at most.
+export const nameOf = (text) => String(text || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60) || 'The NutPub';
 const newStage = async () => {
   let id = newStageId();
   while (await one('SELECT 1 AS x FROM stages WHERE id = ?', id)) id = newStageId();
@@ -211,7 +212,7 @@ async function joinWith(c, artist, inv) {
 export async function checkArtist(c, b) {
   if (!(await challengeOk(b?.challenge))) return { no: old() };
   const k = await one(`SELECT k.id, k.name, k.pubkey AS publicKey, k.alg, k.count, COALESCE(k.artist, k.id) AS artist FROM artist_keys k WHERE k.id = ?`, String(b?.id || ''));
-  if (!k) return { no: json({ error: 'no_stage', detail: 'That passkey doesn’t open any gigs now: pick one called “The NutPub · …” or “NutPub · Artist”.' }, 404) };
+  if (!k) return { no: json({ error: 'no_stage', detail: 'That passkey doesn’t open any gigs now: pick one with “The NutPub” in its name.' }, 404) };
   let auth;
   try { auth = await checkGet(b, k, { ...site(c), challenge: b.challenge }); } catch (e) { return { no: fail(e) }; }
   if (!(await spend(b.challenge))) return { no: old() };

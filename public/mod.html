@@ -37,6 +37,17 @@
     .pin-form input { flex: 1 1 220px; min-width: 0; }
     .lines { list-style: none; margin: 0; padding: 0; border: 1px solid rgb(239 227 200 / .14); border-radius: 6px; background: rgb(11 20 38 / .6); height: calc(100dvh - 230px); min-height: 360px; overflow-y: auto; }
     @media (max-width: 1000px) { .lines { height: auto; max-height: 70vh; min-height: 0; } }
+    /* Session 70b, a mod on a phone: the player, the tools folded to one line (+ opens, − closes), and the chat filling
+       the rest of the screen, scrolling on its own. A laptop keeps everything open, as before. */
+    .tools-fold { display: none; }
+    @media (max-width: 1000px) {
+      .mod-wrap { gap: 12px; }
+      .tools-fold { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 10px 0 0; padding: 12px 14px; border: 1px solid rgb(239 227 200 / .14); border-radius: 6px; background: rgb(11 20 38 / .6); font: 600 15px/1.2 var(--body); color: var(--cream); text-align: left; cursor: pointer; }
+      .tools-fold span:last-child { font: 400 24px/1 var(--body); }
+      .tools-col.shut { display: none; }
+      .chat-col .col-head { font-size: 22px; }
+      .lines { height: calc(100dvh - 120px); max-height: none; min-height: 280px; }
+    }
     .lines li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 7px 10px; border-bottom: 1px solid rgb(239 227 200 / .08); font-size: 15px; line-height: 1.35; }
     .lines li:last-child { border-bottom: 0; }
     .lines li.none { color: var(--smoke); }
@@ -104,7 +115,8 @@
       <p class="under" id="under"></p>
       <p class="under" id="player-say" role="status" hidden></p>
       <p class="under" id="under-free" hidden>You’re on: comments are free while this page is open.</p>
-      <div class="tools-col">
+      <button type="button" class="tools-fold" id="tools-fold" aria-expanded="false" aria-controls="tools-col"><span>Tools: pin, slow mode, say something</span><span aria-hidden="true">+</span></button>
+      <div class="tools-col shut" id="tools-col">
         <div class="pin-row" id="pin-row" hidden>
           <span aria-hidden="true">📌</span><span class="pin-words" id="pin-words"></span>
           <button type="button" class="linkish" id="pin-change" hidden>Change</button>
@@ -135,5 +147,14 @@
   </div>
 
   <script type="module" src="/js/mod.js"></script>
+  <script>
+    // The tools' fold on a phone (session 70b): one tap opens them, one closes them.
+    document.getElementById('tools-fold').onclick = (e) => {
+      const col = document.getElementById('tools-col');
+      const open = col.classList.toggle('shut') === false;
+      e.currentTarget.setAttribute('aria-expanded', String(open));
+      e.currentTarget.lastElementChild.textContent = open ? '−' : '+';
+    };
+  </script>
 </body>
 </html>

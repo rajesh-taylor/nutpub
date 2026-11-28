@@ -28,14 +28,18 @@ export const skip = (on = true) => write(SKIP, on ? '1' : null);
 // The name the password manager lists (Rajesh 22 Nov): one passkey per person, never one per gig, so no gig and no
 // count in it; the date is the day it was made, with its year (Rajesh 22 Nov, session 55: "The NutPub · Producer ·
 // 22 Nov ’26"). After 27 Nov the artist's name comes first ("Longy · …"). One added from another device carries its
-// number (session 54b): "The NutPub · Artist · 22 Nov ’26 · 2". role: Artist, Producer or Mod.
-// By invite (session 70): the name the invite was made for comes first ("Jo · The NutPub · Producer · 29 Nov ’26").
-export const passkeyName = (at = new Date(), nth = 1, role = 'Artist', who = '') => {
+// number (session 54b): "The NutPub · 22 Nov ’26 · 2". (Until 70b the name carried a role: Artist, Producer or Mod.)
+// By invite (session 70): the name the invite was made for comes first. One passkey per person (Rajesh 28 Nov, 70b):
+// someone can be an artist one night and a friend's producer the next, with the same passkey, so the name says who,
+// never a role: "Jo · The NutPub · 29 Nov ’26". Sign in lists each night with their part in it.
+export const passkeyName = (at = new Date(), nth = 1, who = '') => {
   const day = at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' });
   const year = at.toLocaleDateString('en-GB', { year: '2-digit', timeZone: 'Europe/London' });
   const name = String(who || '').replace(/[\u0000-\u001f\u007f<>·]+/g, ' ').trim().slice(0, 24);
-  return `${name ? `${name} · ` : ''}The NutPub · ${role} · ${day} ’${year}${nth > 1 ? ` · ${nth}` : ''}`;
+  return `${name ? `${name} · ` : ''}The NutPub · ${day} ’${year}${nth > 1 ? ` · ${nth}` : ''}`;
 };
+// A NutPub passkey this browser made or used before (any part: artist, producer, mod): offer it first.
+export const passkeyHere = () => /^[A-Za-z0-9_-]{16,}$/.test(artistHere()?.id || '');
 
 // Make your artist passkey. claims: [{ stage, claim }], stages this browser started before it (they join it).
 // add (session 54b): the code another device showed: the passkey joins that artist, and their open gigs come back
@@ -142,7 +146,7 @@ export async function joinCrew({ stage, code }, how, role, who = '') {
   } else {
     const had = artistHere() || {};
     const uid = b64u(crypto.getRandomValues(new Uint8Array(32)));
-    const name = passkeyName(new Date(), 1, role === 'mod' ? 'Mod' : 'Producer', who);
+    const name = passkeyName(new Date(), 1, who);
     try {
       cred = await navigator.credentials.create({ publicKey: {
         rp: { name: 'The NutPub', id: location.hostname },
@@ -207,7 +211,7 @@ export async function joinArtist({ code, address }, how, who = '') {
   } else {
     const had = artistHere() || {};
     const uid = b64u(crypto.getRandomValues(new Uint8Array(32)));
-    const name = passkeyName(new Date(), 1, 'Artist', who);
+    const name = passkeyName(new Date(), 1, who);
     try {
       cred = await navigator.credentials.create({ publicKey: {
         rp: { name: 'The NutPub', id: location.hostname },
@@ -261,7 +265,7 @@ export function gigsList(stages, onOpen = () => {}) {
 export async function signIn(list, say) {
   const out = await backToGigs();
   if (out?.stages.length === 1) { location.href = out.stages[0].url; return out; }
-  if (out && !out.stages.length) say('No gigs open on this passkey now. Practice gigs close 7 days after they’re made; Judge for yourself starts a new one.');
+  if (out && !out.stages.length) say('No gigs open on this passkey now. Practice gigs close 7 days after they’re made; Try demo gigs starts a new one.');
   else if (out) list?.replaceChildren(gigsList(out.stages));
   return out;
 }
@@ -282,5 +286,5 @@ if ($('come-back') && !document.body.classList.contains('judge')) {
       busy(false);
     });
     if (location.hash === '#back') $('come-back').focus();
-  } else busy(true); // Sign in needs a passkey; Judge for yourself doesn't
+  } else busy(true); // Sign in needs a passkey; the demo gigs don't
 }

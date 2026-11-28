@@ -10,7 +10,7 @@
   <style>
     body.home main { max-width: 1560px; width: auto; padding-inline: clamp(16px, 4vw, 64px); text-align: left; }
     .home .wordmark, .home .tag { text-align: center; }
-    .home .tag { margin-bottom: 32px; }
+    .home .tag { margin-bottom: 20px; }
     .billing { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; font: 400 18px/1 var(--poster); letter-spacing: .3em; color: var(--amber); }
     .billing::before, .billing::after { content: ""; flex: 1; height: 1px; background: linear-gradient(to right, transparent, rgb(232 163 61 / .45)); }
     .billing::after { transform: scaleX(-1); }
@@ -22,7 +22,7 @@
     .two h2 { font: 400 clamp(28px, 3.6vw, 40px)/.95 var(--poster); letter-spacing: .02em; margin: 0; color: var(--amber); }
     .two .biz h2 { color: rgb(250 250 250); }
     .two p { margin: 0; font-size: 18px; line-height: 1.4; color: rgb(250 250 250); }
-    .wins { margin-top: 100px; }
+    .wins { margin-top: 40px; } /* 70b: was 100px; the passes in the flyer reach a laptop's fold */
     .two .line { font: italic 19px/1.35 Georgia, "Times New Roman", serif; }
     @media (max-width: 760px) { .wins { margin-top: 48px; } .lineup { margin-top: 64px; } }
     .two .btn { margin-top: auto; font-size: 16px; padding: 12px 18px; text-align: center; }
@@ -77,39 +77,49 @@
     .nut-menu .later { opacity: .65; }
     /* Home 2 ("Gig Page Phone Options"): the open-stage flyer, taped up. Put on a gig: a stage of your own. */
     .two .band { align-items: center; text-align: center; }
-    .flyer { position: relative; width: min(300px, 100%); margin-top: 6px; transform: rotate(-2deg); background: #efe3c8; color: #1a1408; border-radius: 2px;
+    .flyer { position: relative; width: min(330px, 100%); margin-top: 6px; transform: rotate(-2deg); background: #efe3c8; color: #1a1408; border-radius: 2px;
       padding: 22px 20px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; box-shadow: 0 10px 28px rgb(0 0 0 / .5); }
     .flyer .tape { position: absolute; top: -12px; width: 76px; height: 24px; background: rgb(239 227 200 / .35); }
     .flyer p { color: inherit; }
     .flyer .kicker { font: 400 16px/1 var(--poster); letter-spacing: .3em; color: #7a4a12; }
-    .flyer .bill { font: 400 58px/.9 var(--poster); letter-spacing: .04em; }
+    .flyer .bill { font: 400 52px/.9 var(--poster); letter-spacing: .04em; }
     .flyer .bill span { color: #c4521a; }
     .flyer .put-on { display: block; width: 100%; margin-top: 0; padding: 18px 0 14px; text-align: center; text-decoration: none; border: 0; border-radius: 4px; background: #1a1408; color: #efe3c8;
       font: 400 30px/1 var(--poster); letter-spacing: .06em; cursor: pointer; }
     .flyer .put-on:focus-visible { outline: 2px solid #c4521a; outline-offset: 3px; }
     .flyer .put-on:disabled { opacity: .5; cursor: default; }
-    .two .flyer .go-on { margin-top: 4px; font-size: 14px; font-weight: 600; letter-spacing: .04em; }
-    .two .flyer .small-print { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgb(26 20 8 / .4); width: 100%; font-size: 12px; line-height: 1.4; color: #4a3a1c; }
-    .two .been { margin-top: 22px; font-size: 14px; color: var(--smoke); }
-    /* Session 70: the way in for artists and show producers, by invite. Two backstage passes under the flyer, a punched
-       hole and a lanyard's slot, in the flyer's poster letters; outlined, so the flyer's button stays the next press. */
-    .two .by-invite { margin-top: 34px; font: 400 15px/1 var(--poster); letter-spacing: .28em; color: #c9b48a; }
-    .passes { display: flex; gap: 16px; justify-content: center; margin-top: 2px; }
-    .pass { position: relative; width: 142px; padding: 26px 12px 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; text-decoration: none;
-      background: linear-gradient(180deg, #13203a, #0b1427); border: 1px solid rgb(239 227 200 / .35); border-radius: 10px; box-shadow: 0 8px 22px rgb(0 0 0 / .45); transition: transform .15s, border-color .15s; }
+.flyer .mic { display: none; } /* 70b: the demo button and the passes need the room */
+    .two .flyer .small-print { margin-top: 2px; font-size: 13px; line-height: 1.4; color: #4a3a1c; }
+    /* Session 70b: the passes inside the flyer, past a tear line: navy backstage passes, a lanyard's slot, the role in
+       poster letters (Rajesh picked these over a gold-banded laminate); outlined, so the flyer's dark button stays the next press. */
+    .two .by-invite { align-self: stretch; margin-top: 10px; padding-top: 16px; border-top: 1px dashed rgb(26 20 8 / .4); font: 400 15px/1 var(--poster); letter-spacing: .28em; color: #7a4a12; }
+    .passes { display: flex; gap: 12px; justify-content: center; margin-top: 2px; }
+    .pass { position: relative; width: 132px; padding: 26px 0 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; text-decoration: none;
+      background: linear-gradient(180deg, #13203a, #0b1427); border: 1px solid rgb(239 227 200 / .35); border-radius: 10px; box-shadow: 0 8px 18px rgb(0 0 0 / .35); transition: transform .15s, border-color .15s; }
     .pass:nth-child(1) { transform: rotate(-2.5deg); }
     .pass:nth-child(2) { transform: rotate(2deg); }
     .pass:hover, .pass:focus-visible { transform: rotate(0) translateY(-3px); border-color: #e8a845; outline: none; }
-    .pass::before { content: ""; position: absolute; top: 10px; left: 50%; width: 34px; height: 7px; margin-left: -17px; border-radius: 4px; background: #050914; box-shadow: inset 0 1px 2px rgb(0 0 0 / .8); }
-    .pass::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 40px; border-top: 1px dashed rgb(239 227 200 / .28); }
-    .pass .pass-name { font: 400 26px/.95 var(--poster); letter-spacing: .04em; color: #efe3c8; }
-    .pass .what { margin-top: auto; padding-top: 14px; font: 600 11px/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; color: #c9b48a; }
-    @media (max-width: 760px) { .pass { width: 136px; } }
+    .pass::before { content: ""; position: absolute; top: 10px; left: 50%; width: 30px; height: 6px; margin-left: -15px; border-radius: 4px; background: #050914; box-shadow: inset 0 1px 2px rgb(0 0 0 / .8); }
+    .pass .pass-name { padding: 0 8px; font: 400 25px/.95 var(--poster); letter-spacing: .04em; color: #efe3c8; }
+    .pass .what { margin-top: auto; padding-top: 10px; width: 84%; border-top: 1px dashed rgb(239 227 200 / .28); font: 600 10px/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; color: #c9b48a; }
+    .two .flyer .been { margin-top: 6px; font-size: 14px; color: #4a3a1c; }
     .link { padding: 0; border: 0; background: none; font: inherit; color: #e8a845; text-decoration: underline; cursor: pointer; }
+    .flyer .link { color: #1a1408; font-weight: 600; }
     .link:disabled { opacity: .5; cursor: default; }
-    .two .door-said { font-size: 15px; color: var(--cream); max-width: 300px; }
-    .your-gigs { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; max-width: 340px; text-align: left; }
-    .your-gigs li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; color: var(--cream); }
+    .two .door-said { font-size: 15px; color: #1a1408; max-width: 300px; }
+    .your-gigs { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 8px; width: 100%; text-align: left; }
+    .your-gigs li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: #1a1408; }
+    /* A phone: the Artists heading and the microphone go, so the passes and Sign in sit above the fold. */
+    @media (max-width: 760px) {
+      .two .band > h2 { display: none; }
+      .wins { margin-top: 12px; }
+      .home .wordmark { margin-top: 12px; }
+      .home .tag { margin-bottom: 16px; }
+      .flyer { padding-top: 18px; }
+      .flyer .bill { font-size: 40px; }
+      .flyer .put-on { padding: 13px 0 9px; font-size: 26px; }
+      .two .by-invite { margin-top: 6px; padding-top: 12px; }
+    }
     @media (max-width: 760px) { .lineup { display: none; } .home .wordmark { max-width: 300px; margin-top: 24px; } .home .tag { font-size: 13px; letter-spacing: .14em; margin-bottom: 24px; } }
     .home .foot { margin: 32px 0 8px; }
     .home .foot a { font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: inherit; opacity: .8; text-decoration: none; }
@@ -191,28 +201,28 @@
     <section class="wins" aria-label="Who it's for">
       <div class="two">
         <div class="band"><h2>Artists</h2>
-          <section class="flyer" aria-label="Put on a gig">
+          <!-- Session 70b: the flyer holds the whole way in. First the demo gigs (people see one first), then, past the tear,
+               the passes (Rajesh kept the demo first, 28 Nov): artists by invite (/join: the code, or the link), show producers by an artist's (/crew), and Sign in
+               (their passkey, then their gigs: front-door.js). -->
+          <section class="flyer" aria-label="Open stage">
             <span class="tape" style="left: 20px; transform: rotate(-8deg);" aria-hidden="true"></span>
             <span class="tape" style="right: 20px; transform: rotate(7deg);" aria-hidden="true"></span>
             <p class="kicker">Open stage · tonight</p>
             <p class="bill">Headlining:<br><span>you</span></p>
-            <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#1a1408" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M8.5 21h7"/></svg>
-            <p class="go-on">Put on a gig</p>
-            <a id="put-on" class="put-on" href="/demo">Judge for yourself</a>
-            <p class="small-print">Doors: whenever you like · Entry: free · Sats: pretend · Applause: real</p>
+            <svg class="mic" width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#1a1408" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M8.5 21h7"/></svg>
+            <a id="put-on" class="put-on" href="/demo">Try demo gigs</a>
+            <p class="small-print">Three practice nights · test sats · no sign-up</p>
+            <p class="by-invite">Playing here? By invite</p>
+            <div class="passes">
+              <a class="pass" href="/join"><span class="pass-name">Artists</span><span class="what">Your own stage</span></a>
+              <a class="pass" href="/crew"><span class="pass-name">Show producers</span><span class="what">An artist’s nights</span></a>
+            </div>
+            <p class="been">Been before? <button type="button" id="come-back" class="link">Sign in</button></p>
+            <div id="your-gigs"></div>
+            <p id="door-said" class="door-said" role="status" hidden></p>
           </section>
-          <!-- Session 70: playing here? Artists come by invite (thenutpub.com/join: the code, or the link), show producers by
-               an artist's (/crew). Sign in (Back to your gigs since session 53): their passkey, then their gigs (front-door.js). -->
-          <p class="by-invite">Playing here? By invite</p>
-          <div class="passes">
-            <a class="pass" href="/join"><span class="pass-name">Artists</span><span class="what">Your own stage</span></a>
-            <a class="pass" href="/crew"><span class="pass-name">Show producers</span><span class="what">An artist’s nights</span></a>
-          </div>
-          <p class="been">Been before? <button type="button" id="come-back" class="link">Sign in</button></p>
-          <div id="your-gigs"></div>
-          <p id="door-said" class="door-said" role="status" hidden></p>
         </div>
-        <div class="fans"><h2>The Punters</h2><p class="line">Buy tickets and live stream access</p><p class="line">No apps. No tracking.</p><a class="btn primary" href="/longy">Try it with test sats</a></div>
+        <div class="fans"><h2>The Fans</h2><p class="line">Buy tickets and live stream access</p><p class="line">No apps. No tracking.</p><a class="btn primary" href="/longy">Try it with test sats</a></div>
         <!-- Small Businesses: off the home page until after 27 Nov (Rajesh 15 Nov). -->
       </div>
     </section>

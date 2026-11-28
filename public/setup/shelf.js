@@ -1,0 +1,85 @@
+// Cellar's shelf (session 70b): what an artist sets once, each card folded to one line: its name, how it stands
+// (✓ Kept, Not yet, None yet), and + on the right to open it, − to close it (Rajesh 28 Nov). Nothing about the cards
+// changes inside: their parts move into a body that opens and closes. A new stage (no gig planned yet) opens on
+// "Your stage is ready" with one press, Plan my gig, and the gig tabs wait until there's a gig.
+// A producer's Cellar is the stream alone, so it isn't folded.
+// Plan gig (the night): Event and Ticketing open, the rest folded with + (fine as they are); "Your next gig" on top
+// until the gig has a date.
+const $ = (id) => document.getElementById(id);
+const form = $('form');
+const room = document.body.dataset.room;
+const crew = () => document.body.dataset.crew === 'producer';
+const NIGHT_FOLDED = ['replay-card', 'free-card', 'comments-card', 'goals-card', 'tips-card'];
+if (form && room === 'cellar') start([...form.querySelectorAll('section.panel[data-room="cellar"]')]);
+if (form && room === 'night') start(NIGHT_FOLDED.map($).filter(Boolean));
+
+const KEPT = '✓ Kept';
+const val = (sel) => (form.querySelector(sel)?.value || '').trim();
+const rows = (id) => $(id)?.children.length || 0;
+const some = (n, one, many, none = 'None yet') => (n ? `✓ ${n} ${n === 1 ? one : many}` : none);
+// How each Cellar card stands, read from what the page already shows.
+const STATE = {
+  'you-card': () => (val('[data-path="artist"]') ? KEPT : 'Not yet'),
+  'passkey-card': () => ($('passkey-line')?.querySelector('.ok-tick') ? KEPT : 'Not yet'),
+  'words-card': () => (/Backed up/.test($('words-line')?.textContent || '') ? KEPT : 'Not yet'),
+  'stripe-card': () => ($('stripe-line')?.querySelector('.ok-tick') ? KEPT : 'Optional'),
+  'stream-card': () => (val('#live-server') && val('#live-key') ? KEPT : 'Not yet'),
+  'artists-card': () => some(rows('artist-rows'), 'artist', 'artists'),
+  'crew-card': () => some(rows('crew-rows'), 'producer', 'producers'),
+  'mods-card': () => some(rows('mod-rows'), 'moderator', 'moderators'),
+  'images-card': () => some([...form.querySelectorAll('.slot[data-slot] label')].filter((l) => l.style.backgroundImage).length, 'photo', 'photos', 'Not yet'),
+};
+
+function start(list) {
+  const cards = [];
+  for (const card of list) {
+    const h2 = card.querySelector(':scope > h2');
+    if (!h2 || !card.id) continue;
+    const body = Object.assign(document.createElement('div'), { className: 'shelf-body', id: `${card.id}-body` });
+    while (h2.nextSibling) body.append(h2.nextSibling);
+    card.append(body);
+    const head = Object.assign(document.createElement('button'), { type: 'button', className: 'shelf-head' });
+    head.setAttribute('aria-controls', body.id);
+    const name = Object.assign(document.createElement('span'), { className: 'shelf-name' });
+    name.append(...h2.childNodes);
+    const state = Object.assign(document.createElement('span'), { className: 'shelf-state' });
+    const pm = Object.assign(document.createElement('span'), { className: 'shelf-pm' });
+    pm.setAttribute('aria-hidden', 'true');
+    head.append(name, state, pm);
+    h2.append(head);
+    card.classList.add('shelf');
+    head.addEventListener('click', () => fold(card, !card.classList.contains('shut')));
+    cards.push({ card, state, pm, head });
+    fold(card, true);
+  }
+  function fold(card, shut) {
+    const c = cards.find((x) => x.card === card);
+    if (!c) return;
+    card.classList.toggle('shut', shut);
+    c.head.setAttribute('aria-expanded', String(!shut));
+    c.pm.textContent = shut ? '+' : '−';
+  }
+  // From Stripe's pages (#stripe), or a link to a card (#words-card): that one open.
+  const opened = location.hash === '#stripe' ? $('stripe-card') : (location.hash.length > 1 && $(location.hash.slice(1))) || null;
+  if (opened?.classList.contains('shelf')) fold(opened, false);
+
+  // The states and the first-run words follow the page as its scripts fill it in.
+  let queued = false;
+  const refresh = () => {
+    queued = false;
+    const first = !form.hidden && !val('[data-path="date"]'); // no gig planned yet
+    if (room === 'night') { $('first-gig').hidden = !first; return; }
+    if (crew()) { for (const c of cards) fold(c.card, false); document.body.classList.remove('first-run'); $('cellar-welcome').hidden = true; return; }
+    for (const c of cards) { const t = STATE[c.card.id]?.() || ''; c.state.textContent = t; c.state.classList.toggle('ok', t.startsWith('✓')); }
+    // A new stage: Your stage is ready, and only Cellar's tab.
+    $('cellar-welcome').hidden = !first;
+    $('welcome-addr').textContent = location.host;
+    document.body.classList.toggle('first-run', first);
+  };
+  const soon = () => { if (!queued) { queued = true; requestAnimationFrame(refresh); } };
+  new MutationObserver(soon).observe(form, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
+  form.addEventListener('input', soon);
+  form.addEventListener('change', soon);
+  soon();
+  setTimeout(soon, 1500); // values set by script fire no events
+}

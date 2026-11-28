@@ -62,7 +62,7 @@
     /* Is the stream reaching us: the dot is grey until it is, then sage. The preview is the real picture. */
     .signal { display: flex; align-items: center; gap: 16px; padding: 8px 14px; margin: 0 0 12px; border: 1px solid rgb(239 227 200 / .14); border-radius: 6px; background: rgb(11 20 38 / .6); }
     .signal p { margin: 0; }
-    .signal > div:last-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-width: 0; }
+    .signal > div:not(.preview-box) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; min-width: 0; }
     .signal-head { display: flex; align-items: center; gap: 10px; font: 600 16px/1.2 var(--body); white-space: nowrap; letter-spacing: 0; color: var(--cream); }
     .signal .dot { width: 12px; height: 12px; border-radius: 50%; background: rgb(239 227 200 / .3); flex: none; }
     .signal.on .dot { background: var(--ok); box-shadow: 0 0 0 4px rgb(140 196 154 / .2); }
@@ -96,6 +96,25 @@
     .widget .w-icon { display: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
     @media (max-width: 1000px) { .widget .w-icon { display: block; } .widget .w-name { display: none; } .widget > a.btn { display: inline-flex; align-items: center; justify-content: center; width: 52px; padding: 0; } } /* an icon on phones and small tablets (Rajesh 13 Nov) */
     .widget .copy svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    /* Session 70b: Show Time without long scrolling (showtabs.js). On top, always: the night's buttons, the times, the
+       stream's light with a small Pub TV button. Under them, three tabs in the night's order: What fans see, Door and bar
+       (only with tickets or drinks), The chat. A tab with something new glows, in the stream's ember, never amber. */
+    .signal .st-tv { margin-left: auto; align-self: center; flex: none; }
+    .st-tabs { display: flex; gap: 4px; margin: 6px 0 14px; border-bottom: 1px solid rgb(239 227 200 / .14); }
+    .st-tabs button { position: relative; padding: 12px 14px 10px; border: 0; border-bottom: 3px solid transparent; background: none; font: 500 16px/1 var(--body); color: var(--smoke); cursor: pointer; }
+    .st-tabs button[aria-selected="true"] { font-weight: 600; color: var(--cream); border-bottom-color: var(--cream); }
+    .st-tabs button:hover { color: var(--cream); }
+    .st-tabs button:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+    .st-tabs button[hidden] { display: none; }
+    .glow { color: var(--cream) !important; text-shadow: 0 0 8px rgb(226 96 63 / .9), 0 0 16px rgb(226 96 63 / .5); }
+    .glow::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; vertical-align: 2px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 4px rgb(226 96 63 / .2); }
+    .st-pane[hidden] { display: none; }
+    .st-pane .chat-strip { margin-top: 0; }
+    .st-pane .chat-strip > .label { display: none; } /* the tab says it */
+    .st-pane .bar-strip { margin-top: 0; }
+    /* Narrower than the fan's phone beside the controls: the phone shows in What fans see only. */
+    @media (max-width: 1149px) { body[data-st-tab]:not([data-st-tab="fans"]) aside { display: none; } }
+    @media (max-width: 700px) { .st-tabs button { padding: 11px 9px 9px; font-size: 15px; } .signal { flex-wrap: wrap; } }
   </style>
 </head>
 <body class="board">
@@ -104,6 +123,7 @@
     <p class="mark">THE NUTPU<span class="nb" aria-hidden="true">₿</span><span class="sr">B</span></p>
     <nav class="tabs" aria-label="The artist's pages">
       <a class="tab-cellar" href="/cellar">Cellar</a>
+      <span class="tab-group" aria-hidden="true">This gig</span>
       <a href="/setup">1 · Plan <span class="tab-long" data-artist>your </span>gig</a>
       <a class="on" href="/show" aria-current="page">2 · Show Time</a>
       <a href="/takings" data-artist>3 · <span class="tab-long">Your </span>takings</a>
@@ -125,10 +145,6 @@
 
   <div class="page" id="page" hidden>
     <main>
-      <div class="widgets"><p class="widgets-head">Widgets</p>
-        <p class="widget-row">
-          <span class="widget"><a class="btn quiet" id="screen-open" target="_blank" rel="noopener" aria-label="Pub TV" title="Pub TV: the room's screen for the venue's TVs, with the QR to tip, Superfans, chat and stretch goals"><svg class="w-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10.5h8M8 13h5"/></svg><span class="w-name">Pub TV</span></a><button type="button" class="copy" id="screen-copy" aria-label="Copy the link to Pub TV" title="Copy link"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></span>
-        </p></div>
       <div class="night-btns">
         <button type="button" class="big stream" id="stream-btn" data-stage="open">Start stream</button>
         <button type="button" class="big go" data-stage="on">Start show</button>
@@ -143,37 +159,52 @@
           <p class="signal-text" id="signal-text"></p>
           <p class="nostr-line" id="nostr-line" hidden><span class="nostr-dot" id="nostr-dot" aria-hidden="true" hidden></span><span id="nostr-text"></span></p>
         </div>
+        <!-- Pub TV, the room's screen: a small button in the stream's box (session 70b; was a Widgets row on top). -->
+        <span class="widget st-tv"><a class="btn quiet" id="screen-open" target="_blank" rel="noopener" aria-label="Pub TV" title="Pub TV: the room's screen for the venue's TVs, with the QR to tip, Superfans, chat and stretch goals"><svg class="w-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10.5h8M8 13h5"/></svg><span class="w-name">Pub TV</span></a><button type="button" class="copy" id="screen-copy" aria-label="Copy the link to Pub TV" title="Copy link"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></span>
       </div>
-      <!-- Session 55c: the chat, for a look between songs. Quiet: one tap, the line goes and that phone stays quiet tonight. -->
-      <section class="chat-strip" id="chat-strip" aria-label="The chat" hidden>
-        <p class="label">The chat</p>
-        <ol class="chat-lines" id="chat-lines"></ol>
-        <p class="chat-quiet" id="chat-quiet" hidden><span id="chat-quiet-text"></span> <button type="button" class="linkish" id="chat-undo" hidden>Undo</button></p>
-        <p class="chat-say" id="chat-say" role="status"></p>
-      </section>
       <p class="after" id="after" hidden><span data-artist>The night is over. Stop your stream, then go to <a href="/takings">Your takings</a> for your money.</span><span data-producer>The gig is over. Stop the stream when you’re ready.</span><br>
         Tonight’s recording, tickets, passkeys, chat and tips are deleted after 7 days. Sats you haven’t collected stay until you take them.</p>
-      <!-- No phone on the door or the bar (Rajesh 14 Nov): Let in by hand, Pour by hand. -->
-      <div class="host bar-strip" id="door-strip" hidden>
-        <span class="label">The doormen</span>
-        <span id="door-tickets" class="bar-drinks"></span>
-        <span class="count" id="door-say">The doormen’s phone scans each ticket’s QR. No phone? The fan shows a door word: Let in.</span>
+      <!-- Session 70b: three tabs in the night's order (showtabs.js). -->
+      <div class="st-tabs" id="st-tabs" role="tablist" aria-label="Tonight">
+        <button type="button" role="tab" id="tab-fans" aria-controls="pane-fans" aria-selected="false">What fans see</button>
+        <button type="button" role="tab" id="tab-door" aria-controls="pane-door" aria-selected="false" hidden>Door and bar</button>
+        <button type="button" role="tab" id="tab-chat" aria-controls="pane-chat" aria-selected="false">The chat</button>
       </div>
-      <div class="host bar-strip" id="bar-strip" hidden>
-        <span class="label">The bar staff</span>
-        <span id="bar-drinks" class="bar-drinks"></span>
-        <span class="count" id="bar-say">The bar staff’s phone scans the drink’s QR. No phone? Pour by hand.</span>
-      </div>
-      <p class="cap">Watching at home · the desktop view</p>
-      <div class="frame-box" id="home-box"><iframe class="frame" id="home" title="Watching at home"></iframe></div>
-      <script>
-        // The laptop page at 1280 by 800, scaled to the box's width.
-        new ResizeObserver(([e]) => {
-          const k = e.contentRect.width / 1280;
-          document.getElementById('home').style.transform = `scale(${k})`;
-          e.target.style.height = `${Math.round(800 * k)}px`;
-        }).observe(document.getElementById('home-box'));
-      </script>
+      <section class="st-pane" id="pane-fans" role="tabpanel" aria-labelledby="tab-fans" hidden>
+        <p class="cap">Watching at home · the desktop view</p>
+        <div class="frame-box" id="home-box"><iframe class="frame" id="home" title="Watching at home"></iframe></div>
+        <script>
+          // The laptop page at 1280 by 800, scaled to the box's width.
+          new ResizeObserver(([e]) => {
+            const k = e.contentRect.width / 1280;
+            document.getElementById('home').style.transform = `scale(${k})`;
+            e.target.style.height = `${Math.round(800 * k)}px`;
+          }).observe(document.getElementById('home-box'));
+        </script>
+      </section>
+      <section class="st-pane" id="pane-door" role="tabpanel" aria-labelledby="tab-door" hidden>
+        <!-- No phone on the door or the bar (Rajesh 14 Nov): Let in by hand, Pour by hand. -->
+        <div class="host bar-strip" id="door-strip" hidden>
+          <span class="label">The doormen</span>
+          <span id="door-tickets" class="bar-drinks"></span>
+          <span class="count" id="door-say">The doormen’s phone scans each ticket’s QR. No phone? The fan shows a door word: Let in.</span>
+        </div>
+        <div class="host bar-strip" id="bar-strip" hidden>
+          <span class="label">The bar staff</span>
+          <span id="bar-drinks" class="bar-drinks"></span>
+          <span class="count" id="bar-say">The bar staff’s phone scans the drink’s QR. No phone? Pour by hand.</span>
+        </div>
+      </section>
+      <section class="st-pane" id="pane-chat" role="tabpanel" aria-labelledby="tab-chat" hidden>
+        <!-- Session 55c: the chat, for a look between songs. Quiet: one tap, the line goes and that phone stays quiet tonight. -->
+        <section class="chat-strip" id="chat-strip" aria-label="The chat" hidden>
+          <p class="label">The chat</p>
+          <ol class="chat-lines" id="chat-lines"></ol>
+          <p class="chat-quiet" id="chat-quiet" hidden><span id="chat-quiet-text"></span> <button type="button" class="linkish" id="chat-undo" hidden>Undo</button></p>
+          <p class="chat-say" id="chat-say" role="status"></p>
+        </section>
+        <p class="chat-say" id="chat-off">No chat to show yet.</p>
+      </section>
     </main>
     <aside aria-label="The attendee's phone">
       <p class="cap" style="text-align: center">The fan's phone</p>
@@ -183,7 +214,9 @@
   </div>
 
   <script type="module" src="/js/showtime.js"></script>
+  <script type="module" src="/gig-stub.js"></script>
   <script type="module" src="/js/barstrip.js"></script>
   <script type="module" src="/js/chatstrip.js"></script>
+  <script type="module" src="/showtabs.js"></script>
 </body>
 </html>

@@ -11,25 +11,25 @@
   <style>
     /* thenutpub.com/join (session 70): the artists' way in, from Artists on the home page or an invite's link (#i=<code>).
        By invite while the NutPub is in alpha: the code (typed, or in the link), then the address, then the passkey,
-       then the artist's own Cellar. The three steps are shown from the start, so a first-timer knows how far it goes. */
+       then the artist’s own Cellar. Three dots show how far it goes. */
     body.join { text-align: left; }
-    .join main { max-width: 580px; padding-block: 40px 48px; display: grid; gap: 18px; }
+    .join main { max-width: 440px; padding-block: 40px 48px; display: grid; gap: 18px; }
     .join .mark { margin: 0; text-align: center; font: 400 40px/1 var(--poster); letter-spacing: .08em; }
     .join .mark a { color: inherit; text-decoration: none; }
-    /* The card is a backstage pass, as on the home page: the lanyard's slot at the top, a dashed tear line. */
-    .join .card { position: relative; display: grid; gap: 14px; padding: 34px 24px 22px; border: 1px solid rgb(239 227 200 / .35); border-radius: 12px;
+    /* Session 70b: the card is a laminate, as on the home page: a gold band with the pub's name, the lanyard's slot and
+       the role; the name big on the pass; few words; three dots for the steps. Roomy on a phone (about two-thirds of it). */
+    .join .card { position: relative; display: grid; gap: 18px; padding: 0 24px 28px; border: 1px solid rgb(232 168 69 / .6); border-radius: 12px; overflow: hidden;
       background: linear-gradient(180deg, #13203a, #0b1427); box-shadow: 0 10px 28px rgb(0 0 0 / .45); }
-    .join .card::before { content: ""; position: absolute; top: 12px; left: 50%; width: 40px; height: 8px; margin-left: -20px; border-radius: 4px; background: #050914; box-shadow: inset 0 1px 2px rgb(0 0 0 / .8); }
-    .join .chip { margin: 0; font: 400 15px/1 var(--poster); letter-spacing: .28em; color: #c9b48a; }
-    .join h1 { margin: 0; font: 400 36px/1.02 var(--poster); letter-spacing: .04em; color: #efe3c8; text-wrap: balance; }
-    .join .say { margin: 0; font-size: 17px; line-height: 1.45; }
-    /* The three steps: where they are, what's next, nothing hidden. */
-    .join .steps { list-style: none; margin: 2px 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; counter-reset: step; }
-    .join .steps li { counter-increment: step; display: grid; gap: 4px; padding: 10px 10px 9px; border: 1px solid rgb(239 227 200 / .18); border-radius: 8px; font-size: 13px; line-height: 1.3; color: var(--smoke); }
-    .join .steps li::before { content: counter(step); font: 400 22px/1 var(--poster); color: #c9b48a; }
-    .join .steps b { font-weight: 600; color: var(--cream); }
-    .join .steps li.now { border-color: rgb(239 227 200 / .6); background: rgb(239 227 200 / .06); }
-    .join .steps li.done::before { content: "✓"; color: #9fd49a; }
+    .join .pass-band { position: relative; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 -24px 4px; padding: 28px 24px 11px;
+      background: linear-gradient(180deg, #f6cf7a, #c98a2c); color: #2a1a06; }
+    .join .pass-band::before { content: ""; position: absolute; top: 9px; left: 50%; width: 40px; height: 8px; margin-left: -20px; border-radius: 4px; background: #050914; box-shadow: inset 0 1px 2px rgb(0 0 0 / .8); }
+    .join .pass-band b { font: 700 15px/1 Georgia, "Times New Roman", serif; letter-spacing: .08em; text-transform: uppercase; }
+    .join .pass-band i { font: 400 19px/1 var(--poster); font-style: normal; letter-spacing: .16em; text-transform: uppercase; }
+    .join h1 { margin: 0; font: 400 44px/1 var(--poster); letter-spacing: .04em; color: #efe3c8; text-wrap: balance; }
+    .join .say { margin: -8px 0 0; font-size: 18px; line-height: 1.45; }
+    .join .dots { display: flex; justify-content: center; gap: 8px; margin: 0; }
+    .join .dots i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--smoke); }
+    .join .dots i.on { background: var(--cream); border-color: var(--cream); }
     .join .tear { margin: 4px -24px 0; border: 0; border-top: 1px dashed rgb(239 227 200 / .28); }
     .join .field-label { font: 600 14px/1.2 var(--body); }
     .join .box { display: flex; align-items: center; border: 1px solid rgb(239 227 200 / .35); border-radius: 8px; background: rgb(0 0 0 / .28); overflow: hidden; }
@@ -37,51 +37,54 @@
     .join .box span { padding: 0 10px; font: 500 16px/1 var(--body); color: var(--smoke); white-space: nowrap; }
     .join .box span:first-child { padding-right: 0; }
     .join .box span:last-child { padding-left: 0; }
-    .join .box input { flex: 1; min-width: 0; padding: 12px 2px; border: 0; background: none; font: 600 17px/1.2 var(--body); color: var(--cream); outline: none; }
-    .join .box.code input { padding: 12px 14px; font: 400 30px/1 var(--poster); letter-spacing: .14em; text-transform: uppercase; }
+    .join .box { cursor: text; }
+    /* The address grows with what's typed, so .thenutpub.com sits right after it (a hidden copy sets the width). */
+    .join .box .grow { display: inline-grid; flex: 0 1 auto; min-width: 0; padding: 0 0 0 14px; font: 600 17px/1.2 var(--body); color: var(--cream); white-space: pre; }
+    .join .box .grow::after { content: attr(data-v) " "; grid-area: 1 / 1; visibility: hidden; padding: 14px 0; overflow: hidden; }
+    .join .box .grow input { grid-area: 1 / 1; width: 100%; min-width: 0; padding: 14px 0; } /* size="1": no built-in width */
+    .join .box input { flex: 1; min-width: 0; padding: 14px 2px 14px 14px; border: 0; background: none; font: 600 17px/1.2 var(--body); color: var(--cream); outline: none; }
+    .join .box.code { justify-self: start; }
+    .join .box.code input { flex: none; width: 8.3em; padding: 12px 14px; font: 400 30px/1 var(--poster); letter-spacing: .14em; text-transform: uppercase; }
     .join .box.code input::placeholder { color: rgb(239 227 200 / .25); }
-    .join .line { margin: 0; min-height: 1.4em; font-size: 15px; color: var(--smoke); }
+    .join .line { margin: -6px 0 0; min-height: 1.4em; font-size: 15px; color: var(--smoke); }
+    .join .line:empty { position: absolute; } /* nothing to say: out of the grid, so no double gap; still a live region */
     .join .line.free { color: #9fd49a; }
     .join .line.no { color: #f0b27a; }
-    .join .btn { justify-self: start; font-size: 17px; padding: 12px 20px; }
+    .join .btn { justify-self: stretch; font-size: 18px; padding: 15px 20px; }
     .join .btn:disabled { opacity: .5; cursor: default; }
-    .join .fine { margin: 0; font-size: 14px; line-height: 1.5; color: var(--smoke); }
-    .join .link { justify-self: start; padding: 0; border: 0; background: none; font: 500 15px/1.3 var(--body); color: var(--cream); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .join .fine { margin: -6px 0 0; font-size: 15px; line-height: 1.5; color: var(--smoke); text-align: center; }
+    .join .link { justify-self: center; padding: 0; border: 0; background: none; font: 500 15px/1.3 var(--body); color: var(--cream); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .join .link:disabled { opacity: .5; cursor: default; }
     .join .said { margin: 0; font-size: 15px; color: #f0b27a; }
-    .join .been { display: grid; gap: 10px; }
-    .join .been p { margin: 0; font-size: 15px; color: var(--smoke); }
+    .join .been { display: grid; gap: 10px; justify-items: center; }
+    .join .been p { margin: 0; font-size: 16px; color: var(--smoke); }
+    .join .been .link { font-size: 16px; }
     .join .your-gigs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
     .join .your-gigs li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
     .join .your-gigs li:last-child { border-bottom: 0; }
     .join .your-gigs .btn { padding: 8px 16px; font-size: 15px; }
-    .join .home { justify-self: center; font-size: 14px; color: var(--smoke); }
-    .join .home a { color: var(--cream); }
-    @media (max-width: 480px) { .join h1 { font-size: 30px; } .join .steps li { font-size: 12px; } .join .box.code input { font-size: 26px; letter-spacing: .1em; } }
+    .join .mark { font: 700 30px/1 Georgia, "Times New Roman", serif; letter-spacing: .04em; color: #e8a845; }
+    @media (max-width: 480px) { .join main { padding-top: 24px; } .join h1 { font-size: 40px; } .join .box.code input { font-size: 26px; letter-spacing: .1em; } }
+    /* app.css sets inputs to max(16px, 1em) on touch screens (no zoom on iPhone); the code stays big. */
+    @media (pointer: coarse) { .join .box.code input { font-size: 26px !important; letter-spacing: .1em; } }
   </style>
 </head>
 <body class="join">
   <main>
     <p class="mark"><a href="/">THE NUTPU<span class="nb" aria-hidden="true">₿</span><span class="sr">B</span></a></p>
 
-    <!-- No code yet: what this is, the three steps, the code box; Sign in for anyone who's been before. -->
+    <!-- No code yet: what this is, the code box, three dots; Sign in for anyone who's been before. -->
     <section class="card" id="ask" hidden>
-      <p class="chip">Artists · by invite</p>
-      <h1>Your own stage at the NutPub</h1>
-      <p class="say">The NutPub is in alpha, so artists join by invite for now. Your invite came with a code: type it here.</p>
-      <ol class="steps" aria-label="Three steps">
-        <li class="now"><b>Your address</b>Your stage’s own web address</li>
-        <li><b>Your passkey</b>No email, no password</li>
-        <li><b>Your Cellar</b>Set up once, then plan each gig</li>
-      </ol>
-      <label class="field-label" for="code">Invite code</label>
-      <div class="box code"><input id="code" maxlength="11" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="K7QXM-3PAT2" aria-describedby="code-said"></div>
-      <p class="line" id="code-said" role="status">10 letters and numbers, from your invite.</p>
+      <div class="pass-band"><b>The NutPub</b><i>Artist</i></div>
+      <h1>Your NutPub stage</h1>
+      <p class="say">Your invite came with a code.</p>
+      <div class="box code"><input id="code" maxlength="11" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="K7QXM-3PAT2" aria-label="Invite code" aria-describedby="code-said"></div>
+      <p class="line" id="code-said" role="status"></p>
       <button type="button" class="btn primary" id="code-go" disabled>Open my invite</button>
+      <p class="dots" role="img" aria-label="Step 1 of 3"><i class="on"></i><i></i><i></i></p>
       <hr class="tear">
       <div class="been">
-        <p>Been here before? Your passkey signs you in.</p>
-        <button type="button" class="link" id="back-go">Sign in</button>
+        <p>Been here before? <button type="button" class="link" id="back-go">Sign in</button></p>
         <div id="back-list"></div>
         <p class="said" id="back-said" role="status" hidden></p>
       </div>
@@ -89,20 +92,19 @@
 
     <!-- The invite: the address, then the passkey. -->
     <section class="card" id="invite" hidden>
-      <p class="chip">Invited by the NutPub</p>
-      <h1 id="inv-head">Your stage at the NutPub</h1>
-      <ol class="steps" aria-label="Three steps">
-        <li class="now" id="step-1"><b>Your address</b>Your stage’s own web address</li>
-        <li id="step-2"><b>Your passkey</b>No email, no password</li>
-        <li><b>Your Cellar</b>Set up once, then plan each gig</li>
-      </ol>
-      <label class="field-label" for="addr">Pick your address</label>
-      <div class="box"><span id="addr-pre">https://</span><input id="addr" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="yourname" aria-describedby="addr-said"><span id="addr-post">.thenutpub.com</span></div>
-      <p class="line" id="addr-said" role="status">3 to 20 letters, numbers or dashes. Fans see it, so pick one you’re happy to share.</p>
-      <button type="button" class="btn primary" id="inv-make" disabled>Make your artist passkey</button>
-      <p class="fine">Your password manager keeps it: Apple, Google or Proton Pass. It signs you in here from now on, on any device it syncs to. Proton from Chrome on a Mac: pick Use a phone or tablet.</p>
-      <button type="button" class="link" id="inv-use" disabled>Have a NutPub passkey already? Use it</button>
+      <div class="pass-band"><b>The NutPub</b><i>Artist</i></div>
+      <h1 id="inv-head">Your NutPub stage</h1>
+      <p class="say" id="inv-sub" hidden>Your NutPub stage</p>
+      <label class="field-label" for="addr">Your address</label>
+      <div class="box" id="addr-box"><span class="grow" id="addr-grow" data-v="yourname"><input id="addr" size="1" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="yourname" aria-describedby="addr-said"></span><span id="addr-post">.thenutpub.com</span></div>
+      <p class="line" id="addr-said" role="status"></p>
+      <button type="button" class="btn primary" id="inv-make" disabled>Make my passkey</button>
+      <p class="fine">No email. No password.</p>
+      <!-- Only if the passkey sheet closes or fails: where the passkey is kept, and Proton's way from Chrome on a Mac. -->
+      <p class="fine" id="inv-help" hidden>Your password manager keeps the passkey: Apple, Google or Proton Pass. Proton from Chrome on a Mac: pick Use a phone or tablet.</p>
       <p class="said" id="inv-said" role="status" hidden></p>
+      <p class="dots" role="img" aria-label="Step 2 of 3"><i class="on"></i><i class="on"></i><i></i></p>
+      <button type="button" class="link" id="inv-use" disabled>Have a NutPub passkey? Use it</button>
     </section>
 
     <!-- No passkeys in this browser. -->
@@ -111,17 +113,18 @@
       <p class="say" id="gone-say">This browser can’t make or use passkeys: open this page in Safari, Chrome or Firefox.</p>
     </section>
 
-    <p class="home"><a href="/">The NutPub</a></p>
   </main>
   <script type="module">
-    import { passkeysWork, warm, joinInvite, addressFree, tidyAddress, joinArtist, tidyInvite, inviteOk, showInvite, signIn } from '/js/front-door.js';
+    import { passkeysWork, warm, joinInvite, addressFree, tidyAddress, joinArtist, tidyInvite, inviteOk, showInvite, signIn, passkeyHere } from '/js/front-door.js';
     const $ = (id) => document.getElementById(id);
     const say = (id, text) => { $(id).textContent = text || ''; $(id).hidden = !text; };
     const line = (id, text, how = '') => { $(id).textContent = text; $(id).className = `line ${how}`; };
     // The stage's address, as this browser will see it: <address>.thenutpub.com (or <address>.localhost in development).
-    $('addr-pre').textContent = `${location.protocol}//`;
     $('addr-post').textContent = `.${location.host}`;
+    const fit = () => { $('addr-grow').dataset.v = $('addr').value || $('addr').placeholder; }; // the box's width follows the address
+    $('addr-box').addEventListener('click', () => $('addr').focus());
 
+    let wired = false; // before the first await below: an invite's link opens it from there (session 70b)
     if (!passkeysWork()) $('gone').hidden = false;
     else {
       warm(); // a challenge ahead, so the sheet opens straight from the tap (Safari wants it right after a tap)
@@ -142,7 +145,7 @@
       const shown = showInvite(code);
       if ($('code').value.toUpperCase() !== shown) $('code').value = shown;
       $('code-go').disabled = !inviteOk(code);
-      line('code-said', inviteOk(code) ? 'Press Open my invite.' : '10 letters and numbers, from your invite.');
+      line('code-said', '');
     });
     $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('code-go').disabled) { e.preventDefault(); $('code-go').click(); } });
     $('code-go').onclick = async () => {
@@ -160,7 +163,6 @@
     };
 
     // ---- The invite: still good? Then the address and the passkey.
-    let wired = false;
     async function open(code, fromLink) {
       let invite;
       try { invite = await joinInvite(code); } catch (e) {
@@ -170,7 +172,7 @@
         return;
       }
       history.replaceState(null, '', `${location.pathname}#i=${code}`); // a reload comes back here
-      if (invite.name) $('inv-head').textContent = `${invite.name}, your stage at the NutPub`;
+      if (invite.name) { $('inv-head').textContent = invite.name; $('inv-sub').hidden = false; }
       $('ask').hidden = true;
       $('invite').hidden = false;
       if (!wired) wire(code, invite);
@@ -181,13 +183,11 @@
       let free = null; let timer = null; let asked = 0;
       const ready = (on) => {
         $('inv-make').disabled = $('inv-use').disabled = !on;
-        $('step-1').className = on ? 'done' : 'now';
-        $('step-2').className = on ? 'now' : '';
       };
       const check = async () => {
         const address = $('addr').value;
         const n = ++asked;
-        if (address.length < 3) { free = null; ready(false); line('addr-said', '3 to 20 letters, numbers or dashes. Fans see it, so pick one you’re happy to share.'); return; }
+        if (address.length < 3) { free = null; ready(false); line('addr-said', address ? '3 to 20 letters, numbers or dashes.' : ''); return; }
         line('addr-said', 'Looking…');
         let out;
         try { out = await addressFree(code, address); } catch (e) { line('addr-said', e.message, 'no'); ready(false); return; }
@@ -195,18 +195,21 @@
         if (!out) { line('addr-said', 'No answer: check your connection.', 'no'); ready(false); return; }
         free = out.free ? out.address : null;
         ready(!!free);
-        line('addr-said', out.free ? `✓ ${out.address}.${location.host} is free.` : out.detail, out.free ? 'free' : 'no');
+        line('addr-said', out.free ? '✓ Free' : out.detail, out.free ? 'free' : 'no');
       };
       $('addr').addEventListener('input', () => {
         const tidy = tidyAddress($('addr').value);
         if (tidy !== $('addr').value) $('addr').value = tidy;
+        fit();
         free = null; ready(false);
         clearTimeout(timer);
         timer = setTimeout(check, 400);
       });
       $('addr').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('inv-make').disabled) { e.preventDefault(); $('inv-make').click(); } });
-      $('addr').addEventListener('blur', () => { $('addr').value = $('addr').value.replace(/-$/, ''); });
-      if (invite.hold) { $('addr').value = invite.hold; check(); } // kept for them in the invite
+      $('addr').addEventListener('blur', () => { $('addr').value = $('addr').value.replace(/-$/, ''); fit(); });
+      // Kept for them in the invite, or made from their name (Aaron Smith: aaron-smith), then checked.
+      const guess = invite.hold || tidyAddress(invite.name).replace(/-$/, '');
+      if (guess.length >= 3) { $('addr').value = guess; fit(); check(); }
       $('addr').focus();
       const yes = (how) => async () => {
         if (!free) return;
@@ -215,15 +218,21 @@
         try {
           const out = await joinArtist({ code, address: free }, how, invite.name);
           if (out?.url) { location.replace(out.url); return; }
+          $('inv-help').hidden = false; // the sheet was closed
         } catch (e) {
+          $('inv-help').hidden = false;
           say('inv-said', e.message || 'That didn’t work: try again.');
           if (/taken|kept for someone/.test(e.message || '')) { free = null; check(); }
         }
         ready(!!free);
         warm();
       };
-      $('inv-make').onclick = yes('make');
-      $('inv-use').onclick = yes('use');
+      // One passkey per person (Rajesh 28 Nov): with a NutPub passkey here already, using it comes first.
+      const mine = passkeyHere();
+      $('inv-make').textContent = mine ? 'Use my NutPub passkey' : 'Make my passkey';
+      $('inv-use').textContent = mine ? 'Make a new passkey' : 'Have a NutPub passkey? Use it';
+      $('inv-make').onclick = yes(mine ? 'use' : 'make');
+      $('inv-use').onclick = yes(mine ? 'make' : 'use');
     }
   </script>
 </body>
