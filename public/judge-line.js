@@ -85,9 +85,9 @@ export async function judgeLine(r, page) {
     7: 'Thirsty? The fan’s phone holds the beer token: a real coin, locked to the bar’s key (NUT-11), so only the bar can spend it.',
     poured: 'Poured. The bar’s key unlocked the coin (NUT-11) and swapped it at the mint; the fan’s phone saw it spent (NUT-07). Nobody in between held it.',
     again: 'Turned away by the mint itself: a spent coin stays spent (NUT-07), so a drink QR, or a screenshot of it, pours once. No list behind the bar to fiddle.',
-    8: 'Closing time. Longy’s ticket earnings and tips are locked to his key; the poured token’s £5 went to the bar.',
+    8: 'Closing time. Tickets and tips are locked to Longy’s key; the poured pint’s £5 went to the bar.',
     // Session 40 (Rajesh 20 Nov): what Takings shows below. The no-show is client/noshow.js, paid at End night.
-    takings: 'Below: tonight’s takings, a no-show’s beer token, Longy’s since last orders, and after Finish gig, the night’s receipt under Past gigs.',
+    takings: 'The no-show’s beer token is Longy’s since last orders. Finish gig files the night’s receipt under Past gigs.', // Rajesh 28 Nov: tighter
   };
   // Gigs 1 and 2 (Rajesh 19 Nov): a line of story above each step too.
   // British slang with its meaning on hover or a tap, as the Kitchen's dicky bird (app.css abbr[data-means]).
@@ -191,7 +191,7 @@ export async function judgeLine(r, page) {
         // Rajesh 27 Nov: after Move, a look at the receipt (no printing), then Finish gig.
         if (movedAll() && receiptSaved()) return say(8, 'Now press Finish gig.', '', '', { story: STORY[8] });
         if (movedAll()) return say(8, 'Press Save receipt to see it, then close the Print box.', '', '', { story: STORY[8] });
-        return say(8, 'Close any Cashu.me tab first. Then flick through ₿ £ $ €, press Move to my own wallet and follow it to Finish gig.', '', '', { story: STORY[8], note: STORY.takings });
+        return say(8, 'Close any Cashu.me tab, then press Move to my own wallet and follow it to Finish gig.', '', '', { story: STORY[8], note: STORY.takings });
       }
       const show = (await admin('/api/show'))?.show;
       if (!show) return;

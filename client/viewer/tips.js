@@ -86,8 +86,21 @@ const ownForm = (open) => {
   if (open) { $('own-sats').value = ''; $('own-sats').oninput(); $('own-sats').focus(); }
 };
 // The thank-you is the tipper's alone: small, by the comment box, for a few seconds (Rajesh 14 Nov: no pop-up on the
-// picture; the tip itself shows in the chat). Full screen: the amount box says it. No box on screen: the status line.
+// picture; the tip itself shows in the chat). Full screen: the amount box says it. No comment box on screen (before
+// the show, Rajesh 28 Nov: a sats tip said nothing he could see): a Thank you under the tip buttons, as a card tip's.
 let thanksTimer = 0;
+function thankByTips(text) {
+  const row = $('tip-btns');
+  if (!row.offsetParent) return say(text, true, 8000);
+  const at = row.closest('.tip-split') || row;
+  at.parentElement.querySelector('.sats-thanks')?.remove();
+  const done = el('button', { type: 'button', className: 'btn quiet', textContent: 'Done' });
+  const box = el('div', { className: 'card-thanks sats-thanks', role: 'status' }, el('b', { textContent: T.thanks }),
+    el('span', { textContent: text.replace(/\s*Thank you!/, '') }), el('span', { className: 'card-thanks-btns' }, done));
+  done.onclick = () => box.remove();
+  at.after(box);
+  intoView(box);
+}
 // Session 51: the mint's own fee for the swap, when it took one, said after the thank-you (it leaves the wallet too).
 const feeNote = () => { const f = wallet.lastFee; return f > 0 ? ` The mint took ${sats(f)} as its fee.` : ''; };
 // Session 61: scroll this page only. In Show Time's phone frame, scrollIntoView also scrolled the Show Time page
@@ -99,7 +112,7 @@ function intoView(el) {
 }
 function thank(text) {
   if (document.body.classList.contains('full')) return ONE ? say(text, true, 8000) : undefined; // the strip has no room under the box
-  if (!$('say').offsetParent) return say(text, true, 8000);
+  if (!$('say').offsetParent) return thankByTips(text);
   clearTimeout(thanksTimer);
   $('say-thanks').textContent = text;
   $('say-thanks').hidden = false;
