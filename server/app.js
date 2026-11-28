@@ -25,6 +25,7 @@ import { mountNostr } from './nostr.js';
 import { mountNutzaps, nutzapInfo } from './nutzap.js';
 import { mountNostrLive, practiceGig } from './nostrlive.js';
 import { mountStageDoor, closesAt } from './stages.js';
+import { mountJoin } from './join.js';
 import { mountCrew, producerOf } from './crew.js';
 import { mountStripe, cardTipsInfo } from './stripe.js';
 import { setlist, finished, again, cue, cueTimes, lastOrdersNow } from './setlist.js';
@@ -53,15 +54,19 @@ const page = (file) => async (c) => {
 route('GET', '/pocket.html', redirect('/wallet.html')); // its name before 6 Oct
 route('GET', '/takings.html', redirect('/takings')); // the artist-only page, before 3 · Takings
 // The home page; on an artist's own stage (<id>.thenutpub.com) its setlist, the stage's home.
-// thenutpub.com opens on Judge for yourself (Rajesh 15 Nov: one way in for judges); home.html waits for Put on a gig.
-route('GET', '/', (c) => page(stageDb().id ? 'stage.html' : 'judge.html')(c));
+// thenutpub.com opens on the home page (session 70): Sign in, for artists and producers by invite, and Judge for yourself,
+// the three gigs, on /demo. (15 Nov to 28 Nov it opened on Judge for yourself.)
+route('GET', '/', (c) => page(stageDb().id ? 'stage.html' : 'home.html')(c));
 route('GET', /^\/(?<file>[a-z-]+\.html)$/, (c) => page(c.params.file)(c));
-route('GET', '/demo', redirect('/setup')); // the four-tab demo page, before the three pages
 // The night's pages: 1 Show setup, 2 Doors, 3 The show, 4 End night (/takings).
 route('GET', '/setup', page('setup.html'));
 route('GET', '/cellar', page('setup.html')); // Cellar (session 46): the same page, showing what an artist sets once
 route('GET', '/crew', (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : page('crew.html')(c))); // producers' and mods' way in (thenutpub.com only, session 55)
-route('GET', '/judge', (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : page('judge.html')(c))); // Judge for yourself: the three gig cards (thenutpub.com only)
+// Judge for yourself: the three gig cards (thenutpub.com only), on /demo since session 70; /judge, its address before,
+// forwards there (the browser keeps the #… on the way).
+route('GET', '/demo', (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : page('judge.html')(c)));
+route('GET', '/judge', (c) => Response.redirect(new URL(stageDb().id ? '/' : '/demo', c.url), 302));
+route('GET', '/join', (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : page('join.html')(c))); // an artist's invite (session 70)
 route('GET', '/menu', page('menu.html')); // Pub Menu: off every menu since session 45 (the Kitchen says it); kept for old links
 route('GET', '/kitchen', page('kitchen.html')); // The Kitchen (session 43): what the NutPub does, a tick chip each, from the Pub Menu
 route('GET', '/agents', page('agents.html')); // The Pub Board (session 43 as The Regulars): AI agents, the 402 today and MCP on refueler.io
@@ -181,6 +186,7 @@ mountNostr(route, pass);
 mountNutzaps(route, admin, artistKey, crew);
 mountNostrLive(route, admin); // the gig listed live on Nostr (NIP-53, session 55d): the artist's browser signs it
 mountStageDoor(route); // the artist's passkey, Back to your gigs, the judges' stages (thenutpub.com only)
+mountJoin(route, admin); // artists by invite, from Rajesh's own Cellar (thenutpub.com only, session 70)
 mountRecover(route, admin); // the 12 words win the gig back (stages only, session 54)
 mountCrew(route, admin); // show producers by invite (stages only, session 55)
 mountStripe(route, admin, pass); // Connect with Stripe in Cellar: card money straight to the artist's own account (session 62)

@@ -8,34 +8,39 @@ import { SITE_URL } from './config.js';
 import { one, all, run, sql, batch, stageDb } from './db.js';
 import { json, body, now, randomHex } from './http.js';
 import { checkCreate, checkGet, challengeOk, spend, site } from './passkey.js';
+import { ADDRESS, reservedWord } from './reserved.js';
 
-// While the stages run on the test mint (and the free plan), at most this many at once: 50 until NutNovember's judging
-// is over (Rajesh 19 Nov: the drop to 15 on 22 Nov would have shut judges out), then 15.
+// While the stages run on the test mint (and the free plan), at most this many practice stages (kind 'demo') at once: 50
+// until NutNovember's judging is over (Rajesh 19 Nov: the drop to 15 on 22 Nov would have shut judges out), then 15.
+// An invited artist's stage (kind 'artist', join.js, session 70) counts against its own cap, never this one.
 export const maxStages = (at = Date.now()) => (at < Date.parse('2026-12-01T00:00:00Z') ? 50 : 15);
-const full = async () => (await one('SELECT COUNT(*) AS n FROM stages')).n >= maxStages();
+const full = async () => (await one("SELECT COUNT(*) AS n FROM stages WHERE kind = 'demo'")).n >= maxStages();
 const FULL = () => json({ error: 'full', detail: 'Every stage is taken for now: try again tomorrow.' }, 409);
 // Judge for yourself (/judge): the three gig cards, each a stage of its own holding just that gig (setlist.js).
 export const JUDGE_GIGS = ['longy', 'frankie', 'pickle']; // three gigs (Rajesh 19 Nov): gig 4 folded into gig 3
 
-// <id>.thenutpub.com (or <id>.localhost in development): a stage's id is a letter, then five letters or digits with at
-// least one digit, so www and other words are never a stage.
+// <id>.thenutpub.com (or <id>.localhost in development): a practice stage's id is a letter, then five letters or digits
+// with at least one digit. Since session 70 an invited artist's stage has the address they picked (reserved.js); the
+// site's own words (www, mint and the rest) are never a stage, so they go on as before.
 export const STAGE_ID = /^(?=[a-z0-9]*\d)[a-z][a-z0-9]{5}$/;
+export const isStageName = (label) => STAGE_ID.test(label) || (ADDRESS.test(label) && !reservedWord(label));
 export function stageIdOf(hostname, site = SITE_URL) {
   const [label, ...rest] = hostname.split('.');
   const parent = rest.join('.');
   const apex = site ? new URL(site).hostname : null;
-  return STAGE_ID.test(label) && (parent === apex || parent === 'localhost') ? label : null;
+  return isStageName(label) && (parent === apex || parent === 'localhost') ? label : null;
 }
 export const stageStub = (env, id) => env.STAGES.get(env.STAGES.idFromName(id));
 
 // Practice stages close themselves (Rajesh 15 Nov): 7 days after they're made, whatever's on them, test sats not moved
 // included. Takings says when. The daily cron (index.js) closes them; a judge's Start fresh leaves the old one to this.
+// An invited artist's stage (session 70) is theirs: it never closes by itself.
 export const STAGE_DAYS = 7;
 const DAY = 86_400_000;
-export const closesAt = (made) => (made ? new Date(Date.parse(made) + STAGE_DAYS * DAY).toISOString() : null);
+export const closesAt = (made) => (made && !stageDb()?.kept ? new Date(Date.parse(made) + STAGE_DAYS * DAY).toISOString() : null); // an invited artist's: never
 export async function closeOldStages(env, at = Date.now(), stub = stageStub) {
   const cutoff = new Date(at - STAGE_DAYS * DAY).toISOString();
-  const { results } = await env.DB.prepare('SELECT id FROM stages WHERE created < ?').bind(cutoff).all();
+  const { results } = await env.DB.prepare("SELECT id FROM stages WHERE created < ? AND kind = 'demo'").bind(cutoff).all();
   const closed = [];
   for (const { id } of results) {
     try { await stub(env, id).shut(); } catch (e) { console.log(`stage ${id} not closed: ${String(e.message || e).slice(0, 200)}`); continue; }
@@ -54,11 +59,11 @@ export async function closeOldStages(env, at = Date.now(), stub = stageStub) {
 // A closed stage, off the front door's lists: its passkeys' links to it, its claim, the stage itself.
 const forget = (env, id) => ['stage_keys', 'key_stages', 'stage_claims'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE stage = ?`).bind(id))
   .concat(env.DB.prepare('DELETE FROM stages WHERE id = ?').bind(id));
-// Every stage taken (Rajesh 19 Nov: our own testing filled all 50): the oldest one made over an hour ago closes to make
-// room, as it would at 7 days. Never one made in the last hour, so a judge mid-run keeps theirs.
+// Every stage taken (Rajesh 19 Nov: our own testing filled all 50): the oldest practice stage made over an hour ago closes
+// to make room, as it would at 7 days. Never one made in the last hour, so a judge mid-run keeps theirs.
 export async function makeRoom(env, at = Date.now(), stub = stageStub) {
   const hourAgo = new Date(at - 3_600_000).toISOString();
-  const oldest = await env.DB.prepare('SELECT id FROM stages WHERE created < ? ORDER BY created LIMIT 1').bind(hourAgo).first();
+  const oldest = await env.DB.prepare("SELECT id FROM stages WHERE created < ? AND kind = 'demo' ORDER BY created LIMIT 1").bind(hourAgo).first();
   if (!oldest) return false;
   try { await stub(env, oldest.id).shut(); } catch (e) { console.log(`stage ${oldest.id} not closed: ${String(e.message || e).slice(0, 200)}`); return false; }
   await env.DB.batch(forget(env, oldest.id));
@@ -75,14 +80,14 @@ export function newStageId() {
 
 // The stage's address, as the browser sees this site (the page's own Origin), and its sign-in link. A crew member's
 // (session 55) carries their own one-time code (#c=), which the gig trades for a key of their own, never the setup key.
-function stageLink(c, id, code, hash = 'h') {
+export function stageLink(c, id, code, hash = 'h') {
   // A browser may send Origin: null (some privacy settings): then the address the request came to (session 68).
   let from = c.url;
   try { const o = new URL(c.req.headers.get('Origin') || c.url.origin); if (/^https?:$/.test(o.protocol)) from = o; } catch {}
   return `${from.protocol}//${id}.${from.host}/#${hash}=${code}`;
 }
-const fail = (e) => json({ error: 'passkey', detail: String(e.message || e) }, 400);
-const old = () => json({ error: 'old_challenge' }, 400);
+export const fail = (e) => json({ error: 'passkey', detail: String(e.message || e) }, 400);
+export const old = () => json({ error: 'old_challenge' }, 400);
 const sha = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const CODE = /^[0-9a-f]{32}$/;
 
@@ -98,14 +103,14 @@ async function keyOfLink(link) {
   if (!CODE.test(String(link || ''))) return null;
   return one(`SELECT ${KEY_COLS} FROM artist_links l JOIN artist_keys k ON k.id = l.key WHERE l.hash = ?`, await sha(link));
 }
-async function newLink(key) {
+export async function newLink(key) {
   const link = randomHex(16);
   await run('INSERT INTO artist_links (hash, key, created) VALUES (?, ?, ?)', await sha(link), key, now());
   await run('DELETE FROM artist_links WHERE key = ? AND hash NOT IN (SELECT hash FROM artist_links WHERE key = ? ORDER BY created DESC LIMIT ?)', key, key, LINKS_PER_KEY);
   return link;
 }
 // The stage is told it has a passkey, and its name, so Cellar can say so.
-async function linkStage(env, key, stage) {
+export async function linkStage(env, key, stage) {
   await run("INSERT OR IGNORE INTO key_stages (key, stage, role, created) VALUES (?, ?, 'artist', ?)", key.artist || key.id, stage, now());
   try { await stageStub(env, stage).passkey(key.name); } catch (e) { console.log(`stage ${stage} not told of its passkey: ${String(e.message || e).slice(0, 200)}`); }
 }
@@ -117,7 +122,7 @@ async function newClaim(stage) {
   return claim;
 }
 async function takeClaim(stage, claim) {
-  if (!STAGE_ID.test(stage) || !CODE.test(claim)) return false;
+  if (!isStageName(stage) || !CODE.test(claim)) return false;
   return !!(await one('DELETE FROM stage_claims WHERE stage = ? AND hash = ? RETURNING stage', stage, await sha(claim)));
 }
 // Claim codes sent with a passkey (made, or used for Back to your gigs): each stage still open joins it. Ten at most.
@@ -133,7 +138,7 @@ async function takeClaims(env, key, claims) {
   return linked;
 }
 // What the password manager lists it as, from the page: "NutPub · Artist · 22 Nov". Plain text, 60 characters at most.
-const nameOf = (text) => String(text || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60) || 'The NutPub · Artist';
+export const nameOf = (text) => String(text || '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 60) || 'The NutPub · Artist';
 const newStage = async () => {
   let id = newStageId();
   while (await one('SELECT 1 AS x FROM stages WHERE id = ?', id)) id = newStageId();
@@ -189,7 +194,7 @@ const INVITE_GONE = () => json({ error: 'invite', detail: 'This invite has been 
 const ALREADY = () => json({ error: 'already', detail: 'Your passkey already opens this gig: press Go to your gigs.' }, 409);
 const inviteOf = (b) => ({ stage: String(b?.stage || ''), code: String(b?.code || '') });
 async function inviteLive(env, { stage, code }) {
-  if (!STAGE_ID.test(stage) || !CODE.test(code)) return null;
+  if (!isStageName(stage) || !CODE.test(code)) return null;
   if (!(await one('SELECT 1 AS x FROM stages WHERE id = ?', stage))) return null;
   return stageStub(env, stage).invite(code).catch(() => null);
 }
@@ -203,7 +208,7 @@ async function joinWith(c, artist, inv) {
   return { role: joined.role, url: w?.crew ? stageLink(c, inv.stage, w.crew, 'c') : null };
 }
 // The passkey check that Back to your gigs and Add a passkey on another device share: the passkey, as stored, or a reply.
-async function checkArtist(c, b) {
+export async function checkArtist(c, b) {
   if (!(await challengeOk(b?.challenge))) return { no: old() };
   const k = await one(`SELECT k.id, k.name, k.pubkey AS publicKey, k.alg, k.count, COALESCE(k.artist, k.id) AS artist FROM artist_keys k WHERE k.id = ?`, String(b?.id || ''));
   if (!k) return { no: json({ error: 'no_stage', detail: 'That passkey doesn’t open any gigs now: pick one called “The NutPub · …” or “NutPub · Artist”.' }, 404) };
@@ -328,7 +333,7 @@ export function mountStageDoor(route) {
 
   // /judge's cards: which of this browser's stages are still open (closed ones offer Start only).
   route('GET', '/api/stages/open', front, async (c) => {
-    const ids = String(c.url.searchParams.get('ids') || '').split(',').filter((id) => STAGE_ID.test(id)).slice(0, 10);
+    const ids = String(c.url.searchParams.get('ids') || '').split(',').filter((id) => isStageName(id)).slice(0, 10);
     const open = [];
     for (const id of ids) if (await one('SELECT 1 AS x FROM stages WHERE id = ?', id)) open.push(id);
     return json({ open });

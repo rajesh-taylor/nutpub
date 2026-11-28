@@ -91,9 +91,11 @@ test('each stage’s links carry its own address', async () => {
 test('only <id>.thenutpub.com is a stage', () => {
   assert.equal(stageIdOf('k3f9x2.thenutpub.com'), 'k3f9x2');
   assert.equal(stageIdOf('k3f9x2.localhost'), 'k3f9x2');
-  for (const host of ['thenutpub.com', 'www.thenutpub.com', 'stream.thenutpub.com', 'k3f9x2.evil.com', 'a.k3f9x2.thenutpub.com', 'K3F9X2.thenutpub.com', '3k3f9x.thenutpub.com']) {
+  for (const host of ['thenutpub.com', 'www.thenutpub.com', 'stream.thenutpub.com', 'k3f9x2.evil.com', 'a.k3f9x2.thenutpub.com', 'K3F9X2.thenutpub.com']) {
     assert.equal(stageIdOf(host), null, host);
   }
+  // Since session 70 an invited artist's own address is a stage too (test/join.test.js), a number first included.
+  assert.equal(stageIdOf('3k3f9x.thenutpub.com'), '3k3f9x');
   for (let i = 0; i < 200; i++) assert.match(newStageId(), STAGE_ID);
 });
 

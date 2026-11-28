@@ -10,7 +10,7 @@ const api = (method, url, body) => fetch(url, { method, headers: { 'X-Admin': ke
 
 try { await api('GET', '/api/admin/drinks'); } catch (e) {
   // An artist's stage, signed out (session 54): its front page has both ways in, Back to your gigs and the 12 words.
-  if (e.status === 403 && /^(?=[a-z0-9]*\d)[a-z][a-z0-9]{5}$/.test(location.hostname.split('.')[0])) location.replace('/');
+  if (e.status === 403 && /^(?![\d.]+$)[a-z0-9-]+\.(?:localhost|[^.]+\.[^.]+)$/.test(location.hostname)) location.replace('/');
   else $('locked').hidden = false;
   throw new Error('signed out');
 }

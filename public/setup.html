@@ -326,6 +326,16 @@
             <p style="margin: -4px 0 14px; font-size: 13px; color: var(--smoke);">Keep the key and the code private: anyone with them can stream as you.</p>
           </section>
 
+          <!-- Cellar, the NutPub's own (Longy's, on thenutpub.com; session 70): artists by invite. A link for one person that
+               works once, for 7 days (thenutpub.com/join#i=…); they pick their address and make their passkey. Shown only
+               where the server answers /api/admin/artists (Longy's own), never on an artist's stage. -->
+          <section class="panel wide" id="artists-card" data-room="cellar" data-artist hidden>
+            <h2>Invite an artist</h2>
+            <p class="switch-note">A code for one person, as a link or to type at Artists on the home page. It works once, for 7 days. They pick their stage’s address, make their passkey and land in their own Cellar. Up to ten for now.</p>
+            <div class="mod-rows" id="artist-rows"></div>
+            <div class="mod-add"><label class="field">Name<input id="artist-name" maxlength="40" placeholder="e.g. Sam" autocomplete="off"></label><label class="field">Hold an address (optional)<input id="artist-hold" maxlength="20" placeholder="e.g. sam" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label><button type="button" class="btn quiet" id="artist-make">Invite an artist</button></div><p class="switch-note" id="artist-full" hidden>Ten artists, the most for now. Cancel an invite to make another.</p>
+          </section>
+
           <!-- Cellar: show producers (session 55): people the artist trusts to run the night, invited with a link that works
                once, for 7 days; their own passkey on thenutpub.com after that. Shown on an artist's stage, not Longy's own. -->
           <section class="panel wide" id="crew-card" data-room="cellar" data-artist hidden>

@@ -26,12 +26,12 @@ const TOP_UP = 150_000; // test sats in every wallet: a ticket, a drink and plen
 // A Nostr mod (session 55b) is a mod through this page's pass, signed in with their npub: no key of their own.
 const NOSTR_MOD = 'nutpub-mod-nostr';
 // An artist's stage (<id>.thenutpub.com), where mods come by invite; thenutpub.com, where their passkeys live.
-const STAGE_ID = /^(?=[a-z0-9]*\d)[a-z][a-z0-9]{5}$/.test(location.hostname.split('.')[0]) ? location.hostname.split('.')[0] : null;
+const STAGE_ID = /^(?![\d.]+$)[a-z0-9-]+\.(?:localhost|[^.]+\.[^.]+)$/.test(location.hostname) ? location.hostname.split('.')[0] : null;
 const FRONT = `${location.protocol}//${location.host.split('.').slice(1).join('.')}`;
 // Every line this page says, in one place (the EN/DE table comes on the languages evening).
 const T = {
   play: 'Play', stop: 'Stop',
-  perMinute: (n) => `${n} sat${n === 1 ? '' : 's'} a minute`,
+  perMinute: (n) => (n == null ? 'Not set yet' : `${n} sat${n === 1 ? '' : 's'} a minute`), // a stage with no gig planned yet (session 70)
   freeFirst: (m, n) => `First ${m} minute${m === 1 ? '' : 's'} free, then ${n} sats a minute`,
   freeLeft: (m, n) => `Free for ${m} more minute${m === 1 ? '' : 's'}, then ${n} sats a minute`,
   full: 'Full screen', exitFull: 'Leave full screen',

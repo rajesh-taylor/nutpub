@@ -28,7 +28,7 @@ async function api(method, path, body) {
 
 try { await api('GET', '/api/admin/drinks'); } catch (e) {
   // An artist's stage, signed out (session 54): its front page has both ways in, Back to your gigs and the 12 words.
-  if (e.status === 403 && /^(?=[a-z0-9]*\d)[a-z][a-z0-9]{5}$/.test(location.hostname.split('.')[0])) location.replace('/');
+  if (e.status === 403 && /^(?![\d.]+$)[a-z0-9-]+\.(?:localhost|[^.]+\.[^.]+)$/.test(location.hostname)) location.replace('/');
   else $('locked').hidden = false;
   throw new Error('signed out');
 }
@@ -45,7 +45,7 @@ if (setlistReply?.closes) {
   $('keep-line').textContent = `Practice stages close 7 days after they’re made: this one on ${day}. Move your sats before then.`;
 } // a stage's example gigs (setlist.js); .only: a judge's one-gig stage
 // The three gig cards, on thenutpub.com (a stage's address without its first part).
-const judgePage = `${location.protocol}//${location.host.split('.').slice(1).join('.')}/judge`;
+const judgePage = `${location.protocol}//${location.host.split('.').slice(1).join('.')}/demo`;
 const artist = await openWallet(health.mint.url, 'nutpub-takings');
 const bar = await openWallet(health.mint.url, 'nutpub-bar');
 // ---- The artist's key, the 12 words, the bar's key (night/keys.js)

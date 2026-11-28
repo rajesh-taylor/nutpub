@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#050914">
   <meta name="robots" content="noindex">
-  <title>Crew · The NutPub</title>
+  <title>Show producers · The NutPub</title>
   <link rel="stylesheet" href="/app.css">
   <style>
     /* thenutpub.com/crew (session 55): a show producer's (and, from 55b, a moderator's) way in. An invite from an artist's
@@ -48,10 +48,11 @@
     </section>
 
     <!-- No invite, or a used one: the passkey brings back the gigs you work on. Rajesh 22 Nov: "Go to your gigs" here,
-         the crew's way in (artists keep "Back to your gigs" on /judge and the home page). -->
+         the crew's way in (artists keep "Back to your gigs" on /demo, and Sign in on the home page). -->
     <section class="card" id="back" hidden>
       <h1 id="back-head">Your gigs</h1>
-      <p class="say" id="back-say">Producers and moderators: your passkey signs you in to the gigs you work on.</p>
+      <p class="say" id="alpha">The NutPub is in alpha, so show producers join by an artist’s invite: they send you a link from their Cellar.</p>
+      <p class="say" id="back-say">Been before? Your passkey signs you in to the gigs you work on.</p>
       <button type="button" class="btn primary" id="back-go">Go to your gigs</button>
       <div id="back-list"></div>
       <p class="said" id="back-said" role="status" hidden></p>
@@ -72,7 +73,7 @@
     };
 
     function showBack(head, text) {
-      if (head) $('back-head').textContent = head;
+      if (head) { $('back-head').textContent = head; $('alpha').hidden = true; } // an invite gone, or no passkeys: just that
       if (text) $('back-say').textContent = text;
       $('back').hidden = false;
     }
@@ -97,7 +98,7 @@
           say('inv-said', '');
           $('inv-make').disabled = $('inv-use').disabled = true;
           try {
-            const out = await joinCrew({ stage, code }, how, invite.role);
+            const out = await joinCrew({ stage, code }, how, invite.role, invite.name); // their name first in the passkey's (session 70)
             if (out?.url) { location.replace(out.url); return; }
             if (out) { say('inv-said', 'Done, but the gig didn’t answer: press Go to your gigs.'); showBack(); }
           } catch (e) { say('inv-said', e.message || 'That didn’t work: try again.'); if (/Go to your gigs/.test(e.message || '')) showBack(); }

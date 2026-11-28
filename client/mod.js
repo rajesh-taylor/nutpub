@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const put = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} };
 const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, ...(text != null ? { textContent: text } : {}) });
-const STAGE_ID = /^(?=[a-z0-9]*\d)[a-z][a-z0-9]{5}$/.test(location.hostname.split('.')[0]) ? location.hostname.split('.')[0] : null;
+const STAGE_ID = /^(?![\d.]+$)[a-z0-9-]+\.(?:localhost|[^.]+\.[^.]+)$/.test(location.hostname) ? location.hostname.split('.')[0] : null;
 const FRONT = `${location.protocol}//${location.host.split('.').slice(1).join('.')}`; // thenutpub.com, where passkeys live
 const NOSTR_MOD = 'nutpub-mod-nostr'; // the gig page's sign, for a Nostr mod's browser
 const TOUCH = matchMedia('(pointer: coarse)').matches;

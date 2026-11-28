@@ -91,6 +91,20 @@
     .two .flyer .go-on { margin-top: 4px; font-size: 14px; font-weight: 600; letter-spacing: .04em; }
     .two .flyer .small-print { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgb(26 20 8 / .4); width: 100%; font-size: 12px; line-height: 1.4; color: #4a3a1c; }
     .two .been { margin-top: 22px; font-size: 14px; color: var(--smoke); }
+    /* Session 70: the way in for artists and show producers, by invite. Two backstage passes under the flyer, a punched
+       hole and a lanyard's slot, in the flyer's poster letters; outlined, so the flyer's button stays the next press. */
+    .two .by-invite { margin-top: 34px; font: 400 15px/1 var(--poster); letter-spacing: .28em; color: #c9b48a; }
+    .passes { display: flex; gap: 16px; justify-content: center; margin-top: 2px; }
+    .pass { position: relative; width: 142px; padding: 26px 12px 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; text-decoration: none;
+      background: linear-gradient(180deg, #13203a, #0b1427); border: 1px solid rgb(239 227 200 / .35); border-radius: 10px; box-shadow: 0 8px 22px rgb(0 0 0 / .45); transition: transform .15s, border-color .15s; }
+    .pass:nth-child(1) { transform: rotate(-2.5deg); }
+    .pass:nth-child(2) { transform: rotate(2deg); }
+    .pass:hover, .pass:focus-visible { transform: rotate(0) translateY(-3px); border-color: #e8a845; outline: none; }
+    .pass::before { content: ""; position: absolute; top: 10px; left: 50%; width: 34px; height: 7px; margin-left: -17px; border-radius: 4px; background: #050914; box-shadow: inset 0 1px 2px rgb(0 0 0 / .8); }
+    .pass::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 40px; border-top: 1px dashed rgb(239 227 200 / .28); }
+    .pass .pass-name { font: 400 26px/.95 var(--poster); letter-spacing: .04em; color: #efe3c8; }
+    .pass .what { margin-top: auto; padding-top: 14px; font: 600 11px/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; color: #c9b48a; }
+    @media (max-width: 760px) { .pass { width: 136px; } }
     .link { padding: 0; border: 0; background: none; font: inherit; color: #e8a845; text-decoration: underline; cursor: pointer; }
     .link:disabled { opacity: .5; cursor: default; }
     .two .door-said { font-size: 15px; color: var(--cream); max-width: 300px; }
@@ -184,11 +198,17 @@
             <p class="bill">Headlining:<br><span>you</span></p>
             <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#1a1408" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M8.5 21h7"/></svg>
             <p class="go-on">Put on a gig</p>
-            <a id="put-on" class="put-on" href="/judge">Judge for yourself</a>
+            <a id="put-on" class="put-on" href="/demo">Judge for yourself</a>
             <p class="small-print">Doors: whenever you like · Entry: free · Sats: pretend · Applause: real</p>
           </section>
-          <!-- Back to your gigs (session 53): the artist's passkey, then its gigs (front-door.js). Put on a gig stays parked. -->
-          <p class="been">Been before? <button type="button" id="come-back" class="link">Back to your gigs</button></p>
+          <!-- Session 70: playing here? Artists come by invite (thenutpub.com/join: the code, or the link), show producers by
+               an artist's (/crew). Sign in (Back to your gigs since session 53): their passkey, then their gigs (front-door.js). -->
+          <p class="by-invite">Playing here? By invite</p>
+          <div class="passes">
+            <a class="pass" href="/join"><span class="pass-name">Artists</span><span class="what">Your own stage</span></a>
+            <a class="pass" href="/crew"><span class="pass-name">Show producers</span><span class="what">An artist’s nights</span></a>
+          </div>
+          <p class="been">Been before? <button type="button" id="come-back" class="link">Sign in</button></p>
           <div id="your-gigs"></div>
           <p id="door-said" class="door-said" role="status" hidden></p>
         </div>

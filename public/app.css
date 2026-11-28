@@ -127,7 +127,7 @@ body.board .test-banner, body.judge .test-banner { margin: 0; } /* the artist's 
 /* ---- The viewer page */
 /* The background photo: dimmed, with a little grain, behind everything. */
 .backdrop { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--deep); }
-.backdrop i { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 1.5s; filter: brightness(.85) saturate(.9); }
+.backdrop i { position: absolute; inset: 0; background: 50% 28% / cover no-repeat; /* a tall photo on a wide screen keeps the head and hair (Rajesh, session 70) */ opacity: 0; transition: opacity 1.5s; filter: brightness(.85) saturate(.9); }
 .backdrop i.on { opacity: 1; }
 .backdrop::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(rgb(5 9 20 / .05), rgb(5 9 20 / .3)); }
 .backdrop::after {

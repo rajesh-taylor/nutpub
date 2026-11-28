@@ -383,7 +383,7 @@ const setCover = () => {
   cover = ((ONE || WIDE.matches) && (showPhotos.wide1 || (ONE && showPhotos.wide2))) || showPhoto || '/img/fp-32.jpg';
   // Plan gig's phone (Rajesh 15 Nov): the show hasn't started, so the gig's tall photo, the whole of it, as a poster.
   if (TICKET_VIEW) cover = showPhotos.tall1 || showPhotos.tall2 || showPhoto || cover;
-  $('player').style.background = `#000 center / cover no-repeat url("${cover}")`;
+  $('player').style.background = `#000 50% 28% / cover no-repeat url("${cover}")`;
   if (playing) $('player').style.backgroundImage = 'none';
 };
 setCover();

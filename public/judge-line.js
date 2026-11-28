@@ -9,7 +9,7 @@ let toDrink = false; // and down to the drink once, at the pour (step 7)
 export async function judgeLine(r, page) {
   const list = r?.setlist;
   if (!list?.only) return;
-  const judge = `${location.protocol}//${location.host.split('.').slice(1).join('.')}/judge`;
+  const judge = `${location.protocol}//${location.host.split('.').slice(1).join('.')}/demo`;
   const back = document.querySelector('.head-back');
   if (back) Object.assign(back, { href: judge, textContent: '← The three gigs' });
   if (page === 'takings') document.getElementById('head-fan')?.remove(); // the night's over: nothing left on the fan's page
@@ -178,7 +178,7 @@ export async function judgeLine(r, page) {
     if (pickle) {
       if (page === 'takings' && (await admin('/api/admin/setlist'))?.setlist?.done?.includes(list.at)) {
         const bread = Object.assign(document.createElement('abbr'), { textContent: 'bread', tabIndex: 0 }); bread.dataset.means = 'Money: Cockney rhyming slang, bread and honey';
-        return say('', 'Before you go, read the Pub Board: AI agents buy tickets here too.', 'Read the board →', judge.replace(/\/judge$/, '/board'),
+        return say('', 'Before you go, read the Pub Board: AI agents buy tickets here too.', 'Read the board →', judge.replace(/\/demo$/, '/board'),
           { story: ['Longy’s ', bread, ' is in his own wallet.'] });
       }
       if (page === 'takings') {

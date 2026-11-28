@@ -81,7 +81,9 @@ CREATE INDEX IF NOT EXISTS passkeys_pass ON passkeys (pass);
 CREATE TABLE IF NOT EXISTS challenges (value TEXT PRIMARY KEY, at INTEGER NOT NULL);
 -- The front door (server/stages.js, 14 Nov), on Longy's D1 only: the list of artists' stages (each a Durable Object of
 -- its own at <id>.thenutpub.com) and the passkey that opens each, its public key only. Added: stages-migration.sql
-CREATE TABLE IF NOT EXISTS stages (id TEXT PRIMARY KEY, created TEXT NOT NULL);
+-- kind (session 70): 'demo', a practice stage (a judge's gig card), closed 7 days after it's made; or 'artist', an invited
+-- artist's own, at the address they picked, kept. Added 29 Nov by db.js addColumns, on first use.
+CREATE TABLE IF NOT EXISTS stages (id TEXT PRIMARY KEY, created TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'demo');
 CREATE TABLE IF NOT EXISTS stage_keys (id TEXT PRIMARY KEY, stage TEXT NOT NULL, pubkey TEXT NOT NULL, alg INTEGER NOT NULL,
   count INTEGER NOT NULL DEFAULT 0, synced INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, used TEXT);
 CREATE INDEX IF NOT EXISTS stage_keys_stage ON stage_keys (stage);
@@ -112,3 +114,8 @@ CREATE TABLE IF NOT EXISTS artist_adds (hash TEXT PRIMARY KEY, artist TEXT NOT N
 CREATE TABLE IF NOT EXISTS crew (id INTEGER PRIMARY KEY, role TEXT NOT NULL, name TEXT NOT NULL, icon TEXT,
   invite TEXT UNIQUE, until INTEGER, who TEXT, npub TEXT, mod INTEGER, code TEXT, code_until INTEGER, created TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS crew_keys (hash TEXT PRIMARY KEY, crew INTEGER NOT NULL, created TEXT NOT NULL);
+-- Session 70 (29 Nov): artists by invite (server/join.js), on Longy's D1 only. Made in Rajesh's own Cellar: a name, and
+-- an address held for them if he likes (hold). invite: the SHA-256 of the one-time link's code while it waits (until: ms,
+-- 7 days); checks: addresses looked up with it (a cap, so nobody walks the list of names); stage: the address it made.
+CREATE TABLE IF NOT EXISTS artist_invites (id INTEGER PRIMARY KEY, name TEXT NOT NULL, hold TEXT, invite TEXT UNIQUE,
+  until INTEGER, checks INTEGER NOT NULL DEFAULT 0, stage TEXT, created TEXT NOT NULL);

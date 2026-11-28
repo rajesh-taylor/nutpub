@@ -29,10 +29,12 @@ export const skip = (on = true) => write(SKIP, on ? '1' : null);
 // count in it; the date is the day it was made, with its year (Rajesh 22 Nov, session 55: "The NutPub · Producer ·
 // 22 Nov ’26"). After 27 Nov the artist's name comes first ("Longy · …"). One added from another device carries its
 // number (session 54b): "The NutPub · Artist · 22 Nov ’26 · 2". role: Artist, Producer or Mod.
-export const passkeyName = (at = new Date(), nth = 1, role = 'Artist') => {
+// By invite (session 70): the name the invite was made for comes first ("Jo · The NutPub · Producer · 29 Nov ’26").
+export const passkeyName = (at = new Date(), nth = 1, role = 'Artist', who = '') => {
   const day = at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' });
   const year = at.toLocaleDateString('en-GB', { year: '2-digit', timeZone: 'Europe/London' });
-  return `The NutPub · ${role} · ${day} ’${year}${nth > 1 ? ` · ${nth}` : ''}`;
+  const name = String(who || '').replace(/[\u0000-\u001f\u007f<>·]+/g, ' ').trim().slice(0, 24);
+  return `${name ? `${name} · ` : ''}The NutPub · ${role} · ${day} ’${year}${nth > 1 ? ` · ${nth}` : ''}`;
 };
 
 // Make your artist passkey. claims: [{ stage, claim }], stages this browser started before it (they join it).
@@ -128,7 +130,7 @@ export async function inviteCheck(stage, code) {
 }
 // Yes to it: make a passkey (how 'make') or use one this person has (how 'use'), then { url, role, name }: the gig's
 // address with a one-time sign-in code. Null if the sheet was closed. role: 'producer' (session 55) or 'mod' (55b).
-export async function joinCrew({ stage, code }, how, role) {
+export async function joinCrew({ stage, code }, how, role, who = '') {
   const challenge = await take();
   let cred; let sent;
   if (how === 'use') {
@@ -140,7 +142,7 @@ export async function joinCrew({ stage, code }, how, role) {
   } else {
     const had = artistHere() || {};
     const uid = b64u(crypto.getRandomValues(new Uint8Array(32)));
-    const name = passkeyName(new Date(), 1, role === 'mod' ? 'Mod' : 'Producer');
+    const name = passkeyName(new Date(), 1, role === 'mod' ? 'Mod' : 'Producer', who);
     try {
       cred = await navigator.credentials.create({ publicKey: {
         rp: { name: 'The NutPub', id: location.hostname },
@@ -172,6 +174,71 @@ export async function joinCrew({ stage, code }, how, role) {
   return out;
 }
 
+// ---- Artists by invite (session 70): thenutpub.com/join#i=<code>, made in the NutPub's own Cellar (server/join.js).
+const post = (path, data) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+// The invite's code (session 70): 10 characters, shown K7QXM-3PAT2, typed any way (as the add-device code is).
+export const tidyInvite = (text) => tidyCode(text).slice(0, 10);
+export const inviteOk = (code) => /^[0-9A-HJKMNP-TV-Z]{10}$/.test(code);
+export const showInvite = (code) => (code.length > 5 ? `${code.slice(0, 5)}-${code.slice(5)}` : code);
+// Still good, and who for? { name, hold, until }, or throws with the reason. Spends nothing.
+export const joinInvite = async (code) => said(await post('/api/join/invite', { code }));
+// The address as typed, tidied to what it can be: lower case, spaces and dots as dashes, nothing else.
+export const tidyAddress = (text) => String(text || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[\s_.]+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-/, '').slice(0, 20);
+// Free? { address, free, why, detail }; null with no answer (no connection).
+export async function addressFree(code, address) {
+  const res = await post('/api/join/address', { code, address }).catch(() => null);
+  if (!res) return null;
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.detail || 'That didn’t work: try again.');
+  return out;
+}
+// Yes to the invite with this address: a passkey made here (how 'make') or one this person has (how 'use'), then
+// { url, stage, name }: their own stage, with a one-time sign-in code. Null if the sheet was closed.
+export async function joinArtist({ code, address }, how, who = '') {
+  const challenge = await take();
+  let cred; let sent;
+  if (how === 'use') {
+    try {
+      cred = await navigator.credentials.get({ publicKey: { challenge: unb64u(challenge), rpId: location.hostname, userVerification: 'preferred', timeout: 120000 } });
+    } catch (e) { if (cancelled(e)) return null; throw e; }
+    const r = cred.response;
+    sent = { how, challenge, id: cred.id, clientDataJSON: b64u(r.clientDataJSON), authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature) };
+  } else {
+    const had = artistHere() || {};
+    const uid = b64u(crypto.getRandomValues(new Uint8Array(32)));
+    const name = passkeyName(new Date(), 1, 'Artist', who);
+    try {
+      cred = await navigator.credentials.create({ publicKey: {
+        rp: { name: 'The NutPub', id: location.hostname },
+        user: { id: unb64u(uid), name, displayName: name },
+        challenge: unb64u(challenge),
+        pubKeyCredParams: [-7, -8, -257].map((alg) => ({ type: 'public-key', alg })),
+        excludeCredentials: had.id ? [{ type: 'public-key', id: unb64u(had.id) }] : [],
+        authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'preferred' },
+        attestation: 'none', timeout: 120000,
+      } });
+    } catch (e) {
+      if (e?.name === 'InvalidStateError') throw new Error('This browser has a NutPub passkey already: press Use it.');
+      if (cancelled(e)) return null;
+      throw e;
+    }
+    const r = cred.response;
+    sent = { how: 'make', challenge, id: cred.id, alg: r.getPublicKeyAlgorithm(), publicKey: b64u(r.getPublicKey()),
+      clientDataJSON: b64u(r.clientDataJSON), authenticatorData: b64u(r.getAuthenticatorData()), name };
+  }
+  const res = await post('/api/join', { code, address, ...sent });
+  const err = res.ok ? null : (await res.clone().json().catch(() => ({}))).error;
+  // A new passkey the NutPub didn't keep (the invite or the address went under the sheet): the password manager is told.
+  if (how !== 'use' && err) forgetPasskey(cred.id);
+  if (how === 'use' && err === 'no_stage') forgetPasskey(cred.id);
+  const out = await said(res);
+  const had = artistHere();
+  keep({ how: how === 'use' ? 'back' : 'made', ...(had?.id === cred.id ? had : {}), id: cred.id, link: out.link, name: out.name });
+  skip(false);
+  return out;
+}
+
 // One line a gig: "Longy · Peggy Sue’s Music Bar · on now", then Open. Someone else's gig says what you are there
 // (session 55): "Longy · Peggy Sue’s · on now · producer".
 const STATE = { on: 'on now', over: 'over', done: 'done', soon: 'not started' };
@@ -179,7 +246,8 @@ export function gigsList(stages, onOpen = () => {}) {
   const ul = Object.assign(document.createElement('ul'), { className: 'your-gigs' });
   for (const s of stages) {
     const li = document.createElement('li');
-    const words = [s.artist, s.venue, STATE[s.state], s.role && s.role !== 'artist' ? s.role : ''].filter(Boolean).join(' · ');
+    const words = [s.artist || s.stage, s.venue, // a new invited stage has no gig yet: its address (session 70)
+      STATE[s.state], s.role && s.role !== 'artist' ? s.role : ''].filter(Boolean).join(' · ');
     const a = Object.assign(document.createElement('a'), { className: 'btn primary', href: s.url, textContent: 'Open' });
     a.addEventListener('click', () => onOpen(s));
     li.append(Object.assign(document.createElement('span'), { textContent: words || 'A gig' }), a);
@@ -188,7 +256,17 @@ export function gigsList(stages, onOpen = () => {}) {
   return ul;
 }
 
-// ---- The home page (home.html, parked since 15 Nov): "Been before? Back to your gigs".
+// Sign in (the home page and /join, session 70): the passkey, then straight in with one gig, else the list in `list`.
+// say(text): a line for the person. Null if the sheet was closed.
+export async function signIn(list, say) {
+  const out = await backToGigs();
+  if (out?.stages.length === 1) { location.href = out.stages[0].url; return out; }
+  if (out && !out.stages.length) say('No gigs open on this passkey now. Practice gigs close 7 days after they’re made; Judge for yourself starts a new one.');
+  else if (out) list?.replaceChildren(gigsList(out.stages));
+  return out;
+}
+
+// ---- The home page (home.html, thenutpub.com's front page since session 70): Sign in, for artists and producers.
 const $ = (id) => document.getElementById(id);
 if ($('come-back') && !document.body.classList.contains('judge')) {
   const say = (text) => { $('door-said').textContent = text; $('door-said').hidden = !text; };
@@ -198,13 +276,11 @@ if ($('come-back') && !document.body.classList.contains('judge')) {
     $('come-back').addEventListener('click', async () => {
       say(''); busy(true);
       try {
-        const out = await backToGigs();
-        if (out?.stages.length === 1) { location.href = out.stages[0].url; return; }
-        if (out && !out.stages.length) say('No gigs open on this passkey now: practice gigs close 7 days after they’re made.');
-        else if (out) { $('your-gigs')?.replaceChildren(gigsList(out.stages)); }
+        const out = await signIn($('your-gigs'), say);
+        if (out?.stages.length === 1) return;
       } catch (e) { say(e.message || 'That didn’t work: try again.'); }
       busy(false);
     });
     if (location.hash === '#back') $('come-back').focus();
-  } else busy(true); // Back to your gigs needs a passkey; Judge for yourself doesn't
+  } else busy(true); // Sign in needs a passkey; Judge for yourself doesn't
 }

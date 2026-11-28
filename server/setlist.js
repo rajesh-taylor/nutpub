@@ -229,7 +229,7 @@ export async function lastOrdersNow() {
 // untouched past its day (nothing sold) is put back on today, so it's ready whenever the artist comes back.
 // only: the one gig a stage made on /judge holds (on its first look only).
 export async function setlist(env, only = null) {
-  if (!stageDb()?.id) return null;
+  if (!stageDb()?.id || stageDb().kept) return null; // an invited artist's stage (session 70) has no example gigs
   let list = await kv.get('setlist', null);
   if (!list) {
     if (STEPS.includes(only)) await kv.set('setlist', { at: only, done: [], only: true });

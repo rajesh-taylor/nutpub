@@ -70,7 +70,7 @@ export function readAuthData(bytes) {
 // Development only (plain http): a page on localhost, or on this stage's own <id>.localhost, makes and checks passkeys
 // for that name. Another stage's name is refused, as on the live site.
 export function devHost(origin, stage = stageDb()?.id ?? '') {
-  const m = /^http:\/\/(?:([a-z0-9]+)\.)?localhost(?::\d+)?$/.exec(String(origin));
+  const m = /^http:\/\/(?:([a-z0-9-]+)\.)?localhost(?::\d+)?$/.exec(String(origin)); // an artist's own address may have dashes (session 70)
   if (!m) return null;
   if (m[1] && m[1] !== stage) return null;
   return m[1] ? `${m[1]}.localhost` : 'localhost';

@@ -479,7 +479,7 @@
       if (!out) return;
       const { qrSvg } = await import('/js/qr.js');
       clearTimeout(shown?.timer);
-      shown = { code: out.code, svg: await qrSvg(`${location.origin}/judge#add=${out.code}`),
+      shown = { code: out.code, svg: await qrSvg(`${location.origin}/demo#add=${out.code}`),
         timer: setTimeout(() => { shown = null; note = 'That code has run out: make a new one if you need it.'; draw(); }, out.ms) };
       another = false;
     });
@@ -489,7 +489,7 @@
         el('div', { className: 's0-add-say' },
           el('span', { className: 's0-chip', textContent: 'Add a passkey on another device' }),
           el('p', { className: 's0-code', textContent: showCode(shown.code) }),
-          el('span', { className: 's0-story', textContent: `On the other device, scan this or open ${location.host}/judge and type the code. Works once, for 5 minutes.` }),
+          el('span', { className: 's0-story', textContent: `On the other device, scan this or open ${location.host}/demo and type the code. Works once, for 5 minutes.` }),
           el('button', { type: 'button', className: 's0-link', textContent: 'Done', onclick: () => { clearTimeout(shown.timer); shown = null; draw(); } })))
       : el('div', { className: 's0-btns' }, el('button', { type: 'button', className: 's0-link', id: 'add-device', textContent: 'Add a passkey on another device', onclick: showAdd })));
     // The new device: the code (typed, or from the QR's link), then Make your artist passkey.

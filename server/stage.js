@@ -40,22 +40,25 @@ export class Stage extends DurableObject {
     }
     sql.exec(schema); // tables added since it was made (every statement is IF NOT EXISTS)
     for (const [table, column, type] of ADDED_COLUMNS) { // and columns (db.js)
-      if (!sql.exec(`PRAGMA table_info(${table})`).toArray().some((r) => r.name === column)) sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      const cols = sql.exec(`PRAGMA table_info(${table})`).toArray();
+      if (cols.length && !cols.some((r) => r.name === column)) sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     }
-    return (this.db = sqliteStage(this.ctx.storage, { id: self.id, adminKey: self.adminKey, made: self.made || null }));
+    return (this.db = sqliteStage(this.ctx.storage, { id: self.id, adminKey: self.adminKey, made: self.made || null, kept: !!self.kept, who: self.who || '' }));
   }
   ready() { configure(this.env); useStream(this.env); return this.open(); }
 
-  // Made once, by Put on a gig or a gig card on /judge (only: that one gig): the tables, the stage's id and its setup
+  // Made once, by Put on a gig or a gig card on /demo (only: that one gig): the tables, the stage's id and its setup
   // key (the artist's, as Longy's ADMIN_KEY is). Gives back a one-time code that signs the artist in on their new stage.
-  async setup(id, only = null) {
+  // kept (session 70): an invited artist's own stage (join.js): no example gigs, a blank gig to plan, never closed.
+  // who: the name the invite was made for, the artist's name until their first gig has one (a producer's invite says it).
+  async setup(id, only = null, kept = false, who = '') {
     configure(this.env);
     const { sql } = this.ctx.storage;
     sql.exec(schema);
-    sql.exec('INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)', SELF, JSON.stringify({ id, adminKey: randomHex(32), made: new Date().toISOString() }));
+    sql.exec('INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)', SELF, JSON.stringify({ id, adminKey: randomHex(32), made: new Date().toISOString(), ...(kept ? { kept: true, who: String(who || '').slice(0, 40) } : {}) }));
     this.db = null;
     const db = this.ready();
-    await withStage(db, () => setlist(this.env, only)); // the example gigs (or the one), this stage's own copies
+    if (!db.kept) await withStage(db, () => setlist(this.env, only)); // the example gigs (or the one), this stage's own copies
     if (only) await withStage(db, () => demoOn()); // a judge's gig: card tips on, on the demo account (session 63b)
     return this.handoff();
   }

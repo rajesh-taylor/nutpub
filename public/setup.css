@@ -302,6 +302,12 @@ dialog.wsheet .err:empty { display: none; }
 .board .crew-row .btn { font-size: 15px; padding: 8px 12px; }
 .board .crew-row .said { font-size: 15px; color: var(--cream); }
 .board .crew-row .said.wait { color: var(--smoke); }
+/* Invite an artist (session 70): the code in a box of its own, as it's typed at Artists on the home page, copy beside it. */
+.board .code-box { display: inline-flex; align-items: center; justify-self: start; gap: 4px; border: 1px solid var(--line, rgba(244,234,214,.25)); border-radius: 8px; background: rgba(0,0,0,.25); padding: 2px 2px 2px 14px; }
+.board .code-box .code { font: 400 24px/1 var(--poster, 'Bebas Neue', sans-serif); letter-spacing: .12em; color: var(--cream); user-select: all; }
+.board .code-box .code-copy { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 6px; background: none; color: var(--smoke); cursor: pointer; }
+.board .code-box .code-copy:hover, .board .code-box .code-copy:focus-visible { color: var(--cream); background: rgba(244,234,214,.08); }
+.board .code-box .code-copy.done { color: var(--cream); }
 @media (max-width: 700px) { .board .crew-row { grid-template-columns: 1fr auto auto; } .board .crew-row b, .board .crew-row input, .board .crew-row .said { grid-column: 1 / -1; } }
 .board .mod-add .field { flex: 1; margin: 0; }
 .board .mod-add select, .board .mod-add .btn { height: 44px; } /* the same height as the Name box beside it */

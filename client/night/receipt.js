@@ -99,7 +99,7 @@ function drawWrap(view, s) {
     // Gig 3 is the last (Rajesh 20 Nov): a thank-you, and the Pub Menu for more.
     const last = onSetlist?.at === 'pickle';
     $('wrap-after').replaceChildren(...(onSetlist?.only
-      ? (last ? [thanks(), Object.assign(el('a', 'btn primary judges-on', 'Read the board →'), { href: judgePage.replace(/\/judge$/, '/board') })]
+      ? (last ? [thanks(), Object.assign(el('a', 'btn primary judges-on', 'Read the board →'), { href: judgePage.replace(/\/demo$/, '/board') })]
         : [Object.assign(el('a', 'btn primary judges-on', 'Judges: on to the next gig →'), { href: judgePage })])
       : [Object.assign(el('p', 'wrap-next'), {})]));
     if (!onSetlist?.only) $('wrap-after').firstChild.append(...(finishedNext || []));

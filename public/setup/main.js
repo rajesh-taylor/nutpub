@@ -3,6 +3,7 @@ import { tell } from '/js/ask.js';
 import { templates, fixAfterSale, pricesStart } from './prices.js';
 import { larix, photos, goalPreview, mediaStart } from './media.js';
 import { drawMods, drawCrew, keepOut, doorLink, drawDoorQr, crewStart1, crewStart2 } from './crew.js';
+import { drawArtists, artistsStart } from './artists.js';
 
 const LANGS = { en: 'English', de: 'Deutsch', es: 'Español*', fr: 'Français*', pt: 'Português*' };
 const PROBLEMS = {
@@ -376,6 +377,7 @@ crewStart1();
 let judgeStage = false;
 // ---- Moderators, producers and the door link (setup/crew.js)
 crewStart2();
+artistsStart(); // Invite an artist: the NutPub's own Cellar only (setup/artists.js, session 70)
 
 // ---- The show: page 2 (a plain link). Inside the old demo page it switches the tab instead.
 $('doors-open').onclick = (e) => {
@@ -421,13 +423,14 @@ try {
   // Cellar (session 46): the artist's key, made here the first time, and its 12 words (client/cellar.js).
   if (document.body.dataset.room === 'cellar' && !producer) drawCrew().catch(() => {}); // stages only: Longy's own has no crew (404)
   if (document.body.dataset.room === 'cellar' && !producer) keepOut().catch(() => {});
+  if (document.body.dataset.room === 'cellar' && !producer) drawArtists().catch(() => {}); // Longy's own only: a stage says 404
   if (document.body.dataset.room === 'cellar' && !producer) {
     import('/js/cellar.js').then((m) => m.cellarWords(key)).catch((e) => { $('words-line').textContent = `Couldn’t open this browser’s wallet: ${e.message || e}`; });
   }
   api('GET', '/api/admin/door-link').then((d) => { doorLink(d.made); if (judgeStage && $('door-on').checked && !$('copy-door').disabled) drawDoorQr(true); }).catch(() => {});
 } catch (err) {
   // An artist's stage, signed out (session 54): its front page has both ways in, Back to your gigs and the 12 words.
-  if (err.status === 403 && /^(?=[a-z0-9]*\d)[a-z][a-z0-9]{5}$/.test(location.hostname.split('.')[0])) { location.replace('/'); throw err; }
+  if (err.status === 403 && /^(?![\d.]+$)[a-z0-9-]+\.(?:localhost|[^.]+\.[^.]+)$/.test(location.hostname)) { location.replace('/'); throw err; }
   $('locked').hidden = false;
   if (err.status !== 403) $('signin-note').textContent = `Couldn't reach the server: ${err.message}`;
   else if (key) $('signin-note').textContent = 'That link didn’t work. Check it and try again.';

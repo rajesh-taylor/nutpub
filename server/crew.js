@@ -40,7 +40,7 @@ export async function inviteInfo(code, at = Date.now()) {
   const r = await one('SELECT role, name, icon, until FROM crew WHERE invite = ? AND until >= ?', await sha(code), at);
   if (!r) return null;
   const { show } = await currentShow();
-  return { role: r.role, name: r.name, ...(r.role === 'mod' ? { icon: r.icon || '' } : {}), artist: show.artist || '', until: r.until };
+  return { role: r.role, name: r.name, ...(r.role === 'mod' ? { icon: r.icon || '' } : {}), artist: show.artist || stageDb()?.who || '', until: r.until };
 }
 // A mod's row in the chat's list (mods.js), once they've said yes either way.
 async function seatMod(r) {
