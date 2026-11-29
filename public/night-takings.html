@@ -255,6 +255,7 @@
           <div class="tile" id="t-drinks"><span class="t">Unpoured drinks</span><span class="v" id="v-drinks">0</span><span class="s" id="s-drinks"></span></div>
         </div>
         <div class="move-row" id="move-row" data-artist>
+          <button type="button" class="btn primary move" id="send-ln" hidden>Send to my Lightning wallet</button>
           <button type="button" class="btn primary move" id="move">Move to my own wallet</button>
           <p class="lock" id="lock"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d9953a" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" id="lock-body"/><path d="M8 11V7a4 4 0 0 1 8 0v4" id="lock-arm"/></svg><span id="lock-text">Only this browser can open your bitcoin. Move it after the gig, or the next day.</span></p>
         </div>
@@ -277,7 +278,7 @@
         </div>
         <!-- Cashu.me reads the code from after the # (never sent to its server) and receives it. -->
         <a class="btn primary cashu-me" id="cashu-me" href="#" target="_blank" rel="noopener noreferrer">Move to Cashu.me</a>
-        <p class="note">Cashu.me asks to add the test mint: say yes.</p>
+        <p class="note" id="cashu-me-note">Cashu.me asks to add the test mint: say yes.</p>
         <p class="note">In your wallet app (Minibits, Cashu.me, Macadamia): <strong style="color: var(--cream);">Receive</strong>, then paste.</p>
         <p class="waiting-line" role="status" id="moved-wait"><i></i><span>Waiting for your wallet.</span></p>
         <p class="note">The code stays here until your wallet has it. Anyone with the code can take the money: keep it to yourself.</p>

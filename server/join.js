@@ -9,12 +9,15 @@
 //
 // An invited artist's stage is kept: it never closes after 7 days, has no example gigs and doesn't count against the
 // practice stages' cap (stages.js); at most MAX_ARTISTS of them, invites waiting included, while it's the free plan.
+// Real sats (session 72): an invite made with `real` gives its stage REAL_MINT_URL (when the Worker has one), kept in the
+// stage for good (stage.js); without it the stage is on the test mint, as every stage was before.
 // Nothing here encrypts or signs: the codes are random, the passkeys sign as they always have.
 import { one, all, run, sql, batch, stageDb } from './db.js';
 import { json, body, now } from './http.js';
 import { checkCreate, challengeOk, spend, site } from './passkey.js';
 import { ADDRESS, reservedWord } from './reserved.js';
 import { stageStub, stageLink, newLink, linkStage, checkArtist, nameOf, fail, old, newAddCode } from './stages.js';
+import { REAL_MINT_URL } from './config.js';
 
 export const INVITE_MS = 7 * 86_400_000; // as a producer's invite (crew.js): once, for 7 days
 export const MAX_ARTISTS = 10; // invited stages, and invites still waiting
@@ -48,15 +51,16 @@ const WHY = {
 };
 // The invite this code opens, still waiting, or null.
 const live = async (text, at = Date.now()) => { const code = tidyInviteCode(text); return CODE.test(code)
-  ? one('SELECT id, name, hold, until, checks FROM artist_invites WHERE invite = ? AND until >= ? AND stage IS NULL', await sha(code), at) : null; };
+  ? one('SELECT id, name, hold, until, checks, mint FROM artist_invites WHERE invite = ? AND until >= ? AND stage IS NULL', await sha(code), at) : null; };
 const waiting = async (at = Date.now()) => (await one("SELECT (SELECT COUNT(*) FROM stages WHERE kind = 'artist') + (SELECT COUNT(*) FROM artist_invites WHERE stage IS NULL AND until >= ?) AS n", at)).n;
 
 export function mountJoin(route, admin) {
   // ---- Rajesh's Cellar (Longy's stage, on D1): the invites, waiting and used.
   route('GET', '/api/admin/artists', front, admin, async () => {
     const at = Date.now();
-    const rows = await all('SELECT id, name, hold, until, stage FROM artist_invites WHERE stage IS NOT NULL OR until >= ? ORDER BY id', at);
-    return json({ artists: rows.map((r) => ({ id: r.id, name: r.name, hold: r.hold || null, until: r.stage ? null : r.until, stage: r.stage || null })), max: MAX_ARTISTS, n: await waiting(at) });
+    const rows = await all('SELECT id, name, hold, until, stage, mint FROM artist_invites WHERE stage IS NOT NULL OR until >= ? ORDER BY id', at);
+    return json({ artists: rows.map((r) => ({ id: r.id, name: r.name, hold: r.hold || null, until: r.stage ? null : r.until, stage: r.stage || null, real: !!r.mint })),
+      max: MAX_ARTISTS, n: await waiting(at), realMint: REAL_MINT_URL || null });
   });
   // Invite an artist: a name (theirs, for this list and their passkey's name), and an address held for them if wanted.
   // The code leaves the server this once; the page makes the link.
@@ -69,11 +73,13 @@ export function mountJoin(route, admin) {
     if ((await waiting(at)) >= MAX_ARTISTS) return json({ error: 'too_many', detail: `${MAX_ARTISTS} artists at most for now, invites waiting included.` }, 409);
     const hold = b?.hold ? String(b.hold).trim().toLowerCase() : null;
     if (hold) { const why = await addressWhy(hold, null, at); if (why) return json({ error: why, detail: WHY[why] }, 409); }
+    if (b?.real && !REAL_MINT_URL) return json({ error: 'no_real_mint', detail: 'No real mint is set up yet.' }, 409);
+    const mint = b?.real ? REAL_MINT_URL : null;
     const code = newInviteCode();
     const until = at + INVITE_MS;
-    const id = (await run('INSERT INTO artist_invites (name, hold, invite, until, created) VALUES (?, ?, ?, ?, ?)', name, hold, await sha(code), until, now())).meta.last_row_id;
-    console.log(`artist invite made: ${id}`);
-    return json({ id: Number(id), name, hold, code, until });
+    const id = (await run('INSERT INTO artist_invites (name, hold, invite, until, created, mint) VALUES (?, ?, ?, ?, ?, ?)', name, hold, await sha(code), until, now(), mint)).meta.last_row_id;
+    console.log(`artist invite made: ${id}${mint ? ' (real sats)' : ''}`);
+    return json({ id: Number(id), name, hold, code, until, real: !!mint });
   });
   // Cancel an invite still waiting (one that made a stage stays on the list).
   route('DELETE', /^\/api\/admin\/artists\/(?<id>\d+)$/, front, admin, async (c) => {
@@ -132,7 +138,7 @@ export function mountJoin(route, admin) {
       await run('INSERT OR IGNORE INTO artist_keys (id, name, pubkey, alg, count, synced, created, artist) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         made.id, key.name, made.publicKey, made.alg, made.count, made.synced ? 1 : 0, now(), made.id);
     }
-    const signIn = await stageStub(c.env, address).setup(address, null, true, inv.name);
+    const signIn = await stageStub(c.env, address).setup(address, null, true, inv.name, inv.mint || '');
     await linkStage(c.env, key, address);
     console.log(`artist joined by invite ${inv.id}: ${address}`);
     return json({ stage: address, url: stageLink(c, address, signIn), name: key.name, link: await newLink(key.id) });

@@ -8,7 +8,7 @@
 //    through the gate like any tip (gate.js), then it's in the chat, on the room's screen and in Takings. The fan's
 //    browser also sends the note to the artist's relays, where any Nostr app can see it.
 import { getDecodedToken } from '@cashu/cashu-ts';
-import { MINT_URL } from './config.js';
+import { mintUrl } from './mint.js';
 import { kv, run } from './db.js';
 import { keysetIds } from './gate.js';
 import { verifyEvent } from './nostr.js';
@@ -23,7 +23,7 @@ const tags = (ev, name) => ev.tags.filter((t) => t[0] === name);
 const tag = (ev, name) => tags(ev, name)[0]?.[1];
 
 // "Nutzap me here": signed, our mint (in sats), locked to the artist's key, and at least one wss:// relay.
-export async function checkInfo(ev, artistKey, mint = MINT_URL) {
+export async function checkInfo(ev, artistKey, mint = mintUrl()) {
   if (!(await verifyEvent(ev))) return 'bad_signature';
   if (ev.kind !== INFO_KIND) return 'wrong_kind';
   if (!tags(ev, 'mint').some(([, url, ...units]) => norm(url) === norm(mint) && (!units.length || units.includes('sat')))) return 'wrong_mint';
@@ -50,7 +50,7 @@ export async function tokenProofs(token) {
 // A Nutzap note: signed by the fan signed in on this pass, to the artist, on our mint, recent, and carrying exactly
 // the coins of the payment that came with it (same secrets, signatures and amounts), so what the artist sees on
 // Nostr is what was paid.
-export async function checkNutzap(ev, { proofs, fan, artist, mint = MINT_URL, at = Math.floor(Date.now() / 1000) }) {
+export async function checkNutzap(ev, { proofs, fan, artist, mint = mintUrl(), at = Math.floor(Date.now() / 1000) }) {
   if (!(await verifyEvent(ev))) return 'bad_signature';
   if (ev.kind !== NUTZAP_KIND) return 'wrong_kind';
   if (!fan || ev.pubkey !== fan) return 'not_you';

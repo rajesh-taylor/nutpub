@@ -1,4 +1,4 @@
-// The NutPub on Cloudflare's free plan: one Worker; Longy's stage in D1, every other artist's stage a SQLite Durable
+// The NutPub on Cloudflare (30 s of CPU a request, checked in session 72): one Worker; Longy's stage in D1, every other artist's stage a SQLite Durable
 // Object of its own (<id>.thenutpub.com); the photos in KV, the site's files as assets. Deploy: npm run deploy. Local:
 // npm start (wrangler dev, with local copies of D1, KV and the stages).
 {
@@ -21,18 +21,19 @@
   // Once a day at 04:00 UTC: closing.js deletes each stage's night records and recordings 7 days after its gig.
   "triggers": { "crons": ["0 4 * * *"] },
   "d1_databases": [{ "binding": "DB", "database_name": "nutpub", "database_id": "68813683-cdd0-45c5-80e4-565c19f5ded5" }],
-  // One SQLite Durable Object per artist's stage (server/stage.js): on the Workers Free plan.
+  // One SQLite Durable Object per artist's stage (server/stage.js).
   "durable_objects": { "bindings": [{ "name": "STAGES", "class_name": "Stage" }] },
   "migrations": [{ "tag": "v1-stages", "new_sqlite_classes": ["Stage"] }],
   "kv_namespaces": [{ "binding": "PHOTOS", "id": "d3599301789e4a6b916b2a8c365e8880" }],
   "vars": {
-    // A public test mint run by the Cashu developers: fake Lightning, no real value. Never a real mint.
+    // A public test mint run by the Cashu developers: fake Lightning, no real value. Never a real mint: a stage on real
+    // sats gets its own mint from its invite (REAL_MINT_URL, server/mint.js), e.g. "https://mint.minibits.cash/Bitcoin",
+    // set here when the first real night is planned.
     "MINT_URL": "https://testnut.cashu.space",
     "SITE_URL": "https://thenutpub.com",
     "MINT_TEST": "1",
-    // The 402's check that the mint signed each coin (NUT-12): about 3 ms of CPU a coin, more than a request gets on the
-    // Workers Free plan. Off here, with the test mint only (its sats are free); a real mint (MINT_TEST=0) always checks.
-    "DLEQ": "0",
+    // The 402 checks that the mint signed every coin (NUT-12), about 3 ms of CPU a coin: on everywhere since session 72
+    // (30 s of CPU a request). "DLEQ": "0" would turn it off on the test mint only.
     // The NutPub's share, in percent: one number to change when our costs (Cloudflare's prices) change.
     "FEE_PERCENT": "5",
     // Streaming's costs (the replay's lowest price, a free stream's up-front price) are the secret PRICING, never here;

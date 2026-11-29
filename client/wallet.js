@@ -235,6 +235,21 @@ export async function openWallet(mintUrl, name = 'nutpub') {
       if (batch.length) await swap(batch);
       return out;
     },
+    // Send to my Lightning wallet (session 72, NUT-05): the mint's quote for paying the artist's own invoice (its amount
+    // and the most Lightning's fee may take), then the coins reserved (prepare), then paid (execute). What the fee
+    // reserve doesn't use comes back to this wallet as change. On real sats only: the test mint's Lightning is pretend.
+    async lnQuote(invoice) {
+      const quote = await coco.quotes.melt.create({ mintUrl, method: 'bolt11', methodData: { invoice } });
+      return { quote, amount: num(quote.amount), reserve: num(quote.fee_reserve) };
+    },
+    async lnPrepare(quote) {
+      const op = await coco.ops.melt.prepare({ quote });
+      return { id: op.id, reserve: num(op.fee_reserve), swapFee: num(op.swap_fee) };
+    },
+    lnCancel: (id) => coco.ops.melt.cancel(id).catch(() => {}),
+    // 'finalized' once paid; 'pending' while Lightning is still finding a way (ask again with lnCheck).
+    lnPay: async (id) => (await coco.ops.melt.execute(id)).state,
+    lnCheck: async (id) => (await coco.ops.melt.refresh(id)).state,
     pledges: () => loadPledges(),
     // After the goal closes unmet: sign each pledge's refund path with cashu-ts (Coco only tries the main lock key),
     // then hand the fresh proofs back to Coco. Call again until the mint's clock has passed the locktime.

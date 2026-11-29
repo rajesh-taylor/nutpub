@@ -43,7 +43,7 @@ export class Stage extends DurableObject {
       const cols = sql.exec(`PRAGMA table_info(${table})`).toArray();
       if (cols.length && !cols.some((r) => r.name === column)) sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     }
-    return (this.db = sqliteStage(this.ctx.storage, { id: self.id, adminKey: self.adminKey, made: self.made || null, kept: !!self.kept, who: self.who || '' }));
+    return (this.db = sqliteStage(this.ctx.storage, { id: self.id, adminKey: self.adminKey, made: self.made || null, kept: !!self.kept, who: self.who || '', mint: self.mint || '' }));
   }
   ready() { configure(this.env); useStream(this.env); return this.open(); }
 
@@ -51,11 +51,12 @@ export class Stage extends DurableObject {
   // key (the artist's, as Longy's ADMIN_KEY is). Gives back a one-time code that signs the artist in on their new stage.
   // kept (session 70): an invited artist's own stage (join.js): no example gigs, a blank gig to plan, never closed.
   // who: the name the invite was made for, the artist's name until their first gig has one (a producer's invite says it).
-  async setup(id, only = null, kept = false, who = '') {
+  // mint (session 72): a real mint the invite named (REAL_MINT_URL then), kept here for good; '' for the test mint.
+  async setup(id, only = null, kept = false, who = '', mint = '') {
     configure(this.env);
     const { sql } = this.ctx.storage;
     sql.exec(schema);
-    sql.exec('INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)', SELF, JSON.stringify({ id, adminKey: randomHex(32), made: new Date().toISOString(), ...(kept ? { kept: true, who: String(who || '').slice(0, 40) } : {}) }));
+    sql.exec('INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)', SELF, JSON.stringify({ id, adminKey: randomHex(32), made: new Date().toISOString(), ...(kept ? { kept: true, who: String(who || '').slice(0, 40) } : {}), ...(kept && /^https:\/\//.test(mint || '') ? { mint } : {}) }));
     this.db = null;
     const db = this.ready();
     if (!db.kept) await withStage(db, () => setlist(this.env, only)); // the example gigs (or the one), this stage's own copies

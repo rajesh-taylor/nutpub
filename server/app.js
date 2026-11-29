@@ -3,7 +3,8 @@
 // Static files (CSS, JS, fonts, photos) are served by Cloudflare straight from the assets; this answers the pages
 // (to add the TEST banner and fresh ?v= links), the show's own address (/longy) and /api/*.
 import QRCode from 'qrcode';
-import { configure, MINT_URL, MINT_TEST, VERSION, ASSETS } from './config.js';
+import { configure, VERSION, ASSETS } from './config.js';
+import { mintUrl, mintTest } from './mint.js';
 import { kv, stageDb, adminKey, siteUrl } from './db.js';
 import { json, chain, body, same } from './http.js';
 import { mountSet } from './set.js';
@@ -46,7 +47,7 @@ const page = (file) => async (c) => {
   html = html.replace(/(["'])(\/(?:[a-z-]+\.css|(?:js\/)?[a-z-]+\.js))\1/g, `$1$2?v=${VERSION}$1`);
   // Rajesh 18 Nov: one strip on every page, the same short words; no name or line on the home page.
   const strip = 'Test mint · test sats';
-  if (MINT_TEST) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`
+  if (mintTest()) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`
     // Inside the setup page's frames the page already says so: only the phone keeps its own.
     + '<script>if (top !== self && !/^\\/[a-z0-9-]+$/.test(location.pathname)) document.currentScript.previousElementSibling.remove();</script>');
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });
@@ -82,14 +83,14 @@ route('GET', '/last-orders', redirect('/takings')); // its name before 29 Oct
 route('GET', '/api/health', async (c) => {
   let mint;
   try {
-    const info = await fetch(`${MINT_URL}/v1/info`, { signal: AbortSignal.timeout(3000), cf: { cacheTtl: 300 } }).then((r) => r.json());
-    mint = { ok: true, url: MINT_URL, name: info.name, description: info.description, version: info.version };
+    const info = await fetch(`${mintUrl()}/v1/info`, { signal: AbortSignal.timeout(3000), cf: { cacheTtl: 300 } }).then((r) => r.json());
+    mint = { ok: true, url: mintUrl(), name: info.name, description: info.description, version: info.version };
   } catch (e) {
     // A public page: the mint's own error goes to the log, a plain word to the page (session 68).
     console.log(`health: mint ${String(e.message || e).slice(0, 120)}`);
-    mint = { ok: false, url: MINT_URL, error: e.name === 'TimeoutError' ? 'timed out' : 'no answer' };
+    mint = { ok: false, url: mintUrl(), error: e.name === 'TimeoutError' ? 'timed out' : 'no answer' };
   }
-  return json({ ok: mint.ok, firstBoot: await kv.get('firstBoot'), mint: { ...mint, test: MINT_TEST }, site: siteUrl(c) });
+  return json({ ok: mint.ok, firstBoot: await kv.get('firstBoot'), mint: { ...mint, test: mintTest() }, site: siteUrl(c) });
 });
 
 // ---- The host's pages (/setup.html#k=<admin key>): the account holder's settings for the show.

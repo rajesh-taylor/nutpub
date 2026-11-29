@@ -9,6 +9,8 @@ import { showOf, lastOrdersAt, gigOver, current } from './shows.js';
 import { json, body, now } from './http.js';
 import { FEE_PERCENT } from './config.js';
 import { cardMoney } from './stripe.js';
+import { mintTest } from './mint.js';
+import { invoiceFor } from './payout.js';
 
 export const artistKey = () => kv.get('artistKey');
 const COMPRESSED = /^0[23][0-9a-f]{64}$/; // a 33-byte compressed secp256k1 public key, in hex
@@ -94,7 +96,23 @@ export function mountTakings(route, admin) { // the artist's alone: a show produ
       replay: await replayNow(await showOf(c)), // the replay's days left, for its tile (session 34)
       upfront: await kv.get('freePaid', null), // a free stream, paid before the gig: its own line on the receipt (session 35)
       card: await cardMoney(), // card tips through the artist's own Stripe (session 62): null with no Stripe
+      // Send to my Lightning wallet (session 72): on real sats only, to the address on Plan gig ('' : no button).
+      lightning: mintTest() ? '' : (await showOf(c)).lightning || '',
     });
+  });
+
+  // An invoice from the artist's own Lightning address, for Send to my Lightning wallet (payout.js). The page pays it
+  // from the artist's wallet in that browser; the server never holds a coin. Real sats only.
+  route('POST', '/api/admin/lightning/invoice', admin, async (c) => {
+    if (mintTest()) return json({ error: 'test_mint', detail: 'Test sats can’t go to a Lightning wallet: Move them as a code instead.' }, 409);
+    const sats = Number((await body(c))?.sats);
+    try {
+      const out = await invoiceFor((await showOf(c)).lightning, sats);
+      console.log(`lightning invoice: ${sats} sats`);
+      return json({ ...out, address: (await showOf(c)).lightning });
+    } catch (e) {
+      return json({ error: 'no_invoice', detail: e.detail || 'No invoice: try again in a minute.' }, e.status || 502);
+    }
   });
 
   // Past gigs: the one-line totals kept by Finish gig (or 7 days on), newest first. `id` is the gig's start.

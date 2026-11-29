@@ -46,7 +46,7 @@ export async function drawArtists() {
     let what;
     if (a.stage) {
       what = el('span', { className: 'said' });
-      what.append('✓ ', Object.assign(el('a', { href: stageUrl(a.stage), textContent: `${a.stage}.${location.host}`, target: '_blank', rel: 'noopener' })));
+      what.append('✓ ', Object.assign(el('a', { href: stageUrl(a.stage), textContent: `${a.stage}.${location.host}`, target: '_blank', rel: 'noopener' })), a.real ? ' · real sats' : '');
     } else if (codeOf(link)) what = codeBox(a.name, codeOf(link));
     else what = el('span', { className: 'said wait', textContent: `Invited · until ${untilDay(a.until)}${a.hold ? ` · ${a.hold} kept` : ''} · made on another browser: cancel it and invite again to see the code.` });
     const copy = el('button', { type: 'button', className: 'btn quiet', textContent: 'Copy link', hidden: !!a.stage || !link });
@@ -61,9 +61,12 @@ export async function drawArtists() {
       status(`${a.name}'s invite is cancelled.`, 'ok');
       drawArtists();
     };
-    row.append(el('b', { textContent: a.name }), what, copy, share, cancel);
+    row.append(el('b', { textContent: a.name + (a.real && !a.stage ? ' · real sats' : '') }), what, copy, share, cancel);
     return row;
   }));
+  // Session 72: real sats, only once the Worker has a real mint (REAL_MINT_URL); the mint's address beside it.
+  $('artist-real-row').hidden = !out.realMint;
+  $('artist-real-mint').textContent = out.realMint ? `at ${out.realMint.replace(/^https:\/\//, '')}` : '';
   const full = out.n >= out.max;
   $('artist-make').parentElement.hidden = full;
   $('artist-full').hidden = !full;
@@ -76,10 +79,11 @@ export function artistsStart() {
     const name = $('artist-name').value.trim();
     if (!name) return $('artist-name').focus();
     try {
-      const a = await api('POST', '/api/admin/artists', { name, hold: $('artist-hold').value.trim().toLowerCase() || null });
+      const a = await api('POST', '/api/admin/artists', { name, hold: $('artist-hold').value.trim().toLowerCase() || null, real: $('artist-real').checked });
       keepLink(a.id, `${location.origin}/join#i=${a.code}`);
       $('artist-name').value = $('artist-hold').value = '';
-      status(`${a.name}'s invite is ready: send the link, or the code ${showCode(a.code)} to type at Artists on the home page. It works once, until ${untilDay(a.until)}.`, 'ok');
+      $('artist-real').checked = false;
+      status(`${a.name}'s invite is ready${a.real ? ', on real sats' : ''}: send the link, or the code ${showCode(a.code)} to type at Artists on the home page. It works once, until ${untilDay(a.until)}.`, 'ok');
       drawArtists();
     } catch (err) { status(err.detail || `Not made: ${err.message}`, 'bad'); }
   };

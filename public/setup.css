@@ -310,6 +310,11 @@ dialog.wsheet .err:empty { display: none; }
 .board .code-box .code-copy.done { color: var(--cream); }
 @media (max-width: 700px) { .board .crew-row { grid-template-columns: 1fr auto auto; } .board .crew-row b, .board .crew-row input, .board .crew-row .said { grid-column: 1 / -1; } }
 .board .mod-add .field { flex: 1; margin: 0; }
+/* Session 72: Invite an artist's Real sats tick, beside the button; the mint's address small. */
+.board .mod-add .real-sats { display: flex; align-items: center; gap: 6px; padding: 0 0 10px; white-space: nowrap; font-size: 15px; }
+.board .mod-add .real-sats[hidden] { display: none; }
+.board .mod-add .real-sats input { width: auto; margin: 0; }
+.board .mod-add .real-sats span { color: var(--smoke); font-size: 13px; }
 .board .mod-add select, .board .mod-add .btn { height: 44px; } /* the same height as the Name box beside it */
 @media (max-width: 600px) { .board .mod-row { grid-template-columns: auto 1fr auto auto; } .board .mod-row input[readonly], .board .mod-row .said { grid-column: 1 / -1; grid-row: 2; } .board .mod-row .mod-main { grid-column: 1 / -1; grid-row: 3; } }
 .board .key-row input { margin-top: 0; flex: 1; }

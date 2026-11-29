@@ -1,10 +1,12 @@
 // NUT-12 at the 402 gate (session 71): every coin must carry a DLEQ proof that the mint signed it. NUT-12's own test
 // vector (tests/12-tests.md in cashubtc/nuts: a Proof with a valid DLEQ, under the key A = G), then the same coin
 // changed one way at a time; and the switch: off only with the test mint.
-import { test, before, after } from 'node:test';
+import { test, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { configure, DLEQ } from '../server/config.js';
-import { unsigned } from '../server/gate.js';
+import { unsigned, keysetIds } from '../server/gate.js';
+import { withStage } from '../server/db.js';
+import { mintUrl, mintTest, dleqOn } from '../server/mint.js';
 
 const MINT = 'https://mint.test';
 const A = '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798';
@@ -55,4 +57,49 @@ test('the switch: DLEQ=0 turns the check off with the test mint only', () => {
   configure({ MINT_URL: MINT, DLEQ: '0', MINT_TEST: '0' });
   assert.equal(DLEQ, true);
   configure({ MINT_URL: MINT });
+});
+
+// Session 72: a stage on real sats has its own mint (its invite's), whatever the Worker's own is, and always checks.
+test('a stage on its own mint: its mint for everything, no TEST banner, every coin checked even with DLEQ=0', async () => {
+  configure({ MINT_URL: MINT, DLEQ: '0' });
+  assert.equal(dleqOn(), false);
+  assert.equal(mintTest(), true);
+  const real = { id: 'kat', mint: 'https://real.test/Bitcoin' };
+  await withStage(real, async () => {
+    assert.equal(mintUrl(), 'https://real.test/Bitcoin');
+    assert.equal(mintTest(), false);
+    assert.equal(dleqOn(), true);
+    // Its keys come from its own mint: the test mint's answer for the same id doesn't count here.
+    const asked = [];
+    const was = globalThis.fetch;
+    globalThis.fetch = async (url) => { asked.push(String(url)); return Response.json({ keysets: [{ id: PROOF.id, unit: 'sat', keys: { 1: A } }] }); };
+    try { assert.equal(await unsigned([PROOF]), null); } finally { globalThis.fetch = was; }
+    assert.deepEqual(asked, [`https://real.test/Bitcoin/v1/keys/${PROOF.id}`]);
+  });
+  await withStage({ id: 'demo', mint: '' }, async () => { assert.equal(mintUrl(), MINT); assert.equal(dleqOn(), false); });
+  configure({ MINT_URL: MINT });
+});
+
+// Session 72: the mint makes new keys. The gate's list (kept 10 minutes) asks again at once for an id it hasn't got,
+// at most every 30 s, so a good coin isn't refused for up to 10 minutes.
+test('new keys at the mint: asked again for an id the list hasn\'t got, at most every 30 s', async () => {
+  mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 });
+  const was = globalThis.fetch;
+  let ids = ['00old'];
+  let asks = 0;
+  globalThis.fetch = async () => { asks += 1; return Response.json({ keysets: ids.map((id) => ({ id, unit: 'sat', active: true })) }); };
+  try {
+    await withStage({ id: 'k', mint: 'https://keys.test' }, async () => {
+      assert.deepEqual(await keysetIds(), ['00old']);
+      ids = ['00old', '01new'];
+      assert.deepEqual(await keysetIds(true), ['00old'], 'too soon: the same list');
+      mock.timers.tick(31_000);
+      assert.deepEqual(await keysetIds(), ['00old'], 'not asked for: still kept');
+      assert.deepEqual(await keysetIds(true), ['00old', '01new']);
+      assert.equal(asks, 2);
+      mock.timers.tick(601_000);
+      await keysetIds();
+      assert.equal(asks, 3, 'after 10 minutes, asked again anyway');
+    });
+  } finally { globalThis.fetch = was; mock.timers.reset(); }
 });

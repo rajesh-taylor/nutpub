@@ -118,4 +118,4 @@ CREATE TABLE IF NOT EXISTS crew_keys (hash TEXT PRIMARY KEY, crew INTEGER NOT NU
 -- an address held for them if he likes (hold). invite: the SHA-256 of the one-time link's code while it waits (until: ms,
 -- 7 days); checks: addresses looked up with it (a cap, so nobody walks the list of names); stage: the address it made.
 CREATE TABLE IF NOT EXISTS artist_invites (id INTEGER PRIMARY KEY, name TEXT NOT NULL, hold TEXT, invite TEXT UNIQUE,
-  until INTEGER, checks INTEGER NOT NULL DEFAULT 0, stage TEXT, created TEXT NOT NULL);
+  until INTEGER, checks INTEGER NOT NULL DEFAULT 0, stage TEXT, created TEXT NOT NULL, mint TEXT);

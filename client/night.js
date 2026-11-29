@@ -122,6 +122,7 @@ async function refresh() {
     upfront: takings.upfront?.sats || 0, // a free stream, paid before the gig from the artist's own wallet (session 35)
     over: !!takings.over, homeN: count('piece'), sold: takings.sold || {}, poured: poured.length, drinksAll: drinks.length,
     card: takings.card?.count ? takings.card : null, // card tips tonight, in pence (session 62b): in the top figure, not the Bitcoin card
+    lightning: takings.lightning || '', // the artist's Lightning address, on real sats only (session 72): Send to my Lightning wallet
   };
   paint();
   drawCard(takings.card);
@@ -203,13 +204,18 @@ function paint() {
     s.home && 'watching from home', s.replay && 'replays', s.drinksN && `${n(s.drinksN)} unpoured drink${s.drinksN === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
   const last = lastMoved();
   $('done-moved').hidden = !allMoved;
-  $('done-moved').textContent = last?.amount ? `Moved ${n(last.amount)} sats${last.fee ? ` · the mint kept ${n(last.fee)}` : ''}` : 'Moved to your own wallet.';
+  $('done-moved').textContent = last?.amount ? `${last.to ? 'Sent' : 'Moved'} ${n(last.amount)} sats${last.to ? ` to ${last.to}` : ''}${last.fee ? ` · ${last.to ? 'Lightning’s fee' : 'the mint kept'} ${n(last.fee)}` : ''}` : 'Moved to your own wallet.';
   $('finish').hidden = !done;
   $('finish-go').hidden = !s.over;
   $('finish-note').textContent = s.over ? (onSetlist?.only ? (onSetlist.at === 'pickle' ? 'Then read the Pub Board.' : 'Then back to the three gigs.') : onSetlist ? 'It ticks off your setlist, and the next gig opens.' : 'Plan gig opens for the next one, same settings.') : 'Finish gig comes once the night’s over: End night on Show Time.';
   if (done) { if (!$('artist-status').dataset.busy) $('artist-status').textContent = ''; return; }
   const toMove = (keyAway ? 0 : s.waiting) + s.held + s.late; // locked to a key in another browser: nothing to move here
   $('move').disabled = !toMove;
+  // Session 72, real sats with a Lightning address: Send to my Lightning wallet is the next press (amber), Move quiet.
+  $('send-ln').hidden = !s.lightning;
+  $('send-ln').disabled = !toMove;
+  $('move').classList.toggle('primary', !s.lightning);
+  $('move').classList.toggle('quiet', !!s.lightning);
   if (!toMove && !$('artist-status').dataset.busy) $('artist-status').textContent = s.came && !keyAway ? 'Nothing waiting to move.' : '';
   else if (!$('artist-status').dataset.busy) $('artist-status').textContent = toMove !== s.came ? `${n(toMove)} sats to move, from this gig and earlier ones.` : '';
 }

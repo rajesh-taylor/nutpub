@@ -2,9 +2,14 @@
 export let MINT_URL = '';
 export let SITE_URL = null;
 export let MINT_TEST = true;
+// The real mint an invite can give a new stage (session 72): REAL_MINT_URL, unset until a real night. The stage keeps
+// the address it was given (stage.js), so changing this later never moves a stage's coins. Which mint a request uses:
+// mint.js.
+export let REAL_MINT_URL = '';
 // The 402 gate's check that the mint signed each coin (NUT-12, gate.js). On unless DLEQ=0, and only the test mint can
-// turn it off.
+// turn it off (mint.js: dleqOn()). DLEQ is the Worker's own mint's setting; a stage on a real mint always checks.
 export let DLEQ = true;
+export let DLEQ_OFF = false;
 export let ADMIN_KEY = '';
 export let VERSION = '0';
 // The NutPub's share of what fans pay, in percent (wrangler.jsonc FEE_PERCENT). Shown on Takings; not taken yet.
@@ -44,7 +49,9 @@ export function configure(env) {
   SITE_URL = env.SITE_URL ? trim(env.SITE_URL) : null;
   // Every page then carries the TEST banner. MINT_TEST=0 turns it off for a real mint (not in v1.0).
   MINT_TEST = env.MINT_TEST !== '0';
-  DLEQ = !(MINT_TEST && env.DLEQ === '0');
+  REAL_MINT_URL = /^https:\/\/[^\s]+$/.test(String(env.REAL_MINT_URL || '')) ? trim(env.REAL_MINT_URL) : '';
+  DLEQ_OFF = env.DLEQ === '0';
+  DLEQ = !(MINT_TEST && DLEQ_OFF);
   ADMIN_KEY = env.ADMIN_KEY || '';
   VERSION = env.VERSION || '0';
   FEE_PERCENT = Number.isFinite(Number(env.FEE_PERCENT)) && env.FEE_PERCENT !== '' ? Math.min(Math.max(Number(env.FEE_PERCENT), 0), 50) : 5;

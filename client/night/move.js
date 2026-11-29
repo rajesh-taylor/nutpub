@@ -1,6 +1,7 @@
 // Takings: Move to my own wallet, Pour at the bar, and the code kept in this browser until another wallet takes it.
 import { unlockAudio, trombone, clink } from '../sound.js';
-import { state, artist, api, afterLastOrders, $, lateWaiting, refresh, bar, sats, sums, n } from '../night.js';
+import { state, artist, api, afterLastOrders, $, lateWaiting, refresh, bar, sats, sums, n, health } from '../night.js';
+import { ask } from '../ask.js';
 
 // ---- Move to my own wallet: collect everything locked to the artist's key here (and, after last orders, drinks
 // nobody poured), then the whole of this browser's wallet as one code to paste into any Cashu wallet.
@@ -101,8 +102,55 @@ function showKept() {
   check();
 }
 
+// ---- Send to my Lightning wallet (session 72; real sats only): collect everything here, then pay an invoice from the
+// artist's own Lightning address (the server fetches it and checks its amount) out of this browser's wallet, at the
+// stage's mint (NUT-05). The mint holds back a fee reserve for Lightning's routing; what isn't used comes back here.
+// The amount: the wallet less the reserve, put right once the mint has quoted (at most three invoices).
+async function sendToLightning(say) {
+  say('Collecting…');
+  await collectAllHere(say);
+  const have = await artist.balance();
+  if (have < 3) { say('Nothing waiting to send.'); return; }
+  let amount = have - Math.max(2, Math.ceil(have / 100)); // a first guess at the fee reserve
+  for (let tries = 0; tries < 3 && amount > 0; tries += 1) {
+    say('Asking your Lightning wallet for an invoice…');
+    const { invoice, address } = await api('POST', '/api/admin/lightning/invoice', { sats: amount });
+    const q = await artist.lnQuote(invoice);
+    if (q.amount !== amount) throw new Error('The mint read the invoice as another amount: nothing was sent.');
+    if (amount + q.reserve > have) { amount = have - q.reserve - 1; continue; }
+    let op;
+    try { op = await artist.lnPrepare(q.quote); } catch (e) {
+      if (/insufficient|not enough|balance|funds/i.test(e.message)) { amount -= 2; continue; } // the mint's own fee for the coins
+      throw e;
+    }
+    say('');
+    const fee = op.reserve + op.swapFee;
+    const yes = await ask({ title: `Send ${n(amount)} sats?`, text: `To ${address}.
+
+Lightning’s fee: up to ${n(fee)} sat${fee === 1 ? '' : 's'}. What it doesn’t use stays here.`, yes: 'Send', no: 'Not now' });
+    if (!yes) { await artist.lnCancel(op.id); return; }
+    say('Sending…');
+    let now = await artist.lnPay(op.id);
+    for (let i = 0; now === 'pending' && i < 20; i += 1) { await new Promise((ok) => setTimeout(ok, 3000)); now = await artist.lnCheck(op.id).catch(() => now); }
+    if (now !== 'finalized') { say(`On its way: ${n(amount)} sats to ${address}. Lightning is still finding a route; open Takings again later to see it land.`); return; }
+    const spent = have - (await artist.balance());
+    try { localStorage.setItem(MOVED, JSON.stringify({ amount, fee: Math.max(0, spent - amount), to: address })); } catch {}
+    say(`Sent ${n(amount)} sats to ${address}.`);
+    return;
+  }
+  throw new Error('The Lightning fee didn’t fit: try again in a minute.');
+}
+
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function moveStart() {
+  if (!health.mint.test) $('cashu-me-note').textContent = 'Cashu.me asks to add the mint: say yes.';
+  $('send-ln').onclick = async () => {
+    const say = (t) => { $('artist-status').textContent = t; };
+    $('send-ln').disabled = $('move').disabled = true;
+    $('artist-status').dataset.busy = '1';
+    try { await sendToLightning(say); } catch (e) { say(e.detail || e.message); }
+    finally { delete $('artist-status').dataset.busy; $('send-ln').disabled = $('move').disabled = false; refresh().catch(() => {}); }
+  };
   $('move').onclick = async () => {
     const say = (t) => { $('artist-status').textContent = t; };
     $('move').disabled = true;

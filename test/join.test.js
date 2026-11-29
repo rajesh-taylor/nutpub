@@ -10,6 +10,7 @@ import { b64u, makeChallenge } from '../server/passkey.js';
 import { mountStageDoor, closeOldStages, makeRoom, stageIdOf, maxStages } from '../server/stages.js';
 import { mountJoin, INVITE_MS, MAX_ARTISTS, CHECKS_EACH } from '../server/join.js';
 import { reservedWord, addressShape } from '../server/reserved.js';
+import { configure } from '../server/config.js';
 
 const utf8 = new TextEncoder();
 const sha256 = async (b) => new Uint8Array(await crypto.subtle.digest('SHA-256', b));
@@ -105,7 +106,7 @@ test('an invite works once: the artist picks an address, makes a passkey and get
   assert.equal(out.stage, 'sam-sings');
   assert.equal(out.url, `https://sam-sings.thenutpub.com/#h=${'c'.repeat(32)}`);
   assert.match(out.link, /^[0-9a-f]{32}$/);
-  assert.deepEqual(made, [['sam-sings', 'sam-sings', null, true, 'Sam']]); // kept: no example gigs
+  assert.deepEqual(made, [['sam-sings', 'sam-sings', null, true, 'Sam', '']]); // kept: no example gigs; the test mint
   assert.equal(kind('sam-sings'), 'artist');
   assert.deepEqual(db.prepare('SELECT stage, role FROM key_stages WHERE key = ?').all(p.id).map((r) => ({ ...r })), [{ stage: 'sam-sings', role: 'artist' }]);
   // Spent: a second go, from this browser or another, gets nothing.
@@ -251,4 +252,29 @@ test('the join page and the invite routes are on thenutpub.com only', async () =
   const stageDb = { id: 'sam', prepare: () => { throw new Error('not here'); } };
   const r = await withStage(stageDb, () => call('POST', '/api/join/invite', { code: '0'.repeat(32) }));
   assert.equal(r.status, 404);
+});
+
+// Session 72: real sats. An invite made with `real` gives its stage the Worker's REAL_MINT_URL, kept in the stage for
+// good; with no real mint set up it's refused, and every other invite stays on the test mint.
+test('real sats: an invite can give its stage the real mint, only when one is set up', async () => {
+  configure({ MINT_URL: 'https://testnut.cashu.space', MINT_TEST: '1' });
+  const no = await call('POST', '/api/admin/artists', { name: 'Kat', real: true });
+  assert.equal(no.status, 409);
+  assert.equal(no.error, 'no_real_mint');
+  assert.equal((await call('GET', '/api/admin/artists')).realMint, null);
+  configure({ MINT_URL: 'https://testnut.cashu.space', MINT_TEST: '1', REAL_MINT_URL: 'https://mint.example/Bitcoin/' });
+  const list = await call('GET', '/api/admin/artists');
+  assert.equal(list.realMint, 'https://mint.example/Bitcoin');
+  const inv = await call('POST', '/api/admin/artists', { name: 'Kat', real: true });
+  assert.equal(inv.status, 200);
+  assert.equal(inv.real, true);
+  const test = await invite('Jo');
+  assert.equal(test.real, false);
+  assert.deepEqual((await call('GET', '/api/admin/artists')).artists.map((a) => [a.name, a.real]), [['Kat', true], ['Jo', false]]);
+  // A later change to REAL_MINT_URL doesn't move an invite already made: it keeps the mint it was made with.
+  configure({ MINT_URL: 'https://testnut.cashu.space', MINT_TEST: '1', REAL_MINT_URL: 'https://other.example' });
+  assert.equal((await join(inv.code, 'kat-plays', await phone())).status, 200);
+  assert.equal((await join(test.code, 'jo-plays', await phone())).status, 200);
+  assert.deepEqual(made.map((m) => [m[0], m[5]]), [['kat-plays', 'https://mint.example/Bitcoin'], ['jo-plays', '']]);
+  configure({ MINT_URL: 'https://testnut.cashu.space', MINT_TEST: '1' });
 });

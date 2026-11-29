@@ -6,11 +6,12 @@
 // Each refusal has its own code.
 // Signed by the mint (session 71): each coin's DLEQ proof, checked with cashu-ts against the mint's public keys. A coin
 // the mint never signed is unspent to NUT-07, so without this a made-up coin at the asked price passed every 402.
-// About 3 ms of CPU a coin (a ticket 8-12 coins), too much for the free plan's 10 ms a request: DLEQ=0 turns it off,
-// with the test mint only (its sats are free, so forging them gains nothing). A forged coin then gets no further than
-// Collect, where the mint refuses it, and nothing is marked collected until it's spent.
+// About 3 ms of CPU a coin (a ticket 8-12 coins): the site has 30 s of CPU a request (session 72 checked
+// the dashboard), so every stage checks. DLEQ=0 can still turn it off, on a test-mint stage only (mint.js); a forged coin
+// then gets no further than Collect, where the mint refuses it, and nothing is marked collected until it's spent.
+// Session 72: each stage's own mint (mint.js), so the keys below are kept per mint.
 import { PaymentRequest, getTokenMetadata, getDecodedToken, hashToCurve, hasValidDleq, sumProofs } from '@cashu/cashu-ts';
-import { MINT_URL, DLEQ } from './config.js';
+import { mintUrl, dleqOn } from './mint.js';
 import { one, sql, batch } from './db.js';
 import { showOf } from './shows.js';
 import { json, randomHex, now } from './http.js';
@@ -18,29 +19,36 @@ import { json, randomHex, now } from './http.js';
 const norm = (url) => String(url || '').replace(/\/+$/, '');
 export const MAX_COINS = 64;
 
-// The mint's keyset ids (token v4 carries short ids), kept for 10 minutes per Worker.
-let keysets = { ids: [], at: 0 };
-export async function keysetIds() {
-  if (Date.now() - keysets.at > 600_000) {
-    const { keysets: list } = await fetch(`${MINT_URL}/v1/keysets`, { signal: AbortSignal.timeout(8000) }).then((r) => r.json());
-    keysets = { ids: list.map((k) => k.id), at: Date.now() };
+// The mint's keyset ids (token v4 carries short ids), kept for 10 minutes per Worker and mint. `fresh`: a coin carries an
+// id the list hasn't got (the mint has just made new keys): ask again now, at most every 30 s, rather than refuse a good
+// coin for up to 10 minutes (session 72). Old keysets the mint still lists stay good: it still takes their coins.
+const keysets = new Map();
+export async function keysetIds(fresh = false) {
+  const mint = mintUrl();
+  const had = keysets.get(mint);
+  const age = had ? Date.now() - had.at : Infinity;
+  if (age > 600_000 || (fresh && age > 30_000)) {
+    const { keysets: list } = await fetch(`${mint}/v1/keysets`, { signal: AbortSignal.timeout(8000) }).then((r) => r.json());
+    keysets.set(mint, { ids: list.map((k) => k.id), at: Date.now() });
   }
-  return keysets.ids;
+  return keysets.get(mint).ids;
 }
 
-// The mint's public keys for one keyset (NUT-01: an amount's key never changes for an id), kept per Worker. Only ids
-// the mint lists (keysetIds) get here.
+// The mint's public keys for one keyset (NUT-01: an amount's key never changes for an id), kept per Worker and mint.
+// Only ids the mint lists (keysetIds) get here.
 const mintKeys = new Map();
 async function keysOf(id) {
-  if (!mintKeys.has(id)) {
-    const res = await fetch(`${MINT_URL}/v1/keys/${id}`, { signal: AbortSignal.timeout(8000) });
+  const mint = mintUrl();
+  const at = `${mint} ${id}`;
+  if (!mintKeys.has(at)) {
+    const res = await fetch(`${mint}/v1/keys/${id}`, { signal: AbortSignal.timeout(8000) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(data.detail || `mint said ${res.status}`), { status: res.status });
     const ks = Array.isArray(data.keysets) ? data.keysets.find((k) => k?.id === id) : null;
     if (!ks || typeof ks.keys !== 'object' || !ks.keys) throw new Error(`the mint sent no keys for ${id}`);
-    mintKeys.set(id, ks);
+    mintKeys.set(at, ks);
   }
-  return mintKeys.get(id);
+  return mintKeys.get(at);
 }
 // NUT-12: null if the mint signed every coin, else the refusal's code. A coin must carry its DLEQ proof (cashu-ts's
 // `require`: NUT-12 alone accepts a coin without one, and a forger would leave it off). Stops at the first bad coin.
@@ -61,7 +69,7 @@ export async function unsigned(proofs) {
 const utf8 = new TextEncoder();
 export async function proofStates(proofs) {
   const Ys = proofs.map((p) => hashToCurve(utf8.encode(p.secret)).toHex(true));
-  const res = await fetch(`${MINT_URL}/v1/checkstate`, {
+  const res = await fetch(`${mintUrl()}/v1/checkstate`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ Ys }), signal: AbortSignal.timeout(8000),
   });
   const data = await res.json().catch(() => ({}));
@@ -129,8 +137,8 @@ async function record(token, proofs, sats, kind, pubkey) {
 
 // price(c) -> sats; label(c) -> the request's description; lockTo(c) -> the owner's pubkey (null until their
 // takings page has been opened once); tags(c) -> extra NUT-11 tags the lock must carry (default none); kind: 'piece' |
-// 'tip' | 'ticket' | 'drink' | 'replay' (or a function of c); signed: false skips the NUT-12 check (the drink only:
-// the bar collects it at the mint before the pour, so a forged coin is never poured). On success: c.paid = sats locked to the owner, c.lockedId = the payment's id.
+// 'tip' | 'ticket' | 'drink' | 'replay' (or a function of c); signed: false skips the NUT-12 check (no payment does
+// since session 72). On success: c.paid = sats locked to the owner, c.lockedId = the payment's id.
 export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed = true, owner = async (c) => (await showOf(c)).artist || 'the artist' }) {
   return async (c) => {
     const amount = await price(c);
@@ -143,15 +151,15 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed 
 
     if (!token) {
       const lock = { kind: 'P2PK', data: pubkey, tags: want }; // no tags: the owner's for good
-      const pr = new PaymentRequest(undefined, randomHex(8), amount, 'sat', [MINT_URL], await label(c), true, lock);
+      const pr = new PaymentRequest(undefined, randomHex(8), amount, 'sat', [mintUrl()], await label(c), true, lock);
       log(c, `402 ${amount} sats`);
-      return json({ error: 'payment_required', amount, unit: 'sat', mints: [MINT_URL] }, 402,
+      return json({ error: 'payment_required', amount, unit: 'sat', mints: [mintUrl()] }, 402,
         { 'X-Cashu': pr.toEncodedCreqA(), 'Access-Control-Expose-Headers': 'X-Cashu' });
     }
 
     let meta;
     try { meta = getTokenMetadata(token); } catch (e) { return refuse(c, 400, 'bad_token', e.message); }
-    if (norm(meta.mint) !== MINT_URL) return refuse(c, 400, 'wrong_mint', `${meta.mint} is not this show's mint`);
+    if (norm(meta.mint) !== mintUrl()) return refuse(c, 400, 'wrong_mint', `${meta.mint} is not this show's mint`);
     if ((meta.unit || 'sat') !== 'sat') return refuse(c, 400, 'wrong_unit', meta.unit);
     // Session 68: at most 64 coins (the database takes 100 values a question, and each coin costs CPU to check).
     const coins = meta.incompleteProofs?.length ?? 0;
@@ -162,9 +170,13 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed 
     if (Number(meta.amount) > amount + coins) return refuse(c, 400, 'too_much', `${meta.amount} > ${amount} sats`);
 
     let proofs, ids;
-    try {
-      ids = await keysetIds();
+    const decode = async (fresh) => {
+      ids = await keysetIds(fresh);
       proofs = getDecodedToken(token, ids).proofs;
+      return proofs.every((p) => ids.includes(p.id));
+    };
+    try {
+      if (!(await decode(false).catch(() => false))) await decode(true); // new keys at the mint: its list once more
     } catch (e) {
       return refuse(c, 400, 'unknown_keyset', e.message);
     }
@@ -178,7 +190,7 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed 
       return refuse(c, 400, 'reused', 'token already used here');
     }
 
-    if (DLEQ && signed) {
+    if (dleqOn() && signed) {
       let why;
       try { why = await unsigned(proofs); } catch (e) {
         if (e.status) return refuse(c, 400, 'mint_refused', String(e.message || e));
