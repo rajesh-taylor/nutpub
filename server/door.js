@@ -239,7 +239,8 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
       return d ? json({ drink: d.id }) : null;
     },
     cashuGate(async (c) => ticketSplit(await showOf(c)).drink, () => 'Your first drink',
-      { lockTo: barKey, tags: drinkTags, kind: 'drink', owner: () => 'the bar' }),
+      // No NUT-12 check (session 71): 7-9 coins, ~25 ms of CPU, and the bar collects at the mint before the pour.
+      { lockTo: barKey, tags: drinkTags, kind: 'drink', signed: false, owner: () => 'the bar' }),
     async (c) => {
       const id = (await run('INSERT INTO drinks (pass, locked, at) VALUES (?, ?, ?)', c.pass, c.lockedId, now())).meta.last_row_id;
       return json({ drink: Number(id) });

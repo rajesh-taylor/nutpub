@@ -129,8 +129,9 @@ async function record(token, proofs, sats, kind, pubkey) {
 
 // price(c) -> sats; label(c) -> the request's description; lockTo(c) -> the owner's pubkey (null until their
 // takings page has been opened once); tags(c) -> extra NUT-11 tags the lock must carry (default none); kind: 'piece' |
-// 'tip' | 'ticket' | 'drink' | 'replay' (or a function of c). On success: c.paid = sats locked to the owner, c.lockedId = the payment's id.
-export function cashuGate(price, label, { lockTo, kind, tags = () => [], owner = async (c) => (await showOf(c)).artist || 'the artist' }) {
+// 'tip' | 'ticket' | 'drink' | 'replay' (or a function of c); signed: false skips the NUT-12 check (the drink only:
+// the bar collects it at the mint before the pour, so a forged coin is never poured). On success: c.paid = sats locked to the owner, c.lockedId = the payment's id.
+export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed = true, owner = async (c) => (await showOf(c)).artist || 'the artist' }) {
   return async (c) => {
     const amount = await price(c);
     const pubkey = await lockTo(c);
@@ -177,7 +178,7 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], owner =
       return refuse(c, 400, 'reused', 'token already used here');
     }
 
-    if (DLEQ) {
+    if (DLEQ && signed) {
       let why;
       try { why = await unsigned(proofs); } catch (e) {
         if (e.status) return refuse(c, 400, 'mint_refused', String(e.message || e));
