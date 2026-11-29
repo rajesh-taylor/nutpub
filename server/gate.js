@@ -157,6 +157,7 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed 
         { 'X-Cashu': pr.toEncodedCreqA(), 'Access-Control-Expose-Headers': 'X-Cashu' });
     }
 
+    const t0 = Date.now(); // session 73: wall time across the mint's answers (real on Cloudflare too; CPU alone isn't)
     let meta;
     try { meta = getTokenMetadata(token); } catch (e) { return refuse(c, 400, 'bad_token', e.message); }
     if (norm(meta.mint) !== mintUrl()) return refuse(c, 400, 'wrong_mint', `${meta.mint} is not this show's mint`);
@@ -190,6 +191,7 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed 
       return refuse(c, 400, 'reused', 'token already used here');
     }
 
+    const t1 = Date.now();
     if (dleqOn() && signed) {
       let why;
       try { why = await unsigned(proofs); } catch (e) {
@@ -201,6 +203,7 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed 
 
     // The mint's word that none of it is spent (or mid-spend) yet. Locked to its owner alone, the payer can't
     // spend it after this, so unspent now means the owner's to collect.
+    const t2 = Date.now();
     let states;
     try {
       states = await proofStatesAgain(proofs);
@@ -209,13 +212,14 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed 
       if (e.status) return refuse(c, 400, 'mint_refused', msg);
       return refuse(c, 502, 'mint_unreachable', msg);
     }
+    const t3 = Date.now();
     if (states.some((s) => s !== 'UNSPENT')) return refuse(c, 400, 'reused', 'spent (or being spent) at the mint');
 
     const sats = Number(sumProofs(proofs));
     const what = typeof kind === 'function' ? kind(c) : kind; // 'piece' or 'replay' on the set's sound (session 34)
     const id = await record(token, proofs, sats, what, pubkey);
     if (!id) return refuse(c, 400, 'reused', 'token already used here');
-    log(c, `paid ${sats} sats (${what})`);
+    log(c, `paid ${sats} sats (${what}) · ${proofs.length} coins · keys ${t2 - t1} ms, mint's unspent? ${t3 - t2} ms, ${Date.now() - t0} ms in all`);
     c.paid = sats;
     c.lockedId = id;
     return null;

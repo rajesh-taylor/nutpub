@@ -16,11 +16,35 @@ function photosChanged(data) {
   $('mini-photo').style.backgroundImage = `url("${data.photo || '/img/fp-32.jpg'}")`;
   $('preview-frame').contentWindow?.location.reload();
 }
-async function upload(slot, file) {
-  if (!file) return;
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return status('Use a JPEG, PNG or WebP photo.', 'bad');
-  if (file.size > 5 * 1024 * 1024) return status('That photo is over 5 MB.', 'bad');
+// Session 73: a big photo is made smaller in this browser before it's sent, so every fan doesn't load a phone's 3–5 MB:
+// 1,600 px on the long side at quality 86 (Rajesh's own export settings), as a JPEG. Only a JPEG over 1 MB and over
+// 1,600 px: a photo already exported for the web goes as it is. The camera's details (place, time, phone) stay behind
+// too. If the browser can't, or the result isn't smaller, the photo goes as it was.
+const LONG = 1600;
+async function smaller(file) {
+  if (file.type !== 'image/jpeg' || file.size <= 1024 * 1024 || !self.createImageBitmap) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = LONG / Math.max(bmp.width, bmp.height);
+    if (k >= 1) { bmp.close(); return file; }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * k);
+    canvas.height = Math.round(bmp.height * k);
+    const g = canvas.getContext('2d');
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.86));
+    return blob && blob.size < file.size ? new File([blob], file.name, { type: 'image/jpeg' }) : file;
+  } catch { return file; }
+}
+async function upload(slot, picked) {
+  if (!picked) return;
+  if (!/^image\/(jpeg|png|webp)$/.test(picked.type)) return status('Use a JPEG, PNG or WebP photo.', 'bad');
   status('Uploading the photo…');
+  const file = await smaller(picked);
+  if (file.size > 5 * 1024 * 1024) return status('That photo is over 5 MB.', 'bad');
   try {
     const r = await fetch(`/api/admin/photo/${slot}`, { method: 'PUT', headers: { 'X-Admin': key || '', 'Content-Type': file.type }, body: file });
     const data = await r.json().catch(() => ({}));

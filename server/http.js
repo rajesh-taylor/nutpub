@@ -3,11 +3,18 @@
 export const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...headers } });
 
+// Session 73: a request answered without reading its body (a photo PUT refused for want of the key) froze its stage:
+// the next request waited over a minute (workerd: "Can't read from request stream after response has been sent").
+// So whatever a route left unread is read to the end and dropped, a piece at a time (nothing kept), before answering.
+const drain = async (req) => {
+  if (req?.body && !req.bodyUsed) await req.body.pipeTo(new WritableStream()).catch(() => {});
+};
 export const chain = (...steps) => async (c) => {
   for (const step of steps) {
     const res = await step(c);
-    if (res) return res;
+    if (res) { await drain(c.req); return res; }
   }
+  await drain(c.req);
   return json({ error: 'not_found' }, 404);
 };
 

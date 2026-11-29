@@ -111,6 +111,9 @@ let liveSpentSoFar = 0;
 const me = await fetch('/api/pass/me', { headers: { 'X-Pass': pass } });
 const gonePass = me.status === 403 ? pass : null; // the server doesn't know it: its ticket's passkeys go (tidyKeys)
 if (me.status === 403) pass = await getPass(true);
+// Session 73: the stage asked now, beside the questions below, not after them (one round trip less before the page
+// knows doors, open or on). The pass is final here; nothing below changes it before firstStage.
+const stageAsked = fetch('/api/stage', { headers: { 'X-Pass': pass } }).then((r) => r.json()).catch(() => ({}));
 // A Nostr mod's browser: this pass signed in with their npub. Asked only where one has been before (NOSTR_MOD).
 let nostrModHere = false;
 try { nostrModHere = !!localStorage.getItem(NOSTR_MOD); } catch {}
@@ -452,7 +455,7 @@ function takeStage(s) {
   if (s.freeUntil !== undefined) freeUntil = s.freeUntil;
   return s.stage === 'open' ? 'doors' : s.stage || 'doors';
 }
-const firstStage = await fetch('/api/stage', { headers: { 'X-Pass': pass } }).then((r) => r.json()).catch(() => ({}));
+const firstStage = await stageAsked;
 let stage = takeStage(firstStage);
 // The replay (session 34): after End night the page plays the night again until the recording is deleted, 7 days on.
 // { state: 'on' | 'gone' | 'deleted', rate (sats a minute), days (left), recorded (Stream's recording, or the clip), free }.

@@ -16,8 +16,19 @@ try { await api('GET', '/api/admin/drinks'); } catch (e) {
 }
 $('page').hidden = false;
 const info = await fetch('/api/show').then((r) => r.json());
-$('home').src = `${info.path}?as=home`;
-$('phone').src = info.path;
+// Session 73: each view of the fan page loads only once it's on screen (What fans see opened, the phone in view): each
+// is the whole fan page with a wallet of its own, about 900 KB of script, so The chat or Door and bar alone loads none.
+// On screen for half a second: the page opens on What fans see for a moment before it knows the night is on.
+const whenSeen = (frame, src) => {
+  let wait = null;
+  const io = new IntersectionObserver((seen) => {
+    clearTimeout(wait);
+    if (seen.some((e) => e.isIntersecting)) wait = setTimeout(() => { if (frame.offsetParent) { io.disconnect(); frame.src = src; } }, 500);
+  });
+  io.observe(frame);
+};
+whenSeen($('home'), `${info.path}?as=home`);
+whenSeen($('phone'), info.path);
 // The room's tippers screen: the venue opens it on their TV before doors.
 const screenLink = `${location.origin}${info.path}/screen`;
 $('screen-open').href = screenLink;

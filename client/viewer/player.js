@@ -65,12 +65,20 @@ function backdrop(on) {
 }
 // Gig 2's strip counts 10 seconds down after Stop (Rajesh 20 Nov), then asks for play again.
 let stoppedAt = 0;
+// Session 73 (Rajesh 29 Nov): the set's first piece is paid before its picture starts (0.7–1.2 s). Until then the
+// big button stays, pulsing and not pressable, and gig 2's step waits for the picture: a second click in that gap
+// used to stop it and mark it played and stopped with nothing seen.
+let starting = false;
+const startingAs = (on) => { starting = on; document.body.classList.toggle('starting', on); };
+// The picture is moving (or its sound is, if the picture can't): Play is done.
+const started = (mine) => { if (starting && mine === run) { startingAs(false); todoMark(todo.stopped ? 'again' : 'played'); if (TODO) todoDraw(); } };
 function controls(on) {
   if (!on && playing && TODO && !todo.again) {
     stoppedAt = Date.now();
     const t = setInterval(() => { todoDraw(); if (Date.now() - stoppedAt > 10_500) clearInterval(t); }, 1000);
   }
-  if (on) todoMark(todo.stopped ? 'again' : 'played'); else if (playing) todoMark('stopped');
+  if (on && !starting) todoMark(todo.stopped ? 'again' : 'played'); else if (!on && playing && !starting) todoMark('stopped');
+  if (!on) startingAs(false);
   playing = on;
   if (TODO) todoDraw(); // gig 2's full-screen step asks for play when it's stopped
   if (on) say(''); // playing again: the "Stopped" line goes
@@ -194,6 +202,7 @@ async function play() {
   if (liveOn && !replaying()) return playLive();
   const ac = unlockAudio();
   const mine = ++run;
+  startingAs(true);
   controls(true);
   watchSound(ac);
   say('');
@@ -246,7 +255,7 @@ function cueAt(n, startAt) {
 async function picture(n, startAt, mine) {
   try {
     const r = await fetch(`/api/set/video/${n}`, { headers: { 'X-Pass': pass, ...modH() } }); // a mod's picture is free too (session 55e)
-    if (!r.ok) return;
+    if (!r.ok) { setTimeout(() => started(mine), Math.max(0, (startAt - ctx.currentTime) * 1000)); return; } // the sound alone
     const v = vids[n % 2];
     const old = v.src;
     v.src = URL.createObjectURL(await r.blob());
@@ -258,11 +267,12 @@ async function picture(n, startAt, mine) {
       v.play().then(() => {
         v.classList.add('on');
         vids[(n + 1) % 2].classList.remove('on');
-      }).catch(() => say(T.tapVideo));
+        started(mine);
+      }).catch(() => { say(T.tapVideo); started(mine); });
     };
     const ms = (startAt - ctx.currentTime) * 1000;
     if (ms > 0) setTimeout(go, ms); else go();
-  } catch {}
+  } catch { started(mine); }
 }
 // Stop paying: the sound fades out now, not at the end of what was already bought.
 // ---- Volume and mute: the sound is Web Audio, so the page sets its level (phones also have their own buttons).
@@ -402,9 +412,14 @@ export function playerStart3() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && wantFull && !document.fullscreenElement) { wantFull = false; layout(); } });
   // iPhone (Low Power Mode) may refuse to start a video without a tap: any tap on the picture starts it.
   // With a mouse, a click on the picture plays and pauses it, as on YouTube (a phone's tap keeps the old way).
+  // Session 73 (Rajesh 29 Nov, a trackpad tap did nothing): Safari's click may carry no pointerType, so a laptop's is
+  // read from the screen (a fine pointer); the words and badges on the picture count as the picture; and a click
+  // while the first piece is being paid does nothing (it used to stop it before it started).
   $('player').addEventListener('click', (e) => {
-    const onPicture = e.target === $('player') || e.target.tagName === 'VIDEO';
-    if (onPicture && e.pointerType === 'mouse' && !$('play').disabled) return toggle();
+    const onPicture = !e.target.closest('button, a, input, label, form, .bar, .free-over, .countdown');
+    const mouse = e.pointerType ? e.pointerType === 'mouse' : matchMedia('(pointer: fine)').matches;
+    if (onPicture && mouse && starting) return;
+    if (onPicture && mouse && !$('play').disabled) return toggle();
     if (e.target.tagName === 'VIDEO') vids.find((v) => v.classList.contains('on') || v.src)?.play().catch(() => {});
   });
 }

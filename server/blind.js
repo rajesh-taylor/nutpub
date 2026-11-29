@@ -17,6 +17,7 @@ import {
   blindMessage, createBlindSignature, unblindSignature, verifyUnblindedSignature, hashToCurve, createDLEQProof,
   verifyDLEQProof, schnorrSignMessage, schnorrVerifyMessage, pointFromHex, getPubKeyFromPrivKey, createRandomSecretKey,
 } from '@cashu/cashu-ts';
+import { derive } from './hkdf.js';
 
 const utf8 = new TextEncoder();
 const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n; // secp256k1's order
@@ -27,14 +28,9 @@ export const unb64u = (text) => { const s = String(text).replace(/-/g, '+').repl
 const POINT = /^0[23][0-9a-f]{64}$/;
 export const isPoint = (h) => { if (!POINT.test(h || '')) return false; try { pointFromHex(h); return true; } catch { return false; } };
 
-// HKDF-SHA256 from the seed, one output per job: info = utf8("refueler.nutpub.<purpose>.v1") ‖ 0x00, no salt.
-export async function derive(seed, purpose, length = 32) {
-  const key = await crypto.subtle.importKey('raw', seed, 'HKDF', false, ['deriveBits']);
-  const tag = utf8.encode(`refueler.nutpub.${purpose}.v1`);
-  const info = new Uint8Array(tag.length + 1);
-  info.set(tag);
-  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info }, key, length * 8));
-}
+// HKDF-SHA256 from the seed, one output per job: info = utf8("refueler.nutpub.<purpose>.v1") ‖ 0x00, no salt. In its
+// own file since session 73 (hkdf.js), so the home page's passkey doesn't load cashu-ts; exported here as before.
+export { derive };
 // A scalar for secp256k1: 1 ≤ k < n. A 32-byte HKDF output falls outside about once in 2^128: then the seed is refused.
 const scalar = (bytes) => { const k = BigInt(`0x${hex(bytes)}`); if (k === 0n || k >= N) throw new Error('bad_seed'); return k; };
 

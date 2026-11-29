@@ -163,6 +163,10 @@ body.viewer:not(.playing) .bar { background: none; }
 }
 .big-play svg { width: 34px; height: 34px; fill: currentColor; margin-left: 4px; }
 body.playing .big-play { display: none; }
+/* Session 73: Play pressed, the first piece still being paid: the button stays as a pulsing ring, not pressable. */
+body.playing.starting .big-play { display: grid; pointer-events: none; animation: big-play-wait 1s ease-in-out infinite alternate; }
+@keyframes big-play-wait { from { opacity: .35; } to { opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { body.playing.starting .big-play { animation: none; opacity: .6; } }
 
 /* Controls on the picture, like a video site's: play/stop and the meter left, full screen right. */
 .bar {
@@ -1483,6 +1487,12 @@ body.wallet .role, body.bar .role { display: flex; width: fit-content; margin-le
 @media (prefers-reduced-motion: reduce) { .pin-hint { animation: none; } }
 /* Gig 3's first step (Rajesh 20 Nov): the door's switch row shimmers too, once the price is in. */
 label.pin-hint { border: 1px solid var(--amber); border-radius: 8px; padding: 6px 12px; }
+/* Session 73: the folded card a Judges step needs (gig 2's Comments on Plan gig): its line and + in amber, shimmering
+   like the pin's box, until it's opened. */
+.shelf.shut.step-here .shelf-head { box-shadow: inset 0 0 0 1px var(--amber); background-image: linear-gradient(100deg, transparent 30%, rgb(217 149 58 / .18) 50%, transparent 70%);
+  background-size: 250% 100%; background-repeat: no-repeat; animation: pin-hint 2.4s ease-in-out infinite; }
+.shelf.shut.step-here .shelf-pm { color: var(--amber); }
+@media (prefers-reduced-motion: reduce) { .shelf.shut.step-here .shelf-head { animation: none; } }
 /* Cockney rhyming slang (Rajesh 21 Nov): a dotted line under it, its meaning at once on hover or a tap (the browser's own
    title tooltip waited a second or two, so data-means instead). */
 abbr[data-means] { position: relative; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; outline: none; }

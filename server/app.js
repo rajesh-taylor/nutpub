@@ -4,6 +4,7 @@
 // (to add the TEST banner and fresh ?v= links), the show's own address (/longy) and /api/*.
 import QRCode from 'qrcode';
 import { configure, VERSION, ASSETS } from './config.js';
+import { speedTag, speedLog } from './speed.js';
 import { mintUrl, mintTest } from './mint.js';
 import { kv, stageDb, adminKey, siteUrl } from './db.js';
 import { json, chain, body, same } from './http.js';
@@ -46,6 +47,7 @@ const page = (file) => async (c) => {
   let html = await res.text();
   html = html.replace(/(["'])(\/(?:[a-z-]+\.css|(?:js\/)?[a-z-]+\.js))\1/g, `$1$2?v=${VERSION}$1`);
   // Rajesh 18 Nov: one strip on every page, the same short words; no name or line on the home page.
+  html = html.replace(/<head[^>]*>/, (m) => m + speedTag(c.url)); // session 73: localhost only, with ?speed
   const strip = 'Test mint · test sats';
   if (mintTest()) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`
     // Inside the setup page's frames the page already says so: only the phone keeps its own.
@@ -79,11 +81,23 @@ route('GET', '/mod', page('mod.html')); // the Mod page (session 55e): a gig's m
 route('GET', '/takings', page('night-takings.html'));
 route('GET', '/last-orders', redirect('/takings')); // its name before 29 Oct
 
+route('POST', '/api/speed', speedLog); // session 73: a page's own timings, printed by the local server only
+
 // Is everything up? The server and the mint.
+// Session 73: the mint's name and version kept 5 minutes per mint (every page asks on opening: 130–475 ms each time
+// before). Only what /v1/info says about itself; nothing about coins, which are always asked fresh (gate.js).
+const mintInfos = new Map();
+async function mintInfo(url) {
+  const kept = mintInfos.get(url);
+  if (kept && Date.now() - kept.at < 300_000) return kept.info;
+  const info = await fetch(`${url}/v1/info`, { signal: AbortSignal.timeout(3000), cf: { cacheTtl: 300 } }).then((r) => r.json());
+  mintInfos.set(url, { info, at: Date.now() });
+  return info;
+}
 route('GET', '/api/health', async (c) => {
   let mint;
   try {
-    const info = await fetch(`${mintUrl()}/v1/info`, { signal: AbortSignal.timeout(3000), cf: { cacheTtl: 300 } }).then((r) => r.json());
+    const info = await mintInfo(mintUrl());
     mint = { ok: true, url: mintUrl(), name: info.name, description: info.description, version: info.version };
   } catch (e) {
     // A public page: the mint's own error goes to the log, a plain word to the page (session 68).

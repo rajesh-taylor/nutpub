@@ -59,6 +59,8 @@ export async function judgeLine(r, page) {
   const steps = pickle ? 8 : g2 ? 8 : tv ? 10 : 5; // gig 1: 1 the 12 words, 2 on to Plan gig, 3 Plan gig, 4 Start show, 5–7 the fan's page, 8 End night, 9 Takings (session 47)
   const o = tv ? 2 : 0; // gig 1's Cellar step (session 47) comes first: its later steps move up one
   const say = (n, text, btn, href, { story = '', note = '', extra = null } = {}) => {
+    // Session 73 (Rajesh 29 Nov): while the line asks for Fan's page ↗, that link shimmers like the pin's box (app.css).
+    document.getElementById('head-fan')?.classList.toggle('pin-hint', /Fan’s page ↗/.test(typeof text === 'string' ? text : text?.textContent || ''));
     const key = n + [].concat(story, text).map((x) => (typeof x === 'string' ? x : x.textContent)).join('') + note;
     if (said === key) return;
     said = key;
@@ -152,8 +154,11 @@ export async function judgeLine(r, page) {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn primary', textContent: 'Copy the link' });
     b.onclick = async () => {
       try { await navigator.clipboard.writeText(text); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Select it, left'; return; }
-      box?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      box?.focus({ preventScroll: true });
+      // Session 73 (Rajesh 29 Nov): a box inside a folded card can't be seen, so down to the card itself (it shimmers,
+      // its + is the next press), with the focus on its line so Return opens it too.
+      const to = box?.offsetParent ? box : box?.closest('.shelf.shut');
+      to?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      (to === box ? box : to?.querySelector('.shelf-head'))?.focus({ preventScroll: true });
     };
     return b;
   };
@@ -260,6 +265,10 @@ export async function judgeLine(r, page) {
     if (g2) {
       if (page === 'setup') {
         const pin = document.getElementById('pin-text');
+        // Session 73 (Rajesh 29 Nov): Comments is folded on Plan gig since 70b, so until this step is done its line and +
+        // shimmer in amber (app.css .step-here, only while the card is shut) and a first-time judge sees which to open.
+        document.getElementById('comments-card')?.classList.toggle('step-here',
+          !(document.querySelector('[data-path="comments"]')?.checked && /fountain\.fm\//.test(pin?.value || '')));
         // The pin's box is inside Comments and moderators: it only shows with comments on.
         if (!document.querySelector('[data-path="comments"]')?.checked) {
           return say(1, 'Turn on Comments in the live chat, under Comments: the Pinned message box is in there.', '', '', { story: TOLD.setup });
@@ -309,6 +318,10 @@ export async function judgeLine(r, page) {
   await draw();
   // Show Time's line follows its buttons and the fan's tab; the others only change when the page is opened again.
   if (g2 && page === 'setup') {
+    // Session 73: drawn again once the form is filled in (it said "Turn on Comments" for 5 s, with them on).
+    const form = document.getElementById('form');
+    if (form) new MutationObserver(() => { if (!form.hidden) draw(); }).observe(form, { attributes: true, attributeFilter: ['hidden'] });
+    if (form && !form.hidden) draw(); // filled in while the first line was being drawn
     document.getElementById('pin-text')?.addEventListener('input', () => draw());
     document.querySelector('[data-path="comments"]')?.addEventListener('change', () => draw());
   }

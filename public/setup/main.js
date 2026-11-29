@@ -414,7 +414,13 @@ try {
   form.hidden = false;
   // The phone beside the form: the real show page. Not inside the demo page, which has its own phone.
   // The phone beside the form: the real show page. Inside the demo page, the demo's own phone is beside it instead.
-  if (top === self) { $('preview-frame').src = `${first.path}?view=ticket`; $('preview').hidden = false; }
+  // Session 73: the phone's fan page loads once it's on screen (it's the whole fan page, with a wallet of its own).
+  if (top === self) {
+    const frame = $('preview-frame');
+    const io = new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) { io.disconnect(); frame.src = `${first.path}?view=ticket`; } });
+    io.observe(frame);
+    $('preview').hidden = false;
+  }
   else document.querySelector('.board-head')?.remove(); // inside the old demo page, which has its own tabs
   goalPreview();
   setInterval(goalPreview, 5000);

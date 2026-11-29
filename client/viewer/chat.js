@@ -195,7 +195,9 @@ function sent() {
   feedCatchUp = true;
   if ($('say-text').value.trim()) todoMark('hello');
   $('say-text').value = '';
-  setTimeout(() => tick().catch(() => {}), 300);
+  // At once (session 73): the server has the line before it answers the tip. The 300 ms was left from 2 Nov, when
+  // this ran as the tip was sent rather than after.
+  tick().catch(() => {});
 }
 
 // Run by the main file where this code was, so everything happens in the same order as before.

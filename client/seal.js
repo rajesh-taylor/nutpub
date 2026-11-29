@@ -7,7 +7,7 @@
 // key   = HKDF-SHA256(the PRF answer, no salt, info = utf8("refueler.nutpub.ticket-seal.v1") ‖ 0x00), one job only
 // seal  = 0x01 ‖ nonce (12 random bytes, new every time) ‖ AES-GCM(key, nonce, seed, aad = the passkey's id)
 // The passkey's id as AAD: a sealed copy only opens with the passkey it was made for.
-import { derive } from '../server/blind.js';
+import { derive } from '../server/hkdf.js'; // WebCrypto only: the home page's passkey loads no Cashu maths (session 73)
 
 const VERSION = 1;
 // What the passkey is asked to answer (PRF's input). The answer, not this, is the secret.
