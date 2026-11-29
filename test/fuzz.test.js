@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
-import { getEncodedToken } from '@cashu/cashu-ts';
+import { getEncodedToken, blindMessage, createBlindSignature, createDLEQProof, unblindSignature, getPubKeyFromPrivKey } from '@cashu/cashu-ts';
 import { configure } from '../server/config.js';
 import { sqliteStage, withStage, useDb, d1Stage } from '../server/db.js';
 import { serve } from '../server/app.js';
@@ -19,10 +19,15 @@ const SETUP = 'a'.repeat(64);
 const STAGE = 'k3f9x2';
 const MINT = 'https://mint.test';
 const KEYSET = '00ad268c4d1f5826';
+// The test mint's keys, one per amount as a real mint's: TEST ONLY. Its coins carry real DLEQ proofs (NUT-12), so the
+// gate's check runs.
+const PRIVS = Object.fromEntries(Array.from({ length: 42 }, (_, i) => [String(2 ** i), Uint8Array.from(Buffer.from(`${'6d'.repeat(31)}${(i + 1).toString(16).padStart(2, '0')}`, 'hex'))]));
+const KEYS = Object.fromEntries(Object.entries(PRIVS).map(([amount, k]) => [amount, Buffer.from(getPubKeyFromPrivKey(k)).toString('hex')]));
 
 function fakeStorage() {
   const db = new DatabaseSync(':memory:');
   return {
+    db,
     sql: { exec: (text, ...args) => {
       if (!args.length && text.trim().replace(/;\s*$/, '').includes(';')) { db.exec(text); return { toArray: () => [] }; }
       const st = db.prepare(text);
@@ -77,12 +82,13 @@ const HEADERS = [{ 'X-Pass': 'z'.repeat(5000) }, { 'X-Cashu': 'cashuBgarbage' },
   { 'Content-Length': 'abc' }, { 'X-Admin': 'b'.repeat(64) }];
 const JS_ERROR = /Cannot read|is not a function|is not iterable|Unexpected token|SQLITE|TypeError|RangeError/;
 
-let env; let stage; let apex; let mint;
+let env; let stage; let stageDb; let apex; let mint;
 const realFetch = globalThis.fetch;
 beforeEach(() => {
   configure({ MINT_URL: MINT, SITE_URL: 'https://thenutpub.com', ADMIN_KEY: 'longys-key', UPFRONT: '1' });
   const storage = fakeStorage();
   storage.sql.exec(schema);
+  stageDb = storage.db;
   stage = sqliteStage(storage, { id: STAGE, adminKey: SETUP, made: new Date().toISOString() });
   const front = new DatabaseSync(':memory:');
   front.exec(schema);
@@ -96,6 +102,7 @@ beforeEach(() => {
     if (mint === 'down') throw new TypeError('fetch failed');
     if (mint === 'junk') return new Response('not json', { status: 200 });
     if (url.endsWith('/v1/keysets')) return Response.json({ keysets: [{ id: KEYSET, unit: 'sat', active: true }] });
+    if (url.endsWith(`/v1/keys/${KEYSET}`) && mint !== 'keyless') return Response.json({ keysets: [{ id: KEYSET, unit: 'sat', keys: KEYS }] });
     if (url.endsWith('/v1/checkstate')) return Response.json({ states: JSON.parse(init.body).Ys.map((Y) => ({ Y, state: 'UNSPENT' })) }); // a real mint, to a coin it never signed
     return Response.json({ keysets: 'x', keys: null, state: [], name: 1 });
   };
@@ -143,28 +150,60 @@ test('the setup key: right opens, wrong, empty or another length is refused', as
   }
 });
 
-// Coins made up here: a random point for C, never signed by any mint. The gate can't tell (no DLEQ check), so what it
-// can do is keep them small: never more than asked, never more than 64 coins, never the same coin twice.
-test('the 402 gate: too many coins, too much, the same coin twice, refused before anything is kept', async () => {
+// Coins signed here by the test mint's key, with their DLEQ proofs; made-up ones beside them, never signed by any mint.
+// Before the mint's signature is checked: never more than asked, never more than 64 coins, never the same coin twice.
+test('the 402 gate: too many coins, too much, the same coin twice, forged coins, refused before anything is kept', async () => {
   mint = 'odd';
   const sk = secp256k1.utils.randomSecretKey();
   const artist = Buffer.from(secp256k1.getPublicKey(sk, true)).toString('hex');
   assert.equal((await call('stage', 'PUT', '/api/admin/artist-key', JSON.stringify({ pubkey: artist }), { 'X-Admin': SETUP })).status, 200);
   const pass = JSON.parse((await call('stage', 'POST', '/api/pass')).text).pass;
-  const hex32 = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex');
-  const point = () => Buffer.from(secp256k1.getPublicKey(secp256k1.utils.randomSecretKey(), true)).toString('hex');
-  const coin = (amount) => ({ id: KEYSET, amount, secret: JSON.stringify(['P2PK', { nonce: hex32(), data: artist, tags: [['sigflag', 'SIG_INPUTS']] }]), C: point() });
+  const hex = (b) => Buffer.from(b).toString('hex');
+  const hex32 = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+  const point = () => hex(secp256k1.getPublicKey(secp256k1.utils.randomSecretKey(), true));
+  const coin = (amount) => {
+    const secret = JSON.stringify(['P2PK', { nonce: hex32(), data: artist, tags: [['sigflag', 'SIG_INPUTS']] }]);
+    const { B_, r } = blindMessage(new TextEncoder().encode(secret));
+    const { C_ } = createBlindSignature(B_, PRIVS[amount], KEYSET);
+    const { e, s } = createDLEQProof(B_, PRIVS[amount]);
+    const C = unblindSignature(C_, r, secp256k1.Point.fromHex(KEYS[amount])).toHex(true);
+    return { id: KEYSET, amount, secret, C, dleq: { e: hex(e), s: hex(s), r: r.toString(16).padStart(64, '0') } };
+  };
   const token = (proofs) => getEncodedToken({ mint: MINT, unit: 'sat', proofs });
   const tip = async (t, sats = 21) => { const r = await quiet(() => call('stage', 'GET', `/api/tip/${sats}`, undefined, { 'X-Pass': pass, 'X-Cashu': t })); return { status: r.status, ...JSON.parse(r.text) }; };
+  const kept = () => stageDb.prepare('SELECT COUNT(*) AS n FROM locked').get().n;
 
   assert.equal((await tip(token([coin(2 ** 40)]))).error, 'too_much');
   assert.equal((await tip(token([coin(16), coin(8)]))).error, 'too_much'); // 24 for 21: more than a sat a coin over
   assert.equal((await tip(token(Array.from({ length: MAX_COINS + 1 }, () => coin(1))), MAX_COINS + 1)).error, 'too_many_coins');
+  // The mint's keys missing or junk: it isn't answering, never a JavaScript error. First in this file to need the keys
+  // (they're kept once fetched).
+  mint = 'keyless';
+  const r = await tip(token([coin(16), coin(4), coin(1)]));
+  assert.equal(r.status, 502);
+  assert.ok(!JS_ERROR.test(r.detail), r.detail);
+  mint = 'odd';
   const twice = coin(16);
   assert.equal((await tip(token([twice, twice]), 32)).error, 'reused');
+  // Forged: a made-up C with a real coin's proof, a real coin's C under another amount, a coin without its proof. Each
+  // among real coins, last, so the good ones before it are checked first.
+  const made = { ...coin(16), C: point() };
+  assert.equal((await tip(token([coin(4), coin(1), made]))).error, 'bad_dleq');
+  assert.equal((await tip(token([coin(4), coin(1), { ...coin(8), amount: 16 }]))).error, 'bad_dleq');
+  const { dleq, ...bare } = coin(16);
+  assert.equal((await tip(token([coin(4), coin(1), bare]))).error, 'no_dleq');
+  assert.equal(kept(), 0);
+
   const once = token([coin(16), coin(4), coin(1)]);
   assert.equal((await tip(once)).tipped, 21);
   assert.equal((await tip(once)).error, 'reused');
   assert.equal((await tip(token([coin(16), coin(4), coin(2)]))).tipped, 22); // a sat over, for the mint's fee
   assert.equal((await tip(token(Array.from({ length: MAX_COINS }, () => coin(1))), MAX_COINS)).tipped, MAX_COINS);
+  assert.equal(kept(), 3);
+
+  // DLEQ=0 with the test mint: forged coins get through (Collect refuses them later); a real mint always checks.
+  env.DLEQ = '0';
+  assert.equal((await tip(token([coin(4), coin(1), { ...coin(16), C: point() }]))).tipped, 21);
+  env.MINT_TEST = '0';
+  assert.equal((await tip(token([coin(4), coin(1), { ...coin(16), C: point() }]))).error, 'bad_dleq');
 });

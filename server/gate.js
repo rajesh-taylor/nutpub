@@ -2,11 +2,15 @@
 // Every payment is locked to its owner's key (NUT-11 P2PK). The gate checks it and never swaps it: this server
 // can't spend a sat. The owner collects on Takings, the one place the key is.
 // Checks, cheapest first: token parses -> mint -> unit -> amount -> keyset (no mint call) -> locked -> to the owner
-// -> exactly the conditions asked for -> not used here -> unspent at the mint, NUT-07. Each refusal has its own code.
-// No DLEQ check (NUT-12) since 29 Oct: at ~10 ms of CPU per note it doesn't fit Cloudflare's free plan. A forged
-// note gets no further than Collect, where the mint refuses it, and nothing is marked collected until it's spent.
-import { PaymentRequest, getTokenMetadata, getDecodedToken, hashToCurve, sumProofs } from '@cashu/cashu-ts';
-import { MINT_URL } from './config.js';
+// -> exactly the conditions asked for -> not used here -> signed by the mint, NUT-12 -> unspent at the mint, NUT-07.
+// Each refusal has its own code.
+// Signed by the mint (session 71): each coin's DLEQ proof, checked with cashu-ts against the mint's public keys. A coin
+// the mint never signed is unspent to NUT-07, so without this a made-up coin at the asked price passed every 402.
+// About 3 ms of CPU a coin (a ticket 8-12 coins), too much for the free plan's 10 ms a request: DLEQ=0 turns it off,
+// with the test mint only (its sats are free, so forging them gains nothing). A forged coin then gets no further than
+// Collect, where the mint refuses it, and nothing is marked collected until it's spent.
+import { PaymentRequest, getTokenMetadata, getDecodedToken, hashToCurve, hasValidDleq, sumProofs } from '@cashu/cashu-ts';
+import { MINT_URL, DLEQ } from './config.js';
 import { one, sql, batch } from './db.js';
 import { showOf } from './shows.js';
 import { json, randomHex, now } from './http.js';
@@ -22,6 +26,35 @@ export async function keysetIds() {
     keysets = { ids: list.map((k) => k.id), at: Date.now() };
   }
   return keysets.ids;
+}
+
+// The mint's public keys for one keyset (NUT-01: an amount's key never changes for an id), kept per Worker. Only ids
+// the mint lists (keysetIds) get here.
+const mintKeys = new Map();
+async function keysOf(id) {
+  if (!mintKeys.has(id)) {
+    const res = await fetch(`${MINT_URL}/v1/keys/${id}`, { signal: AbortSignal.timeout(8000) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(data.detail || `mint said ${res.status}`), { status: res.status });
+    const ks = Array.isArray(data.keysets) ? data.keysets.find((k) => k?.id === id) : null;
+    if (!ks || typeof ks.keys !== 'object' || !ks.keys) throw new Error(`the mint sent no keys for ${id}`);
+    mintKeys.set(id, ks);
+  }
+  return mintKeys.get(id);
+}
+// NUT-12: null if the mint signed every coin, else the refusal's code. A coin must carry its DLEQ proof (cashu-ts's
+// `require`: NUT-12 alone accepts a coin without one, and a forger would leave it off). Stops at the first bad coin.
+// cashu-ts-rc14 has no hasValidDleq: there, `verifyReceivedProofs(proofs, (id) => keys[id], { require: true })`.
+export async function unsigned(proofs) {
+  const keys = {};
+  for (const id of new Set(proofs.map((p) => p.id))) keys[id] = await keysOf(id);
+  for (const p of proofs) {
+    if (!p.dleq) return 'no_dleq';
+    let ok = false;
+    try { ok = hasValidDleq(p, keys[p.id], { require: true }); } catch {} // an amount the keyset lacks, a point that isn't one
+    if (!ok) return 'bad_dleq';
+  }
+  return null;
 }
 
 // The mint's word on each proof (NUT-07): 'UNSPENT' | 'PENDING' | 'SPENT', in the proofs' order.
@@ -56,6 +89,10 @@ const LOCK = {
   not_locked: 'not locked to the owner’s key (NUT-11 P2PK)',
   wrong_lock: 'locked to another key, or with extra conditions',
   has_refund: 'has a locktime or refund keys: it could go back to the payer',
+};
+const SIGNED = {
+  no_dleq: 'a coin without its DLEQ proof (NUT-12): send the coins with their proofs',
+  bad_dleq: 'a coin the mint never signed (NUT-12)',
 };
 const tagText = (tags) => tags.map((t) => t.map((v) => String(v).toLowerCase()).join(' ')).sort().join('|');
 // What's wrong with one proof's lock, or null if it's locked to `pubkey` with exactly the tags asked for (none: the
@@ -119,20 +156,34 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], owner =
     const coins = meta.incompleteProofs?.length ?? 0;
     if (!coins || coins > MAX_COINS) return refuse(c, 400, 'too_many_coins', `${coins} coins; ${MAX_COINS} at most`);
     if (Number(meta.amount) < amount) return refuse(c, 400, 'too_little', `${meta.amount} < ${amount} sats`);
-    // Never more than asked, bar a sat a coin for the mint's fee: wallets lock exactly the amount (a swap), and a
-    // forged coin can't put a fortune in the chat or on Takings (the gate has no DLEQ check: see the top).
+    // Never more than asked, bar a sat a coin for the mint's fee: wallets lock exactly the amount (a swap), and with
+    // DLEQ=0 (see the top) a forged coin can't put a fortune in the chat or on Takings.
     if (Number(meta.amount) > amount + coins) return refuse(c, 400, 'too_much', `${meta.amount} > ${amount} sats`);
 
-    let proofs;
-    try { proofs = getDecodedToken(token, await keysetIds()).proofs; } catch (e) {
+    let proofs, ids;
+    try {
+      ids = await keysetIds();
+      proofs = getDecodedToken(token, ids).proofs;
+    } catch (e) {
       return refuse(c, 400, 'unknown_keyset', e.message);
     }
+    const stranger = proofs.find((p) => !ids.includes(p.id));
+    if (stranger) return refuse(c, 400, 'unknown_keyset', `${String(stranger.id).slice(0, 70)} is not this mint's`);
     for (const p of proofs) {
       const why = lockProblem(p.secret, pubkey, want);
       if (why) return refuse(c, 400, why, LOCK[why]);
     }
     if (await one(`SELECT 1 AS x FROM seen WHERE secret IN (${proofs.map(() => '?').join(',')})`, ...proofs.map((p) => p.secret))) {
       return refuse(c, 400, 'reused', 'token already used here');
+    }
+
+    if (DLEQ) {
+      let why;
+      try { why = await unsigned(proofs); } catch (e) {
+        if (e.status) return refuse(c, 400, 'mint_refused', String(e.message || e));
+        return refuse(c, 502, 'mint_unreachable', String(e.message || e));
+      }
+      if (why) return refuse(c, 400, why, SIGNED[why]);
     }
 
     // The mint's word that none of it is spent (or mid-spend) yet. Locked to its owner alone, the payer can't

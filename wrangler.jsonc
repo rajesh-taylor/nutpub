@@ -30,6 +30,9 @@
     "MINT_URL": "https://testnut.cashu.space",
     "SITE_URL": "https://thenutpub.com",
     "MINT_TEST": "1",
+    // The 402's check that the mint signed each coin (NUT-12): about 3 ms of CPU a coin, more than a request gets on the
+    // Workers Free plan. Off here, with the test mint only (its sats are free); a real mint (MINT_TEST=0) always checks.
+    "DLEQ": "0",
     // The NutPub's share, in percent: one number to change when our costs (Cloudflare's prices) change.
     "FEE_PERCENT": "5",
     // Streaming's costs (the replay's lowest price, a free stream's up-front price) are the secret PRICING, never here;
