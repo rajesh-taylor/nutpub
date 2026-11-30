@@ -399,6 +399,7 @@ try {
     $('crew-intro').textContent = `The stream is here. ${who === 'the artist' ? 'The artist’s' : `${who}’s`} passkey, 12 words, photos and crew stay with ${who}.`;
     $('next-gig').querySelector('p').textContent = `This gig is over. ${who === 'the artist' ? 'The artist moves' : `${who} moves`} the money and presses Finish gig on Takings; then Plan gig opens for the next one, same settings. Or give the next gig its date here.`;
   }
+  if (first.judge) document.body.dataset.judge = '1'; // Cellar's shelf leaves a judge's cards to the Judges line (shelf.js)
   saved(first);
   judgeStage = !!first.judge;
   // Rajesh 19 Nov: on a judge's stage the drink is Longy's deal with the venue, already in the ticket: no Drink at bar card.

@@ -172,7 +172,9 @@ export async function judgeLine(r, page) {
     // Cellar (session 46): not a step of the night; a judge who looks in is told so.
     if (page === 'cellar') {
       document.getElementById('head-fan')?.style.setProperty('display', 'none');
-      // Gig 1 (Rajesh 21 Nov, session 47): a look at the 12 words, no typing, then on to Plan gig.
+      // Gig 1 (Rajesh 21 Nov, session 47): a look at the 12 words, no typing, then on to Plan gig. Session 74 (Rajesh
+      // 30 Nov): the 12 words card shimmers while it's folded and this is the step, as gig 2's Comments does.
+      document.getElementById('words-card')?.classList.toggle('step-here', tv && !cellarSeen());
       if (tv) return say(cellarSeen() ? 2 : 1, cellarSeen() ? 'Now click 1 · Plan gig, up above.' : 'Press Write down your 12 words, have a look, then Not now.', '', '', { story: TOLD.cellar });
       return say('', 'Nothing to do here: carry on from the tabs above.', '', '', { story: `What ${name} sets once lives in Cellar: his 12 words, photos, stream, producers and moderators.` });
     }

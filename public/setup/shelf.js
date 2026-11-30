@@ -5,6 +5,10 @@
 // A producer's Cellar is the stream alone, so it isn't folded.
 // Plan gig (the night): Event and Ticketing open, the rest folded with + (fine as they are); "Your next gig" on top
 // until the gig has a date.
+// Session 74 (Rajesh 30 Nov): on a laptop, an artist's own Cellar opens the one card to do next, the first that's
+// "Not yet", once the page knows how each stands; the rest stay folded (a first run in at most three screens). Nothing
+// is remembered: as cards are kept, the next one opens on the next visit. A phone keeps them all folded; a judge's
+// stage leaves it to the Judges line, whose card shimmers instead.
 const $ = (id) => document.getElementById(id);
 const form = $('form');
 const room = document.body.dataset.room;
@@ -62,6 +66,17 @@ function start(list) {
   // From Stripe's pages (#stripe), or a link to a card (#words-card): that one open.
   const opened = location.hash === '#stripe' ? $('stripe-card') : (location.hash.length > 1 && $(location.hash.slice(1))) || null;
   if (opened?.classList.contains('shelf')) fold(opened, false);
+  const LAPTOP = matchMedia('(min-width: 900px)');
+  let nextDone = !!opened || room !== 'cellar';
+  // Each card's state is known once the passkey's and the words' lines have said (their scripts ask the server).
+  const known = () => !/Opening this browser/.test($('words-line')?.textContent || 'x') && ($('passkey-card')?.hidden || !!$('passkey-line')?.textContent.trim());
+  const openNext = () => {
+    if (nextDone || form.hidden || !known()) return;
+    nextDone = true;
+    if (!LAPTOP.matches || crew() || document.body.dataset.judge || document.querySelector('.judge-line') || document.body.classList.contains('first-run')) return;
+    const next = cards.find((c) => !c.card.hidden && c.state.textContent === 'Not yet');
+    if (next) fold(next.card, false);
+  };
 
   // The states and the first-run words follow the page as its scripts fill it in.
   let queued = false;
@@ -75,6 +90,7 @@ function start(list) {
     $('cellar-welcome').hidden = !first;
     $('welcome-addr').textContent = location.host;
     document.body.classList.toggle('first-run', first);
+    openNext();
   };
   const soon = () => { if (!queued) { queued = true; requestAnimationFrame(refresh); } };
   new MutationObserver(soon).observe(form, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'style', 'class'] });

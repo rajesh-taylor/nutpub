@@ -184,7 +184,7 @@ const ask = (host, path) => new Promise((ok, no) => {
 });
 
 // The judge stages this engine's profile already holds, or new ones (the setup key lands in the profile).
-async function stagesFor(ctx, profile) {
+async function stagesFor(ctx, profile, engine) {
   const file = `${profile}/stages.json`;
   let kept = {};
   try { kept = JSON.parse(readFileSync(file, 'utf8')); } catch {}
@@ -194,8 +194,14 @@ async function stagesFor(ctx, profile) {
   const { open } = await page.evaluate(async (q) => (await fetch(`/api/stages/open?ids=${q}`)).json(), ids.join(','));
   const stages = {};
   const there = await ctx.newPage(); // the stage's own pages; `page` stays on /demo to make stages
+  // The stage's setup key still in this profile and still good (WebKit's test browser once dropped a stage's storage).
+  const keyOk = async (id) => {
+    await there.goto(`${SITE.protocol}//${id}.${SITE.host}/api/health`, { waitUntil: 'load' });
+    return there.evaluate(async () => { const k = localStorage.getItem('nutpub-admin'); return !!k && (await fetch('/api/admin/setlist', { headers: { 'X-Admin': k } })).ok; });
+  };
   for (const gig of GIGS) {
     let id = open.includes(kept[gig]) ? kept[gig] : null;
+    if (id && !(await keyOk(id))) { console.log(`  (${engine}: ${gig}'s stage ${id} lost its key in this profile: a new one)`); id = null; }
     if (!id) {
       const out = await page.evaluate(async (g) => (await fetch('/api/stages/judge', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gig: g }) })).json(), gig);
@@ -222,7 +228,7 @@ async function run(engine) {
     const first = ctx.pages()[0] || await ctx.newPage();
     await first.goto(new URL('/kitchen', SITE).href, { waitUntil: 'load' });
     await first.evaluate((k) => localStorage.setItem('nutpub-admin', k), ADMIN);
-    const stages = await stagesFor(ctx, profile);
+    const stages = await stagesFor(ctx, profile, engine);
     // A fan has no setup key: their lines open in a fresh window of their own; the artist's in the profile with the key.
     const fanBrowser = await BROWSERS[engine].launch({ headless: true });
     const fan = await fanBrowser.newContext({ viewport: LAPTOP });
