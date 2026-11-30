@@ -1,6 +1,6 @@
 // The judges' to-do box on a judge's stage: what to try on this gig, ticked off as it's done.
 import { judge, MOD, pass, tab, showTab, body, tippedHere, show, door, stage, free, playAgainIn, todoReady, fanStrip, words } from '../viewer.js';
-import { KEEP, $, ONE, sats, AS } from './base.js';
+import { KEEP, $, sats, AS } from './base.js';
 import { playing, next } from './player.js';
 import { tip } from './tips.js';
 import { split, PASSKEYS, keepSkipped, drinkReady } from './ticket.js';
@@ -156,8 +156,8 @@ export function judgeBoxStart2() {
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function judgeBoxStart3() {
   $('tabs').onclick = (e) => { const b = e.target.closest('button[data-tab]'); if (b) { showTab(b.dataset.tab); scrollTo(0, 0); } };
-  $('tabs').hidden = !ONE;
-  $('tab-tip').hidden = $('tab-ticket').hidden = !ONE;
+  $('tabs').hidden = false;
+  $('tab-tip').hidden = $('tab-ticket').hidden = false;
   if (top !== self) { // inside a host page: it has its own way out, and its own test strip
     $('back-link').remove();
     body.classList.add('in-frame');

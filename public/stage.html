@@ -213,7 +213,7 @@
         $('lost-go').disabled = true;
         const label = $('lost-go').textContent;
         try {
-          const { openWithWords } = await import('/js/recover.js');
+          const { openWithWords } = await (await import('/js/artist-key.js')).recovery(); // one copy of recover.js (session 74)
           const out = await openWithWords($('lost-words').value, { say: (t) => { $('lost-go').textContent = t; } });
           $('lost-words').value = '';
           try { if (out.found) sessionStorage.setItem('nutpub-recovered-found', String(out.found)); } catch {}

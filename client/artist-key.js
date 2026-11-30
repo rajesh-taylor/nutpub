@@ -13,6 +13,10 @@ async function keyHere(adminKey, have, wallet, route) {
   return r.ok ? publicKeyHex : null;
 }
 
+// The 12 words' code, for a page that also loads this file (the stage's home, session 74): one copy of recover.js per
+// page, as this file asks for it, never a second one under the page's ?v= address.
+export const recovery = () => import('./recover.js');
+
 export async function artistKeyHere(adminKey) {
   const show = await fetch('/api/show').then((r) => r.json());
   const artist = await keyHere(adminKey, show.artistKey, 'nutpub-takings', '/api/admin/artist-key');

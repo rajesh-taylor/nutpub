@@ -4,12 +4,12 @@
 import { openWallet, walletStep } from './wallet.js';
 import { keepSeed, seedText, userIdOf, opens, blindFor } from './ticket.js';
 import { warm, openSealed } from './passkey.js';
-import { PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, ONE, TOP_UP, say, CLOSING_VIEW } from './viewer/base.js';
+import { PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW } from './viewer/base.js';
 import { rate, inFiat, fiat, SYMBOL, unit, saysSats, reads, moneyStart1, moneyStart2 } from './viewer/money.js';
 import { todoTip, todoPlace, todoDraw, TODO, todoMark, judgeBoxStart1, judgeBoxStart2, judgeBoxStart3, judgeBoxStart4 } from './viewer/judge-box.js';
-import { liveFees, unlockAudio, playing, backdrop, readyLive, pays, stop, stoppedAt, next, play, nextPiece, playerStart1, playerStart2, playerStart3 } from './viewer/player.js';
+import { liveFees, unlockAudio, playing, readyLive, pays, stop, stoppedAt, next, play, nextPiece, playerStart1, playerStart2, playerStart3 } from './viewer/player.js';
 import { intoView, nutzapButton, tip, tipsStart1, tipsStart2 } from './viewer/tips.js';
-import { myDoor, split, drinkAside, drinkDue, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, coinDrink, soonDrink, ticketTab, owe, withTicket, pint, tidyKeys, ticketStart1, ticketStart2, ticketStart3, ticketStart4 } from './viewer/ticket.js';
+import { myDoor, split, drinkDue, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, coinDrink, soonDrink, ticketTab, owe, withTicket, pint, tidyKeys, ticketStart1, ticketStart2, ticketStart3, ticketStart4 } from './viewer/ticket.js';
 import { sent, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
 import { el, waiting, nostrStart } from './viewer/nostr-sign-in.js';
 
@@ -57,8 +57,10 @@ document.body.dataset.rows = [5, 10].includes(show.chatRows) ? show.chatRows : 3
 // A stream-only gig (no venue tickets): the show's link opens the home view.
 // The setup page's phone (view=ticket) follows the same rule, and turns back when venue tickets are switched on again.
 const homeOnly = !show.ticket.on && show.stream.mode !== 'off';
-if (AS === 'room' && homeOnly) location.replace(`${location.pathname}?as=home${TICKET_VIEW ? '&view=ticket' : PLAYER ? '&view=player' : ''}`);
-if (AS === 'home' && TICKET_VIEW && !homeOnly) location.replace(`${location.pathname}?view=ticket`);
+// Session 74: once the page moves on, nothing more runs here (it had made a fan pass for nothing, then thrown as it went).
+const moveTo = (to) => { location.replace(to); return new Promise(() => {}); };
+if (AS === 'room' && homeOnly) await moveTo(`${location.pathname}?as=home${TICKET_VIEW ? '&view=ticket' : PLAYER ? '&view=player' : ''}`);
+if (AS === 'home' && TICKET_VIEW && !homeOnly) await moveTo(`${location.pathname}?view=ticket`);
 // Free shows: no price and no "This set" (there's nothing to count).
 // Free, then paid: the price says how long is left free; it's redrawn on every tick.
 let freeUntil = null; // when the free minutes end, on the server's clock (seconds); null until the stream first goes public
@@ -145,9 +147,6 @@ const meter = () => {
   $('spent').textContent = inFiat() ? fiat(given + cardSats) : cardHere ? `${T.spent(given)} + ${card}` : T.spent(given);
   $('spent-box').hidden = free && !given && !cardHere;
   $('free-note').hidden = !free;
-  // A judge's practice gig with the first drink (Frankie's, Your gig): once they've paid to watch at home, the venue
-  // ticket is the next thing to try (Rajesh 14 Nov).
-  $('try-venue').hidden = !(!ONE && judge && AS === 'home' && show.ticket.on && show.drinks && given > 0);
 };
 // A tip went through: the server says this browser's new total.
 const tipped = (res) => res.clone().json().then((j) => { if (j.total != null) { const was = tippedHere; tippedHere = j.total; meter(); todoTip(j.total - was); } }).catch(() => {});
@@ -273,8 +272,8 @@ tipsStart2();
 
 // ---- The night: the door, the welcome and the free drink, the stage (doors, open, on, closed), the live chat.
 const body = document.body;
-body.dataset.as = ONE ? 'home' : AS; // one look for both: the page's styles follow watching at home's
-body.classList.toggle('one', ONE);
+body.dataset.as = 'home'; // one look for both (15 Nov): the page's styles follow watching at home's
+body.classList.add('one');
 body.classList.toggle('poster-view', TICKET_VIEW); // Plan gig's phone: the tall photo, no player
 // The tabs (phones): Chat, Tip, Ticket, Wallet. The first render picks one: Ticket while the venue's page needs its
 // ticket or its door QR, Chat otherwise.
@@ -288,10 +287,9 @@ function showTab(t) {
 }
 // ---- The judges' to-do box (viewer/judge-box.js)
 judgeBoxStart3();
-// At home the stretch goal sits under the money buttons, in a box of its own (board 2); the chat keeps the messages.
-// The page of its own (not inside The show's frame): the goal over one wallet card holding all the money buttons.
-const WALLET_CARD = ONE; // the venue's page too, since one screen (15 Nov)
-if (WALLET_CARD) {
+// One wallet card holding all the money buttons, the stretch goal over it: the venue's page and watching at home
+// alike, since one screen (15 Nov).
+{
   body.classList.add('wallet-card');
   // Session 63b (Rajesh 26 Nov): on a laptop the chat ends at the first screen's bottom, so its comment box sits beside
   // the whole player, as on a video site; scrolled, it stays in view (sticky). Measured from where the columns start
@@ -332,14 +330,13 @@ if (WALLET_CARD) {
   line.after($('tabs'));
   // All the goals met: a ₿ button by them goes to the sats in the comment box.
   $('goal-more').onclick = () => { unlockAudio(); cardBox?.close(); intoView($('say')); $('say-sats').focus({ preventScroll: true }); };
-} else if (AS === 'home') $('money').after($('goal'));
+}
 // The Tip card: the stretch goal and the tip button. On a phone it's the Tip tab; on a laptop a card in the row under
 // the picture, after the ticket's cards (Rajesh 15 Nov: with no tip button there, tipping hid in the comment box).
 const PHONE = matchMedia('(max-width: 899px)');
 const bottomSpot = document.createComment('bottom');
 document.querySelector('.bottom').before(bottomSpot);
 function phoneMoves() {
-  if (!ONE) return;
   // A laptop: the wallet card sits over the stretch goals (Rajesh 15 Nov: what I have, the goal, then the tip buttons).
   if (PHONE.matches) bottomSpot.after(document.querySelector('.bottom')); else $('tab-ticket').append(document.querySelector('.bottom'));
   $('tab-tip').prepend($('goal'));
@@ -377,22 +374,17 @@ $('welcome-photo').src = showPhoto || DEFAULT_PHOTO;
 if (AS === 'home') for (const a of document.querySelectorAll('a[href="/wallet.html"]')) a.href = '/wallet.html?as=home'; // its own wallet
 // Closing time ("Cheers", Take it home): the second wide photo, the night's last picture.
 $('closing-photo').src = showPhotos.wide2 || showPhoto || DEFAULT_PHOTO;
-// Before the set plays, the player shows the artist's photo, like a video's cover picture.
-// A wide photo on a wide screen.
-const WIDE = matchMedia('(orientation: landscape)');
+// Before the set plays, the player shows the artist's photo, like a video's cover picture. One screen: the picture is
+// wide on a phone too, so the wide photo first.
 let cover;
 const setCover = () => {
-  // One screen: the picture is wide on a phone too, so the wide photo first.
-  cover = ((ONE || WIDE.matches) && (showPhotos.wide1 || (ONE && showPhotos.wide2))) || showPhoto || '/img/fp-32.jpg';
+  cover = showPhotos.wide1 || showPhotos.wide2 || showPhoto || '/img/fp-32.jpg';
   // Plan gig's phone (Rajesh 15 Nov): the show hasn't started, so the gig's tall photo, the whole of it, as a poster.
   if (TICKET_VIEW) cover = showPhotos.tall1 || showPhotos.tall2 || showPhoto || cover;
   $('player').style.background = `#000 50% 28% / cover no-repeat url("${cover}")`;
   if (playing) $('player').style.backgroundImage = 'none';
 };
 setCover();
-// A window dragged narrow (or a phone turned) swaps to the tall photo, and back.
-let wasWide = WIDE.matches;
-addEventListener('resize', () => { if (WIDE.matches === wasWide) return; wasWide = WIDE.matches; setCover(); backdrop(playing); });
 // The words that come from the setup page: redrawn whenever it saves (the demo changes prices live).
 // UK time now, as "YYYY-MM-DDTHH:MM", to compare with the show's date and times.
 const ukNow = () => {
@@ -413,16 +405,9 @@ function whenLine() {
   else line = [day, show.streams && `starts ${show.streams} ${zone}`];
   // Each part stays whole on a narrow phone: the line breaks between parts, never inside "show starts 21:30".
   const text = line.filter(Boolean).map((x) => String(x).replace(/ /g, '\u00a0')).join(' · ');
-  if ($('when').textContent !== text) { $('when').textContent = text; doorTop(); }
-}
-// At the door the photo starts under the words, however many lines the artist's name takes (page coordinates:
-// the phone may open the page scrolled, and the poster font may arrive after the first layout).
-function doorTop() {
-  if (document.body.classList.contains('at-door')) document.body.style.setProperty('--door-top', `${Math.ceil($('when').getBoundingClientRect().bottom + scrollY) + 10}px`);
+  if ($('when').textContent !== text) $('when').textContent = text;
 }
 try { history.scrollRestoration = 'manual'; } catch {}
-document.fonts?.ready.then(doorTop);
-addEventListener('resize', doorTop);
 function words() {
   whenLine();
   $('artist-line').textContent = show.artist;
@@ -471,7 +456,6 @@ readyLive();
 // ---- The ticket (viewer/ticket.js)
 ticketStart2();
 
-let doorShown = false;
 function render() {
   const room = AS === 'room';
   const ticket = !!door.ticket;
@@ -481,17 +465,13 @@ function render() {
   // Full picture with the chat over it: the room once the set plays, and always at home.
   // The door check: late, after Start show, the QR comes first, then the set.
   const doorCheck = !!(show.ticket.on && show.door?.on);
-  const atDoor = room && ticket && door.ticketKind === 'room' && doorCheck && !door.checkedAt && stage === 'on';
   const drinkHeld = room && ticket && !closed && !TICKET_VIEW && !!door.drink && !!s.drink && (!doorCheck || !!door.checkedAt);
   // One screen: no drink card of its own and no full-window room view: the drink and the door live on the Ticket tab.
-  const drinkFocus = !ONE && drinkHeld && !drinkAside;
-  body.classList.toggle('drink-focus', drinkFocus);
   $('closing').hidden = !closed;
   // A ticket bought while the free drink was off stays a ticket: the drink is only offered again if it failed here.
   $('door').hidden = closed || !room || !show.ticket.on || (ticket && (!room || door.drink || !s.drink || !drinkDue()));
-  $('inside').hidden = closed || !room || !ticket || (!ONE && stage !== 'doors' && !atDoor && !drinkFocus);
-  $('drink-back').hidden = !drinkFocus;
-  $('drink-open').hidden = !drinkHeld || drinkFocus || !!door.drink?.poured;
+  $('inside').hidden = closed || !room || !ticket;
+  $('drink-open').hidden = !drinkHeld || !!door.drink?.poured;
   // Bought ahead of the night: the page is only the confirmation (the photo, the receipt, the link). The tips, goals,
   // chat and wallet come on the gig day, or as soon as the stream or the show is on.
   const confirmed = ticket && !closed && !TICKET_VIEW && top === self && stage === 'doors' && !liveOn && show.date !== ukNow().slice(0, 10);
@@ -499,16 +479,13 @@ function render() {
   $('save-ticket').hidden = !confirmed;
   if (confirmed) receipt();
   walletLinks(WALLET_CARDS && room && doorCheck && door.ticketKind === 'room' && !closed && !TICKET_VIEW && !door.checkedAt && door.mine);
-  // At the door the artist's photo fills the top of the phone; the date and the ticket sit in the bottom half.
-  body.classList.toggle('at-door', !ONE && room && !$('door').hidden);
   body.classList.toggle('test-mint', !!health.mint.test);
-  if (body.classList.contains('at-door')) { if (!doorShown) scrollTo(0, 0); doorShown = true; doorTop(); }
   body.classList.toggle('inside-doors', !$('inside').hidden);
-  $('player').hidden = (closed && !replaying()) || (!ONE && room && (!ticket || stage !== 'on' || atDoor));
+  $('player').hidden = closed && !replaying();
   replayLines(closed);
   $('money').hidden = closed || (room && !ticket);
-  // In the room the chat opens with the set: at doors the phone is the ticket and the drink. One screen: always.
-  $('chat').hidden = closed || (!ONE && room && !ticket); // at doors the room's phone shows only the goal (styles hide the rest)
+  // One screen: the chat is open whenever the night is.
+  $('chat').hidden = closed;
   // At home the set plays whenever you press play (the clip, on a loop); in the room it waits for Start show.
   const live = replaying() || (AS === 'home' && !HOLD ? !closed && !confirmed && (opened || !!MOD) : stage === 'on');
   const counting = AS === 'home' && !closed && !confirmed && !opened && !TICKET_VIEW && !MOD;
@@ -527,7 +504,7 @@ function render() {
   // At home the whole ticket is a button beside the tips (board 2); the ticket box stays for the phone.
   $('whole').hidden = AS !== 'home' || !online || !show.online?.price || ticket || closed || !!MOD; // a mod watches free (session 57)
   $('whole').textContent = `Watch online · ${sats(show.online?.price)}`;
-  $('whole-card').hidden = !WALLET_CARD || $('whole').hidden;
+  $('whole-card').hidden = $('whole').hidden;
   $('price-box').hidden = !pays();
   $('play').disabled = $('big-play').disabled = !live;
   if (!live && playing) stop();
@@ -562,8 +539,7 @@ function render() {
   if (keepOn) {
     if (confirmed) { if ($('keep').nextElementSibling !== $('save-link')) $('save-link').before($('keep')); }
     else if (room) { if ($('keep').previousElementSibling !== $('door-pass')) $('door-pass').after($('keep')); }
-    else if (ONE) { if ($('keep').parentElement !== $('tab-ticket')) $('tab-ticket').append($('keep')); } // on the Ticket tab
-    else { const purse = document.querySelector('.purse'); if ($('keep').nextElementSibling !== purse) purse.before($('keep')); } // at home: above the wallet, in sight
+    else if ($('keep').parentElement !== $('tab-ticket')) $('tab-ticket').append($('keep')); // on the Ticket tab
   }
   if (confirmed) {
     $('st-kicker').textContent = keepOn ? 'Paid · your ticket' : 'You’ve got your ticket';
@@ -581,13 +557,9 @@ function render() {
   const passOn = room && doorCheck && door.ticketKind === 'room' && !confirmed && !closed && !TICKET_VIEW && !!door.mine && !keepFirst;
   $('door-pass').hidden = !passOn;
   $('door-open').hidden = !(room && doorCheck && door.ticketKind === 'room' && !confirmed && !closed && !TICKET_VIEW && !door.mine && !!door.sealed);
-  // One thing at a time until they're in: save the passkey, then Show at the door. Goals, tips and chat come after.
-  // In the room only: at home the show is on the screen, so the chat and the wallet stay (Rajesh 15 Nov: a Watch online
-  // ticket left the page blank under the video, the Save button hidden with the rest).
-  body.classList.toggle('ticket-steps', !ONE && room && (keepFirst || (passOn && !door.checkedAt)));
   // The first render picks the tab: the Ticket tab while the venue's page has no ticket or its door QR is still to show.
-  if (ONE && tab === null) showTab(TICKET_VIEW || confirmed || keepOn || (room && (!ticket || (passOn && !door.checkedAt))) ? 'ticket' : 'chat');
-  if (ONE && confirmed && tab !== 'ticket') showTab('ticket'); // bought ahead: the receipt is the page
+  if (tab === null) showTab(TICKET_VIEW || confirmed || keepOn || (room && (!ticket || (passOn && !door.checkedAt))) ? 'ticket' : 'chat');
+  if (confirmed && tab !== 'ticket') showTab('ticket'); // bought ahead: the receipt is the page
   $('door-pass').classList.toggle('in', !!door.checkedAt);
   // A door word instead of the QR (No scanner?), until they're let in or its ten minutes run out.
   const word = passOn && !door.checkedAt && !!doorWord && doorWord.until > Date.now() + skew;
@@ -598,8 +570,6 @@ function render() {
   // Under Show at the door: where this page lives, so it's easy to find again on the night.
   $('door-where').hidden = !(passOn && !door.checkedAt);
   $('door-where').textContent = 'Open before you go in for door staff.';
-  // Photo first, then who and where, then the button (13 Nov design): the page's own heading steps aside.
-  body.classList.toggle('ticket-head', !ONE && room && (confirmed || (passOn && !door.checkedAt)));
   if (passOn) {
     $('door-kicker').textContent = [show.date === ukNow().slice(0, 10) ? 'Tonight' : shortDay(show.date && `${show.date}T12:00:00Z`), show.streams && `starts ${show.streams}`].filter(Boolean).join(' · ');
     $('door-artist-big').textContent = show.artist || '';
@@ -619,9 +589,9 @@ function render() {
   }
 
   // The free drink: a QR with its number only. The bar's page finds the locked token and pours it.
-  $('drink').hidden = !door.drink || !s.drink || (!ONE && drinkHeld && drinkAside); // set aside: Your free drink by the tips brings it back
+  $('drink').hidden = !door.drink || !s.drink;
   // One screen: with a door to get through, the drink waits under the door QR until the ticket's scanned.
-  const drinkWaits = ONE && doorCheck && !door.checkedAt;
+  const drinkWaits = doorCheck && !door.checkedAt;
   $('drink').classList.toggle('waiting', drinkWaits);
   if (door.drink && drinkWaits) {
     $('drink-title').textContent = 'Your free drink';
@@ -632,10 +602,10 @@ function render() {
     $('drink-note').textContent = door.drink.poured ? 'One drink per ticket.'
       : `Show this at the bar. ${sats(s.drink)}, locked to the bar’s key.${show.lastOrders ? ` Not poured by ${show.lastOrders}? It goes to ${show.artist || 'the artist'}.` : ''}`;
   }
-  $('at-home').hidden = !ONE || $('door').hidden || $('door-home').hidden;
+  $('at-home').hidden = $('door').hidden || $('door-home').hidden;
   coinDrink(drinkWaits);
   soonDrink(room && show.ticket.on && !ticket && !closed && !$('door').hidden);
-  if (ONE) ticketTab({ room, ticket, closed, s, confirmed });
+  ticketTab({ room, ticket, closed, s, confirmed });
   todoReady = true;
   todoDraw();
 }
@@ -871,4 +841,4 @@ document.body.classList.add('ready'); // the page shows once it knows what to sh
 tick().catch(() => {}).finally(nextTick);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick().catch(() => {}).finally(nextTick); });
 
-export { WALLET_CARD, balance, meter, words, byCard, liveSpentSoFar, resumeAt, showPhotos, showPhoto, cover, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, paidFetch, wallet, setReplay, replay, render, setFreeUntil, refusal, addSpent, replayLines, cues, pass, modH, showTab, body, judge, tab, tippedHere, stage, playAgainIn, todoReady, fanStrip, tipped, cardBox, zapTo, health, me, INVITE, noInvite, judgeGig, skew, ukNow, spentHere, ticketHere, gonePass, opened, tick };
+export { balance, meter, words, byCard, liveSpentSoFar, resumeAt, showPhotos, showPhoto, cover, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, paidFetch, wallet, setReplay, replay, render, setFreeUntil, refusal, addSpent, replayLines, cues, pass, modH, showTab, body, judge, tab, tippedHere, stage, playAgainIn, todoReady, fanStrip, tipped, cardBox, zapTo, health, me, INVITE, noInvite, judgeGig, skew, ukNow, spentHere, ticketHere, gonePass, opened, tick };

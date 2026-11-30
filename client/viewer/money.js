@@ -1,6 +1,6 @@
 // The gig page's ₿ / £ / $ / € switch and today's rate: only the reading changes, every payment is in sats.
 import { money, satsFrom } from '../../server/money.js';
-import { WALLET_CARD, balance, meter, words, byCard } from '../viewer.js';
+import { balance, meter, words, byCard } from '../viewer.js';
 import { sats, $ } from './base.js';
 import { MIN_TIP } from './tips.js';
 import { lastGoal, goal, feed, TIP_ONLY } from './chat.js';
@@ -28,7 +28,7 @@ function drawUnit() {
     if (b.dataset.unit !== 'btc') b.disabled = !rate?.[b.dataset.unit]; // no real rate: sats only
   }
   const label = document.querySelector('#balance + span'); // "test sats", beside a figure that's now in £
-  if (label) label.hidden = WALLET_CARD || mode !== 'btc';
+  if (label) label.hidden = true; // the wallet card's own words say which money
   balance().catch(() => {});
   meter();
   words();

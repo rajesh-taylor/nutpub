@@ -13,6 +13,8 @@
     "media": "rm -rf public/set-media && cp -R media/set public/set-media && if [ -d media/sets ]; then cp -R media/sets public/set-media/sets; fi",
     "setup": "node scripts/setup.js",
     "check": "node scripts/check.js",
+    "pages": "node scripts/pages.js",
+    "today": "node scripts/today.js",
     "agent": "node scripts/agent.js",
     "test": "node --test test/*.test.js",
     "cut-set": "sh scripts/cut-set.sh",

@@ -39,3 +39,13 @@ test('no other projects, no Refueler products, no fees, no MCP endpoint on thenu
   assert.ok(!/MCP/.test(regulars), 'the Pub Board talks about MCP');
   assert.match(regulars, /Gig search coming soon/);
 });
+
+// Session 74 (Rajesh 29 Nov): the demo gigs' words name no other app either: gig 2's link is Frankie's album on
+// podcasting 2.0 (its address may still be the app's; the words never are).
+test('the demo page, the Judges line and the demo gigs name no other app', () => {
+  const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  for (const [name, text] of [['/demo', read('judge.html')], ['the Judges line', src('public/judge-line.js')], ['the demo gigs', src('server/setlist.js')]]) {
+    for (const word of ['Fountain', 'zap.stream', 'ShoSho']) assert.ok(!text.includes(word), `${name} says ${word}`);
+  }
+  assert.match(src('public/judge-line.js'), /Paste Frankie’s album’s link on podcasting 2\.0/);
+});

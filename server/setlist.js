@@ -35,7 +35,7 @@ const GIGS = {
       languages: ['en', 'de', 'es', 'fr', 'pt'],
     },
     // Rajesh 14 Nov: a pinned message per gig, Aaron of Essex as Longy's mod, and his question 5 s into the clip.
-    pin: 'Longy’s album: https://fountain.fm/album/NDsFdfoGddTW1qx8Mfds', // Rajesh 19 Nov: his Fountain link only
+    pin: 'Longy’s album: https://fountain.fm/album/NDsFdfoGddTW1qx8Mfds', // Rajesh 19 Nov: his album's link only
     mods: [{ name: 'Aaron of Essex', icon: '🎤' }],
     cues: [{ after: 5, mod: { name: 'Aaron of Essex', icon: '🎤' }, text: 'Where\u2019s everyone watching from tonight?' },
       // The answers, one at a time over the next ten seconds, each from a different guest (Rajesh 14 Nov).
@@ -53,7 +53,7 @@ const GIGS = {
     photos: { tall1: '/img/frankie-tall.jpg', wide1: '/img/yours-wide.jpg' }, // Rajesh 23 Nov: the home poster's picture for wide screens
     show: {
       artist: 'Frankie Peroni', page: 'frankie-peroni', venue: 'The Fickle Pickle, Westcliff-on-Sea',
-      description: 'The Devils Train, filmed at The Fickle Pickle. Russ Strutter, bass · Levent Basharan, lead guitar solo · Emma Jane Beaumont, backing vocals. Find Frankie on Fountain: frankieperoni@fountain.fm',
+      description: 'The Devils Train, filmed at The Fickle Pickle. Russ Strutter, bass · Levent Basharan, lead guitar solo · Emma Jane Beaumont, backing vocals. Frankie’s Lightning address: frankieperoni@fountain.fm',
       set: 'frankie-1',
       // Pay as you watch (Rajesh 15 Nov, late): 60 sats a minute online, the only way judges pay here. A £30 venue
       // ticket is on sale, with no door check and no drink: those are gig 3's.
@@ -63,7 +63,7 @@ const GIGS = {
       replay: { mode: 'off', price: null, fiat: null, locked: false }, hours: 2,
       tip: { label: 'Tip Frankie', price: 2100 }, lightning: 'frankieperoni@fountain.fm',
     },
-    // Rajesh 20 Nov: the pin starts empty; the judge pastes Frankie's Fountain link (gig 2's first step, judge-line.js).
+    // Rajesh 20 Nov: the pin starts empty; the judge pastes Frankie's album's link on podcasting 2.0 (gig 2's first step, judge-line.js).
     pin: '',
     // A guest's line half a minute in: a quiet nod to the btc++ Berlin talk on federated mints.
     // Rajesh 18 Nov: a big tip half a minute in, then two Nutzaps from Nostr names, 2 s and 5 s after it.

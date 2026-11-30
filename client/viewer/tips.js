@@ -3,7 +3,7 @@ import { satsFrom } from '../../server/money.js';
 import { signer, sign, publish } from '../nostr.js';
 import { ask } from '../ask.js';
 import { paidFetch, tipped, show, refusal, balance, cardBox, zapTo, pass, wallet, health, modH } from '../viewer.js';
-import { T, say, $, sats, ONE } from './base.js';
+import { T, say, $, sats } from './base.js';
 import { reads, inFiat, rate, unit } from './money.js';
 import { unlockAudio } from './player.js';
 import { said, sent } from './chat.js';
@@ -111,7 +111,7 @@ function intoView(el) {
   if (by) scrollBy({ top: by, behavior: 'smooth' });
 }
 function thank(text) {
-  if (document.body.classList.contains('full')) return ONE ? say(text, true, 8000) : undefined; // the strip has no room under the box
+  if (document.body.classList.contains('full')) return say(text, true, 8000); // the strip has no room under the box
   if (!$('say').offsetParent) return thankByTips(text);
   clearTimeout(thanksTimer);
   $('say-thanks').textContent = text;

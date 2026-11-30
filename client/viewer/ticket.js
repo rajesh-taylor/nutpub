@@ -4,7 +4,7 @@ import { seedFor, keepSeed, seedText, userIdOf, keepSealed, toOpen, signedTicket
 import { passkeysWork, makePasskey, checkPasskey, tidyPasskeys, handleOf, keepHandle } from '../passkey.js';
 import { pintGlass, playCoin } from '../pint.js';
 import { show, pass, judge, judgeGig, door, skew, stage, ukNow, online, MOD, free, spentHere, tippedHere, ticketHere, tab, showTab, render, gonePass } from '../viewer.js';
-import { KEEP, AS, TICKET_VIEW, $, ONE, say } from './base.js';
+import { KEEP, AS, TICKET_VIEW, $, say } from './base.js';
 import { reads } from './money.js';
 import { IN_SHOW } from './judge-box.js';
 import { pays, leaveFull } from './player.js';
@@ -61,9 +61,6 @@ function doorBar() {
   const left = 1 - (((Date.now() + skew) / 1000) % 30) / 30;
   $('door-bar-fill').style.width = $('door-bar-tab-fill').style.width = `${Math.round(left * 100)}%`;
 }
-// The free drink on its own (Rajesh 14 Nov): it opens by itself once the ticket's in (after the door, if the door scans),
-// until Back to the show; Your free drink by the tips brings it back. Poured: "Enjoy your pint", then back.
-let drinkAside = false;
 // Gig 3 (17 Nov): the drink as the coin itself. Once bought, the Ticket tab plays this phone's own locked drink token
 // as an animated NUT-16 QR inside a pint glass, for the bar's camera; poured, it says so. Before buying, the empty glass
 // and what the ticket holds fill the space under the buy button (Rajesh 17 Nov).
@@ -224,14 +221,12 @@ export function ticketStart1() {
 
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function ticketStart2() {
-  setInterval(() => { if (!document.hidden) { doorQr().catch(() => {}); if (!$('door-screen').hidden || (ONE && !$('door-pass').hidden)) doorBar(); } }, 1000);
+  setInterval(() => { if (!document.hidden) { doorQr().catch(() => {}); if (!$('door-screen').hidden || !$('door-pass').hidden) doorBar(); } }, 1000);
 }
 
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function ticketStart3() {
-  $('drink-open').onclick = () => { if (ONE) { leaveFull(); showTab('ticket'); $('tab-ticket').scrollIntoView({ block: 'start' }); } };
-  $('drink-back').onclick = () => { drinkAside = true; render(); scrollTo(0, 0); };
-  if (!ONE) $('drink-open').onclick = () => { drinkAside = false; render(); scrollTo(0, 0); };
+  $('drink-open').onclick = () => { leaveFull(); showTab('ticket'); $('tab-ticket').scrollIntoView({ block: 'start' }); };
   // The ticket's QR, full screen: big and plain, so the door's camera reads it at once.
   $('door-show').onclick = async () => {
     $('door-artist').textContent = show.artist || '';
@@ -289,12 +284,8 @@ export function ticketStart3() {
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function ticketStart4() {
   // ---- Save your ticket: it lives in this browser, which can forget it after a week away. The link brings it back, on any device.
-  if (ONE) { // on the Ticket tab: the receipt at the top, Find my ticket under the cards
-    if (AS === 'home') { $('tab-ticket').prepend($('save-ticket')); $('tab-ticket').append($('find')); }
-  } else if (AS === 'home') {
-    document.querySelector('.bottom').append($('save-ticket'));
-    $('money').after($('find')); // Find my ticket: under the tips at home (the ticket box is the room's)
-  } else $('welcome').append($('save-ticket')); // in the room: over the photo
+  // On the Ticket tab: the receipt at the top, Find my ticket under the cards.
+  if (AS === 'home') { $('tab-ticket').prepend($('save-ticket')); $('tab-ticket').append($('find')); }
   // The venue ticket in the phone's wallet (the door check on): Apple Wallet on Apple devices, Google Wallet elsewhere
   // (Android, and Chrome on a computer, which saves it to the Google account). Not on Apple, the same .pkpass file as
   // Apple's for open-source wallets (Catima, PassAndroid): kept on the phone, no account. The card carries the page's door QR.
@@ -309,4 +300,4 @@ export function ticketStart4() {
   };
 }
 
-export { myDoor, split, drinkAside, drinkDue, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, coinDrink, soonDrink, ticketTab, owe, withTicket, pint, tidyKeys, drinkReady };
+export { myDoor, split, drinkDue, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, coinDrink, soonDrink, ticketTab, owe, withTicket, pint, tidyKeys, drinkReady };

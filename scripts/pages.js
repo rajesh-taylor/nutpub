@@ -1,0 +1,265 @@
+// The page check (session 74): every page opened in Chrome's engine and Safari's (WebKit) on a running local server, as a
+// fan, an artist and a judge would open it, on a laptop and on a phone. It fails on: an error on the page (a script that
+// throws, console.error), a file or API answer that doesn't load (402 is a price, not an error), a script loaded twice
+// under two addresses (with and without ?v=: it runs twice, as Plan gig did in session 69 with all its tests passing),
+// and a page in public/ or a built script in public/js that no page here opens (add it to PAGES below).
+// Three judge stages are made once (one per demo gig) and kept in a browser profile of the check's own, so each run
+// opens the same stages without filling the stage cap. Localhost only: it never opens thenutpub.com.
+//   npm run pages                                  (the site at http://localhost:8787)
+//   SITE=http://localhost:8838 npm run pages
+//   ENGINES=webkit npm run pages                   (or chromium; both by default)
+// Playwright isn't one of the NutPub's dependencies: it's taken from PLAYWRIGHT=<its folder>, this repo's node_modules,
+// or a copy beside the repo (../refueler-share), with its browsers installed (npx playwright install chromium webkit).
+import { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const SITE = new URL(process.env.SITE || 'http://localhost:8787');
+const ADMIN = process.env.ADMIN_KEY || 'local-test-only'; // the local server's own (serve script: --var ADMIN_KEY)
+const ENGINES = (process.env.ENGINES || 'chromium,webkit').split(',').map((e) => e.trim()).filter(Boolean);
+const WAIT = Number(process.env.WAIT || 2500); // ms on each page after it loads: its first questions and timers
+const AT_ONCE = 4; // pages open at once per engine
+if (!/^(localhost|127\.0\.0\.1)$/.test(SITE.hostname)) { console.log(`✕ localhost only, not ${SITE.host}`); process.exit(1); }
+
+async function playwright() {
+  const tries = [process.env.PLAYWRIGHT, `${ROOT}node_modules/playwright`, `${ROOT}../refueler-share/node_modules/playwright`].filter(Boolean);
+  for (const dir of tries) {
+    if (!existsSync(`${dir}/package.json`)) continue;
+    const main = createRequire(`${dir}/`).resolve(dir);
+    return (await import(pathToFileURL(main).href)).default;
+  }
+  console.log('✕ Playwright not found: set PLAYWRIGHT=<its folder> (npm i --no-save playwright, then npx playwright install chromium webkit)');
+  process.exit(1);
+}
+
+// Every page, where it's opened, and as whom. at: 'site' (thenutpub.com's own pages) or 'stage' (a judge stage).
+// fan: the gig's own address (/longy); key: the artist's setup key in the browser; phone: also at phone size.
+const PAGES = [
+  { file: 'home.html', at: 'site', path: '/', phone: true },
+  { file: 'judge.html', at: 'site', path: '/demo', phone: true },
+  { file: 'kitchen.html', at: 'site', path: '/kitchen' },
+  { file: 'agents.html', at: 'site', path: '/agents' },
+  { file: 'join.html', at: 'site', path: '/join', phone: true },
+  { file: 'crew.html', at: 'site', path: '/crew' },
+  { file: 'menu.html', at: 'site', path: '/menu' },
+  { file: 'status.html', at: 'site', path: '/status.html' },
+  { file: 'wallet.html', at: 'site', path: '/wallet.html' },
+  { file: 'setup.html', at: 'site', path: '/setup', key: true }, // Rajesh's own Cellar: the invites
+  { file: 'stage.html', at: 'stage', path: '/', key: true, phone: true },
+  { file: 'index.html', at: 'stage', path: 'fan', phone: true },
+  { file: 'index.html', at: 'stage', path: 'fan', key: true, as: 'the artist' },
+  { file: 'poster.html', at: 'stage', path: 'fan/poster' },
+  { file: 'screen.html', at: 'stage', path: 'fan/screen', key: true },
+  { file: 'setup.html', at: 'stage', path: '/cellar', key: true, phone: true },
+  { file: 'setup.html', at: 'stage', path: '/setup', key: true },
+  { file: 'show.html', at: 'stage', path: '/show', key: true, phone: true },
+  { file: 'night-takings.html', at: 'stage', path: '/takings', key: true, phone: true },
+  { file: 'mod.html', at: 'stage', path: '/mod' },
+  { file: 'door.html', at: 'stage', path: '/door.html', key: true },
+  { file: 'bar.html', at: 'stage', path: '/bar.html', key: true },
+];
+const GIGS = ['longy', 'frankie', 'pickle']; // the demo page's three gigs (server/stages.js JUDGE_GIGS)
+const LAPTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+
+// Answers that are part of a page's normal life, not errors.
+const fine = (status, url, item) => status === 402 // a price
+  || (status === 404 && url.pathname === '/api/admin/crew' && item.at === 'site') // Cellar asks: no crew off a stage
+  || (status === 404 && url.pathname === '/api/admin/artists' && item.at === 'stage') // Cellar asks: the invites are Rajesh's only
+  || (status === 403 && url.pathname === '/api/mod/chat' && item.as === 'a fan'); // the Mod page asks: not a mod yet
+
+// ---- Read, not run: each page's scripts and everything they import, including what loads only on a press. The page
+// adds ?v=<deploy> to /x.js and /js/x.js inside its HTML (server/app.js, page()); a script's own imports have none.
+// A script reached both ways on one page runs twice there, two copies that don't share what they keep.
+const PUB = `${ROOT}public`;
+const VERSIONED = /^\/(?:[a-z-]+\.css|(?:js\/)?[a-z-]+\.js)$/; // the same rule as page()
+const specifiers = (text) => [...text.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*|<script[^>]*\bsrc=)(["'])([^"'`$]+?\.js)\1/g)].map((m) => m[2]);
+function staticCheck(problems) {
+  const reached = new Set();
+  for (const file of readdirSync(PUB).filter((f) => f.endsWith('.html'))) {
+    const ways = new Map(); // path → { v: by whom with ?v=, plain: by whom without }
+    const seen = new Set();
+    const visit = (path, versioned, by) => {
+      const w = ways.get(path) || {};
+      if (versioned) w.v ??= by; else w.plain ??= by;
+      ways.set(path, w);
+      reached.add(path);
+      if (seen.has(path)) return;
+      seen.add(path);
+      let text;
+      try { text = readFileSync(`${PUB}${path}`, 'utf8'); } catch { problems.push({ line: `public/${file}`, errors: [`${by} imports ${path}: no such file`] }); return; }
+      for (const s of specifiers(text)) if (!/^[a-z]+:/i.test(s)) visit(new URL(s, `http://x${path}`).pathname, false, path);
+    };
+    const html = readFileSync(`${PUB}/${file}`, 'utf8');
+    for (const s of specifiers(html)) if (s.startsWith('/')) visit(s, VERSIONED.test(s), `public/${file}`);
+    for (const [path, w] of ways) if (w.v && w.plain) problems.push({ line: `public/${file}`, errors: [`${path} runs twice: with ?v= from ${w.v}, without from ${w.plain}`] });
+  }
+  for (const f of readdirSync(`${PUB}/js`).filter((f) => f.endsWith('.js'))) {
+    if (!reached.has(`/js/${f}`)) problems.push({ line: `/js/${f}`, errors: ['no page loads it, on opening or on a press'] });
+  }
+}
+
+const { chromium, webkit } = await playwright();
+const BROWSERS = { chromium, webkit };
+const failures = [];
+let opened = 0;
+const outside = new Set(); // what other people's servers did (a public relay down): said, not failed
+const files = new Set(); // public/*.html some line in PAGES opens
+
+// One page: open it, wait, and list what went wrong.
+async function check(ctx, engine, origin, item, size, label) {
+  const page = await ctx.newPage();
+  await page.setViewportSize(size);
+  const errors = [];
+  // Per document (a frame, until it moves on: the stage's home goes on to Plan gig): address without its query → every
+  // query it was asked with. A frame of its own (Show Time's fan page, say) has its own copy of every script.
+  const scripts = new Map();
+  const twice = (doc) => { for (const [path, qs] of doc) if (qs.size > 1) errors.push(`loaded twice: ${[...qs].map((q) => `${path}${q}`).join(' and ')}`); };
+  page.on('pageerror', (e) => {
+    const text = String(e.message || e).split('\n')[0];
+    if (/^ResizeObserver loop/.test(text)) return; // the browser's own note (Safari says it aloud): a size settled a frame late
+    errors.push(`throws: ${text}`);
+  });
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    const text = m.text();
+    if (/^Failed to load resource/.test(text)) return; // the answer itself is judged below
+    const ws = /^WebSocket connection to '(wss?:\/\/[^/']+)/.exec(text);
+    if (ws && new URL(ws[1]).host !== new URL(origin).host) { outside.add(`${new URL(ws[1]).host} turned the browser away`); return; } // a public relay, not the NutPub
+    errors.push(`console: ${text.split('\n')[0].slice(0, 200)}`);
+  });
+  page.on('request', (r) => {
+    if (r.resourceType() === 'document') { if (scripts.has(r.frame())) twice(scripts.get(r.frame())); scripts.set(r.frame(), new Map()); return; }
+    if (r.resourceType() !== 'script') return;
+    const u = new URL(r.url());
+    if (u.origin !== origin) return;
+    const frame = scripts.get(r.frame()) || new Map();
+    scripts.set(r.frame(), frame);
+    const qs = frame.get(u.pathname) || new Set();
+    qs.add(u.search);
+    frame.set(u.pathname, qs);
+  });
+  page.on('response', (r) => {
+    const u = new URL(r.url());
+    if (r.status() >= 400 && !fine(r.status(), u, item)) errors.push(`${r.status()}: ${u.origin === origin ? u.pathname : u.href}`);
+  });
+  page.on('requestfailed', (r) => {
+    const why = r.failure()?.errorText || '';
+    if (/ERR_ABORTED|cancelled|Load request cancelled/i.test(why)) return; // left behind when the page moves on
+    errors.push(`didn't load (${why}): ${r.url()}`);
+  });
+  const url = new URL(item.resolved, origin);
+  try {
+    const res = await page.goto(url.href, { waitUntil: 'load', timeout: 20000 });
+    if (!res || res.status() >= 400) errors.push(`the page: ${res ? res.status() : 'no answer'}`);
+    await page.waitForTimeout(WAIT);
+  } catch (e) {
+    errors.push(`didn't open: ${String(e.message || e).split('\n')[0]}`);
+  }
+  for (const doc of scripts.values()) twice(doc);
+  const found = [...new Set(errors)]; // before closing: a closed page's unanswered questions aren't the page's fault
+  await page.close();
+  opened += 1;
+  const line = `${engine.padEnd(8)} ${label.padEnd(16)} ${item.resolved}${item.as ? ` (${item.as})` : ''}${size === PHONE ? ' · phone' : ''}`;
+  if (found.length) { failures.push({ line, errors: found }); console.log(`✕ ${line}`); for (const e of found) console.log(`    ${e}`); }
+  else console.log(`✓ ${line}`);
+}
+
+// A few at a time.
+async function pool(jobs) {
+  const queue = [...jobs];
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (queue.length) await queue.shift()(); }));
+}
+
+// The local server, asked straight (Node can't find <id>.localhost by name): JSON back.
+const ask = (host, path) => new Promise((ok, no) => {
+  http.get({ host: SITE.hostname, port: SITE.port || 80, path, headers: { Host: host } }, (res) => {
+    let text = '';
+    res.on('data', (d) => { text += d; });
+    res.on('end', () => { try { ok(JSON.parse(text)); } catch (e) { no(e); } });
+  }).on('error', no);
+});
+
+// The judge stages this engine's profile already holds, or new ones (the setup key lands in the profile).
+async function stagesFor(ctx, profile) {
+  const file = `${profile}/stages.json`;
+  let kept = {};
+  try { kept = JSON.parse(readFileSync(file, 'utf8')); } catch {}
+  const page = await ctx.newPage();
+  await page.goto(new URL('/demo', SITE).href, { waitUntil: 'load' });
+  const ids = Object.values(kept);
+  const { open } = await page.evaluate(async (q) => (await fetch(`/api/stages/open?ids=${q}`)).json(), ids.join(','));
+  const stages = {};
+  const there = await ctx.newPage(); // the stage's own pages; `page` stays on /demo to make stages
+  for (const gig of GIGS) {
+    let id = open.includes(kept[gig]) ? kept[gig] : null;
+    if (!id) {
+      const out = await page.evaluate(async (g) => (await fetch('/api/stages/judge', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gig: g }) })).json(), gig);
+      if (!out.url) throw new Error(`no stage for ${gig}: ${JSON.stringify(out)}`);
+      id = out.stage;
+      await there.goto(out.url, { waitUntil: 'load' }); // the stage keeps its setup key in this profile
+      await there.waitForTimeout(1500);
+    }
+    const origin = `${SITE.protocol}//${id}.${SITE.host}`;
+    stages[gig] = { id, origin, path: (await ask(`${id}.${SITE.host}`, '/api/show')).path };
+  }
+  await there.close();
+  await page.close();
+  writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(stages).map(([g, s]) => [g, s.id]))));
+  return stages;
+}
+
+async function run(engine) {
+  const profile = `${tmpdir()}/nutpub-pages/${engine}-${SITE.port || 80}`;
+  mkdirSync(profile, { recursive: true });
+  const ctx = await BROWSERS[engine].launchPersistentContext(`${profile}/browser`, { headless: true, viewport: LAPTOP });
+  try {
+    // thenutpub.com's own setup key (Rajesh's Cellar), as the local server has it.
+    const first = ctx.pages()[0] || await ctx.newPage();
+    await first.goto(new URL('/kitchen', SITE).href, { waitUntil: 'load' });
+    await first.evaluate((k) => localStorage.setItem('nutpub-admin', k), ADMIN);
+    const stages = await stagesFor(ctx, profile);
+    // A fan has no setup key: their lines open in a fresh window of their own; the artist's in the profile with the key.
+    const fanBrowser = await BROWSERS[engine].launch({ headless: true });
+    const fan = await fanBrowser.newContext({ viewport: LAPTOP });
+    const jobs = [];
+    const add = (where, origin, item, label) => {
+      files.add(item.file);
+      for (const size of item.phone ? [LAPTOP, PHONE] : [LAPTOP]) jobs.push(() => check(where, engine, origin, item, size, label));
+    };
+    for (const item of PAGES.filter((p) => p.at === 'site')) add(item.key ? ctx : fan, SITE.origin, { ...item, resolved: item.path }, 'thenutpub.com');
+    for (const gig of GIGS) {
+      const s = stages[gig];
+      for (const item of PAGES.filter((p) => p.at === 'stage')) {
+        const resolved = item.path.startsWith('fan') ? item.path.replace('fan', s.path) : item.path;
+        add(item.key ? ctx : fan, s.origin, { ...item, resolved, as: item.as || (item.key ? '' : 'a fan') }, `${s.id} ${gig}`);
+      }
+    }
+    await pool(jobs);
+    await fanBrowser.close();
+  } finally {
+    await ctx.close();
+  }
+}
+
+const started = Date.now();
+staticCheck(failures);
+await Promise.all(ENGINES.map((e) => run(e).catch((err) => { failures.push({ line: `${e}: the run`, errors: [String(err.stack || err).split('\n').slice(0, 3).join(' ')] }); console.log(`✕ ${e}: ${err.message}`); })));
+
+// Every page in public/ opened by some line above (the built scripts: staticCheck).
+for (const f of readdirSync(`${ROOT}public`).filter((f) => f.endsWith('.html'))) {
+  if (!files.has(f)) failures.push({ line: `public/${f}`, errors: ['no line in PAGES opens it (scripts/pages.js)'] });
+}
+for (const o of outside) console.log(`  (outside the NutPub: ${o})`);
+
+const secs = ((Date.now() - started) / 1000).toFixed(0);
+if (failures.length) {
+  console.log(`\n✕ ${failures.length} of ${opened} pages and files failed (${secs} s):`);
+  for (const f of failures) console.log(`  ${f.line}\n    ${f.errors.join('\n    ')}`);
+  process.exit(1);
+}
+console.log(`\n✓ ${opened} pages, ${ENGINES.join(' and ')}, no errors (${secs} s)`);

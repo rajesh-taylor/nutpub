@@ -29,10 +29,10 @@ export async function judgeLine(r, page) {
   const fanDone = () => ['nutpub-todo', 'nutpub-todo-home'].some((k) => { try { return !!JSON.parse(localStorage.getItem(k) || 'null')?.all; } catch { return false; } });
   let said = '';
   // n: the step; text: the one thing to do; story: gig 3's line of the story, before it; extra: a QR or a button.
-  // Gig 2 (Rajesh 20 Nov): no replay; the Fountain pin first, then one thing a step, the fan's sats home and Move apart.
+  // Gig 2 (Rajesh 20 Nov): no replay; the album's pin first, then one thing a step, the fan's sats home and Move apart.
   const g2 = list.at === 'frankie';
-  const FOUNTAIN = 'https://fountain.fm/artist/YPv5hRTJVHSoWeB86g6m';
-  const PIN = `Frankie’s Fountain page: ${FOUNTAIN}`; // Rajesh 25 Nov: the pin says what the link is
+  const ALBUM = 'https://fountain.fm/artist/YPv5hRTJVHSoWeB86g6m'; // Frankie on podcasting 2.0 (Rajesh 29 Nov: its words, no app's name)
+  const PIN = `Frankie’s album on podcasting 2.0: ${ALBUM}`; // Rajesh 25 Nov: the pin says what the link is
   // Gig 3, the night at the venue (gigs 3 and 4 folded together, Rajesh 19 Nov): the price, the door, the stream's
   // payment, the ticket, the door scan, the drink, the tip, the fan's change, Your takings.
   const tv = list.at === 'longy'; // gig 1 (Rajesh 19 Nov): a look at Pub TV, the venue's TV page, before End night
@@ -148,7 +148,7 @@ export async function judgeLine(r, page) {
     };
     return b;
   };
-  // A button that copies a link (gig 2's Fountain link), with the link beside it to select by hand. Session 46: then the
+  // A button that copies a link (gig 2's album link), with the link beside it to select by hand. Session 46: then the
   // box it goes in comes into view (it sits below the first screen on a laptop), ready to paste.
   const copyBtn = (text, box) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn primary', textContent: 'Copy the link' });
@@ -275,8 +275,8 @@ export async function judgeLine(r, page) {
         }
         const pinned = /fountain\.fm\//.test(pin?.value || '');
         pin?.classList.toggle('pin-hint', !pinned); // the empty box shimmers until the link's in (app.css)
-        if (pin && !pinned) pin.placeholder = 'Paste in Frankie’s Fountain link here';
-        if (!pinned) return say(1, `Paste Frankie’s Fountain link into Pinned message, under Comments: ${FOUNTAIN}`, '', '', { story: TOLD.setup, extra: copyBtn(PIN, pin) });
+        if (pin && !pinned) pin.placeholder = 'Paste Frankie’s album’s link on podcasting 2.0';
+        if (!pinned) return say(1, `Paste Frankie’s album’s link on podcasting 2.0 into Pinned message, under Comments: ${ALBUM}`, '', '', { story: TOLD.setup, extra: copyBtn(PIN, pin) });
         return say(1, 'Now click 2 · Show Time, up above.', '', '', { story: TOLD.pinned });
       }
       if (page === 'show') {

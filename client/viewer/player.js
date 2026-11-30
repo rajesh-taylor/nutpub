@@ -1,6 +1,6 @@
 // The gig page's player: the sound and picture bought 10 seconds at a time, live video, stop, volume and full screen.
-import { liveSpentSoFar, resumeAt, showPhotos, showPhoto, cover, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, paidFetch, wallet, setReplay, replay, render, setFreeUntil, refusal, addSpent, meter, balance, replayLines, cues, pass, modH, showTab, body } from '../viewer.js';
-import { KEEP, $, T, ONE, say, AS, BUY_AHEAD, PIECE, PLAYER } from './base.js';
+import { liveSpentSoFar, resumeAt, cover, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, paidFetch, wallet, setReplay, replay, render, setFreeUntil, refusal, addSpent, meter, balance, replayLines, cues, pass, modH, showTab, body } from '../viewer.js';
+import { KEEP, $, T, say, AS, BUY_AHEAD, PIECE, PLAYER } from './base.js';
 import { reads } from './money.js';
 import { TODO, todo, todoDraw, todoMark } from './judge-box.js';
 import { ownForm } from './tips.js';
@@ -36,33 +36,8 @@ function unlockAudio() {
 // its own, stops too, so the button says play again and no piece is bought for silence. The next tap brings it back.
 const silent = () => { if (playing && ctx && ctx.state !== 'running' && !document.body.classList.contains('live-video')) stop(T.noSound); };
 const watchSound = (ac) => { if (!ac.onstatechange) ac.onstatechange = () => setTimeout(silent, 1500); setTimeout(silent, 2500); };
-// ---- The background photo: the account holder's own; or the Berlin picks, one before Play and three taking
-// turns while the set plays.
-const BERLIN = { before: ['/img/peggy-5-1372.jpg'], playing: ['/img/fp-32.jpg', '/img/fp-37.jpg', '/img/peggy-17-8266.jpg'] };
-let layers; // set in playerStart2()
-let shown = 0;
-let turn = null;
-const backdropTo = (url) => {
-  const img = new Image();
-  img.onload = () => {
-    shown = 1 - shown;
-    layers[shown].style.backgroundImage = `url("${url}")`;
-    layers[shown].classList.add('on');
-    layers[1 - shown].classList.remove('on');
-  };
-  img.src = url; // a missing file (a fresh clone has no Berlin picks) just leaves midnight
-};
-function backdrop(on) {
-  clearInterval(turn);
-  // The home page has no backdrop: photos only on the ticket, the poster and the player before Play.
-  if (ONE) return;
-  // Two tall photos for phones, two wide for screens: the first until it plays, then they take turns.
-  const mine = (matchMedia('(orientation: landscape)').matches ? [showPhotos.wide1, showPhotos.wide2] : [showPhotos.tall1, showPhotos.tall2]).filter(Boolean);
-  const list = mine.length ? (on ? mine : mine.slice(0, 1)) : showPhoto ? [showPhoto] : on ? BERLIN.playing : BERLIN.before;
-  let i = 0;
-  backdropTo(list[0]);
-  if (list.length > 1) turn = setInterval(() => backdropTo(list[(i += 1) % list.length]), 20_000);
-}
+// The page has no background photo (one screen, since 15 Nov): photos only on the ticket, the poster and the player
+// before Play. The old room view's turning backdrop was cleared out in session 74.
 // Gig 2's strip counts 10 seconds down after Stop (Rajesh 20 Nov), then asks for play again.
 let stoppedAt = 0;
 // Session 73 (Rajesh 29 Nov): the set's first piece is paid before its picture starts (0.7–1.2 s). Until then the
@@ -82,7 +57,6 @@ function controls(on) {
   playing = on;
   if (TODO) todoDraw(); // gig 2's full-screen step asks for play when it's stopped
   if (on) say(''); // playing again: the "Stopped" line goes
-  backdrop(on);
   // The cover photo is for before Play: once playing, plain black behind the picture.
   $('player').style.backgroundImage = on ? 'none' : `url("${cover}")`;
   $('play').setAttribute('aria-label', on ? (document.body.classList.contains('live-video') ? 'Pause' : T.stop) : T.play);
@@ -302,7 +276,7 @@ function stop(why) {
 }
 // The venue's page with no ticket yet: the video comes with the venue ticket, or with watching online (the other page).
 // A free stream plays on the venue's page too, unless the door's checking tickets (session 36): then Play waits for one.
-const needsVenue = () => ONE && AS === 'room' && !door.ticket && !MOD && (!free || !!show.door?.on);
+const needsVenue = () => AS === 'room' && !door.ticket && !MOD && (!free || !!show.door?.on);
 const toggle = () => (playing ? stop() : replaying() ? play() : needsTicket() ? askTicket()
   : needsVenue() ? (showTab('ticket'), say(free ? 'At the venue? Venue ticket first. At home? Watch online instead: free.' : 'A venue ticket plays the show here. Or watch online.')) : play());
 let sideways; // set in playerStart3()
@@ -311,7 +285,6 @@ let sidewaysOut = false; // a sideways phone starts full screen; the button step
 let ownSpot; // set in playerStart3()
 let parked; // set in playerStart3()
 function fullMoves(full) {
-  if (!ONE) return;
   $('strip').hidden = !full;
   for (const id of ['drink-open', 'tip', 'say']) {
     const el = $(id);
@@ -362,8 +335,6 @@ export function playerStart2() {
   for (const v of vids) { v.addEventListener('loadedmetadata', fit); v.addEventListener('resize', fit); }
   // The sound went quiet mid-set (Rajesh 19 Nov, Safari: no sound on gigs 2 and 4): any tap on the page brings it back.
   addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }, { capture: true });
-  layers = [$('bd-a'), $('bd-b')];
-  backdrop(false);
 }
 
 // Run by the main file where this code was, so everything happens in the same order as before.
@@ -424,4 +395,4 @@ export function playerStart3() {
   });
 }
 
-export { liveFees, unlockAudio, playing, backdrop, readyLive, pays, stop, stoppedAt, next, play, nextPiece, leaveFull };
+export { liveFees, unlockAudio, playing, readyLive, pays, stop, stoppedAt, next, play, nextPiece, leaveFull };

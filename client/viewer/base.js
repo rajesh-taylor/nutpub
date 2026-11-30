@@ -18,8 +18,7 @@ const KEEP = AS === 'home' ? '-home' : '';
 // online (the four tabs on a phone; the picture, the chat beside it and the cards under it on a laptop). Only the
 // Ticket tab differs. AS still says which ticket and wallet this page holds (the venue's, or watching online's).
 // Inside a host page too (Show Time's two previews, Plan gig's phone), since 15 Nov: the artist sees exactly what fans
-// see. The old room and home views (the !ONE branches below) are no longer reached; to clear out after 27 Nov.
-const ONE = true;
+// see. The old room and home views were cleared out in session 74.
 const BUY_AHEAD = 3; // seconds before a piece starts that it's bought
 const PIECE = 10;
 const TOP_UP = 150_000; // test sats in every wallet: a ticket, a drink and plenty of tips
@@ -74,4 +73,4 @@ const say = (text, shine = false, ms = 0) => { // ms: how long it stays (session
 };
 const sats = (n) => `${Number(n).toLocaleString('en-GB')} sat${n === 1 ? '' : 's'}`;
 
-export { PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, ONE, TOP_UP, say, CLOSING_VIEW, BUY_AHEAD, PIECE, STAGE_ID, FRONT };
+export { PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW, BUY_AHEAD, PIECE, STAGE_ID, FRONT };
