@@ -28,11 +28,8 @@
     .home-byline { justify-self: center; margin: -30px 0 10px; font: 400 clamp(14px, 1.55vw, 17.5px)/1 var(--poster); letter-spacing: .3em; text-transform: uppercase; color: var(--amber); text-align: center; /* Rajesh 21 Nov: no outline, a solid fill: the see-through outline over the shimmer read as smudged */
       background: linear-gradient(100deg, var(--amber) 40%, #fff3d0 50%, var(--amber) 60%) 100% 0 / 300% 100% no-repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: home-shine-byline 8.4s .8s linear infinite; }
     @media (prefers-reduced-motion: reduce) { .home-byline { animation: none; } } /* the sign's byline, back (Rajesh 19 Nov) */
-    .home-sign svg { display: block; width: 100%; height: auto; overflow: visible; }
-    .home-sign text { font: 700 80px Georgia, "Times New Roman", serif; fill: url(#gold-h); }
-    .home-sign .btc { fill: #f7931a; }
+    .home-sign img { display: block; width: 100%; height: auto; }
     .home-sign .shine { position: absolute; inset: 0; height: 100%; -webkit-mask: linear-gradient(100deg, transparent 40%, #000 50%, transparent 60%) 96% 0 / 300% 100% no-repeat; mask: linear-gradient(100deg, transparent 40%, #000 50%, transparent 60%) 96% 0 / 300% 100% no-repeat; animation: home-shine-sign 8.4s .8s linear infinite; }
-    .home-sign .shine text { fill: #fff3d0; }
     /* Rajesh 19 Nov: the shimmer takes turns, the sign then its byline, each 20% slower than the pint screen's. */
     @keyframes home-shine-sign { 0% { -webkit-mask-position: 96% 0; mask-position: 96% 0; } 28.5% { -webkit-mask-position: 4% 0; mask-position: 4% 0; } 28.51%, 100% { -webkit-mask-position: 96% 0; mask-position: 96% 0; } }
     @keyframes home-shine-byline { 0%, 50% { background-position: 100% 0; } 78.5% { background-position: 0 0; } 78.51%, 100% { background-position: 100% 0; } }
@@ -209,11 +206,6 @@
         <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 8 -2.1" result="m"/>
         <feComposite in="SourceGraphic" in2="m" operator="in"/>
       </filter>
-      <filter id="worn-sign" filterUnits="userSpaceOnUse" x="-20" y="-20" width="840" height="240">
-        <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="7" result="n"/>
-        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 9 -1.5" result="m"/>
-        <feComposite in="SourceGraphic" in2="m" operator="in"/>
-      </filter>
       <path id="star" d="M0 -6 L1.8 -1.9 L6 -1.9 L2.6 0.8 L3.9 5 L0 2.4 L-3.9 5 L-2.6 0.8 L-6 -1.9 L-1.8 -1.9Z"/>
       <g id="branch">
         <path d="M94 181 A80 80 0 0 1 55 34" fill="none" stroke="url(#paper)" stroke-width="2.4" stroke-linecap="round"/>
@@ -263,18 +255,9 @@
     </details>
     <!-- Rajesh 19 Nov: the curved sign with its shimmer back on top (no tagline), then the new title and lines. -->
     <div class="home-sign" aria-label="The NutPub" role="img">
-      <svg class="board" viewBox="0 10 800 170" aria-hidden="true">
-        <defs>
-          <linearGradient id="gold-h" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#ffe6a6"/><stop offset="0.45" stop-color="#e8a845"/><stop offset="1" stop-color="#9a5e1a"/></linearGradient>
-          <filter id="worn-h" filterUnits="userSpaceOnUse" x="-20" y="-20" width="840" height="240">
-            <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="7" result="n"/>
-            <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 9 -1.5" result="m"/>
-            <feComposite in="SourceGraphic" in2="m" operator="in"/>
-          </filter>
-        </defs>
-        <text x="86.7 146.3 220.8 318.6 391.7 462.6 522.6 583.3 653.9" y="151.2 143.2 135.6 129.6 128.0 128.9 131.6 135.9 143.2" rotate="-7.7 -5.9 -4.1 -1.3 0.7 2.4 4.1 5.8 7.6" filter="url(#worn-h)">THENUTPU<tspan class="btc">₿</tspan></text>
-      </svg>
-      <svg class="shine" viewBox="0 10 800 170" aria-hidden="true"><text x="86.7 146.3 220.8 318.6 391.7 462.6 522.6 583.3 653.9" y="151.2 143.2 135.6 129.6 128.0 128.9 131.6 135.9 143.2" rotate="-7.7 -5.9 -4.1 -1.3 0.7 2.4 4.1 5.8 7.6">THENUTPU</text></svg>
+      <!-- The sign as images (session 75: Safari on a 5K iMac lost the live SVG’s worn paint): scripts/sign.js draws them. -->
+      <img class="board" src="/sign/sign-v1-1600.webp" srcset="/sign/sign-v1-800.webp 800w, /sign/sign-v1-1000.webp 1000w, /sign/sign-v1-1600.webp 1600w, /sign/sign-v1-2400.webp 2400w" sizes="min(860px, 92vw)" width="800" height="170" alt="">
+      <img class="shine" src="/sign/shine-v1-1600.webp" srcset="/sign/shine-v1-800.webp 800w, /sign/shine-v1-1000.webp 1000w, /sign/shine-v1-1600.webp 1600w, /sign/shine-v1-2400.webp 2400w" sizes="min(860px, 92vw)" width="800" height="170" alt="" aria-hidden="true">
     </div>
     <p class="home-byline">Pay by the minute. Leave when it gets bad.</p>
     <!-- Rajesh 20 Nov: the middlemen line gone; who it's for, then what it is, centred under the sign. -->

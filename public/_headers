@@ -8,3 +8,7 @@
 # The two fonts. A new font file gets a new name.
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The pub sign's images (scripts/sign.js): a changed sign gets a new version in its names.
+/sign/*
+  Cache-Control: public, max-age=31536000, immutable
