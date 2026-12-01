@@ -12,6 +12,7 @@ import { intoView, nutzapButton, tip, tipsStart1, tipsStart2 } from './viewer/ti
 import { qrOpen, myDoor, split, drinkDue, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, coinDrink, soonDrink, ticketTab, owe, withTicket, pint, tidyKeys, ticketStart1, ticketStart2, ticketStart3, ticketStart4 } from './viewer/ticket.js';
 import { sent, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
 import { el, waiting, nostrStart } from './viewer/nostr-sign-in.js';
+import { forgetOffer } from './viewer/forget.js';
 
 // ---- Settings, words and formats (viewer/base.js)
 
@@ -171,7 +172,16 @@ const wallet = {
   on: (event, fn) => { walletReady.then((w) => w.on(event, fn)); },
   get lastFee() { return realWallet?.lastFee || 0; },
   get lastProofs() { return realWallet?.lastProofs || []; },
+  forgettable: () => walletReady.then((w) => w.forgettable()),
+  forget: () => walletReady.then((w) => w.forget()),
 };
+// Every coin here checked against the mint's public keys, offline (session 78): a bad one is said once, in the console
+// and on the page; nothing is stopped, the fan can still move them.
+walletReady.then((w) => w.checkCoins()).then(({ checked, bad }) => {
+  if (!bad) return void (checked && console.info(`[wallet] ${checked} coins checked here against the mint's public keys: all signed`));
+  console.warn(`[wallet] ${bad} of ${checked} coins failed the mint's signature check (NUT-12)`);
+  say('Some coins here don’t match the mint’s public keys. Move your sats to your own wallet.');
+}).catch(() => {});
 const balance = async () => {
   const have = await wallet.balance();
   const n = have.toLocaleString('en-GB');
@@ -836,6 +846,7 @@ async function tick() {
     $('change').classList.toggle('all-done', !left && had);
     $('take-home').hidden = !left;
     $('forget').hidden = !!$('change').textContent; // a fan with sats reads only about their sats (Rajesh 18 Nov)
+    forgetOffer(stage === 'closed' && !CLOSING_VIEW, left);
   }
   render();
   chat(now);

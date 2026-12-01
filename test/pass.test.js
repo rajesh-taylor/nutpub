@@ -76,3 +76,12 @@ test('the card: UK time with its offset, no QR (a reminder), nothing about the b
   assert.equal(winter.serialNumber, code);
   assert.equal(passJson({ artist: 'A' }, code, 'https://x.test').relevantDate, undefined); // no date: no reminder
 });
+
+test('the open-source wallets\' card: a QR to the gig page that says so, never the serial', async () => {
+  const { passJson, OPEN_ALT } = await import('../server/wallet.js');
+  const code = 'b'.repeat(24);
+  const card = passJson({ artist: 'Longy', date: '2026-11-20', streams: '19:30', page: 'longy' }, code, 'https://x.test', true);
+  assert.deepEqual(card.barcodes, [{ format: 'PKBarcodeFormatQR', message: 'https://x.test/longy', messageEncoding: 'iso-8859-1', altText: OPEN_ALT }]);
+  assert.ok(!JSON.stringify(card.barcodes).includes(code));
+  assert.equal(passJson({ artist: 'Longy' }, code, 'https://x.test').barcodes, undefined); // Apple's stays without
+});

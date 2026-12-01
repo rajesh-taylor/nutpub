@@ -11,9 +11,11 @@ import { checkCreate, checkGet, challengeOk, spend, site } from './passkey.js';
 import { ADDRESS, reservedWord } from './reserved.js';
 
 // While the stages run on the test mint (and the free plan), at most this many practice stages (kind 'demo') at once: 50
-// until NutNovember's judging is over (Rajesh 19 Nov: the drop to 15 on 22 Nov would have shut judges out), then 15.
-// An invited artist's stage (kind 'artist', join.js, session 70) counts against its own cap, never this one.
-export const maxStages = (at = Date.now()) => (at < Date.parse('2026-12-01T00:00:00Z') ? 50 : 15);
+// (Rajesh 19 Nov: the drop to 15 on 22 Nov would have shut judges out; 1 Dec: the timed drop to 15 on 1 Dec came while
+// judging still ran, so 50 with no date: judges try on several devices and tabs). Past it, makeRoom closes the oldest
+// practice stage made over an hour ago. An invited artist's stage (kind 'artist', join.js, session 70) counts against its
+// own cap, never this one.
+export const maxStages = () => 50;
 const full = async () => (await one("SELECT COUNT(*) AS n FROM stages WHERE kind = 'demo'")).n >= maxStages();
 const FULL = () => json({ error: 'full', detail: 'Every stage is taken for now: try again tomorrow.' }, 409);
 // Judge for yourself (/judge): the three gig cards, each a stage of its own holding just that gig (setlist.js).

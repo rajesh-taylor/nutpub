@@ -189,7 +189,7 @@ function walletLinks(code) {
     if (!code) continue;
     a.href = `/api/door/ticket.${APPLE ? 'pkpass' : 'gwallet'}?code=${code}`;
     a.textContent = APPLE ? 'Add to Apple Wallet' : 'Add to Google Wallet';
-    file.href = `/api/door/ticket.pkpass?code=${code}`;
+    file.href = `/api/door/ticket.pkpass?code=${code}&open=1`; // a QR to the gig page, not the serial (server/wallet.js)
   }
 }
 // The card is the receipt: what it's for and what was paid. Paid amounts stay in sats, whatever the page reads in.

@@ -4,6 +4,7 @@
 import { initializeCoco } from '@cashu/coco-core';
 import { IndexedDbRepositories } from '@cashu/coco-indexeddb';
 import { Wallet, getEncodedToken, decodePaymentRequest } from '@cashu/cashu-ts';
+import { badCoins } from './coin-check.js';
 
 const MAX_COINS = 500; // in one swap to the mint
 const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -261,6 +262,34 @@ export async function openWallet(mintUrl, name = 'nutpub') {
     lnPay: async (id) => (await coco.ops.melt.execute(id)).state,
     lnCheck: async (id) => (await coco.ops.melt.refresh(id)).state,
     pledges: () => loadPledges(),
+    // Every coin this browser holds, checked here against the mint's public keys, without asking the mint (coin-check.js,
+    // session 78). Coco checks a mint's reply only when it carries a proof. { checked, bad }.
+    async checkCoins() {
+      const coins = (await repo.proofRepository.getAllReadyProofs()).filter((p) => same(p.mintUrl, mintUrl));
+      const keysets = {};
+      const keysetOf = async (p) => {
+        keysets[p.id] ??= repo.keysetRepository.getKeysetById(p.mintUrl, p.id)
+          .then((ks) => ks && { id: ks.id, keys: ks.keypairs }).catch(() => null);
+        return keysets[p.id];
+      };
+      return { checked: coins.length, bad: await badCoins(coins, keysetOf) };
+    },
+    // Forget this night (session 78): only when nothing here is still money. No sats, no pledge waiting to come back,
+    // no note sent out that another wallet hasn't taken yet (the mint is asked), no top-up or Lightning payment halfway.
+    async forgettable() {
+      if (await this.balance() || loadPledges().length) return false;
+      const ops = [coco.ops.send, coco.ops.mint, coco.ops.melt];
+      for (const o of ops) for (const op of await o.listInFlight().catch(() => [])) await o.refresh(op.id).catch(() => {});
+      const busy = await Promise.all(ops.map((o) => o.listInFlight().catch(() => [null])));
+      return busy.every((list) => !list.length);
+    },
+    // The wallet's whole record goes: its coins (all spent), its list of payments, its seed. Coco is closed first, so
+    // nothing writes it back; then Dexie closes the database and deletes it.
+    async forget() {
+      await Promise.resolve(coco.dispose?.()).catch(() => {});
+      await Promise.race([repo.db.delete().catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))]); // another tab open: it goes when that closes
+      try { localStorage.removeItem(`${name}-seed`); } catch {}
+    },
     // After the goal closes unmet: sign each pledge's refund path with cashu-ts (Coco only tries the main lock key),
     // then hand the fresh proofs back to Coco. Call again until the mint's clock has passed the locktime.
     async reclaim() {

@@ -26,7 +26,11 @@ export function startOf(show) {
 // What both wallets say about the door.
 export const DOOR_NOTE = 'Open the gig page on the phone you bought with and press Show at the door. Its QR changes every 15 seconds, so a screenshot won\u2019t get in. If the venue may have no signal, open it before you go in and keep it open.';
 
-export function passJson(show, code, site) {
+// `open`: the file for open-source wallets (session 78). Apple's card has no QR; some open wallets (Wallet on
+// GrapheneOS, say) then show the serial number as one, which would look like a ticket and isn't. So their card's QR is
+// the gig page's address, and says so: the way in stays the page's QR.
+export const OPEN_ALT = 'Opens the gig page: show its QR at the door';
+export function passJson(show, code, site, open = false) {
   const { at, when } = startOf(show);
   const page = show.page ? `${site}/${show.page}` : site;
   const artist = show.artist || 'The show';
@@ -36,6 +40,7 @@ export function passJson(show, code, site) {
     description: `Ticket: ${artist}`,
     foregroundColor: 'rgb(239, 227, 200)', labelColor: 'rgb(217, 149, 58)', backgroundColor: 'rgb(5, 9, 20)',
     ...(when ? { relevantDate: when, expirationDate: nextMorning(show.date) } : {}),
+    ...(open ? { barcodes: [{ format: 'PKBarcodeFormatQR', message: page, messageEncoding: 'iso-8859-1', altText: OPEN_ALT }] } : {}),
     // No QR (11 Nov): a card's QR can't change, so it could be copied. The card is the reminder; the way in is the
     // ticket page's QR, new every 15 seconds.
     eventTicket: {
@@ -81,7 +86,7 @@ export function mountWallet(route) {
     if (!PASS_KEY || !PASS_CERT) return json({ error: 'no_wallet', detail: 'Wallet cards are not set up on this server.' }, 503);
     const { show, code, refused } = await roomTicket(c);
     if (refused) return refused;
-    const file = await makePkpass({ 'pass.json': passJson(show, code, siteUrl(c)), ...IMAGES }, { keyPem: PASS_KEY, certPem: PASS_CERT });
+    const file = await makePkpass({ 'pass.json': passJson(show, code, siteUrl(c), c.url.searchParams.get('open') === '1'), ...IMAGES }, { keyPem: PASS_KEY, certPem: PASS_CERT });
     return new Response(file, { headers: { 'Content-Type': 'application/vnd.apple.pkpass',
       'Content-Disposition': 'attachment; filename="ticket.pkpass"', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
   });

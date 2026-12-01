@@ -236,7 +236,7 @@ test('an invited artist’s stage is never closed by the 7 days nor to make room
   assert.equal(kind('p0aaa1'), undefined);
   // The cap counts practice stages only.
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM stages WHERE kind = 'demo'").get().n, 2);
-  assert.ok(maxStages() >= 15);
+  assert.equal(maxStages(), 50); // no date: 15 came too soon on 1 Dec (judging still on)
 });
 
 test('an invited artist’s address is a stage; the site’s own names under thenutpub.com are not', () => {
