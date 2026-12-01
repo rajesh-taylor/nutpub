@@ -59,6 +59,22 @@ const T = {
 // What just happened. On the home page it fades after 10 s: read once, it needn't stay.
 let sayTimer = null;
 // `shine`: good news about sats: Bitcoin orange, a shimmer, and it stays 30 s so it gets seen.
+// se24 (session 75): the page's first questions are asked again when the Wi-Fi drops (pub Wi-Fi, a lift), after 1, 2,
+// 4 and 8 seconds, then every 15, with "No signal · trying again" on screen until they're answered. Any answer under
+// 500 is an answer (a 403 included: only a real 403 makes a new pass); no answer, or a 5xx, is asked again.
+const WAITS = [1, 2, 4, 8];
+let missing = 0; // questions still waiting on a second try
+const signal = () => { const n = document.getElementById('no-signal'); if (n) n.hidden = !missing; };
+async function ask(url, opts) {
+  let missed = false;
+  for (let i = 0; ; i += 1) {
+    let r = null;
+    try { r = await fetch(url, opts); } catch {}
+    if (r && r.status < 500) { if (missed) { missing -= 1; signal(); } return r; }
+    if (!missed) { missed = true; missing += 1; signal(); }
+    await new Promise((ok) => setTimeout(ok, (WAITS[i] ?? 15) * 1000));
+  }
+}
 const say = (text, shine = false, ms = 0) => { // ms: how long it stays (session 51: a thank-you, 8 s, not a shine's 30)
   clearTimeout(sayTimer);
   $('status').classList.remove('fade');
@@ -73,4 +89,4 @@ const say = (text, shine = false, ms = 0) => { // ms: how long it stays (session
 };
 const sats = (n) => `${Number(n).toLocaleString('en-GB')} sat${n === 1 ? '' : 's'}`;
 
-export { PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW, BUY_AHEAD, PIECE, STAGE_ID, FRONT };
+export { ask, PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW, BUY_AHEAD, PIECE, STAGE_ID, FRONT };

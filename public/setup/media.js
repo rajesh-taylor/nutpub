@@ -55,7 +55,7 @@ async function upload(slot, picked) {
 }
 // ---- The stretch goal's bar, filled by the tips so far.
 async function goalPreview() {
-  const { tipped, goals } = await fetch('/api/tick?after=999999999').then((r) => r.json()).catch(() => ({ tipped: 0, goals: [] }));
+  const { tipped, goals } = await api('GET', '/api/tick?after=999999999').catch(() => ({ tipped: 0, goals: [] })); // with the setup key: the bar still fills once the night is over
   const g = goals.find((x) => tipped < x.at) || goals[goals.length - 1];
   const n = (v) => Number(v).toLocaleString('en-GB');
   document.getElementById('goal-bar').style.width = g ? `${Math.min(100, (tipped / g.at) * 100)}%` : '0';

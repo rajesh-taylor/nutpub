@@ -357,13 +357,19 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
 
   // The gig page's one request (every 2 s or once a minute: `every`, see pollEvery): the stage, the live light, the chat since `after`, the show if it has
   // changed since `shown`, and with `door=1` this phone's drink. One request, to keep the free plan's daily limit.
+  // After End night (pr01, session 75) the night's chat, pin, tips total, goals' progress and top tippers (with the
+  // artist's Lightning address) go to the artist and their producer only (the setup key: Cellar's goal bar), never to a
+  // stranger or a fan, for the 7 days the night is kept. Show Time reads the chat from /api/admin/chat.
+  const HUSHED = { messages: [], deleted: [], tipped: 0, goals: [], thanks: '', pin: '', slow: false };
   route('GET', '/api/tick', async (c) => {
     const q = c.url.searchParams;
     const { show, updated } = await current(c);
-    const [stage, stageAt, live, chat, door, top, mod] = await Promise.all([
-      stageNow(show), kv.get('stageAt'), liveNow(show.page), chatSince(c, Number(q.get('after')) || 0),
+    const stage = await stageNow(show);
+    const hush = stage === 'closed' && (await crew(c)) !== null;
+    const [stageAt, live, chat, door, top, mod] = await Promise.all([
+      kv.get('stageAt'), liveNow(show.page), hush ? HUSHED : chatSince(c, Number(q.get('after')) || 0),
       q.get('door') ? heldBy(c.req.headers.get('X-Pass') || '') : null,
-      q.get('top') ? topTippers() : null,
+      q.get('top') && !hush ? topTippers() : null,
       q.get('mod') ? modOf(c) : undefined, // a mod's page asks: still a mod? (Remove signs them out at once, session 55b)
     ]);
     if (mod) await modSeen(); // a mod is on: on a free stream, free comments open (session 55c)

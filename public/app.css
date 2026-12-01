@@ -1650,3 +1650,7 @@ body[data-as="room"] .chat > .card-words { order: 6; }
 .feed .by-card { font: 600 12px/1 var(--body); letter-spacing: 0; color: var(--cream); border: 1px solid var(--cream); border-radius: 3px; padding: 2px 5px; }
 body[data-as="home"] .feed .by-card { font-size: 15px; }
 html:root .chat-lines .amt.by-card, html:root .lines .amt.by-card { background: none; color: var(--cream); border: 1px solid var(--cream); }
+
+/* se24 (session 75): the first questions waiting on the Wi-Fi. */
+.no-signal { position: fixed; z-index: 60; top: calc(44px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); margin: 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--midnight); color: var(--cream); font-size: 15px; white-space: nowrap; }
+.no-signal[hidden] { display: none; }

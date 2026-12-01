@@ -249,3 +249,32 @@ test('the Nostr mute list: signed by the artist’s npub (BIP-340), the newest k
   assert.deepEqual(await lines(kind), ['hi from Nostr', 'still here']);
   assert.deepEqual(await call('GET', '/api/admin/mute-list').then(({ status, ...m }) => m), {});
 });
+
+// pr01 (session 75): once the night is over, a stranger and a fan see the stage and the replay, never the night's chat,
+// pin, tips total, goals' progress or top tippers (with the artist's Lightning address); the artist still does.
+test('after End night: no chat, pin, tips, goals or top tippers to anyone but the artist', async () => {
+  await setShow({ goals: [{ label: 'New strings', at: 100 }], lightning: 'longy@example.com', pin: 'Frankie’s album' });
+  const p = await newPass();
+  await say(p, 'Lovely set');
+  await db(async () => {
+    await run("INSERT INTO messages (at, pass, sats, text) VALUES ('2026-11-20T22:00:00.000Z', ?, 21, 'cheers')", p);
+    await run("INSERT INTO locked (token, sats, kind, pubkey, at) VALUES ('t1', 21, 'tip', 'a', '2099-01-01T00:00:00.000Z')");
+  });
+  const open = await tick(p, '&top=1');
+  assert.ok(open.messages.length >= 1);
+  assert.equal(open.tipped, 21);
+  assert.equal(open.lightning, 'longy@example.com');
+  await db(() => kv.set('stage', 'closed'));
+  for (const who of [{ 'X-Pass': p }, {}]) { // the fan who chatted, and a stranger with no pass
+    const t = await fan('GET', '/api/tick?after=0&top=1', null, who);
+    assert.equal(t.stage, 'closed');
+    assert.deepEqual([t.messages, t.deleted, t.tipped, t.goals, t.pin, t.thanks], [[], [], 0, [], '', '']);
+    assert.equal(t.top, undefined);
+    assert.equal(t.lightning, undefined);
+    assert.equal(JSON.stringify(t).includes('Lovely set'), false);
+  }
+  const mine = await call('GET', '/api/tick?after=0&top=1'); // the setup key: Cellar's goal bar
+  assert.equal(mine.tipped, 21);
+  assert.equal(mine.goals.length, 1);
+  assert.ok(mine.messages.some((m) => m.text === 'Lovely set'));
+});

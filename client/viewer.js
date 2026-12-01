@@ -4,7 +4,7 @@
 import { openWallet, walletStep } from './wallet.js';
 import { keepSeed, seedText, userIdOf, opens, blindFor } from './ticket.js';
 import { warm, openSealed } from './passkey.js';
-import { PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW } from './viewer/base.js';
+import { ask, PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW } from './viewer/base.js';
 import { rate, inFiat, fiat, SYMBOL, unit, saysSats, reads, moneyStart1, moneyStart2 } from './viewer/money.js';
 import { todoTip, todoPlace, todoDraw, TODO, todoMark, judgeBoxStart1, judgeBoxStart2, judgeBoxStart3, judgeBoxStart4 } from './viewer/judge-box.js';
 import { liveFees, unlockAudio, playing, readyLive, pays, stop, stoppedAt, next, play, nextPiece, playerStart1, playerStart2, playerStart3 } from './viewer/player.js';
@@ -42,9 +42,10 @@ const modH = () => (MOD ? { 'X-Pass': pass, ...(MOD_KEY ? { 'X-Mod': MOD_KEY } :
 // ---- ₿ / £ / $ / € (viewer/money.js)
 moneyStart1();
 
+// The first questions (se24, session 75): asked again until answered, so a dropped signal never leaves a blank page.
 const [health, { show, photo: showPhoto, photos: showPhotos = {}, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null }] = await Promise.all([
-  fetch('/api/health').then((r) => r.json()),
-  fetch('/api/show').then((r) => r.json()),
+  ask('/api/health').then((r) => r.json()),
+  ask('/api/show').then((r) => r.json()),
 ]);
 document.title = `${show.artist || show.title || 'The show'} · The NutPub`;
 $('billing').textContent = show.title;
@@ -98,7 +99,7 @@ async function getPass(fresh = false) {
   let id = null;
   try { id = fresh ? null : localStorage.getItem(`nutpub-pass${KEEP}`); } catch {}
   if (!id) {
-    id = (await fetch('/api/pass', { method: 'POST' }).then((r) => r.json())).pass;
+    id = (await ask('/api/pass', { method: 'POST' }).then((r) => r.json())).pass;
     try { localStorage.setItem(`nutpub-pass${KEEP}`, id); } catch {}
   }
   return id;
@@ -110,12 +111,12 @@ let tippedHere = 0; // this browser's tips, all of them (the server keeps the to
 let ticketHere = 0; // what this browser's ticket cost: it counts as support too
 let resumeAt = 0; // this pass's first unpaid piece
 let liveSpentSoFar = 0;
-const me = await fetch('/api/pass/me', { headers: { 'X-Pass': pass } });
+const me = await ask('/api/pass/me', { headers: { 'X-Pass': pass } });
 const gonePass = me.status === 403 ? pass : null; // the server doesn't know it: its ticket's passkeys go (tidyKeys)
 if (me.status === 403) pass = await getPass(true);
 // Session 73: the stage asked now, beside the questions below, not after them (one round trip less before the page
 // knows doors, open or on). The pass is final here; nothing below changes it before firstStage.
-const stageAsked = fetch('/api/stage', { headers: { 'X-Pass': pass } }).then((r) => r.json()).catch(() => ({}));
+const stageAsked = ask('/api/stage', { headers: { 'X-Pass': pass } }).then((r) => r.json()).catch(() => ({}));
 // A Nostr mod's browser: this pass signed in with their npub. Asked only where one has been before (NOSTR_MOD).
 let nostrModHere = false;
 try { nostrModHere = !!localStorage.getItem(NOSTR_MOD); } catch {}
@@ -125,7 +126,7 @@ if (!MOD && nostrModHere && (top === self || PLAYER)) {
   else if (r?.status === 403) { try { localStorage.removeItem(NOSTR_MOD); } catch {} }
 }
 if (MOD) { INVITE = null; try { sessionStorage.removeItem('nutpub-mod-invite'); sessionStorage.removeItem('nutpub-mod-again'); } catch {} } // a mod already
-else ({ spent: spentHere, next: resumeAt, live: liveSpentSoFar, tipped: tippedHere = 0 } = await me.json());
+else ({ spent: spentHere = 0, next: resumeAt = 0, live: liveSpentSoFar = 0, tipped: tippedHere = 0 } = await me.json());
 spentHere += liveSpentSoFar;
 // ---- The player (viewer/player.js)
 playerStart1();

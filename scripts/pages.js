@@ -51,6 +51,7 @@ const PAGES = [
   { file: 'stage.html', at: 'stage', path: '/', key: true, phone: true },
   { file: 'index.html', at: 'stage', path: 'fan', phone: true },
   { file: 'index.html', at: 'stage', path: 'fan', key: true, as: 'the artist' },
+  { file: 'index.html', at: 'stage', path: 'fan', phone: true, cut: 5000, as: 'a fan, no signal for 5 s' }, // se24
   { file: 'poster.html', at: 'stage', path: 'fan/poster' },
   { file: 'screen.html', at: 'stage', path: 'fan/screen', key: true },
   { file: 'setup.html', at: 'stage', path: '/cellar', key: true, phone: true },
@@ -146,16 +147,32 @@ async function check(ctx, engine, origin, item, size, label) {
     const u = new URL(r.url());
     if (r.status() >= 400 && !fine(r.status(), u, item)) errors.push(`${r.status()}: ${u.origin === origin ? u.pathname : u.href}`);
   });
+  // No signal (se24): every question to the NutPub refused for the first `cut` ms, as when the pub's Wi-Fi drops.
+  let cutUntil = 0;
+  if (item.cut) await page.route(`${origin}/api/**`, (r) => (Date.now() < cutUntil ? r.abort('internetdisconnected') : r.continue()));
   page.on('requestfailed', (r) => {
     const why = r.failure()?.errorText || '';
+    if (Date.now() < cutUntil + 1000) return; // the cut itself
     if (/ERR_ABORTED|cancelled|Load request cancelled/i.test(why)) return; // left behind when the page moves on
     errors.push(`didn't load (${why}): ${r.url()}`);
   });
   const url = new URL(item.resolved, origin);
   try {
-    const res = await page.goto(url.href, { waitUntil: 'load', timeout: 20000 });
+    if (item.cut) cutUntil = Date.now() + item.cut;
+    const res = await page.goto(url.href, { waitUntil: item.cut ? 'domcontentloaded' : 'load', timeout: 20000 });
     if (!res || res.status() >= 400) errors.push(`the page: ${res ? res.status() : 'no answer'}`);
+    if (item.cut) {
+      // Said on screen while it waits; gone, and the page made, once the signal's back (tries at 1, 3, 7 s: 7 s here).
+      await page.waitForTimeout(2500);
+      if (!(await page.evaluate(() => !document.getElementById('no-signal')?.hidden))) errors.push('no "No signal" while the Wi-Fi was gone');
+      await page.waitForTimeout(item.cut + 4000 - 2500);
+    }
     await page.waitForTimeout(WAIT);
+    if (item.cut) {
+      const after = await page.evaluate(() => ({ sign: !document.getElementById('no-signal')?.hidden, made: !!document.body.dataset.stage && document.title !== 'The NutPub', pass: Object.keys(localStorage).some((k) => k.startsWith('nutpub-pass')) }));
+      if (after.sign) errors.push('still says "No signal" with the Wi-Fi back');
+      if (!after.made || !after.pass) errors.push(`the page didn't start once the Wi-Fi was back (${JSON.stringify(after)})`);
+    }
   } catch (e) {
     errors.push(`didn't open: ${String(e.message || e).split('\n')[0]}`);
   }
@@ -235,7 +252,12 @@ async function run(engine) {
     const jobs = [];
     const add = (where, origin, item, label) => {
       files.add(item.file);
-      for (const size of item.phone ? [LAPTOP, PHONE] : [LAPTOP]) jobs.push(() => check(where, engine, origin, item, size, label));
+      // A cut line gets a fresh window of its own: one phone. Two windows of one fan both filling the test wallet as the
+      // signal came back raced at the mint (one claim refused: found session 75, not the cut's doing).
+      for (const size of item.phone ? [LAPTOP, PHONE] : [LAPTOP]) jobs.push(async () => {
+        const own = item.cut ? await fanBrowser.newContext({ viewport: LAPTOP }) : null;
+        try { await check(own || where, engine, origin, item, size, label); } finally { await own?.close(); }
+      });
     };
     for (const item of PAGES.filter((p) => p.at === 'site')) add(item.key ? ctx : fan, SITE.origin, { ...item, resolved: item.path }, 'thenutpub.com');
     for (const gig of GIGS) {
