@@ -385,3 +385,7 @@ body.board.first-run .cellar-intro { display: none; }
 .passkey-row .pk-name { color: var(--cream); font-weight: 600; overflow-wrap: anywhere; }
 .passkey-row .pk-where { color: var(--smoke); font-weight: 400; }
 .passkey-row .pk-spare { color: var(--smoke); font-size: 14px; }
+/* Cellar and Your keys (session 77, Rajesh 1 Dec): no fan's phone (Plan gig keeps it: prices and tickets as they're
+   made), one column of cards, left-aligned, with room beside it for an explainer later. */
+body.board:is([data-room="cellar"], [data-room="keys"]) #preview { display: none !important; }
+body.board:is([data-room="cellar"], [data-room="keys"]) .page > main { flex: 0 1 760px; margin: 0 auto 0 0; }

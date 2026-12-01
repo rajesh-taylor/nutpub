@@ -41,9 +41,11 @@ export async function judgeLine(r, page) {
   const quieted = () => { try { return localStorage.getItem('nutpub-quieted') === location.host; } catch { return false; } };
   // Gig 1's Cellar step: the words sheet opened and shut once; leaving for Plan gig counts too (Open again then skips Cellar).
   const CELLAR = 'nutpub-cellar-seen';
-  const cellarSeen = () => { try { return !!localStorage.getItem(CELLAR); } catch { return false; } };
+  // Session 77: words already backed up (the key brought back after a wipe) count too: there's nothing to write down.
+  const cellarSeen = () => { try { return !!localStorage.getItem(CELLAR) || document.getElementById('keys-sum')?.dataset.state === 'kept'; } catch { return false; } };
   const seeCellar = () => { try { localStorage.setItem(CELLAR, '1'); } catch {} };
   if (tv && page === 'cellar') document.getElementById('words-sheet')?.addEventListener('close', () => { seeCellar(); said = ''; draw(); });
+  if (tv && page === 'cellar') document.addEventListener('nutpub:keys', () => draw());
   // Gig 1's words sheet (session 51): the judges' next press is Not now, so it's the yellow one, first; "I've written
   // them down" goes quiet (pressed, it asks for two typed words). Real artists keep the words first.
   if (tv && page === 'cellar') {

@@ -416,7 +416,8 @@ try {
   // The phone beside the form: the real show page. Not inside the demo page, which has its own phone.
   // The phone beside the form: the real show page. Inside the demo page, the demo's own phone is beside it instead.
   // Session 73: the phone's fan page loads once it's on screen (it's the whole fan page, with a wallet of its own).
-  if (top === self) {
+  // Session 77 (Rajesh 1 Dec): Plan gig only; Cellar and Keys are one column of cards, no phone.
+  if (top === self && document.body.dataset.room === 'night') {
     const frame = $('preview-frame');
     const io = new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) { io.disconnect(); frame.src = `${first.path}?view=ticket`; } });
     io.observe(frame);

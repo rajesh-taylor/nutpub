@@ -1539,6 +1539,7 @@ html:root .stage-head { display: flex; align-items: center; min-height: 64px; pa
 html:root .stage-head .mark { margin: 0; font: 400 32px/1 var(--poster); letter-spacing: .08em; color: var(--cream); }
 html:root .stage-head .nb { color: var(--amber); }
 html:root body.stage .nut-menu { top: calc(env(safe-area-inset-top, 0px) + 10px); }
+html:root body.stage .test-banner ~ .nut-menu { top: calc(env(safe-area-inset-top, 0px) + 42px); } /* session 77: below the Test mint strip, level with the sign */
 html:root .stage h1 { color: var(--cream); }
 html:root .stage main { justify-content: center; }
 html:root #theirs:not([hidden]) { display: flex; flex-direction: column; width: 100%; max-width: 440px; box-sizing: border-box; margin: 0 auto; padding: 28px 28px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--midnight); text-align: left; }

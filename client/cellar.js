@@ -104,6 +104,7 @@ export async function cellarWords(adminKey) {
     const offer = st.ok && passkeys.length && BACKED.includes(kind);
     sum('sum-spare', ...(spare ? [tick(), span(b('Spare:'), ' kept with your passkey.')] : offer && canPrf ? [span(b('Spare:'), ' not kept.')] : []));
     $('keys-sum').dataset.state = BACKED.includes(kind) && (!st.ok || passkeys.length) ? 'kept' : 'not-yet';
+    document.dispatchEvent(new Event('nutpub:keys')); // the Judges line: words backed up already means gig 1's step 1 is done
 
     // Keys: a row per passkey, with its spare. Each keeps its own: a passkey that doesn't sync too.
     const rows = $('passkey-rows');
