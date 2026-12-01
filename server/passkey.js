@@ -78,10 +78,14 @@ export function devHost(origin, stage = stageDb()?.id ?? '') {
   return m[1] ? `${m[1]}.${base}` : base;
 }
 
+// thenutpub.com from <id>.thenutpub.com (nutpub.localhost from <id>.nutpub.localhost): where an artist's passkey belongs.
+export const parentOf = (host) => String(host).split('.').slice(1).join('.');
+
 // What both ceremonies check: the browser's own record (type, challenge, origin) and the site's hash.
 async function common({ clientDataJSON, authenticatorData }, want) {
   const cd = JSON.parse(new TextDecoder().decode(b64u.dec(clientDataJSON)));
-  if (want.dev) { const host = devHost(cd.origin); if (host) want = { ...want, origin: cd.origin, rpId: host }; }
+  // want.parent (session 77): a stage's own page asking the artist's passkey, which belongs to the site above it.
+  if (want.dev) { const host = devHost(cd.origin); if (host) want = { ...want, origin: cd.origin, rpId: want.parent ? parentOf(host) : host }; }
   if (cd.type !== want.type) throw new Error('wrong_type');
   if (cd.challenge !== want.challenge) throw new Error('wrong_challenge');
   if (cd.origin !== want.origin || cd.crossOrigin === true) throw new Error('wrong_origin');

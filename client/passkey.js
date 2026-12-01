@@ -18,7 +18,7 @@ async function fetchChallenge() {
 }
 // Can this browser ask for a PRF answer? Asked ahead with the challenge (no wait between the tap and the sheet).
 let prfAsk = null;
-const prfCan = () => (prfAsk ??= Promise.resolve(globalThis.PublicKeyCredential?.getClientCapabilities?.())
+export const prfCan = () => (prfAsk ??= Promise.resolve(globalThis.PublicKeyCredential?.getClientCapabilities?.())
   .then((c) => (c ? c['extension:prf'] !== false : false)).catch(() => false)); // a browser that lists its features (Safari 18.4+, Chrome 133+) is asked unless it says no
 export function warm() { prfCan(); if (!ready || ready.until < Date.now()) ready = fetchChallenge().catch(() => null); return ready; }
 export async function take() {

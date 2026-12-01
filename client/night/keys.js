@@ -14,7 +14,33 @@ async function artistKeyHere(pubkey) {
   }
   keyAway = !(await holds(artist, pubkey));
   $('key-warn').hidden = !keyAway; // its two ways out: the 12 words, or a new key (asks first)
+  if (keyAway) spareWay().catch(() => {});
   return pubkey;
+}
+// Session 77: where a spare of the key is kept with the artist's passkey (client/takings-seal.js), the passkey is the
+// first way back: Bring my key back, the 12 words second, and no new key offered beside them.
+let spareDrawn = false;
+async function spareWay() {
+  if (spareDrawn || !window.PublicKeyCredential || location.hostname.split('.').length < (location.hostname.endsWith('localhost') ? 2 : 3)) return;
+  const m = await import('../takings-seal.js');
+  const st = await m.sealState(key);
+  if (!st.ok || !Object.keys(st.seals || {}).length) return;
+  spareDrawn = true;
+  $('key-warn-text').textContent = 'This browser forgot your key. Your passkey can bring it back.';
+  $('back-open').className = 'btn quiet';
+  $('back-open').textContent = 'Use my 12 words';
+  $('key-new').hidden = true;
+  const go = Object.assign(document.createElement('button'), { type: 'button', className: 'btn primary', textContent: 'Bring my key back' });
+  go.onclick = async () => {
+    go.disabled = true;
+    go.textContent = 'Bringing it back…';
+    const r = await m.bringBack(key, health.mint.url, st.seals).catch(() => 'failed');
+    if (r === 'back') { keyAway = false; $('key-warn').hidden = true; $('key-status').textContent = 'Your key is back.'; await refresh(); return; }
+    go.disabled = false;
+    go.textContent = 'Bring my key back';
+    $('key-status').textContent = { 'no-prf': 'This browser can’t open your spare: use your 12 words.', wrong: 'That passkey can’t open it.', failed: 'That didn’t work: try again.' }[r] || '';
+  };
+  $('back-open').before(go);
 }
 let keyAway = false;
 let narrow; // set in keysStart()

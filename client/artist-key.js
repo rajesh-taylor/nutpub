@@ -16,6 +16,8 @@ async function keyHere(adminKey, have, wallet, route) {
 // The 12 words' code, for a page that also loads this file (the stage's home, session 74): one copy of recover.js per
 // page, as this file asks for it, never a second one under the page's ?v= address.
 export const recovery = () => import('./recover.js');
+// The spare kept with the passkey (session 77): Sign in with your passkey, on the stage's own page.
+export const sealing = () => import('./takings-seal.js');
 
 export async function artistKeyHere(adminKey) {
   const show = await fetch('/api/show').then((r) => r.json());

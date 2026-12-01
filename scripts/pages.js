@@ -49,12 +49,14 @@ const PAGES = [
   { file: 'wallet.html', at: 'site', path: '/wallet.html' },
   { file: 'setup.html', at: 'site', path: '/setup', key: true }, // Rajesh's own Cellar: the invites
   { file: 'stage.html', at: 'stage', path: '/', key: true, phone: true },
+  { file: 'stage.html', at: 'stage', path: '/', phone: true, as: 'signed out' }, // session 77: Sign in with your passkey
   { file: 'index.html', at: 'stage', path: 'fan', phone: true },
   { file: 'index.html', at: 'stage', path: 'fan', key: true, as: 'the artist' },
   { file: 'index.html', at: 'stage', path: 'fan', phone: true, cut: 5000, as: 'a fan, no signal for 5 s' }, // se24
   { file: 'poster.html', at: 'stage', path: 'fan/poster' },
   { file: 'screen.html', at: 'stage', path: 'fan/screen', key: true },
   { file: 'setup.html', at: 'stage', path: '/cellar', key: true, phone: true },
+  { file: 'setup.html', at: 'stage', path: '/keys', key: true, phone: true }, // session 77: Your keys
   { file: 'setup.html', at: 'stage', path: '/setup', key: true },
   { file: 'show.html', at: 'stage', path: '/show', key: true, phone: true },
   { file: 'night-takings.html', at: 'stage', path: '/takings', key: true, phone: true },

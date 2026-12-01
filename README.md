@@ -47,6 +47,7 @@ Every gig ends on **Your takings**: the night's earnings move to [Cashu.me](http
 - **A safer chat:** comments come with a tip while no moderator is on; slurs, words the artist lists and their Nostr mute list are kept out; a busy chat slows itself.
 - **The gig live on Nostr** (NIP-53), linking to the gig page; the stream stays behind the ticket. Off on the practice gigs.
 - **Sealed tickets:** a venue ticket saved as a passkey is sealed to it, where the password manager can. The NutPub keeps a copy it can't open.
+- **A spare of the takings key**, kept with the artist's passkey if they choose: after a browser forgets the site, one press brings the key and the money back. The NutPub can't open it.
 
 Everything built, with its specs: [the Kitchen](https://thenutpub.com/kitchen). [The Pub Board](https://thenutpub.com/board): an agent buys a ticket, no browser, no account.
 
@@ -101,7 +102,7 @@ Every price is an HTTP 402 (NUT-24). The browser wallet pays with ecash locked t
 | NIP-53 | The gig listed live on Nostr (planned, live, ended) |
 | BIP-340 | The door QR, signed again every 30 seconds; Nostr events |
 | WebAuthn · Signal API | Passkeys: the artist, producers, moderators and a ticket |
-| WebAuthn PRF · HKDF-SHA256 · AES-GCM | A venue ticket sealed to its passkey |
+| WebAuthn PRF · HKDF-SHA256 · AES-GCM | A venue ticket sealed to its passkey; the takings key's spare |
 | BIP-39 · BIP-32 | The artist's 12 words |
 | Ed25519 · HKDF-SHA256 | The 12 words win a gig back after a lost or stolen device |
 | Stripe Connect *(test mode)* | Card tips, straight to the artist's own Stripe account; the NutPub's 5% as Stripe's application fee |

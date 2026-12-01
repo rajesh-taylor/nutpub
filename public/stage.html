@@ -134,6 +134,7 @@
       <a class="go" id="to-gig" href="/" hidden>Open the gig as a fan →</a>
       <p class="to-gig-note" id="to-gig-note" hidden>Find my ticket is there.</p>
       <p><a id="back" href="/">Back to your gigs</a></p>
+      <p class="err" id="back-err" role="alert" hidden></p>
       <div class="lost" id="lost" hidden>
         <button type="button" class="lost-link" id="lost-open" aria-expanded="false" aria-controls="lost-form">Lost every device? Use your 12 words</button>
         <form id="lost-form" hidden novalidate>
@@ -196,8 +197,37 @@
         document.getElementById('theirs').classList.add('artist-way'); // session 56: the passkey is the next press (amber), the fan's way outlined
         document.getElementById('back').href = `${front}/demo#back`;
       }
-      // Session 54: every device lost (no passkey, no browser): the gig's 12 words open it here (client/recover.js).
+      // Session 77: an artist passkey opens this stage: one press here signs in (no Back to your gigs first), and where
+      // that passkey keeps a spare of the takings key, the same press brings the key back (client/takings-seal.js).
       const $ = (id) => document.getElementById(id);
+      const hasPasskey = await fetch('/api/stage/passkey').then((x) => (x.ok ? x.json() : {})).then((x) => !!x.artist).catch(() => false);
+      if (hasPasskey && window.PublicKeyCredential) {
+        $('theirs-text').textContent = 'Is it yours?';
+        $('theirs').classList.add('artist-way');
+        const go = $('back');
+        go.textContent = 'Sign in with your passkey';
+        go.href = '#';
+        const m = await import('/js/artist-key.js').then((a) => a.sealing());
+        m.warm(); // a challenge ready, so the sheet opens straight from the press (Safari)
+        go.onclick = async (e) => {
+          e.preventDefault();
+          if (go.getAttribute('aria-disabled') === 'true') return;
+          go.setAttribute('aria-disabled', 'true');
+          $('back-err').hidden = true;
+          try {
+            const r = await m.signInHere();
+            if (!r) return;
+            go.textContent = r.spare === 'back' ? 'Bringing your key back…' : 'Signing in…';
+            if (r.spare === 'none') { location.reload(); return; }
+            try { sessionStorage.setItem('nutpub-key-back', r.spare === 'no-prf' ? 'browser-no-prf' : r.spare); } catch {}
+            location.replace('/keys');
+          } catch (err) {
+            $('back-err').textContent = err.message || 'That didn’t work: try again.';
+            $('back-err').hidden = false;
+          } finally { go.removeAttribute('aria-disabled'); }
+        };
+      }
+      // Session 54: every device lost (no passkey, no browser): the gig's 12 words open it here (client/recover.js).
       $('lost').hidden = !/^(?![\d.]+$)[a-z0-9-]+\.(?:localhost|[^.]+\.[^.]+)$/.test(location.hostname); // an artist's stage, not thenutpub.com itself
       $('lost-open').onclick = () => { const open = $('lost-form').hidden; $('lost-form').hidden = !open; $('lost-open').setAttribute('aria-expanded', String(open)); if (open) $('lost-words').focus(); };
       $('lost-words').addEventListener('paste', (e) => { // a pasted list (numbered, one a line) shows as one line of words
@@ -217,7 +247,7 @@
           const out = await openWithWords($('lost-words').value, { say: (t) => { $('lost-go').textContent = t; } });
           $('lost-words').value = '';
           try { if (out.found) sessionStorage.setItem('nutpub-recovered-found', String(out.found)); } catch {}
-          location.replace('/cellar');
+          location.replace('/keys');
         } catch (err) {
           $('lost-err').textContent = err.message || 'That didn’t work: try again.';
           $('lost-go').disabled = false;

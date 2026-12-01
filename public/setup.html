@@ -12,8 +12,9 @@
 </head>
 <body class="board">
   <!-- Cellar (session 46): /cellar is this page too, showing only what an artist sets once (data-room="cellar");
-       /setup shows the night (data-room="night"). One form, one saved show: nothing on the server changes. -->
-  <script>document.body.dataset.room = location.pathname === '/cellar' ? 'cellar' : 'night'; if (document.body.dataset.room === 'cellar') document.title = 'Cellar · The NutPub';</script>
+       /setup shows the night (data-room="night"). One form, one saved show: nothing on the server changes.
+       Session 77: /keys too (data-room="keys"), the artist's passkeys, 12 words, spare and Lost or stolen device. -->
+  <script>{ const room = { '/cellar': 'cellar', '/keys': 'keys' }[location.pathname] || 'night'; document.body.dataset.room = room; if (room !== 'night') document.title = `${room === 'keys' ? 'Your keys' : 'Cellar'} · The NutPub`; }</script>
   <!-- The board's header: Cellar, the night's three pages, and the way home. -->
   <header class="board-head">
     <a class="btn quiet head-back" href="/">← Back</a>
@@ -24,7 +25,7 @@
       <a href="/show">2 · Show Time</a>
       <a href="/takings" data-artist>3 · <span class="tab-long">Your </span>takings</a>
     </nav>
-    <script>{ const a = document.querySelector(`.board-head .tabs a[href="/${document.body.dataset.room === 'cellar' ? 'cellar' : 'setup'}"]`); a.classList.add('on'); a.setAttribute('aria-current', 'page'); }</script>
+    <script>{ const a = document.querySelector(`.board-head .tabs a[href="/${document.body.dataset.room === 'night' ? 'setup' : 'cellar'}"]`); a.classList.add('on'); a.setAttribute('aria-current', 'page'); }</script>
     <!-- The fan's page, one click from every artist page (Rajesh 15 Nov), in a tab of its own. -->
     <a class="btn quiet head-fan" id="head-fan" href="/" target="_blank" rel="noopener" hidden>Fan’s page ↗</a>
     <script type="module" src="/setup-passkey.js"></script>
@@ -38,6 +39,8 @@
         <a class="btn primary" href="/setup">Plan my gig</a>
       </section>
       <p class="cellar-intro" data-room="cellar" data-artist>Set once. Kept for every gig.</p>
+      <!-- Your keys (session 77): the passkeys, the 12 words and the spare, a page of their own off Cellar. -->
+      <p class="cellar-intro keys-intro" data-room="keys" data-artist><a href="/cellar">← Cellar</a></p>
       <!-- A show producer's Cellar (session 55): the stream only. -->
       <p class="cellar-intro" data-room="cellar" data-producer id="crew-intro">The stream is here. The passkey, 12 words, photos and crew stay with the artist.</p>
       <div class="top" data-room="night">
@@ -83,21 +86,38 @@
             </div>
           </section>
 
-          <!-- Cellar: the artist's passkey (session 53): which one opens this stage, or none yet. Filled from /api/admin/setlist. -->
-          <section class="panel wide" id="passkey-card" data-room="cellar" data-artist hidden>
-            <h2>Artist passkey</h2>
-            <p class="words-line" id="passkey-said" role="status" hidden></p>
-            <div class="words-line" id="passkey-line" role="status"></div>
-            <p class="lost-row"><button type="button" class="link" id="lost-open">Lost or stolen device?</button></p>
+          <!-- Cellar's one line each for the keys (session 77), filled by client/cellar.js; the keys themselves on /keys. -->
+          <section class="panel wide" id="keys-card" data-room="cellar" data-artist>
+            <h2>Your keys</h2>
+            <div class="keys-sum" id="keys-sum" role="status">
+              <p class="words-line" id="sum-passkey" hidden></p>
+              <div class="words-line" id="sum-words"><span>Opening this browser’s wallet…</span></div>
+              <p class="words-line" id="sum-spare" hidden></p>
+            </div>
+            <p class="keys-go"><a class="btn quiet" href="/keys">Your keys →</a></p>
           </section>
 
-          <!-- Cellar: the 12 words (session 42's sheets, as on Your takings). The key is made here the first time. -->
-          <section class="panel wide" id="words-card" data-room="cellar" data-artist>
-            <h2>Your 12 words</h2>
-            <p class="replay-sub">Every payment locks to a key in this browser. Your 12 words bring it back on another. Keep them somewhere safe: the NutPub can’t see them or open your takings, so nobody can get them back for you.</p>
-            <div class="words-line" id="words-line" role="status"><span>Opening this browser’s wallet…</span></div>
+          <!-- Keys: the artist's passkeys (session 53), each with its spare (session 77), or none yet. -->
+          <section class="panel wide" id="passkey-card" data-room="keys" data-artist hidden>
+            <h2>Your passkeys</h2>
+            <p class="words-line" id="passkey-said" role="status" hidden></p>
+            <div class="passkey-rows" id="passkey-rows"></div>
             <!-- A spare of the key kept with the artist's passkey (session 76, client/takings-seal.js): offered once the words are backed up. -->
-            <div class="words-line" id="seal-line" role="status" hidden></div>
+            <p class="words-line seal-line" id="seal-line" role="status" hidden></p>
+            <div class="words-line" id="passkey-line" role="status"></div>
+          </section>
+
+          <!-- Keys: the 12 words (session 42's sheets, as on Your takings). The key is made here (or on Cellar) the first time. -->
+          <section class="panel wide" id="words-card" data-room="keys" data-artist>
+            <h2>Your 12 words</h2>
+            <p class="replay-sub">They open your money on any browser. Keep the paper safe: nobody can get them back for you.</p>
+            <div class="words-line" id="words-line" role="status"><span>Opening this browser’s wallet…</span></div>
+          </section>
+
+          <!-- Keys: Lost or stolen device? (session 54's sheet, client/recover.js). -->
+          <section class="panel wide" id="lost-card" data-room="keys" data-artist hidden>
+            <h2>Lost or stolen device?</h2>
+            <div class="words-line"><span>Your 12 words lock every other device out.</span><button type="button" class="btn quiet" id="lost-open">Lock them out</button></div>
           </section>
 
           <!-- Cellar: card payments (session 62). Shown only when this site has Stripe keys; filled by the script below. -->

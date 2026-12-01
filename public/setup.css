@@ -33,7 +33,7 @@ body.board { padding: 0; text-align: left; background: #050914; font: 16px/1.45 
 .board .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
 .board .three { display: grid; grid-template-columns: 2.2fr 1.3fr 1fr 1fr 1fr; gap: 0 12px; align-items: end; } /* boxes in a line even when a name wraps */ /* venue, date, stream, ends, capacity: one line on a laptop */
 /* Cellar (session 46): each card shows on its own page; the header's tabs say which. */
-body[data-room="cellar"] [data-room="night"], body[data-room="night"] [data-room="cellar"] { display: none !important; }
+body:not([data-room="night"]) [data-room="night"], body:not([data-room="cellar"]) [data-room="cellar"], body:not([data-room="keys"]) [data-room="keys"] { display: none !important; }
 .board .cellar-intro { margin: 0 0 20px; max-width: 60ch; font-size: 16px; color: var(--smoke); }
 .board .words-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 16px; font-size: 15px; color: var(--cream); }
 .board .words-line svg { flex: none; }
@@ -353,7 +353,7 @@ dialog.wsheet .err:empty { display: none; }
 
 /* ==== Session 70b: Cellar as a shelf (setup/shelf.js). One column; each card one line: its name, how it stands,
    + to open, − to close. The whole line is the button. A new stage's welcome on top; the gig tabs wait for a gig. */
-body.board[data-room="cellar"] .grid { grid-template-columns: minmax(0, 1fr); gap: 8px; } /* full width, as Plan gig (Rajesh 28 Nov) */
+body.board:is([data-room="cellar"], [data-room="keys"]) .grid { grid-template-columns: minmax(0, 1fr); gap: 8px; } /* full width, as Plan gig (Rajesh 28 Nov) */
 .board .panel.shelf { padding: 0; }
 .board .panel.shelf > h2 { margin: 0; }
 .board .shelf-head { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 15px 18px; cursor: pointer; border-radius: 6px; }
@@ -374,3 +374,14 @@ body.board.first-run .cellar-intro { display: none; }
 @media (max-width: 600px) { .board .cellar-welcome .btn { justify-self: stretch; text-align: center; } .board .shelf-name { font-size: 21px; } }
 .board .first-gig { flex-basis: 100%; margin: 0 0 14px; font: 400 40px/1 var(--poster); letter-spacing: .04em; color: var(--cream); }
 .board .first-gig[hidden] { display: none; }
+
+/* Your keys (session 77): Cellar's one line each, and the Keys page's passkey rows with their spares. */
+.keys-sum { display: grid; gap: 2px; }
+.keys-sum .words-line { margin: 0; }
+.keys-go { margin: 10px 0 0; }
+.keys-intro a { color: var(--smoke); }
+.passkey-rows { display: grid; gap: 8px; margin: 0 0 8px; }
+.passkey-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; }
+.passkey-row .pk-name { color: var(--cream); font-weight: 600; overflow-wrap: anywhere; }
+.passkey-row .pk-where { color: var(--smoke); font-weight: 400; }
+.passkey-row .pk-spare { color: var(--smoke); font-size: 14px; }

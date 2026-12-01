@@ -64,7 +64,8 @@ route('GET', '/', (c) => page(stageDb().id ? 'stage.html' : 'home.html')(c));
 route('GET', /^\/(?<file>[a-z-]+\.html)$/, (c) => page(c.params.file)(c));
 // The night's pages: 1 Show setup, 2 Doors, 3 The show, 4 End night (/takings).
 route('GET', '/setup', page('setup.html'));
-route('GET', '/cellar', page('setup.html')); // Cellar (session 46): the same page, showing what an artist sets once
+route('GET', '/cellar', page('setup.html'));
+route('GET', '/keys', page('setup.html')); // Your keys (session 77): passkeys, the 12 words, the spare, Lost or stolen device // Cellar (session 46): the same page, showing what an artist sets once
 route('GET', '/crew', (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : page('crew.html')(c))); // producers' and mods' way in (thenutpub.com only, session 55)
 // Judge for yourself: the three gig cards (thenutpub.com only), on /demo since session 70; /judge, its address before,
 // forwards there (the browser keeps the #… on the way).

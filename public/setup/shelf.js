@@ -24,8 +24,7 @@ const some = (n, one, many, none = 'None yet') => (n ? `✓ ${n} ${n === 1 ? one
 // How each Cellar card stands, read from what the page already shows.
 const STATE = {
   'you-card': () => (val('[data-path="artist"]') ? KEPT : 'Not yet'),
-  'passkey-card': () => ($('passkey-line')?.querySelector('.ok-tick') ? KEPT : 'Not yet'),
-  'words-card': () => (/Backed up/.test($('words-line')?.textContent || '') ? KEPT : 'Not yet'),
+  'keys-card': () => ($('keys-sum')?.dataset.state === 'kept' ? KEPT : 'Not yet'), // session 77: passkey and 12 words (client/cellar.js)
   'stripe-card': () => ($('stripe-line')?.querySelector('.ok-tick') ? KEPT : 'Optional'),
   'stream-card': () => (val('#live-server') && val('#live-key') ? KEPT : 'Not yet'),
   'artists-card': () => some(rows('artist-rows'), 'artist', 'artists'),
@@ -63,13 +62,13 @@ function start(list) {
     c.head.setAttribute('aria-expanded', String(!shut));
     c.pm.textContent = shut ? '+' : '−';
   }
-  // From Stripe's pages (#stripe), or a link to a card (#words-card): that one open.
+  // From Stripe's pages (#stripe), or a link to a card (#keys-card): that one open.
   const opened = location.hash === '#stripe' ? $('stripe-card') : (location.hash.length > 1 && $(location.hash.slice(1))) || null;
   if (opened?.classList.contains('shelf')) fold(opened, false);
   const LAPTOP = matchMedia('(min-width: 900px)');
   let nextDone = !!opened || room !== 'cellar';
   // Each card's state is known once the passkey's and the words' lines have said (their scripts ask the server).
-  const known = () => !/Opening this browser/.test($('words-line')?.textContent || 'x') && ($('passkey-card')?.hidden || !!$('passkey-line')?.textContent.trim());
+  const known = () => !!$('keys-sum')?.dataset.state;
   const openNext = () => {
     if (nextDone || form.hidden || !known()) return;
     nextDone = true;

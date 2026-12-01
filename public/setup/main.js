@@ -431,8 +431,8 @@ try {
   if (document.body.dataset.room === 'cellar' && !producer) drawCrew().catch(() => {}); // stages only: Longy's own has no crew (404)
   if (document.body.dataset.room === 'cellar' && !producer) keepOut().catch(() => {});
   if (document.body.dataset.room === 'cellar' && !producer) drawArtists().catch(() => {}); // Longy's own only: a stage says 404
-  if (document.body.dataset.room === 'cellar' && !producer) {
-    import('/js/cellar.js').then((m) => m.cellarWords(key)).catch((e) => { $('words-line').textContent = `Couldn’t open this browser’s wallet: ${e.message || e}`; });
+  if (['cellar', 'keys'].includes(document.body.dataset.room) && !producer) {
+    import('/js/cellar.js').then((m) => m.cellarWords(key)).catch((e) => { for (const id of ['words-line', 'sum-words']) $(id).textContent = `Couldn’t open this browser’s wallet: ${e.message || e}`; $('keys-sum').dataset.state = 'unknown'; });
   }
   api('GET', '/api/admin/door-link').then((d) => { doorLink(d.made); if (judgeStage && $('door-on').checked && !$('copy-door').disabled) drawDoorQr(true); }).catch(() => {});
 } catch (err) {

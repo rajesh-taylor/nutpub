@@ -1549,6 +1549,7 @@ html:root #theirs .to-gig-note { margin: 8px 0 0; font-size: 15px; text-align: c
 html:root #theirs p:has(> #back) { margin: 12px 0 0; }
 html:root #back { display: block; padding: 14px 16px 13px; border: 1px solid rgb(239 227 200 / .35); border-radius: 6px; font: 600 17px/1 var(--body); color: var(--cream); text-align: center; text-decoration: none; }
 html:root #back:hover { border-color: rgb(239 227 200 / .7); }
+html:root #theirs #back-err { margin: 10px 0 0; color: #f0a08a; font-size: 15px; } /* session 77: Sign in with your passkey refused */
 /* A judge's own stage in another browser: the artist's passkey is the next press, the fan's way second and outlined. */
 html:root #theirs.artist-way p:has(> #back) { order: 1; margin: 0; }
 html:root #theirs.artist-way #back { background: var(--amber); border-color: var(--amber); color: var(--deep); }

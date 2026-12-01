@@ -19,7 +19,8 @@ if (r && 'passkey' in r) {
   if (r.passkey?.name) { try { localStorage.removeItem('nutpub-claim'); } catch {} claim = null; }
   const make = `${front}/demo${claim?.claim ? `#claim=${claim.stage}.${claim.claim}.${r.setlist?.at || ''}` : '#passkey'}`;
   // Session 54b: a device that can't sync gets a passkey of its own from one that has it (on thenutpub.com/judge).
-  if (r.passkey?.name) line.replaceChildren(span(tick(), `${r.passkey.name}. Opens this gig on any device.`), Object.assign(document.createElement('a'), { className: 'btn quiet', href: `${front}/demo#another`, textContent: 'Add a passkey on another device' }));
+  // Session 77: each passkey is a row of its own above, with its spare (client/cellar.js); here, the way to add one.
+  if (r.passkey?.name) line.replaceChildren(Object.assign(document.createElement('a'), { className: 'btn quiet', href: `${front}/demo#another`, textContent: 'Add a passkey on another device' }));
   else line.replaceChildren(span('None yet: this gig opens in this browser only.'), Object.assign(document.createElement('a'), { className: 'btn quiet', href: make, textContent: claim ? 'Add it to your passkey on thenutpub.com' : 'Make one on thenutpub.com' }));
   let recovered = false;
   try { recovered = sessionStorage.getItem('nutpub-recovered') === '1'; } catch {}
@@ -30,6 +31,7 @@ if (r && 'passkey' in r) {
     document.getElementById('passkey-said').hidden = false;
   }
   document.getElementById('passkey-card').hidden = false;
+  document.getElementById('lost-card').hidden = false;
   // Lost or stolen device? The same 12 words, from here (client/recover.js): this browser stays in, every other goes.
   const $ = (id) => document.getElementById(id);
   $('lost-open').onclick = () => { $('lost-err').textContent = ''; $('lost-sheet').showModal(); $('lost-words').focus(); };
@@ -60,4 +62,4 @@ if (r && 'passkey' in r) {
     }
   };
 }
-import('/judge-line.js').then((m) => m.judgeLine(r, document.body.dataset.room === 'cellar' ? 'cellar' : 'setup')).catch(() => {}); // a judge's stage: the one next thing to do
+import('/judge-line.js').then((m) => m.judgeLine(r, document.body.dataset.room === 'night' ? 'setup' : 'cellar')).catch(() => {}); // a judge's stage: the one next thing to do
