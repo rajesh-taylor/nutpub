@@ -12,6 +12,7 @@ import { mountSet } from './set.js';
 import { mountDoor, barKey } from './door.js';
 import { mountTakings, artistKey } from './takings.js';
 import { mountRecover } from './recover.js';
+import { mountTakingsSeal } from './takings-seal.js';
 import { mountPhoto, photoUrl, photoUrls } from './photo.js';
 import { mountLive, useStream } from './live.js';
 import { mountReplay } from './replay.js';
@@ -203,6 +204,7 @@ mountNostrLive(route, admin); // the gig listed live on Nostr (NIP-53, session 5
 mountStageDoor(route); // the artist's passkey, Back to your gigs, the judges' stages (thenutpub.com only)
 mountJoin(route, admin); // artists by invite, from Rajesh's own Cellar (thenutpub.com only, session 70)
 mountRecover(route, admin); // the 12 words win the gig back (stages only, session 54)
+mountTakingsSeal(route, admin); // the takings key kept with the artist's passkey (stages only, session 76)
 mountCrew(route, admin); // show producers by invite (stages only, session 55)
 mountStripe(route, admin, pass); // Connect with Stripe in Cellar: card money straight to the artist's own account (session 62)
 

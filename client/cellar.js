@@ -73,6 +73,7 @@ export async function cellarWords(adminKey) {
 
   // Sheet 1, the words; sheet 2, two of them checked (picked at random each time), as on Your takings.
   let toCheck = [];
+  let spare = null; // the spare row's redraw (session 76), once it has looked
   async function showWords() {
     const list = ((await wordsNow()) || '').split(' ');
     if (list.length !== 12) return;
@@ -103,7 +104,60 @@ export async function cellarWords(adminKey) {
     recovered = false;
     await settle();
     await draw('Keep the paper somewhere safe.');
+    spare?.().catch(() => {}); // the words are backed up now: the spare can be offered
   };
   await settle();
   await draw();
+  spare = await spareRow(adminKey, { artist, pubkey, health, backup, redraw: () => draw() }).catch(() => null);
+}
+
+// ---- A spare of the key, kept with the artist's passkey (session 76, se03; client/takings-seal.js). The artist chooses:
+// it means the passkey alone can open the money, so the row says so in one line. Offered once the words are backed up;
+// where this browser has forgotten the key, the passkey brings it back.
+async function spareRow(adminKey, { artist, pubkey, health, backup, redraw }) {
+  const line = $('seal-line');
+  const host = location.hostname;
+  const onStage = host.split('.').length >= (host.endsWith('localhost') ? 2 : 3); // a stage's own address, not thenutpub.com's
+  if (!line || !pubkey || !onStage || !window.PublicKeyCredential) return;
+  const m = await import('./takings-seal.js');
+  const span = (...parts) => { const s = document.createElement('span'); s.append(...parts); return s; };
+  const b = (t) => Object.assign(document.createElement('b'), { textContent: t });
+  const tick = () => Object.assign(document.createElement('span'), { className: 'ok-tick', textContent: '✓' });
+  const show = (...nodes) => { line.replaceChildren(...nodes); line.hidden = false; };
+  async function drawSpare(said = '') {
+    const st = await m.sealState(adminKey);
+    if (!st.ok) { line.hidden = true; return; }
+    const kept = Object.keys(st.seals || {});
+    const kind = await backup();
+    const note = { wrong: ' That passkey can’t open it.', failed: ' That didn’t work: try again.', 'no-prf': ' This browser can’t ask your passkey: try the one you kept it in.' }[said] || '';
+    if (kind === 'away') {
+      if (!kept.length) { line.hidden = true; return; }
+      return show(span(b('This browser forgot your key.'), ' Your passkey can bring it back.', note), button('Bring my key back', 'primary', async (e) => {
+        e.target.disabled = true;
+        e.target.textContent = 'Bringing it back…';
+        const r = await m.bringBack(adminKey, health.mint.url, st.seals).catch(() => 'failed');
+        if (r === 'back') { await redraw(); return drawSpare('back'); }
+        drawSpare(r);
+      }));
+    }
+    if (!['shut', 'kept', 'brought'].includes(kind) || !st.passkeys?.length) { line.hidden = true; return; } // the words first; a passkey first
+    if (said === 'no-prf') return show(span('Your passkey can’t keep a spare. Your 12 words are your backup.'));
+    if (said === 'back') return show(tick(), span(b('Your key is back.')));
+    if (kept.length) {
+      const more = st.passkeys.some((id) => !kept.includes(id));
+      return show(tick(), span(b('A spare is kept with your passkey.'), ' Only your passkey opens it.'),
+        ...(more ? [button('Add another passkey', 'quiet', keep)] : []));
+    }
+    show(span(b('Keep a spare with your passkey?'), ' If this browser forgets your key, your passkey brings your money back. So could anyone who opens your passkey.', note),
+      button('Keep a spare', 'quiet', keep));
+  }
+  async function keep(e) {
+    e.target.disabled = true;
+    const st = await m.sealState(adminKey);
+    const open = (st.passkeys || []).filter((id) => !(id in (st.seals || {}))); // only passkeys without a spare yet
+    const r = await m.keepWithPasskey(adminKey, artist, open).catch(() => 'failed');
+    drawSpare(r === 'kept' || r === 'cancelled' ? '' : r);
+  }
+  await drawSpare();
+  return drawSpare;
 }

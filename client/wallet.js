@@ -43,6 +43,16 @@ async function seed(name) {
 }
 // The wallet's seed made now, if it isn't yet (Coco asks for it only when it first needs it).
 export const ensureSeed = (name) => seed(name);
+// The takings seed as kept here (hex), for its passkey copy (takings-seal.js, session 76); null if none yet.
+export const seedHex = (name = TAKINGS) => { try { return localStorage.getItem(`${name}-seed`); } catch { return null; } };
+// A seed brought back by the passkey: kept only where this browser has none, never over one (its own coins come from it).
+// 'put' | 'same' | 'other' (this browser has a different seed).
+export function putSeed(hexSeed, name = TAKINGS) {
+  const now = seedHex(name);
+  if (now) return now === hexSeed ? 'same' : 'other';
+  try { localStorage.setItem(`${name}-seed`, hexSeed); } catch { return 'other'; }
+  return 'put';
+}
 export const wordsHere = (name = TAKINGS) => { try { return localStorage.getItem(`${name}-words`); } catch { return null; } };
 // Which key the words kept here make (session 54). Words this browser's seed came from make keys of its own (Coco's
 // derivation index); words given by the 12 words' sheet (client/recover.js) make an added key, named here.

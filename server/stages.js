@@ -19,16 +19,19 @@ const FULL = () => json({ error: 'full', detail: 'Every stage is taken for now: 
 // Judge for yourself (/judge): the three gig cards, each a stage of its own holding just that gig (setlist.js).
 export const JUDGE_GIGS = ['longy', 'frankie', 'pickle']; // three gigs (Rajesh 19 Nov): gig 4 folded into gig 3
 
-// <id>.thenutpub.com (or <id>.localhost in development): a practice stage's id is a letter, then five letters or digits
+// <id>.thenutpub.com (or <id>.localhost, or <id>.nutpub.localhost, in development): a practice stage's id is a letter, then five letters or digits
 // with at least one digit. Since session 70 an invited artist's stage has the address they picked (reserved.js); the
 // site's own words (www, mint and the rest) are never a stage, so they go on as before.
+// Development's stand-in for thenutpub.com (session 76): a stage at <id>.nutpub.localhost can ask a passkey made on
+// nutpub.localhost, as <id>.thenutpub.com asks thenutpub.com's; browsers refuse plain localhost to its subdomains.
+export const DEV_SITE = 'nutpub.localhost';
 export const STAGE_ID = /^(?=[a-z0-9]*\d)[a-z][a-z0-9]{5}$/;
 export const isStageName = (label) => STAGE_ID.test(label) || (ADDRESS.test(label) && !reservedWord(label));
 export function stageIdOf(hostname, site = SITE_URL) {
   const [label, ...rest] = hostname.split('.');
   const parent = rest.join('.');
   const apex = site ? new URL(site).hostname : null;
-  return isStageName(label) && (parent === apex || parent === 'localhost') ? label : null;
+  return isStageName(label) && (parent === apex || parent === 'localhost' || parent === DEV_SITE) ? label : null;
 }
 export const stageStub = (env, id) => env.STAGES.get(env.STAGES.idFromName(id));
 

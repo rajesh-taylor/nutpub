@@ -8,6 +8,7 @@ import { kv, stageDb } from './db.js';
 import { json, body, randomHex } from './http.js';
 import { challengeOk, spend } from './passkey.js';
 import { clearCrew } from './crew.js';
+import { clearTakingsSeals } from './takings-seal.js';
 
 export const RECOVER_INFO = 'refueler.nutpub.recover.v1';
 const HEX32 = /^[0-9a-f]{64}$/;
@@ -70,6 +71,8 @@ export function mountRecover(route, admin) {
     await kv.set('artistKey', fields.artistKey);
     await kv.set('recoverKey', fields.recoverKey);
     await kv.set('artist-passkey', null);
+    // The takings key's passkey copies go too (session 76): the next passkey keeps a new one.
+    await clearTakingsSeals();
     // Producers and moderators signed out too (session 55): a thief could have invited themselves. Invite them again.
     await clearCrew();
     // Off every passkey (thenutpub.com's list); a passkey left opening nothing is forgotten by the daily clean-up, as

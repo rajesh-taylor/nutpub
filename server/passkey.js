@@ -69,11 +69,13 @@ export function readAuthData(bytes) {
 
 // Development only (plain http): a page on localhost, or on this stage's own <id>.localhost, makes and checks passkeys
 // for that name. Another stage's name is refused, as on the live site.
+// Session 76: nutpub.localhost and <id>.nutpub.localhost too (development's thenutpub.com, see stages.js DEV_SITE).
 export function devHost(origin, stage = stageDb()?.id ?? '') {
-  const m = /^http:\/\/(?:([a-z0-9-]+)\.)?localhost(?::\d+)?$/.exec(String(origin)); // an artist's own address may have dashes (session 70)
+  const m = /^http:\/\/(?:([a-z0-9-]+)\.)??(nutpub\.)?localhost(?::\d+)?$/.exec(String(origin)); // an artist's own address may have dashes (session 70)
   if (!m) return null;
+  const base = m[2] ? 'nutpub.localhost' : 'localhost';
   if (m[1] && m[1] !== stage) return null;
-  return m[1] ? `${m[1]}.localhost` : 'localhost';
+  return m[1] ? `${m[1]}.${base}` : base;
 }
 
 // What both ceremonies check: the browser's own record (type, challenge, origin) and the site's hash.

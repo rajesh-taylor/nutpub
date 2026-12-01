@@ -59,6 +59,7 @@ export async function makeArtist(claims = [], add = null, nth = 1) {
       excludeCredentials: had.id ? [{ type: 'public-key', id: unb64u(had.id) }] : [],
       authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'preferred' },
       attestation: 'none', timeout: 120000,
+      extensions: { prf: {} }, // session 76: PRF asked at the start, so a security key can keep the takings key's spare later
     } });
   } catch (e) {
     if (e?.name === 'InvalidStateError') throw new Error('This browser already has your artist passkey: press Back to your gigs.');
@@ -221,6 +222,7 @@ export async function joinArtist({ code, address }, how, who = '') {
         excludeCredentials: had.id ? [{ type: 'public-key', id: unb64u(had.id) }] : [],
         authenticatorSelection: { residentKey: 'required', requireResidentKey: true, userVerification: 'preferred' },
         attestation: 'none', timeout: 120000,
+        extensions: { prf: {} }, // session 76: PRF asked at the start, so a security key can keep the takings key's spare later
       } });
     } catch (e) {
       if (e?.name === 'InvalidStateError') throw new Error('This browser has a NutPub passkey already: press Use it.');

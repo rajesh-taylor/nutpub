@@ -96,7 +96,8 @@
             <h2>Your 12 words</h2>
             <p class="replay-sub">Every payment locks to a key in this browser. Your 12 words bring it back on another. Keep them somewhere safe: the NutPub can’t see them or open your takings, so nobody can get them back for you.</p>
             <div class="words-line" id="words-line" role="status"><span>Opening this browser’s wallet…</span></div>
-            <p class="words-soon"><span class="chip-soon after">After 27 Nov</span>A passkey copy of your words</p>
+            <!-- A spare of the key kept with the artist's passkey (session 76, client/takings-seal.js): offered once the words are backed up. -->
+            <div class="words-line" id="seal-line" role="status" hidden></div>
           </section>
 
           <!-- Cellar: card payments (session 62). Shown only when this site has Stripe keys; filled by the script below. -->
