@@ -14,14 +14,16 @@ const remember = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const recall = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 
 // The padlock, as on Your takings: open (an arm lifted, no fill) until the words are checked, then shut and filled.
+// Session 77: sage when shut, smoke when open; amber is only for the next press.
+const LOCK_OK = '#8cc49a', LOCK_OPEN = '#bab5a7';
 function padlock(shut) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('width', '26'); svg.setAttribute('height', '26'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
   const body = document.createElementNS(ns, 'rect');
-  for (const [k, v] of Object.entries({ x: 4, y: 11, width: 16, height: 10, rx: 2, fill: shut ? '#d9953a' : 'none', stroke: '#d9953a', 'stroke-width': 2 })) body.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ x: 4, y: 11, width: 16, height: 10, rx: 2, fill: shut ? LOCK_OK : 'none', stroke: shut ? LOCK_OK : LOCK_OPEN, 'stroke-width': 2 })) body.setAttribute(k, v);
   const arm = document.createElementNS(ns, 'path');
-  for (const [k, v] of Object.entries({ d: shut ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.6-1.7', fill: 'none', stroke: '#d9953a', 'stroke-width': 2 })) arm.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ d: shut ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.6-1.7', fill: 'none', stroke: shut ? LOCK_OK : LOCK_OPEN, 'stroke-width': 2 })) arm.setAttribute(k, v);
   svg.append(body, arm);
   return svg;
 }
@@ -112,7 +114,7 @@ export async function cellarWords(adminKey) {
     rows.replaceChildren(...passkeys.map((id) => {
       const about = st.about?.[id] || {};
       const row = Object.assign(document.createElement('div'), { className: 'passkey-row' });
-      const name = span(tick(), ' ', Object.assign(document.createElement('span'), { className: 'pk-name', textContent: about.name || 'The NutPub' }));
+      const name = span(Object.assign(document.createElement('span'), { className: 'pk-name', textContent: about.name || 'The NutPub' }));
       if (about.synced === false) name.append(Object.assign(document.createElement('span'), { className: 'pk-where', textContent: ' · this device only' }));
       row.append(name);
       if (st.seals?.[id]) row.append(Object.assign(document.createElement('span'), { className: 'pk-spare', textContent: '✓ Spare kept' }));

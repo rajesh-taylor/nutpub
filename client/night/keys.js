@@ -74,7 +74,8 @@ async function drawLock() {
   const kind = await backup(state.pubkey);
   const shut = kind === 'shut' || kind === 'brought';
   $('lock-arm').setAttribute('d', kind === 'open' ? 'M8 11V7a4 4 0 0 1 7.6-1.7' : 'M8 11V7a4 4 0 0 1 8 0v4');
-  $('lock-body').setAttribute('fill', shut ? '#d9953a' : 'none');
+  $('lock-body').setAttribute('fill', shut ? '#8cc49a' : 'none'); // session 77: sage when shut, smoke when open; amber is for the next press
+  $('lock').querySelector('svg').setAttribute('stroke', shut ? '#8cc49a' : '#bab5a7');
   $('lock').hidden = kind === 'away'; // the key's in another browser: the box says so instead
   const t = $('lock-text');
   if (kind === 'open') t.replaceChildren('Only this browser can open your bitcoin. ', linkButton('Write down your 12 words', showWords), ' to bring it back on another.');

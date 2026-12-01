@@ -30,6 +30,7 @@ const STATE = {
   'artists-card': () => some(rows('artist-rows'), 'artist', 'artists'),
   'crew-card': () => some(rows('crew-rows'), 'producer', 'producers'),
   'mods-card': () => some(rows('mod-rows'), 'moderator', 'moderators'),
+  'preroll-card': () => 'Not wired yet',
   'images-card': () => some([...form.querySelectorAll('.slot[data-slot] label')].filter((l) => l.style.backgroundImage).length, 'photo', 'photos', 'Not yet'),
 };
 

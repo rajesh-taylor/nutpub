@@ -1,8 +1,8 @@
 // The gig's stub (session 70b): on the gig's own pages (Plan gig, Show Time, Takings), under the tabs, like a ticket's
 // stub: the date (Tonight on the day), the venue and when the stream starts, so it's clear which gig these pages are
-// for. Cellar has none (it's kept for every gig), nor does a gig with no date yet.
+// for. Cellar and Keys have none (they're kept for every gig), nor does a gig with no date yet.
 const head = document.querySelector('.board-head');
-if (head && document.body.dataset.room !== 'cellar') {
+if (head && !['cellar', 'keys'].includes(document.body.dataset.room)) {
   const r = await fetch('/api/show', { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
   const s = r?.show;
   if (/^\d{4}-\d{2}-\d{2}$/.test(s?.date || '')) {

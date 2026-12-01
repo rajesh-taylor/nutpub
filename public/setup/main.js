@@ -423,7 +423,7 @@ try {
     io.observe(frame);
     $('preview').hidden = false;
   }
-  else document.querySelector('.board-head')?.remove(); // inside the old demo page, which has its own tabs
+  if (top !== self) document.querySelector('.board-head')?.remove(); // inside the old demo page, which has its own tabs
   goalPreview();
   setInterval(goalPreview, 5000);
   $('phone-in-row').hidden = false;
