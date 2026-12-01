@@ -45,7 +45,7 @@ export const toOpen = (pass, keep = '') => { const k = read(keep); return k?.pas
 // Opened with its passkey (passkey.js, openSealed): this tab has it.
 export const opens = (pass, seed, keep = '') => open(pass, keep, typeof seed === 'string' ? seed : b64u(seed));
 
-const made = new Map(); // seed → ticket, so the 30-second QR doesn't redo the maths
+const made = new Map(); // seed → ticket, so the 15-second QR doesn't redo the maths
 const ticketOf = async (seed) => { if (!made.has(seed)) made.set(seed, await ticketFrom(unb64u(seed))); return made.get(seed); };
 // The blinded copy for the 402.
 export const blindFor = async (pass, keep = '') => (await ticketOf(b64u(seedFor(pass, keep)))).B_;
@@ -65,7 +65,7 @@ export async function signedTicket(pass, door, keep = '') {
   write(keep, { ...k, C, blind: t.B_, signedC: door.sig.C_ });
   return { t, C };
 }
-// The door QR's proof for one 30-second step: the ticket and the step, signed by the ticket's own key.
+// The door QR's proof for one 15-second step: the ticket and the step, signed by the ticket's own key.
 export const proofAt = (mine, step) => doorProof(mine.t, mine.C, step);
 // Let in? The phone finds its own fingerprint in the door's list (short form): when, or null.
 export const inAt = (mine, inside) => (inside || []).find(([y]) => y === shortY(mine.t.y))?.[1] ?? null;

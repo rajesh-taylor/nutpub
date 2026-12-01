@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hkdfSync } from 'node:crypto';
-import { hashToCurve, blindMessage, createBlindSignature, createDLEQProof, verifyDLEQProof, pointFromHex } from '@cashu/cashu-ts';
+import { schnorrSignMessage, hashToCurve, blindMessage, createBlindSignature, createDLEQProof, verifyDLEQProof, pointFromHex } from '@cashu/cashu-ts';
+import { STEP, stepAt, qrFrom } from '../server/totp.js';
 import { derive, ticketFrom, makeGigKey, signBlind, unblind, doorProof, readProof, checkProof, fingerprint, shortY, hex, unhex } from '../server/blind.js';
 
 const big = (h) => BigInt(`0x${h}`);
@@ -79,7 +80,7 @@ test('buy, unblind, and the door’s three checks', async () => {
   assert.equal(p.secret, t.secret);
   assert.equal(fingerprint(p.secret), t.y);
   assert.equal(shortY(t.y).length, 16);
-  // A minute either side: still fresh; two steps old (a screenshot): signed, not fresh.
+  // A step either side: still fresh; two steps old (a screenshot): signed, not fresh.
   assert.equal(checkProof(p, gig, step + 1).fresh, true);
   assert.equal(checkProof(p, gig, step - 1).fresh, true);
   assert.deepEqual(checkProof(p, gig, step + 2), { signed: true, fresh: false, y: t.y });
@@ -95,4 +96,30 @@ test('buy, unblind, and the door’s three checks', async () => {
   // Junk in the QR.
   assert.equal(readProof('nope'), null);
   assert.equal(readProof(''), null);
+});
+
+test('the door QR: 15-second steps, so a screenshot lasts 15 to 30 seconds; v1 steps never pass', async () => {
+  assert.equal(STEP, 15);
+  const gig = makeGigKey();
+  const t = await ticketFrom(crypto.getRandomValues(new Uint8Array(32)));
+  const C = unblind(t, signBlind(t.B_, gig), gig.pub);
+  // Made at any moment in its step: 14 seconds on it passes, 31 seconds on it doesn't.
+  for (const into of [0, 7_500, 14_999]) {
+    const made = 1_764_000_000_000 + into; // a step boundary (divisible by 15 s) plus `into`
+    const p = readProof(doorProof(t, C, stepAt(made)));
+    assert.equal(checkProof(p, gig, stepAt(made + 14_000)).fresh, true, `${into} ms in, 14 s on`);
+    assert.equal(checkProof(p, gig, stepAt(made + 31_000)).fresh, false, `${into} ms in, 31 s on`);
+  }
+  // A QR signed under the old tag (door.v1) for the same step number: signed by the gig, never fresh.
+  const step = stepAt(Date.now());
+  const p = readProof(doorProof(t, C, step));
+  const v1 = schnorrSignMessage(`refueler.nutpub.door.v1:${step}`, t.key);
+  assert.deepEqual(checkProof({ ...p, sig: v1 }, gig, step), { signed: true, fresh: false, y: t.y });
+});
+
+test('the door QR shows from the start time the day before (London clock)', () => {
+  assert.equal(qrFrom('2026-12-04', '20:00'), '2026-12-03T20:00');
+  assert.equal(qrFrom('2026-12-04', ''), '2026-12-03T00:00'); // no start time: from midnight the day before
+  assert.equal(qrFrom('2027-01-01', '19:30'), '2026-12-31T19:30');
+  assert.equal(qrFrom('2027-03-28', '20:00'), '2027-03-27T20:00'); // the clocks go forward that night: still the day before
 });

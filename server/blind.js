@@ -9,7 +9,7 @@
 // The ticket's secret is a NUT-10 secret locked to that key, ["P2PK", {nonce, data: the key's public half}], so only
 // the phone holding the key can show it at the door. The phone sends only B_ = Y + rG (Y = hash_to_curve(secret)) with
 // the 402; the server answers C_ = kB_ under tonight's gig key k, with a DLEQ proof that k signed it; the phone takes
-// C = C_ - rK. At the door the QR carries the ticket (nonce, key, C) and a Schnorr signature of the 30-second time step
+// C = C_ - rK. At the door the QR carries the ticket (nonce, key, C) and a Schnorr signature of the 15-second time step
 // by the ticket's key. The door checks kY = C (signed by tonight's gig), the signature on a step from the last minute
 // (fresh) and Y against its list of tickets already in (first time). Y is the ticket's fingerprint: the server never
 // saw it before the door, and nothing it holds links it to B_.
@@ -78,8 +78,9 @@ export function unblind(ticket, sig, K) {
   return unblindSignature(C_, ticket.r, A).toHex(true);
 }
 
-// ---- At the door. What's signed every 30 seconds: the step, tagged for this one job.
-export const doorMessage = (step) => `refueler.nutpub.door.v1:${step}`;
+// ---- At the door. What's signed every 15 seconds: the step, tagged for this one job. v2 since session 75 (15-second
+// steps): a step number means one time span only, so a v1 signature never passes as a v2 step.
+export const doorMessage = (step) => `refueler.nutpub.door.v2:${step}`;
 // The QR's payload: nonce (32) ‖ the ticket's key (33) ‖ C (33) ‖ the step (4, big-endian) ‖ its signature (64).
 const SIZE = 32 + 33 + 33 + 4 + 64;
 export function doorProof(ticket, C, step) {
@@ -102,8 +103,8 @@ export function readProof(text) {
   return { ...p, secret: secretOf(p.nonce, p.pub) };
 }
 
-// The door's first two checks: signed by tonight's gig (kY = C), and fresh (the ticket's key signed a step from the
-// last minute, or the next one for a phone a little fast). The third, first time in, is the server's list.
+// The door's first two checks: signed by tonight's gig (kY = C), and fresh (the ticket's key signed this step or the
+// last, 15 to 30 seconds, or the next one for a phone a little fast). The third, first time in, is the server's list.
 export function checkProof(p, gig, nowStep) {
   let signed = false;
   try { signed = verifyUnblindedSignature({ C: pointFromHex(p.C), secret: utf8.encode(p.secret), id: gig.id }, unhex(gig.priv)); } catch {}

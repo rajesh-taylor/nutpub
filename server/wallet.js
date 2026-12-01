@@ -24,7 +24,7 @@ export function startOf(show) {
 }
 
 // What both wallets say about the door.
-export const DOOR_NOTE = 'Open the gig page on the phone you bought with and press Show at the door. Its QR changes every 30 seconds, so a screenshot won\u2019t get in. If the venue may have no signal, open it before you go in and keep it open.';
+export const DOOR_NOTE = 'Open the gig page on the phone you bought with and press Show at the door. Its QR changes every 15 seconds, so a screenshot won\u2019t get in. If the venue may have no signal, open it before you go in and keep it open.';
 
 export function passJson(show, code, site) {
   const { at, when } = startOf(show);
@@ -37,7 +37,7 @@ export function passJson(show, code, site) {
     foregroundColor: 'rgb(239, 227, 200)', labelColor: 'rgb(217, 149, 58)', backgroundColor: 'rgb(5, 9, 20)',
     ...(when ? { relevantDate: when, expirationDate: nextMorning(show.date) } : {}),
     // No QR (11 Nov): a card's QR can't change, so it could be copied. The card is the reminder; the way in is the
-    // ticket page's QR, new every 30 seconds.
+    // ticket page's QR, new every 15 seconds.
     eventTicket: {
       primaryFields: [field('artist', 'ARTIST', artist)],
       secondaryFields: [

@@ -1,5 +1,5 @@
 // The gig page's ticket: the door, the drink, the Ticket tab, passkeys, the Pint Signal, saving the ticket and the receipt.
-import { stepAt } from '../../server/totp.js';
+import { stepAt, STEP, qrFrom } from '../../server/totp.js';
 import { seedFor, keepSeed, seedText, userIdOf, keepSealed, toOpen, signedTicket, proofAt, inAt } from '../ticket.js';
 import { passkeysWork, makePasskey, checkPasskey, tidyPasskeys, handleOf, keepHandle } from '../passkey.js';
 import { pintGlass, playCoin } from '../pint.js';
@@ -40,8 +40,8 @@ let keepTried = false;
 // Wallet cards are held back from fans before 27 Nov (12 Nov): a card can't get anyone in (Apple won't let us change
 // its QR), but people take a Wallet card for the ticket. The code stays (server/pass.js, gwallet.js); the buttons go.
 const WALLET_CARDS = false;
-// The door's QR, drawn here from the blind-signed ticket: the ticket and a signature of the 30-second step by the
-// ticket's own key (blind.js), new every 30 seconds on the server's clock (skew), with no signal needed once the page
+// The door's QR, drawn here from the blind-signed ticket: the ticket and a signature of the 15-second step by the
+// ticket's own key (blind.js), new every 15 seconds on the server's clock (skew), with no signal needed once the page
 // has the ticket. A screenshot goes stale.
 let qrDrawn = '';
 async function doorQr() {
@@ -56,9 +56,9 @@ async function doorQr() {
     if (qrDrawn === want) $('door-qr').src = $('door-qr-tab').src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   } catch (e) { if (qrDrawn === want) qrDrawn = ''; throw e; } // try again next second, not next step
 }
-// Under the QR: a bar that empties as its 30 seconds run out, on the server's clock.
+// Under the QR: a bar that empties as its step runs out, on the server's clock.
 function doorBar() {
-  const left = 1 - (((Date.now() + skew) / 1000) % 30) / 30;
+  const left = 1 - (((Date.now() + skew) / 1000) % STEP) / STEP;
   $('door-bar-fill').style.width = $('door-bar-tab-fill').style.width = `${Math.round(left * 100)}%`;
 }
 // Gig 3 (17 Nov): the drink as the coin itself. Once bought, the Ticket tab plays this phone's own locked drink token
@@ -200,9 +200,15 @@ function receipt() {
   $('st-artist').textContent = show.artist || '';
   $('st-when').textContent = [day, show.streams && `starts ${show.streams}`, venueName()].filter(Boolean).join(' · ');
   const room = door.ticketKind !== 'home';
-  $('st-next').textContent = room && show.door?.on ? `Your door QR appears here on ${day.replace(/ /g, '\u00a0')}` : `The show plays here on ${day.replace(/ /g, '\u00a0')}`;
+  const qr = room && show.door?.on;
+  const from = qr && show.date ? [shortDay(`${qrFrom(show.date).slice(0, 10)}T12:00:00Z`), show.streams].filter(Boolean).join(', ') : '';
+  $('st-next').textContent = qr ? `Your door QR shows here from ${from.replace(/ /g, '\u00a0')}` : `The show plays here on ${day.replace(/ /g, '\u00a0')}`;
+  $('st-next').parentElement.hidden = qr && qrOpen(); // the QR is right there
   $('st-where').textContent = `${location.host}${location.pathname}`;
 }
+// The door QR from a day ahead (session 75, server/totp.js qrFrom), so a fan can see it works before setting off; the
+// chat, tips and wallet still wait for the gig day.
+const qrOpen = () => !show.date || ukNow() >= qrFrom(show.date, show.streams);
 
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function ticketStart1() {
@@ -300,4 +306,4 @@ export function ticketStart4() {
   };
 }
 
-export { myDoor, split, drinkDue, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, coinDrink, soonDrink, ticketTab, owe, withTicket, pint, tidyKeys, drinkReady };
+export { qrOpen, myDoor, split, drinkDue, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, coinDrink, soonDrink, ticketTab, owe, withTicket, pint, tidyKeys, drinkReady };

@@ -9,7 +9,7 @@ import { rate, inFiat, fiat, SYMBOL, unit, saysSats, reads, moneyStart1, moneySt
 import { todoTip, todoPlace, todoDraw, TODO, todoMark, judgeBoxStart1, judgeBoxStart2, judgeBoxStart3, judgeBoxStart4 } from './viewer/judge-box.js';
 import { liveFees, unlockAudio, playing, readyLive, pays, stop, stoppedAt, next, play, nextPiece, playerStart1, playerStart2, playerStart3 } from './viewer/player.js';
 import { intoView, nutzapButton, tip, tipsStart1, tipsStart2 } from './viewer/tips.js';
-import { myDoor, split, drinkDue, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, coinDrink, soonDrink, ticketTab, owe, withTicket, pint, tidyKeys, ticketStart1, ticketStart2, ticketStart3, ticketStart4 } from './viewer/ticket.js';
+import { qrOpen, myDoor, split, drinkDue, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, coinDrink, soonDrink, ticketTab, owe, withTicket, pint, tidyKeys, ticketStart1, ticketStart2, ticketStart3, ticketStart4 } from './viewer/ticket.js';
 import { sent, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
 import { el, waiting, nostrStart } from './viewer/nostr-sign-in.js';
 
@@ -552,11 +552,15 @@ function render() {
   $('save-link').hidden = keepFirst || PASSKEYS; // the passkey is the safe copy; the link stays for phones without one
   if (findOn || keepOn) warm();
 
-  // The door's QR, on the gig day (a QR weeks ahead would need a second device to show it). Scanned once, the page says
-  // so by itself.
-  const passOn = room && doorCheck && door.ticketKind === 'room' && !confirmed && !closed && !TICKET_VIEW && !!door.mine && !keepFirst;
+  // The door's QR, from a day ahead (session 75: from the start time the day before, ticket.js qrOpen; a QR weeks ahead
+  // would need a second device to show it). Bought ahead, it sits in the receipt, under its line. Scanned once, the page
+  // says so by itself.
+  const qrDay = room && doorCheck && door.ticketKind === 'room' && !closed && !TICKET_VIEW && (!confirmed || qrOpen());
+  const passOn = qrDay && !!door.mine && !keepFirst;
   $('door-pass').hidden = !passOn;
-  $('door-open').hidden = !(room && doorCheck && door.ticketKind === 'room' && !confirmed && !closed && !TICKET_VIEW && !door.mine && !!door.sealed);
+  $('door-open').hidden = !(qrDay && !door.mine && !!door.sealed);
+  const doorSpot = confirmed ? $('save-ticket') : $('welcome'); // under the receipt the day before; under the photo on the day
+  if ($('door-pass').previousElementSibling !== doorSpot) doorSpot.after($('door-pass'), $('door-open'));
   // The first render picks the tab: the Ticket tab while the venue's page has no ticket or its door QR is still to show.
   if (tab === null) showTab(TICKET_VIEW || confirmed || keepOn || (room && (!ticket || (passOn && !door.checkedAt))) ? 'ticket' : 'chat');
   if (confirmed && tab !== 'ticket') showTab('ticket'); // bought ahead: the receipt is the page

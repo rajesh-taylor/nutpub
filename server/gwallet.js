@@ -30,7 +30,7 @@ export async function gwalletCard(show, code, site, issuer) {
   cls.id = `${issuer}.gig-${(show.page || 'show').replace(/[^\w-]/g, '')}-${version}`;
   const obj = {
     id: `${issuer}.t-${code}`, classId: cls.id, state: 'ACTIVE',
-    // No barcode (11 Nov): a reminder; the way in is the ticket page's QR, new every 30 seconds.
+    // No barcode (11 Nov): a reminder; the way in is the ticket page's QR, new every 15 seconds.
     ...(show.date ? { validTimeInterval: { end: { date: nextMorning(show.date) } } } : {}), // greyed out the morning after
     textModulesData: [
       { id: 'ticket', header: 'Ticket', body: 'Room · one entry' },

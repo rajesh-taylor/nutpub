@@ -76,10 +76,10 @@ export async function judgeLine(r, page) {
   // doormen's; the fan is the phone beside Show Time; the bar pours by hand.
   // Rajesh 19 Nov (late): Longy's deal with the venue, a beer token in the ticket; Drink at bar is off a judge's Plan gig.
   const STORY = {
-    1: 'Gig 3 gets NUT-heavy: door entry by a QR code that refreshes every 30 seconds, so a screenshot can’t get in, and a £5 beer token that’s a coin, included in Longy’s £35 ticket.',
+    1: 'Gig 3 gets NUT-heavy: door entry by a QR code that refreshes every 15 seconds, so a screenshot can’t get in, and a £5 beer token that’s a coin, included in Longy’s £35 ticket.',
     2: 'A ticket’s only as good as the door that checks it. This QR turns a phone into the doormen’s scanner.',
     3: 'You’re a fan at the door of The Fickle Pickle. At the venue, the stream waits for a ticket: fans who’ve paid to be there get the stream on their phones too.',
-    4: 'Ticket bought, with the beer token in it. It was signed blind, so not even the NutPub can tell who comes in. Its door QR changes every 30 seconds, so a screenshot won’t get in.',
+    4: 'Ticket bought, with the beer token in it. It was signed blind, so not even the NutPub can tell who comes in. Its door QR changes every 15 seconds, so a screenshot won’t get in.',
     5: 'Let the Nutter in. The door saw a ticket signed by tonight’s gig and used once, never who bought it. The beer token reaches the fan’s phone when the show starts.',
     // Rajesh 20 Nov (session 40): Longy's set first, a breather, then the bar.
     // Session 58 (Rajesh 23 Nov): gig 3's stream is free, so its chat goes with a tip (55c); hello and the tip are one step.

@@ -48,7 +48,7 @@ export const noGuestLinks = (text) => async (c) => (hasLink(await text(c)) && !(
 export const tipMessage = (c) => { try { return decodeURIComponent(c.req.headers.get('X-Message') || ''); } catch { return ''; } };
 
 // ---- The door check: blind-signed tickets (session 39, blind.js). The phone makes its ticket and sends only a blinded
-// copy with the 402; tonight's gig key signs it blind. At the door the QR (new every 30 seconds) carries the ticket and
+// copy with the 402; tonight's gig key signs it blind. At the door the QR (new every 15 seconds) carries the ticket and
 // a signature of the time step by the ticket's own key: the door checks the gig signed it, the QR is fresh and it's
 // the first time in, and keeps the ticket's fingerprint (Y) in a list wiped by New night. It can't tell which
 // purchase a ticket came from. The door link carries a key of its own: the server keeps only its SHA-256, and a new

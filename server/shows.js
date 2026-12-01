@@ -57,7 +57,7 @@ export const blank = () => ({
   tip: { label: '', price: null },      // always on
   goal: { on: false, amount: null, minutes: 30 }, // all or nothing; refunds itself if missed
   ticket: { on: false, price: null, fiat: null, locked: false }, // the venue ticket in sats; fiat: £, the card price, which fills the sats unless locked
-  door: { on: false },                  // door check: the ticket page's QR (new every 30 s) is scanned once at the door (off by default)
+  door: { on: false },                  // door check: the ticket page's QR (new every 15 s) is scanned once at the door (off by default)
   drink: { price: null, mode: 'off' },  // 'off', or 'artist': the artist adds a first drink to the ticket price
   // drink.at: '' (its QR reaches the fan's phone when the show starts) or HH:MM on the gig day (Rajesh 18 Nov: bought
   // days ahead, the drink waits for the night; the coin is paid and locked to the bar's key at the ticket either way).
