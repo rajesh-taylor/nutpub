@@ -72,6 +72,8 @@ function thanks(box, lines, buttons) {
   t.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   return t;
 }
+// Rajesh 3 Dec: one short line under THANK YOU!: "£5 sent. Thanks for supporting Frankie Peroni’s gig."
+const whose = (name) => `${name}${/s$/i.test(name) ? '’' : '’s'}`; // The Pickles’ gig, Frankie Peroni’s gig
 const button = (textContent, className = 'btn') => el('button', { type: 'button', className, textContent });
 
 // The tip row splits in two (Rajesh 25 Nov): sats on the left, a hairline, then By card: £5, £10 or Other. Each opens
@@ -146,7 +148,7 @@ export function cardTips({ row, button: oldButton, also = [], pk, account, artis
     card.clear();
     other.value = ''; note.textContent = '';
     const done = button('Done', 'btn quiet');
-    const t = thanks(box, [`${pounds(out.pence)} sent to ${who}. Thank you for supporting ${who}.`], [done]);
+    const t = thanks(box, [`${pounds(out.pence)} sent. Thanks for supporting ${whose(who)} gig.`], [done]);
     done.onclick = () => { t.remove(); close(); };
   };
 
@@ -268,7 +270,7 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
     sent?.(); // the page clears the words and the chat catches up to show them
     text.value = ''; amount.value = '';
     const done = button('Done', 'btn quiet');
-    const t = thanks(box, [`${pounds(out.pence)} sent to ${who}${words ? ', with your words' : ''}. Thank you for supporting ${who}.`], [done]);
+    const t = thanks(box, [`${pounds(out.pence)} sent${words ? ' with your words' : ''}. Thanks for supporting ${whose(who)} gig.`], [done]);
     done.onclick = () => { t.remove(); box.hidden = true; text.focus({ preventScroll: true }); };
   };
 
