@@ -1,6 +1,6 @@
 // The gig page's ₿ / £ / $ / € switch and today's rate: only the reading changes, every payment is in sats.
 import { money, satsFrom } from '../../server/money.js';
-import { balance, meter, words, byCard } from '../viewer.js';
+import { balance, meter, words, byCard, render } from '../viewer.js';
 import { sats, $ } from './base.js';
 import { MIN_TIP } from './tips.js';
 import { lastGoal, goal, feed, TIP_ONLY } from './chat.js';
@@ -18,6 +18,8 @@ let ownMode = 'btc';
 // fan's last £, $ or € (£ at first) and back, the same choice as the flags.
 const NAMES = { btc: 'sats', gbp: 'pounds', usd: 'dollars', eur: 'euros' };
 let lastFiat; // set in moneyStart2()
+// A flag pressed (Rajesh 3 Dec): the ticket cards' prices too, at once, not at the next tick's render.
+function switched() { drawUnit(); render(); }
 function drawUnit() {
   const mode = inFiat() ? unit : 'btc';
   if (mode !== 'btc') lastFiat = mode;
@@ -95,7 +97,7 @@ export function moneyStart2() {
     if (to !== 'btc' && !rate?.[to]) return; // no real rate: sats only
     unit = to;
     try { localStorage.setItem('nutpub-unit', unit); } catch {}
-    drawUnit();
+    switched();
     $('say-sats').focus();
   };
   unitBox.onclick = (e) => {
@@ -104,9 +106,9 @@ export function moneyStart2() {
     e.preventDefault(); // it can sit inside the wallet link
     unit = b.dataset.unit;
     try { localStorage.setItem('nutpub-unit', unit); } catch {}
-    drawUnit();
+    switched();
   };
-  addEventListener('storage', (e) => { if (e.key === 'nutpub-unit' && e.newValue) { unit = e.newValue; drawUnit(); } }); // the page's other frames follow
+  addEventListener('storage', (e) => { if (e.key === 'nutpub-unit' && e.newValue) { unit = e.newValue; switched(); } }); // the page's other frames follow
   drawUnit();
   readRate();
   setInterval(readRate, 10 * 60_000);
