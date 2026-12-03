@@ -377,7 +377,6 @@ async function cardTicketPaid(out) {
 }
 if (cardTipsOn) import('./cardtip.js').then(({ cardTips, cardWords }) => {
   cardBox = cardTips({ row: $('tip-btns'), button: $('card-tip'), also: [$('goal-card')], ...cardTipsOn, artist: show.artist, headers: cardHeaders,
-    chat: () => { if (PHONE.matches) showTab('chat'); intoView($('say')); $('say-text').focus({ preventScroll: true }); },
     paid: cardPaid });
   byCard = cardWords({ form: $('say'), text: $('say-text'), amount: $('say-sats'), unit: $('say-unit'), ...cardTipsOn, artist: show.artist,
     headers: cardHeaders, fiat: () => (inFiat() ? SYMBOL[unit] : null), satsLook: () => saysSats(inFiat() ? unit : 'btc'), paid: cardPaid, sent });

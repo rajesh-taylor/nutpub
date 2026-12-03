@@ -143,7 +143,7 @@ function chat(r) {
       li.append(amt, ' ');
     } else if (m.pence) { // a card tip (session 62b): its pounds, never turned into sats
       li.className = 'tipped';
-      li.append(Object.assign(document.createElement('b'), { className: 'by-card', textContent: `£${m.pence % 100 ? (m.pence / 100).toFixed(2) : m.pence / 100} by card` }), ' ');
+      li.append(Object.assign(document.createElement('b'), { className: 'by-card', textContent: `£${m.pence % 100 ? (m.pence / 100).toFixed(2) : m.pence / 100}` }), ' ');
     }
     if (m.mod) li.classList.add('mod');
     if (m.text) li.append(...(m.mod ? withLinks(m.text) : [m.text])); // only a mod's links are links

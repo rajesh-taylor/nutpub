@@ -34,7 +34,7 @@ document.fonts?.ready.then(() => draw(new Set()));
 // On a judge's stage, a note on what this page is for (Rajesh 19 Nov).
 fetch('/api/show').then((r) => r.json()).then((s) => { if (s.judge) { $('screen-judge').hidden = false; document.body.classList.add('judging'); draw(new Set()); } }).catch(() => {});
 
-const byCardTag = (p) => `£${p % 100 ? (p / 100).toFixed(2) : p / 100} by card`; // a card tip's pounds (session 62b)
+const byCardTag = (p) => `£${p % 100 ? (p / 100).toFixed(2) : p / 100}`; // a card tip's pounds (session 62b; Rajesh 3 Dec: no "by card")
 function draw(fresh, top) {
   $('feed-box').hidden = !feed.length;
   $('feed').replaceChildren(...feed.slice(0, SHOWN).reverse().map((m) => { // oldest first: the newest at the bottom

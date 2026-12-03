@@ -29,7 +29,7 @@ function draw(s) {
   $('chat-undo').hidden = !last;
   $('chat-undo').onclick = last ? () => act('DELETE', `/api/admin/quiet/${last.id}`, null, `${last.who} is back in the chat.`) : null;
 }
-const byCardTag = (p) => `£${p % 100 ? (p / 100).toFixed(2) : p / 100} by card`; // a card tip's pounds (session 62b)
+const byCardTag = (p) => `£${p % 100 ? (p / 100).toFixed(2) : p / 100}`; // a card tip's pounds (session 62b; Rajesh 3 Dec: no "by card")
 function line(m) {
   const li = el('li', m.sats || m.pence ? 'tipped' : '');
   li.append(el('span', m.nostr ? 'from nostr' : 'from', m.who), ' ');

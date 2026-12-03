@@ -64,8 +64,9 @@ function stripeFields({ pk, account }) {
 // The thank-you is a moment, not a footnote: it takes the box's place until the fan moves on.
 function thanks(box, lines, buttons) {
   for (const x of box.children) x.hidden = true;
-  const t = el('div', { className: 'card-thanks', role: 'status' }, el('b', { textContent: 'Thank you!' }),
-    ...lines.map((textContent) => el('span', { textContent })), el('span', { className: 'card-thanks-btns' }, ...buttons));
+  // Rajesh 3 Dec: the words on the left, Done on the right, so the box stays short.
+  const t = el('div', { className: 'card-thanks', role: 'status' }, el('div', { className: 'card-thanks-words' }, el('b', { textContent: 'Thank you!' }),
+    ...lines.map((textContent) => el('span', { textContent }))), el('span', { className: 'card-thanks-btns' }, ...buttons));
   box.append(t);
   buttons[0]?.focus({ preventScroll: true });
   t.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -75,7 +76,7 @@ const button = (textContent, className = 'btn') => el('button', { type: 'button'
 
 // The tip row splits in two (Rajesh 25 Nov): sats on the left, a hairline, then By card: £5, £10 or Other. Each opens
 // Stripe's card box under the row with that amount ready. With no Stripe connected none of this runs.
-export function cardTips({ row, button: oldButton, also = [], pk, account, artist, headers = () => ({}), paid, chat }) {
+export function cardTips({ row, button: oldButton, also = [], pk, account, artist, headers = () => ({}), paid }) {
   const who = artist || 'the artist';
   let pence = 500, box = null, card = null;
 
@@ -140,15 +141,13 @@ export function cardTips({ row, button: oldButton, also = [], pk, account, artis
     const out = await card.pay(pence, '', headers());
     pay.disabled = false;
     if (!out.pence) { note.textContent = out.error; return; }
-    // In the chat now, with its pounds (session 62b); one button takes them to the comment box to say something.
+    // In the chat now, with its pounds (session 62b). Rajesh 3 Dec: Done only; the comment box is in view already.
     paid?.(out.pence);
     card.clear();
     other.value = ''; note.textContent = '';
-    const say = button('Say something in the chat');
     const done = button('Done', 'btn quiet');
-    const t = thanks(box, [`${pounds(out.pence)} to ${who} by card. Stripe sends it straight to them.`], [say, done]);
+    const t = thanks(box, [`${pounds(out.pence)} to ${who} by card. Stripe sends it straight to them.`], [done]);
     done.onclick = () => { t.remove(); close(); };
-    say.onclick = () => { t.remove(); close(); chat?.(); };
   };
 
   for (const b of also) { b.classList.add('on'); b.textContent = 'Tip by card'; b.removeAttribute('title'); b.onclick = () => { split.scrollIntoView({ block: 'center', behavior: 'smooth' }); pick('500'); }; }

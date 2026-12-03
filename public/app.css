@@ -1627,10 +1627,11 @@ html:root .judge-line.page-judge { margin: 22px 0 6px; text-align: left; }
 .card-tip-box .card-note { margin: 0; font-size: 14px; color: var(--amber); }
 .card-tip-box .card-note:empty { display: none; }
 .stat .spent-card { display: block; margin-top: 6px; }
-.card-thanks { display: grid; gap: 8px; justify-items: start; padding: 6px 2px; }
+.card-thanks { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 2px; }
+.card-thanks-words { display: grid; gap: 8px; justify-items: start; }
 .card-thanks b { font: 400 40px/1 var(--poster); letter-spacing: .04em; color: var(--cream); }
 .card-thanks span { font-size: 17px; color: var(--cream); }
-.card-thanks .card-thanks-btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.card-thanks .card-thanks-btns { display: flex; flex-wrap: wrap; gap: 10px; flex: none; }
 
 /* Session 62b: words by card. With card tips on, the comment box's ₿ | £ card switch sits before the amount; £ card
    opens Stripe's box just above the comment box. A card tip's line in the chat says its pounds, never sats. */
