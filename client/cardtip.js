@@ -146,7 +146,7 @@ export function cardTips({ row, button: oldButton, also = [], pk, account, artis
     card.clear();
     other.value = ''; note.textContent = '';
     const done = button('Done', 'btn quiet');
-    const t = thanks(box, [`${pounds(out.pence)} to ${who} by card. Stripe sends it straight to them.`], [done]);
+    const t = thanks(box, [`${pounds(out.pence)} sent to ${who}. Thank you for supporting ${who}.`], [done]);
     done.onclick = () => { t.remove(); close(); };
   };
 
@@ -268,7 +268,7 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
     sent?.(); // the page clears the words and the chat catches up to show them
     text.value = ''; amount.value = '';
     const done = button('Done', 'btn quiet');
-    const t = thanks(box, [`${pounds(out.pence)} to ${who} by card. ${words ? 'Your words are in the chat.' : 'It’s in the chat.'}`], [done]);
+    const t = thanks(box, [`${pounds(out.pence)} sent to ${who}${words ? ', with your words' : ''}. Thank you for supporting ${who}.`], [done]);
     done.onclick = () => { t.remove(); box.hidden = true; text.focus({ preventScroll: true }); };
   };
 
