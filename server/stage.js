@@ -12,6 +12,7 @@ import { makeHandoff } from './handoff.js';
 import { closeNights } from './closing.js';
 import { setlist } from './setlist.js';
 import { demoOn } from './stripe.js';
+import { onStripeEvent } from './stripe-events.js';
 import { currentShow, stageNow } from './shows.js';
 import { inviteInfo, joinCrew, crewCode } from './crew.js';
 
@@ -110,6 +111,11 @@ export class Stage extends DurableObject {
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     this.db = null;
+  }
+  // A note from Stripe about one of this stage's card payments (webhook.js, session 81): checked by asking Stripe.
+  async stripeEvent(ev) {
+    const db = this.ready();
+    return db ? withStage(db, () => onStripeEvent(ev)) : { ignored: 'no_stage' };
   }
   // The practice stream's 20 minutes are up (live.js).
   async alarm() {

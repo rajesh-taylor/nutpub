@@ -52,6 +52,7 @@ function slip(g, { folded = false } = {}) {
     else {
       if (c.count) out.push(ln(`${n(c.count)} × card tip`, gbp(c.tipPence ?? c.pence)));
       if (c.tickets) out.push(ln(`${n(c.tickets)} × ticket by card`, gbp(c.ticketPence))); // session 80
+      if (c.refunds) out.push(ln(`${n(c.refunds)} × refunded in Stripe`, `(${gbp(c.refundPence)})`)); // session 81
     }
     if (!folded) {
       if (c.stripeFee != null) out.push(ln('Stripe’s fee', `(${gbp(c.stripeFee)})`));
@@ -196,6 +197,8 @@ function drawCard(card) {
     // Session 80: tickets by card on a line of their own.
     if (card.count) line(`${card.count} card tip${card.count === 1 ? '' : 's'}`, gbp(card.tipPence ?? card.pence));
     if (card.tickets) line(`${card.tickets} ticket${card.tickets === 1 ? '' : 's'} by card`, gbp(card.ticketPence));
+    // Session 81: refunds the artist gave in Stripe, taken off (Stripe's fee stays Stripe's; the NutPub's 5% comes back).
+    if (card.refunds) line(`${card.refunds} refund${card.refunds === 1 ? '' : 's'}`, `−${gbp(card.refundPence)}`);
     line('Stripe pays you', card.net == null ? 'Stripe is still working it out' : gbp(card.net), 'total');
     body.push(dl);
   }

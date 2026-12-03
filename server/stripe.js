@@ -5,7 +5,7 @@
 // Cellar's Connect with Stripe: the stage keeps one thing, the artist's Stripe account id (kv 'stripe'). Accounts are
 // made with Stripe's Accounts v2 (it refuses v1 for new platforms): the full Stripe Dashboard, Stripe collects its fees
 // from the artist and carries losses, the artist fills in Stripe's hosted onboarding.
-import { kv, one, all, run, siteUrl } from './db.js';
+import { kv, one, all, run, siteUrl, stageDb } from './db.js';
 import { current } from './shows.js';
 import { STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, FEE_PERCENT } from './config.js';
 import { json, body, now } from './http.js';
@@ -18,11 +18,13 @@ const V2_VERSION = '2026-11-18.endive'; // the version Stripe named when it refu
 export const stripeOn = () => !!(STRIPE_SECRET_KEY && STRIPE_PUBLISHABLE_KEY);
 
 // One call to Stripe. v2 takes JSON; v1 takes a form. `account`: on the artist's own account (a direct charge).
-export async function stripe(method, path, { json, form, account } = {}) {
+// idem: Stripe's Idempotency-Key, so the same request sent twice is done once (session 81: the 5% given back).
+export async function stripe(method, path, { json, form, account, idem } = {}) {
   const v2 = path.startsWith('/v2/');
   const headers = { Authorization: `Bearer ${STRIPE_SECRET_KEY}` };
   if (v2) headers['Stripe-Version'] = V2_VERSION;
   if (account) headers['Stripe-Account'] = account;
+  if (idem) headers['Idempotency-Key'] = idem;
   let body;
   if (json) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
   if (form) { headers['Content-Type'] = 'application/x-www-form-urlencoded'; body = new URLSearchParams(form).toString(); }
@@ -36,6 +38,8 @@ export async function stripe(method, path, { json, form, account } = {}) {
 }
 
 export const stripeAccount = async () => (await kv.get('stripe', null))?.account || null;
+// Which stage a payment is for (session 81): on every payment the NutPub makes, so Stripe's notes (webhook.js) find it.
+export const stageTag = () => stageDb()?.id || 'apex';
 
 // Judges' gigs (session 63, Rajesh 26 Nov): one press links a judge's stage to the NutPub's demo artist account, a
 // Stripe test account already through Stripe's pages, so judges try card tips without filling them in. Test mode
@@ -93,43 +97,47 @@ export function fees(pi) {
   return { stripeFee, net: bt.net };
 }
 
-// Tonight's card tickets (session 80, cardticket.js), for Takings: Stripe's fee and what it pays the artist, asked about
-// again while Stripe hadn't settled them.
-async function cardTicketMoney(account) {
-  const rows = await all('SELECT pi, kind, pence, fee, stripe_fee, net FROM card_tickets');
+// Stripe's figures for a row not settled when it was kept (tips and tickets alike), asked about again for Takings.
+async function settle(table, account) {
+  const rows = await all(`SELECT * FROM ${table}`);
   for (const r of rows) {
     if (r.net != null || !account) continue;
     try {
       const f = fees(await stripe('GET', `/v1/payment_intents/${r.pi}?expand[]=latest_charge.balance_transaction`, { account }));
-      if (f.net != null) { await run('UPDATE card_tickets SET stripe_fee = ?, net = ? WHERE pi = ?', f.stripeFee, f.net, r.pi); r.stripe_fee = f.stripeFee; r.net = f.net; }
+      if (f.net != null) { await run(`UPDATE ${table} SET stripe_fee = ?, net = ? WHERE pi = ?`, f.stripeFee, f.net, r.pi); r.stripe_fee = f.stripeFee; r.net = f.net; }
     } catch { /* Stripe away: Takings says so */ }
   }
   return rows;
 }
+// Card tips kept in kv until session 81 (a list): moved into card_tips once, so a gig on tonight keeps them.
+async function oldTips() {
+  const tips = await kv.get('cardTips', null);
+  if (!tips) return;
+  for (const t of tips) await run('INSERT OR IGNORE INTO card_tips (pi, pence, fee, stripe_fee, net, at) VALUES (?, ?, ?, ?, ?, ?)', t.id, t.pence, t.fee || 0, t.stripeFee ?? null, t.net ?? null, t.at || now());
+  await run("DELETE FROM kv WHERE key = 'cardTips'");
+}
 
 // Tonight's card money, for Takings: null when this gig has no card tips and card tips aren't on (Takings then looks
-// as it did). Tips whose fees Stripe hadn't settled at the time are asked about once more here.
+// as it did). Payments whose fees Stripe hadn't settled at the time are asked about once more here.
+// Session 81: refunds the artist gave in Stripe come off. Stripe keeps its own fee on a refund; the NutPub gives its 5%
+// back (fee_back), so the artist's figure is Stripe's net, less the refunds, plus the 5% back.
 export async function cardMoney() {
-  const tips = await kv.get('cardTips', []);
+  await oldTips();
   const on = await cardTipsOn();
   const account = await stripeAccount();
-  const tickets = await cardTicketMoney(account);
+  const tips = await settle('card_tips', account);
+  const tickets = await settle('card_tickets', account);
   if (!tips.length && !tickets.length && !on) return null;
-  let changed = false;
-  for (const t of tips) {
-    if (t.net != null || !account) continue;
-    try {
-      const f = fees(await stripe('GET', `/v1/payment_intents/${t.id}?expand[]=latest_charge.balance_transaction`, { account }));
-      if (f.net != null) { Object.assign(t, f); changed = true; }
-    } catch { /* Stripe away: the line says so */ }
-  }
-  if (changed) await kv.set('cardTips', tips);
-  // Tips and tickets together in the totals; count stays the tips' (the receipt's "n × card tip"), tickets their own.
-  const sum = (k, kt = k) => tips.reduce((n, t) => n + (t[k] || 0), 0) + tickets.reduce((n, t) => n + (t[kt] || 0), 0);
-  const known = tips.every((t) => t.net != null) && tickets.every((t) => t.net != null);
-  return { on, demo: !!(await kv.get('stripe', null))?.demo, count: tips.length, tipPence: tips.reduce((n, t) => n + t.pence, 0),
-    tickets: tickets.length, ticketPence: tickets.reduce((n, t) => n + t.pence, 0),
-    pence: sum('pence'), nutpub: sum('fee'), stripeFee: known ? sum('stripeFee', 'stripe_fee') : null, net: known ? sum('net') : null };
+  const all2 = [...tips, ...tickets];
+  const sum = (rows, k) => rows.reduce((n, t) => n + (t[k] || 0), 0);
+  const known = all2.every((t) => t.net != null);
+  const refunded = sum(all2, 'refunded'), back = sum(all2, 'fee_back');
+  const ticketsBack = tickets.filter((t) => (t.refunded || 0) >= t.pence).length;
+  return { on, demo: !!(await kv.get('stripe', null))?.demo, count: tips.length, tipPence: sum(tips, 'pence'),
+    tickets: tickets.length, ticketPence: sum(tickets, 'pence'),
+    ...(refunded ? { refunds: all2.filter((t) => t.refunded > 0).length, refundPence: refunded, ticketsBack } : {}),
+    pence: sum(all2, 'pence') - refunded, nutpub: sum(all2, 'fee') - back,
+    stripeFee: known ? sum(all2, 'stripe_fee') : null, net: known ? sum(all2, 'net') - refunded + back : null };
 }
 
 // A card tip, in pence: £1 to £100 (Stripe's least in pounds is 30p).
@@ -201,7 +209,7 @@ export function mountStripe(route, admin, pass) {
         amount: String(pence), currency: 'gbp', application_fee_amount: String(fee(pence)),
         'automatic_payment_methods[enabled]': 'true',
         description: `Tip for ${String(show?.artist || 'the artist').slice(0, 60)} on the NutPub`,
-        'metadata[nutpub]': 'tip', 'metadata[gig]': path,
+        'metadata[nutpub]': 'tip', 'metadata[gig]': path, 'metadata[stage]': stageTag(),
       } });
       const mod = await modOf(c);
       await kv.set(`cardSaid:${pi.id}`, { pass: c.pass, text: show?.comments === false ? '' : await cardText(c),
@@ -210,8 +218,8 @@ export function mountStripe(route, admin, pass) {
     } catch (e) { return json({ error: e.message }, 502); }
   });
   // After Stripe's box says paid: the NutPub asks Stripe itself (the page's word isn't proof) and keeps the tip for
-  // Takings, once, and its line in the chat, once (taken from kv in one statement, so two checks can't both post it).
-  // No webhook: this one question is enough.
+  // Takings, once, and its line in the chat, once. Since session 81 Stripe's own note (webhook.js) does the same, so a
+  // tip from a closed tab still lands; whichever comes first keeps it, the other finds it kept.
   route('POST', '/api/card-tip/check', async (c) => {
     const id = String((await body(c))?.id || '');
     const account = await stripeAccount();
@@ -220,14 +228,18 @@ export function mountStripe(route, admin, pass) {
       const pi = await stripe('GET', `/v1/payment_intents/${id}?expand[]=latest_charge.balance_transaction`, { account });
       if (pi.metadata?.nutpub !== 'tip') return json({ error: 'Not a card tip.' }, 400);
       if (pi.status !== 'succeeded') return json({ status: pi.status });
-      const tips = await kv.get('cardTips', []);
-      if (!tips.some((t) => t.id === id)) {
-        tips.push({ id, pence: pi.amount, fee: pi.application_fee_amount || 0, ...fees(pi), at: new Date().toISOString() });
-        await kv.set('cardTips', tips);
-      }
-      const said = await one('DELETE FROM kv WHERE key = ? RETURNING value', `cardSaid:${id}`);
-      if (said) { const w = JSON.parse(said.value); await addMessage(w.pass, w.text, 0, w.mod, null, pi.amount); }
+      await landTip(pi);
       return json({ status: 'succeeded', pence: pi.amount });
     } catch (e) { return json({ error: e.message }, 502); }
   });
+}
+
+// A card tip Stripe says is paid (pi: Stripe's own record, asked by the NutPub): kept for Takings once (card_tips, keyed
+// by Stripe's payment id), and its line in the chat once (the words taken from kv in one statement).
+export async function landTip(pi) {
+  await oldTips();
+  await run('INSERT OR IGNORE INTO card_tips (pi, pence, fee, stripe_fee, net, refunded, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    pi.id, pi.amount, pi.application_fee_amount || 0, fees(pi).stripeFee ?? null, fees(pi).net ?? null, pi.latest_charge?.amount_refunded || 0, now());
+  const said = await one('DELETE FROM kv WHERE key = ? RETURNING value', `cardSaid:${pi.id}`);
+  if (said) { const w = JSON.parse(said.value); await addMessage(w.pass, w.text, 0, w.mod, null, pi.amount); }
 }

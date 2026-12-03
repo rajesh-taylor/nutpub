@@ -334,6 +334,7 @@ judgeBoxStart3();
   $('tab-ticket').prepend($('door'), $('at-home'), $('inside'));
   $('at-home').append($('door-home'));
   $('tt-online').insertBefore($('whole'), $('tt-meter'));
+  $('tt-online').insertBefore($('whole-card'), $('tt-meter')); // session 81: Pay by card goes after it, so it moves too
   $('tt-meter').append($('price-box'), $('budget-box'));
   $('door-home').textContent = 'Watch online instead';
   $('door-show').textContent = 'Full screen for the door';
@@ -445,6 +446,7 @@ let shownAt = null;
 // ---- The ticket (viewer/ticket.js)
 ticketStart1();
 let door = TICKET_VIEW ? {} : await myDoor();
+if (door.refunded) say(door.refunded, false, 15000); // a card ticket the artist refunded in Stripe (session 81)
 ticketHere = door.ticketSats || 0;
 meter();
 // The server's stage: doors, open, on, closed. 'open' is still the doors in the room (the phone is the ticket until
@@ -548,6 +550,7 @@ function render() {
   if (cardTicketBox) cardTicketBox.hidden = ticket || closed || (room ? $('door').hidden || !!door.soldOut : $('whole').hidden);
   // A gig with a drink at the bar: card tickets come later; one quiet line says so.
   if (room && !ticket && cardTipsOn && cardTicketsOn?.drinkSoon && !cardTicketPence) $('ticket-note').textContent = 'Ticket by card: soon.';
+  if (room && !ticket && door.refunded) $('ticket-note').textContent = door.refunded; // session 81
 
   // Find my ticket, where a ticket is bought; Keep it with a passkey, straight after paying until it's done: in the
   // ticket's box ahead of the gig, beside the door's line on the gig day, under the tips at home.

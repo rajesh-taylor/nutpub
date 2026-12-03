@@ -62,7 +62,7 @@ test('Finish gig keeps the card money in the gig line, and clears the words wait
   await clearGig();
   const [gig] = await kv.get('gigs');
   assert.equal(gig.sats, 0);
-  assert.deepEqual(gig.card, { count: 2, pence: 1500, nutpub: 75, stripeFee: 58, net: 1367 });
+  assert.deepEqual(gig.card, { count: 2, pence: 1500, nutpub: 75, stripeFee: 58, net: 1367, tipPence: 1500 });
   assert.equal(await one("SELECT key FROM kv WHERE key LIKE 'cardSaid:%'"), null);
   assert.equal(await kv.get('cardTips'), null);
 });

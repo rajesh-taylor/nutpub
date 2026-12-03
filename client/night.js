@@ -167,7 +167,9 @@ function paint() {
   else $('big').replaceChildren(n(s.came), ' ', Object.assign(document.createElement('small'), { textContent: 'sats' }), ...(card ? [' + ', gbp(card)] : []));
   $('v-tickets').textContent = fig(s.tickets);
   // Tickets by card (session 80): counted here too; their pounds are in the top figure and Card money.
-  $('s-tickets').textContent = `${n(s.ticketsN + (s.card?.tickets || 0))} sold${s.card?.tickets ? ` · ${n(s.card.tickets)} by card` : ''}`;
+  // Session 81: a card ticket refunded in full no longer counts (it stopped working).
+  const byCardN = (s.card?.tickets || 0) - (s.card?.ticketsBack || 0);
+  $('s-tickets').textContent = `${n(s.ticketsN + byCardN)} sold${byCardN ? ` · ${n(byCardN)} by card` : ''}${s.card?.ticketsBack ? ` · ${n(s.card.ticketsBack)} refunded` : ''}`;
   $('v-tips').textContent = fig(s.tips);
   $('s-tips').textContent = `${n(s.tipsN)} tip${s.tipsN === 1 ? '' : 's'}${s.zaps ? ` · ${n(s.zaps)} Nutzap${s.zaps === 1 ? '' : 's'}` : ''}`;
   $('v-home').textContent = fig(s.home);

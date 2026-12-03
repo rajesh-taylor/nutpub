@@ -256,8 +256,11 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     const room = t?.kind === 'room';
     const b = room ? await one('SELECT blind, signed FROM blinded WHERE pass = ?', id) : null;
     const inside = room ? (await all('SELECT y, at FROM door_in')).map((r) => [shortY(r.y), r.at]) : [];
+    // A ticket bought by card that the artist refunded in full, in Stripe (session 81): its row in tickets went; this says why.
+    const back = t ? null : await one('SELECT kind FROM card_tickets WHERE pass = ? AND refunded >= pence', id);
     return { ticket: !!t, ticketKind: t?.kind ?? null, ticketSats: t?.sats ?? 0, ticketAt: t?.at ?? null, passkey: (t?.keys ?? 0) > 0,
-      blind: b?.blind ?? null, sig: b ? JSON.parse(b.signed) : null, inside, drink: d ? { id: d.id, poured: !!d.collected_at } : null };
+      blind: b?.blind ?? null, sig: b ? JSON.parse(b.signed) : null, inside, drink: d ? { id: d.id, poured: !!d.collected_at } : null,
+      ...(back ? { refunded: `Your ${back.kind === 'home' ? 'Watch online ticket' : 'ticket'} was refunded. The money is going back to your card.` } : {}) };
   };
   // On the page's first load only (not /api/tick): this ticket's passkeys by id (WebAuthn's own, not secret), so the
   // page can tell the password manager they're the only ones for it (client/passkey.js, tidyPasskeys).

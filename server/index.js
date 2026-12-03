@@ -7,7 +7,9 @@ import { withStage, d1Stage, addColumns } from './db.js';
 import { serve } from './app.js';
 import { useStream } from './live.js';
 import { closeNights } from './closing.js';
-import { stageIdOf, stageStub, closeOldStages } from './stages.js';
+import { stageIdOf, stageStub, closeOldStages, isStageName } from './stages.js';
+import { stripeWebhook } from './webhook.js';
+import { onStripeEvent } from './stripe-events.js';
 
 export { Stage } from './stage.js';
 
@@ -27,6 +29,11 @@ export default {
     if (apex && url.hostname === `www.${apex}`) return Response.redirect(`${SITE_URL}${url.pathname}${url.search}`, 301);
     if (apex && url.hostname.endsWith(`.${apex}`)) return fetch(req);
     await d1Ready(env.DB);
+    // Stripe's notes about card payments (session 81): one address for every stage; each goes to its own stage.
+    if (url.pathname === '/api/stripe/webhook') {
+      return stripeWebhook(req, (stage, ev) => (stage === 'apex' ? withStage(d1Stage(env.DB), () => onStripeEvent(ev))
+        : isStageName(stage) ? stageStub(env, stage).stripeEvent(ev) : { ignored: 'stage' }));
+    }
     return withStage(d1Stage(env.DB), () => serve(req, env));
   },
   // Once a day (wrangler.jsonc, triggers): each stage's night records and recordings, 7 days after its gig (closing.js).

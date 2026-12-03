@@ -39,6 +39,9 @@ export let GWALLET_KEY = '';
 // (nutpub-local.env locally, wrangler secrets live). Test keys only: a live key leaves cards off.
 export let STRIPE_SECRET_KEY = '';
 export let STRIPE_PUBLISHABLE_KEY = '';
+// Session 81: the signing secret of the NutPub's Connect webhook (Stripe's dashboard, or the Stripe CLI's listen locally),
+// so the NutPub can tell a note really came from Stripe (webhook.js). Unset: no webhook, the fan's page still checks.
+export let STRIPE_WEBHOOK_SECRET = '';
 
 const trim = (url) => String(url).replace(/\/+$/, '');
 export function configure(env) {
@@ -74,4 +77,5 @@ export function configure(env) {
   const test = (k, ...starts) => (starts.some((p) => String(k || '').startsWith(p)) ? String(k).trim() : '');
   STRIPE_SECRET_KEY = test(env.STRIPE_SECRET_KEY, 'sk_test_', 'rk_test_');
   STRIPE_PUBLISHABLE_KEY = test(env.STRIPE_PUBLISHABLE_KEY, 'pk_test_');
+  STRIPE_WEBHOOK_SECRET = STRIPE_SECRET_KEY ? test(env.STRIPE_WEBHOOK_SECRET, 'whsec_') : '';
 }

@@ -42,8 +42,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS tickets_code ON tickets (code);
 -- Tickets bought by card (session 80, server/cardticket.js): one row per Stripe payment, so one payment makes one ticket
 -- (pi: Stripe's payment id) and a browser holds one ticket (pass). The ticket itself is the row in tickets (sats 0);
 -- this keeps its pounds, the NutPub's 5% and Stripe's own figures for Takings. Cleared with the night's tickets.
+-- Session 81: refunded, the pence the artist gave back in Stripe (Stripe's note, webhook.js); fee_back, the NutPub's 5%
+-- given back with it. A ticket refunded in full stops (its row in tickets goes); this row stays for Takings.
 CREATE TABLE IF NOT EXISTS card_tickets (pi TEXT PRIMARY KEY, pass TEXT UNIQUE NOT NULL, kind TEXT NOT NULL, pence INTEGER NOT NULL,
-  fee INTEGER NOT NULL, stripe_fee INTEGER, net INTEGER, at TEXT NOT NULL) WITHOUT ROWID;
+  fee INTEGER NOT NULL, stripe_fee INTEGER, net INTEGER, at TEXT NOT NULL, refunded INTEGER NOT NULL DEFAULT 0,
+  fee_back INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+-- Card tips (session 81; a list in kv before): one row per Stripe payment, so a tip seen by the fan's page and by
+-- Stripe's note is kept once. No pass: who tipped isn't kept. Cleared with the night's tickets.
+CREATE TABLE IF NOT EXISTS card_tips (pi TEXT PRIMARY KEY, pence INTEGER NOT NULL, fee INTEGER NOT NULL, stripe_fee INTEGER,
+  net INTEGER, refunded INTEGER NOT NULL DEFAULT 0, fee_back INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL) WITHOUT ROWID;
 -- Blind-signed venue tickets (server/blind.js, session 39). blinded: the blinded ticket (B_) a phone sent with its 402
 -- and tonight's gig key's signature on it, with its DLEQ proof (JSON): neither says what the ticket is. door_in: the
 -- fingerprint (Y) of each ticket let in, so none gets in twice; it can't be matched to a purchase. door_words: the

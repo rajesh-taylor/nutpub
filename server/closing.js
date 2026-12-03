@@ -15,7 +15,7 @@ const PASS_TABLES = ['paid', 'live_paid', 'replay_free', 'replay_bought', 'repla
 const DAY = 86_400_000;
 
 // The night's records, all at once (the gig ended 7 days ago).
-const NIGHT = ['tickets', 'card_tickets', 'blinded', 'door_in', 'door_words', 'passkeys', 'nostr', 'nutzaps', 'drinks', 'live_paid', 'watchers', 'paid', 'tips', 'messages'];
+const NIGHT = ['tickets', 'card_tickets', 'card_tips', 'blinded', 'door_in', 'door_words', 'passkeys', 'nostr', 'nutzaps', 'drinks', 'live_paid', 'watchers', 'paid', 'tips', 'messages'];
 
 // One line per gig kept for good (Takings' Past gigs, and its receipt): the date, the venue and the totals, nothing
 // about anyone. Written by Finish gig (or a new date) before the gig is cleared, or here 7 days on, once per gig: the
@@ -42,7 +42,8 @@ export async function keepGigLine(ended = new Date().toISOString()) {
   // Card tips (session 62b), Stripe's own figures; Stripe away: the tips without its fee.
   const c = await cardMoney().catch(() => null);
   const card = c?.count || c?.tickets ? { count: c.count, pence: c.pence, nutpub: c.nutpub, stripeFee: c.stripeFee, net: c.net,
-    ...(c.tickets ? { tipPence: c.tipPence, tickets: c.tickets, ticketPence: c.ticketPence } : {}) } : null; // tickets by card: session 80
+    tipPence: c.tipPence, ...(c.tickets ? { tickets: c.tickets, ticketPence: c.ticketPence } : {}), // tickets by card: session 80
+    ...(c.refunds ? { refunds: c.refunds, refundPence: c.refundPence, ticketsBack: c.ticketsBack } : {}) } : null; // refunds in Stripe: session 81
   if (!sats && !t.room && !t.home && !card) return null; // nothing happened: no line
   // Stream's minutes for budgeting: how long this gig's recordings run (Stream bills storage by the minute).
   const recorded = await recordings().then((vs) => vs.filter((v) => !start || v.created >= start)

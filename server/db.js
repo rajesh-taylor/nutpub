@@ -66,7 +66,8 @@ export function sqliteStage(storage, { id, adminKey: key = '', made = null, kept
 // the pounds of a card tip in the chat.
 // Session 70: a stage's kind (practice or invited) on the front door's list.
 // Session 72: the real mint an invite gives its stage (join.js), '' or null for the test mint.
-export const ADDED_COLUMNS = [['messages', 'pence', 'INTEGER NOT NULL DEFAULT 0'], ['stages', 'kind', "TEXT NOT NULL DEFAULT 'demo'"], ['artist_invites', 'mint', 'TEXT']];
+export const ADDED_COLUMNS = [['messages', 'pence', 'INTEGER NOT NULL DEFAULT 0'], ['stages', 'kind', "TEXT NOT NULL DEFAULT 'demo'"], ['artist_invites', 'mint', 'TEXT'],
+  ['card_tickets', 'refunded', 'INTEGER NOT NULL DEFAULT 0'], ['card_tickets', 'fee_back', 'INTEGER NOT NULL DEFAULT 0']]; // session 81
 export async function addColumns(st) {
   for (const [table, column, type] of ADDED_COLUMNS) {
     const { results } = await st.prepare(`PRAGMA table_info(${table})`).all(); // none: a database without that table

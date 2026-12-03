@@ -12,10 +12,13 @@
 // this gig; the note is taken in one statement (DELETE … RETURNING), so two checks can't both make a ticket, and
 // card_tickets keys each ticket by Stripe's payment id. A payment the night can't honour (sold out meanwhile, a new
 // night, this browser already has a ticket) is refunded at once, the 5% with it.
+// Session 81: Stripe's own note (webhook.js, stripe-events.js) lands the ticket too, so a fan who closes the tab
+// straight after paying has it waiting on their next visit; whichever comes first takes the note, the other finds the
+// ticket made. A refund the artist gives in Stripe stops the ticket (refunded, below).
 import { one, run, kv } from './db.js';
-import { current, ticketSplit } from './shows.js';
+import { current, currentShow, ticketSplit } from './shows.js';
 import { json, body, now, randomHex } from './http.js';
-import { stripe, stripeAccount, cardTipsOn, fee, fees } from './stripe.js';
+import { stripe, stripeAccount, stageTag, cardTipsOn, fee, fees } from './stripe.js';
 import { isPoint } from './blind.js';
 import { gigKey, keepSigned, signedFor, hasTicket } from './door.js';
 
@@ -48,10 +51,76 @@ export async function refund(id, account, why) {
   catch { return false; }
 }
 
-// Stripe's word on a payment, checked against the note: paid, in pounds, the same amount, a NutPub ticket of this kind.
+// Stripe's word on a payment, checked against the note: paid, in pounds, the same amount, a NutPub ticket of this kind,
+// and not refunded meanwhile (session 81: an artist may refund in Stripe before the ticket was made).
 export function paidAsNoted(pi, note) {
   return pi?.status === 'succeeded' && pi.currency === 'gbp' && pi.amount === note.pence
-    && pi.metadata?.nutpub === 'ticket' && pi.metadata?.kind === note.kind;
+    && pi.metadata?.nutpub === 'ticket' && pi.metadata?.kind === note.kind && !(pi.latest_charge?.amount_refunded > 0);
+}
+
+const ticketBack = (kind) => `Your ${kind === 'home' ? 'Watch online ticket' : 'ticket'} was refunded. The money is going back to your card.`;
+// What the fan's page hears about a ticket already made: given (the venue ticket's signature with it), or refunded.
+async function madeAnswer(made, pass) {
+  if (made.refunded >= made.pence) return { status: 'refunded', refunded: true, detail: ticketBack(made.kind) };
+  return { status: 'succeeded', in: true, pence: made.pence, ...(made.kind === 'room' ? await signedFor(pass, (await one('SELECT blind FROM blinded WHERE pass = ?', pass))?.blind) : {}) };
+}
+
+// The ticket for a payment Stripe says is paid (pi: Stripe's own record, asked by the NutPub, with its charge), for the
+// browser that started it (the note's). The page's check and Stripe's note both come here: the note is taken in one
+// statement, so one of them makes the ticket and the other finds it made. Gives back what the fan's page is told.
+export async function landTicket(pi, account) {
+  const id = pi.id;
+  const noteRow = await one('SELECT value FROM kv WHERE key = ?', `cardTicket:${id}`);
+  const note = noteRow ? JSON.parse(noteRow.value) : null;
+  if (!note) {
+    const made = await one('SELECT kind, pence, refunded, pass FROM card_tickets WHERE pi = ?', id);
+    return made ? madeAnswer(made, made.pass) : { status: 'unknown' };
+  }
+  if (!paidAsNoted(pi, note)) return { error: 'not_card_ticket', code: 400 };
+  // Paid. Take the note: only one check gets it.
+  const took = await one('DELETE FROM kv WHERE key = ? RETURNING value', `cardTicket:${id}`);
+  if (!took) return { status: 'unknown' };
+  const { show } = await currentShow();
+  const pass = note.pass;
+  const back = async (why, detail) => ({ status: 'refunded', refunded: await refund(id, account, why), detail });
+  if (note.gig !== (await gigKey()).id) return back('new_night', 'This gig’s night has moved on. Your card has been refunded.');
+  if (await hasTicket(pass)) return back('have_one', 'You already had a ticket. Your card has been refunded.');
+  if (note.kind === 'room' && (await roomFull(show))) return back('sold_out', 'Sold out just before your card went through. Your card has been refunded.');
+  try {
+    const f = fees(pi);
+    await run('INSERT INTO card_tickets (pi, pass, kind, pence, fee, stripe_fee, net, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      id, pass, note.kind, pi.amount, pi.application_fee_amount || 0, f.stripeFee ?? null, f.net ?? null, now());
+    await run('INSERT INTO tickets (pass, sats, at, kind, code) VALUES (?, 0, ?, ?, ?)', pass, now(), note.kind, randomHex(12));
+    if (note.kind === 'room') await keepSigned(pass, note.blind);
+  } catch (e) {
+    // Something broke half way: the note goes back, so the next check tries again; the payment stays the artist's.
+    await run('DELETE FROM card_tickets WHERE pi = ? AND NOT EXISTS (SELECT 1 FROM tickets WHERE pass = ?)', id, pass).catch(() => {});
+    await run('INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)', `cardTicket:${id}`, took.value).catch(() => {});
+    console.log(`card ticket ${id}: ${String(e.message).slice(0, 160)}`);
+    return { status: 'retry', retry: true, code: 503 };
+  }
+  // Two fans for the last place at once: the later one goes back to the card.
+  if (note.kind === 'room' && show.capacity && (await one("SELECT COUNT(*) AS n FROM tickets WHERE kind = 'room'")).n > show.capacity) {
+    const last = await one("SELECT pass FROM tickets WHERE kind = 'room' ORDER BY at DESC, rowid DESC LIMIT 1");
+    if (last?.pass === pass) {
+      await run('DELETE FROM tickets WHERE pass = ?', pass); await run('DELETE FROM blinded WHERE pass = ?', pass);
+      await run('DELETE FROM card_tickets WHERE pi = ?', id);
+      return back('sold_out', 'Sold out just before your card went through. Your card has been refunded.');
+    }
+  }
+  return { status: 'succeeded', in: true, pence: pi.amount, ...(note.kind === 'room' ? await signedFor(pass, note.blind) : {}) };
+}
+
+// A refund the artist gave in Stripe (Stripe's note; pi asked again by the NutPub, with its charge): kept for Takings
+// (refunded, and the 5% given back, fee_back). In full, the ticket stops: Watch online won't play for it, and the fan's
+// page says it was refunded and drops the door QR. The door itself can't tell (the ticket is blind, by design).
+export async function ticketRefunded(pi, feeBack) {
+  const row = await one('SELECT pass, pence FROM card_tickets WHERE pi = ?', pi.id);
+  if (!row) return false; // refunded by the NutPub itself before the ticket was made, or not this stage's
+  const refunded = Math.min(pi.latest_charge?.amount_refunded || 0, row.pence);
+  await run('UPDATE card_tickets SET refunded = ?, fee_back = ? WHERE pi = ?', refunded, feeBack, pi.id);
+  if (refunded >= row.pence) { await run('DELETE FROM tickets WHERE pass = ?', row.pass); await run('DELETE FROM blinded WHERE pass = ?', row.pass); }
+  return true;
 }
 
 export function mountCardTickets(route, pass) {
@@ -74,7 +143,7 @@ export function mountCardTickets(route, pass) {
         amount: String(pence), currency: 'gbp', application_fee_amount: String(fee(pence)),
         'automatic_payment_methods[enabled]': 'true',
         description: `${what}: ${String(show?.title || show?.artist || 'the show').slice(0, 60)}, on the NutPub`,
-        'metadata[nutpub]': 'ticket', 'metadata[kind]': kind, 'metadata[gig]': path,
+        'metadata[nutpub]': 'ticket', 'metadata[kind]': kind, 'metadata[gig]': path, 'metadata[stage]': stageTag(),
       } });
       await kv.set(`cardTicket:${pi.id}`, { pass: c.pass, kind, blind: kind === 'room' ? blind : null, pence, gig: (await gigKey()).id, at: now() });
       return json({ secret: pi.client_secret, id: pi.id, pence });
@@ -82,12 +151,13 @@ export function mountCardTickets(route, pass) {
   });
 
   // After Stripe's box says paid, and again on a later visit if the tab closed first: the server asks Stripe, then
-  // gives the ticket once. The same browser only (the note names it). Asked again once made: the same ticket back.
+  // gives the ticket once. The same browser only (the note names it). Asked again once made: the same ticket back, or
+  // that it was refunded.
   route('POST', '/api/card-ticket/check', pass, async (c) => {
     const id = String((await body(c))?.id || '');
     if (!PI.test(id)) return json({ error: 'not_card_ticket' }, 400);
-    const made = await one('SELECT kind, pence FROM card_tickets WHERE pi = ? AND pass = ?', id, c.pass);
-    if (made) return json({ status: 'succeeded', in: true, pence: made.pence, ...(made.kind === 'room' ? await signedFor(c.pass, (await one('SELECT blind FROM blinded WHERE pass = ?', c.pass))?.blind) : {}) });
+    const made = await one('SELECT kind, pence, refunded FROM card_tickets WHERE pi = ? AND pass = ?', id, c.pass);
+    if (made) return json(await madeAnswer(made, c.pass));
     const noteRow = await one('SELECT value FROM kv WHERE key = ?', `cardTicket:${id}`);
     const note = noteRow ? JSON.parse(noteRow.value) : null;
     if (!note) return json({ status: 'unknown' }); // taken by a check a moment ago (the page asks again), or never made here
@@ -98,37 +168,7 @@ export function mountCardTickets(route, pass) {
     try { pi = await stripe('GET', `/v1/payment_intents/${id}?expand[]=latest_charge.balance_transaction`, { account }); }
     catch (e) { return json({ error: 'stripe', detail: e.message }, 502); }
     if (pi.status !== 'succeeded') return json({ status: pi.status }); // not paid (yet): the note stays for the next check
-    if (!paidAsNoted(pi, note)) return json({ error: 'not_card_ticket' }, 400);
-    // Paid. Take the note: only one check gets it.
-    const took = await one('DELETE FROM kv WHERE key = ? RETURNING value', `cardTicket:${id}`);
-    if (!took) return json({ status: 'unknown' });
-    const { show } = await current(c);
-    const back = async (why, detail) => json({ status: 'refunded', refunded: await refund(id, account, why), detail });
-    if (note.gig !== (await gigKey()).id) return back('new_night', 'This gig’s night has moved on. Your card has been refunded.');
-    if (await hasTicket(c.pass)) return back('have_one', 'You already had a ticket. Your card has been refunded.');
-    if (note.kind === 'room' && (await roomFull(show))) return back('sold_out', 'Sold out just before your card went through. Your card has been refunded.');
-    try {
-      const f = fees(pi);
-      await run('INSERT INTO card_tickets (pi, pass, kind, pence, fee, stripe_fee, net, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        id, c.pass, note.kind, pi.amount, pi.application_fee_amount || 0, f.stripeFee ?? null, f.net ?? null, now());
-      await run('INSERT INTO tickets (pass, sats, at, kind, code) VALUES (?, 0, ?, ?, ?)', c.pass, now(), note.kind, randomHex(12));
-      if (note.kind === 'room') await keepSigned(c.pass, note.blind);
-    } catch (e) {
-      // Something broke half way: the note goes back, so the next check tries again; the payment stays the artist's.
-      await run('DELETE FROM card_tickets WHERE pi = ? AND NOT EXISTS (SELECT 1 FROM tickets WHERE pass = ?)', id, c.pass).catch(() => {});
-      await run('INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)', `cardTicket:${id}`, took.value).catch(() => {});
-      console.log(`card ticket ${id}: ${String(e.message).slice(0, 160)}`);
-      return json({ status: 'retry' }, 503);
-    }
-    // Two fans for the last place at once: the later one goes back to the card.
-    if (note.kind === 'room' && show.capacity && (await one("SELECT COUNT(*) AS n FROM tickets WHERE kind = 'room'")).n > show.capacity) {
-      const last = await one("SELECT pass FROM tickets WHERE kind = 'room' ORDER BY at DESC, rowid DESC LIMIT 1");
-      if (last?.pass === c.pass) {
-        await run('DELETE FROM tickets WHERE pass = ?', c.pass); await run('DELETE FROM blinded WHERE pass = ?', c.pass);
-        await run('DELETE FROM card_tickets WHERE pi = ?', id);
-        return back('sold_out', 'Sold out just before your card went through. Your card has been refunded.');
-      }
-    }
-    return json({ status: 'succeeded', in: true, pence: pi.amount, ...(note.kind === 'room' ? await signedFor(c.pass, note.blind) : {}) });
+    const { code, retry, ...out } = await landTicket(pi, account);
+    return json(out, code || 200);
   });
 }
