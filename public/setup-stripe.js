@@ -55,3 +55,12 @@ if (document.body.dataset.room === 'cellar') {
   }
   show();
 }
+
+// Plan gig's Sell tickets by card too (session 80): shown only once cards are on (Stripe connected in Cellar).
+const sell = document.getElementById('card-tickets-step');
+if (sell && document.body.dataset.room !== 'cellar') {
+  let key = null;
+  try { key = localStorage.getItem('nutpub-admin'); } catch {}
+  if (key) fetch('/api/admin/stripe', { headers: { 'X-Admin': key } }).then((r) => r.json())
+    .then((r) => { sell.hidden = r.state !== 'on'; }).catch(() => {});
+}

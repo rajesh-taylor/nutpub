@@ -138,6 +138,7 @@ dialog.wsheet .err:empty { display: none; }
 .board .door-step[hidden], .board .ticket-split .half[hidden] { display: none; }
 .board .door-step .room-switch { justify-content: space-between; } /* the words left, the switch at the card's edge */
 .board .door-step .room-switch b { font-size: 16px; }
+.board .card-tickets .switch-note { margin-bottom: 14px; } /* session 80: room before the rate line */
 .board .door-how { margin: 4px 0 16px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
 .board .door-how li { display: flex; gap: 10px; font-size: 15px; line-height: 1.45; color: var(--cream); }
 .board .door-how .num { flex: none; width: 24px; height: 24px; border-radius: 12px; border: 1px solid var(--line); color: var(--cream); display: grid; place-items: center; font: 400 16px/1 var(--poster); }

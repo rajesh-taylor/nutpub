@@ -83,7 +83,9 @@ export function mountTakings(route, admin) { // the artist's alone: a show produ
     // Tickets sold so far (New night cancels them), the artist's part only: a first drink is the bar's.
     // Let in: the door's list of tickets in (blind-signed: it can't say whose), all venue tickets.
     const inside = (await one('SELECT COUNT(*) AS n FROM door_in')).n;
-    const sold = Object.fromEntries((await all('SELECT kind, COUNT(*) AS n, COALESCE(SUM(sats), 0) AS sats FROM tickets GROUP BY kind')).map((r) => [r.kind, { count: r.n, sats: r.sats, inside: r.kind === 'room' ? inside : 0 }]));
+    // card: of those, bought by card (session 80), with their pounds.
+    const sold = Object.fromEntries((await all('SELECT t.kind, COUNT(*) AS n, COALESCE(SUM(t.sats), 0) AS sats, COUNT(ct.pi) AS card, COALESCE(SUM(ct.pence), 0) AS pence FROM tickets t LEFT JOIN card_tickets ct ON ct.pass = t.pass GROUP BY t.kind'))
+      .map((r) => [r.kind, { count: r.n, sats: r.sats, card: r.card, pence: r.pence, inside: r.kind === 'room' ? inside : 0 }]));
     return json({
       locked: kinds,
       sold,

@@ -39,6 +39,11 @@ CREATE TABLE IF NOT EXISTS tips (pass TEXT, sats INTEGER NOT NULL, at TEXT NOT N
 -- secret: unused since session 57 (it held the old RFC 6238 time code's secret; the door QR is BIP-340 now). Added 11 Nov: totp-migration.sql
 CREATE TABLE IF NOT EXISTS tickets (pass TEXT PRIMARY KEY, sats INTEGER NOT NULL, at TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'room', code TEXT, checked_at TEXT, secret TEXT);
 CREATE UNIQUE INDEX IF NOT EXISTS tickets_code ON tickets (code);
+-- Tickets bought by card (session 80, server/cardticket.js): one row per Stripe payment, so one payment makes one ticket
+-- (pi: Stripe's payment id) and a browser holds one ticket (pass). The ticket itself is the row in tickets (sats 0);
+-- this keeps its pounds, the NutPub's 5% and Stripe's own figures for Takings. Cleared with the night's tickets.
+CREATE TABLE IF NOT EXISTS card_tickets (pi TEXT PRIMARY KEY, pass TEXT UNIQUE NOT NULL, kind TEXT NOT NULL, pence INTEGER NOT NULL,
+  fee INTEGER NOT NULL, stripe_fee INTEGER, net INTEGER, at TEXT NOT NULL) WITHOUT ROWID;
 -- Blind-signed venue tickets (server/blind.js, session 39). blinded: the blinded ticket (B_) a phone sent with its 402
 -- and tonight's gig key's signature on it, with its DLEQ proof (JSON): neither says what the ticket is. door_in: the
 -- fingerprint (Y) of each ticket let in, so none gets in twice; it can't be matched to a purchase. door_words: the

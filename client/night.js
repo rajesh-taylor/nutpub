@@ -121,7 +121,7 @@ async function refresh() {
     left: locked.waiting.filter((p) => p.kind !== 'drink' || p.pubkey === pubkey).reduce((t, p) => t + p.sats, 0),
     upfront: takings.upfront?.sats || 0, // a free stream, paid before the gig from the artist's own wallet (session 35)
     over: !!takings.over, homeN: count('piece'), sold: takings.sold || {}, poured: poured.length, drinksAll: drinks.length,
-    card: takings.card?.count ? takings.card : null, // card tips tonight, in pence (session 62b): in the top figure, not the Bitcoin card
+    card: takings.card?.count || takings.card?.tickets ? takings.card : null, // card tips tonight, in pence (session 62b): in the top figure, not the Bitcoin card
     lightning: takings.lightning || '', // the artist's Lightning address, on real sats only (session 72): Send to my Lightning wallet
   };
   paint();
@@ -166,7 +166,8 @@ function paint() {
   if (fiatOn() && (!card || cardSats(card))) $('big').replaceChildren(fig(s.came + cardSats(card)));
   else $('big').replaceChildren(n(s.came), ' ', Object.assign(document.createElement('small'), { textContent: 'sats' }), ...(card ? [' + ', gbp(card)] : []));
   $('v-tickets').textContent = fig(s.tickets);
-  $('s-tickets').textContent = `${n(s.ticketsN)} sold`;
+  // Tickets by card (session 80): counted here too; their pounds are in the top figure and Card money.
+  $('s-tickets').textContent = `${n(s.ticketsN + (s.card?.tickets || 0))} sold${s.card?.tickets ? ` · ${n(s.card.tickets)} by card` : ''}`;
   $('v-tips').textContent = fig(s.tips);
   $('s-tips').textContent = `${n(s.tipsN)} tip${s.tipsN === 1 ? '' : 's'}${s.zaps ? ` · ${n(s.zaps)} Nutzap${s.zaps === 1 ? '' : 's'}` : ''}`;
   $('v-home').textContent = fig(s.home);

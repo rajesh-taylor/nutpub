@@ -5,7 +5,7 @@
 // Cellar's Connect with Stripe: the stage keeps one thing, the artist's Stripe account id (kv 'stripe'). Accounts are
 // made with Stripe's Accounts v2 (it refuses v1 for new platforms): the full Stripe Dashboard, Stripe collects its fees
 // from the artist and carries losses, the artist fills in Stripe's hosted onboarding.
-import { kv, one, siteUrl } from './db.js';
+import { kv, one, all, run, siteUrl } from './db.js';
 import { current } from './shows.js';
 import { STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, FEE_PERCENT } from './config.js';
 import { json, body, now } from './http.js';
@@ -93,13 +93,28 @@ export function fees(pi) {
   return { stripeFee, net: bt.net };
 }
 
+// Tonight's card tickets (session 80, cardticket.js), for Takings: Stripe's fee and what it pays the artist, asked about
+// again while Stripe hadn't settled them.
+async function cardTicketMoney(account) {
+  const rows = await all('SELECT pi, kind, pence, fee, stripe_fee, net FROM card_tickets');
+  for (const r of rows) {
+    if (r.net != null || !account) continue;
+    try {
+      const f = fees(await stripe('GET', `/v1/payment_intents/${r.pi}?expand[]=latest_charge.balance_transaction`, { account }));
+      if (f.net != null) { await run('UPDATE card_tickets SET stripe_fee = ?, net = ? WHERE pi = ?', f.stripeFee, f.net, r.pi); r.stripe_fee = f.stripeFee; r.net = f.net; }
+    } catch { /* Stripe away: Takings says so */ }
+  }
+  return rows;
+}
+
 // Tonight's card money, for Takings: null when this gig has no card tips and card tips aren't on (Takings then looks
 // as it did). Tips whose fees Stripe hadn't settled at the time are asked about once more here.
 export async function cardMoney() {
   const tips = await kv.get('cardTips', []);
   const on = await cardTipsOn();
-  if (!tips.length && !on) return null;
   const account = await stripeAccount();
+  const tickets = await cardTicketMoney(account);
+  if (!tips.length && !tickets.length && !on) return null;
   let changed = false;
   for (const t of tips) {
     if (t.net != null || !account) continue;
@@ -109,9 +124,12 @@ export async function cardMoney() {
     } catch { /* Stripe away: the line says so */ }
   }
   if (changed) await kv.set('cardTips', tips);
-  const sum = (k) => tips.reduce((n, t) => n + (t[k] || 0), 0);
-  const known = tips.every((t) => t.net != null);
-  return { on, demo: !!(await kv.get('stripe', null))?.demo, count: tips.length, pence: sum('pence'), nutpub: sum('fee'), stripeFee: known ? sum('stripeFee') : null, net: known ? sum('net') : null };
+  // Tips and tickets together in the totals; count stays the tips' (the receipt's "n × card tip"), tickets their own.
+  const sum = (k, kt = k) => tips.reduce((n, t) => n + (t[k] || 0), 0) + tickets.reduce((n, t) => n + (t[kt] || 0), 0);
+  const known = tips.every((t) => t.net != null) && tickets.every((t) => t.net != null);
+  return { on, demo: !!(await kv.get('stripe', null))?.demo, count: tips.length, tipPence: tips.reduce((n, t) => n + t.pence, 0),
+    tickets: tickets.length, ticketPence: tickets.reduce((n, t) => n + t.pence, 0),
+    pence: sum('pence'), nutpub: sum('fee'), stripeFee: known ? sum('stripeFee', 'stripe_fee') : null, net: known ? sum('net') : null };
 }
 
 // A card tip, in pence: £1 to £100 (Stripe's least in pounds is 30p).

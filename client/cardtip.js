@@ -32,20 +32,28 @@ function stripeFields({ pk, account }) {
     field, ready,
     amount: (p) => { if (okPence(p)) elements?.update({ amount: p }); },
     clear: () => elements?.getElement('payment')?.clear(),
-    async pay(pence, text, headers) {
+    pay(pence, text, headers) {
+      return this.payWith(pence, () => post('/api/card-tip', { pence, text }, headers),
+        (id) => post('/api/card-tip/check', { id }));
+    },
+    // make: the NutPub makes the payment ({ secret } or a refusal); check(id): the NutPub asks Stripe (session 80: a
+    // ticket's check too). A tip is checked a few times; a ticket waits longer for a check already under way.
+    async payWith(pence, make, check, { tries = 4, made: onMade } = {}) {
       if (!elements) return { error: 'Stripe’s card box isn’t open yet.' };
       elements.update({ amount: pence });
       const { error: wrong } = await elements.submit();
       if (wrong) return { error: wrong.message };
-      const made = await post('/api/card-tip', { pence, text }, headers).catch(() => ({}));
+      const made = await make().catch(() => ({}));
       // A word on the list or a link: the server's own words (door.js, wordlist.js); nothing is charged.
       if (!made.secret) return { error: made.detail || (/ /.test(made.error || '') ? made.error : 'That didn’t go through. Try again in a minute.'), refused: made.error };
       const { error, paymentIntent } = await stripe.confirmPayment({ elements, clientSecret: made.secret, redirect: 'if_required',
         confirmParams: { return_url: location.href } });
       if (error) return { error: error.message };
-      for (let i = 0; i < 4; i++) { // a card says paid at once; asked a few times in case Stripe is a moment behind
-        const seen = await post('/api/card-tip/check', { id: paymentIntent.id }).catch(() => ({}));
-        if (seen.status === 'succeeded') return { pence: seen.pence };
+      onMade?.(paymentIntent.id);
+      for (let i = 0; i < tries; i++) { // a card says paid at once; asked a few times in case Stripe is a moment behind
+        const seen = await check(paymentIntent.id).catch(() => ({}));
+        if (seen.status === 'succeeded') return { pence: seen.pence, ...seen };
+        if (seen.status === 'refunded') return { error: seen.detail, refunded: true };
         await wait(1500);
       }
       return { error: 'Stripe is still taking it. If your card was charged, the artist has it.' };
@@ -267,4 +275,57 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
 
   redraw();
   return { on: () => mode === 'card', send, redraw };
+}
+
+// A ticket by card (session 80): the venue ticket or the Watch online ticket at its £ price, on a gig whose artist
+// switched it on in Plan gig. Pay by card opens Stripe's card box under the button; the NutPub makes the payment on
+// the artist's account with the ticket's blinded copy (the venue ticket), Stripe takes the card, and the NutPub asks
+// Stripe before giving the ticket. paid(out): the page fetches the ticket as after a sats one. The payment's id stays
+// in this browser until it's checked, so a tab closed straight after paying still gets its ticket (resume).
+export function cardTicket({ spot, pence, kind, pk, account, headers = () => ({}), blind = async () => null, paid, keep = '' }) {
+  const KEY = `nutpub-cardticket${keep}`;
+  const btn = button(`Pay by card · ${pounds(pence)}`, 'btn wide');
+  btn.id = 'card-ticket';
+  let box = null, card = null;
+  const note = el('p', { className: 'card-note', role: 'status' });
+  const pay = button(`Pay ${pounds(pence)}`, 'btn primary');
+  const badge = el('img', { src: '/badges/powered-by-stripe.svg', alt: 'Powered by Stripe', height: 22 });
+  spot.after(btn);
+  const check = (id) => post('/api/card-ticket/check', { id }, headers());
+  const forget = () => { try { localStorage.removeItem(KEY); } catch {} };
+  btn.onclick = async () => {
+    if (box) { box.hidden = !box.hidden; return; }
+    card = stripeFields({ pk, account });
+    box = el('div', { className: 'card-tip-box card-ticket-box' },
+      el('span', { className: 'tip-k', textContent: `${kind === 'home' ? 'Watch online' : 'Venue ticket'} · ${pounds(pence)} by card` }),
+      card.field, el('p', { className: 'card-pay' }, pay, badge), note);
+    btn.after(box);
+    note.textContent = 'Opening Stripe’s card box…';
+    card.ready.then(() => { note.textContent = ''; card.amount(pence); box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); })
+      .catch(() => { note.textContent = 'Stripe’s card box didn’t open. Try again in a minute.'; box.remove(); box = null; });
+  };
+  pay.onclick = async () => {
+    pay.disabled = true; note.textContent = 'Paying…';
+    const B_ = kind === 'room' ? await blind() : null;
+    const out = await card.payWith(pence, () => post('/api/card-ticket', { as: kind, blind: B_ }, headers()), check,
+      { tries: 8, made: (id) => { try { localStorage.setItem(KEY, JSON.stringify({ id, at: Date.now() })); } catch {} } });
+    pay.disabled = false;
+    if (!out.in) { note.textContent = out.error; if (out.refunded) forget(); return; }
+    forget();
+    box.remove(); box = null; btn.hidden = true;
+    paid?.(out);
+  };
+  return {
+    set hidden(v) { btn.hidden = v; if (box && v) box.hidden = true; },
+    // Paid, then the tab closed before the NutPub checked: on the next visit, asked once more.
+    async resume() {
+      let held = null;
+      try { held = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
+      if (!held?.id) return null;
+      if (Date.now() - held.at > 7 * 86400e3) { forget(); return null; }
+      const seen = await check(held.id).catch(() => ({}));
+      if (seen.in || seen.status === 'refunded' || seen.error) forget();
+      return seen;
+    },
+  };
 }

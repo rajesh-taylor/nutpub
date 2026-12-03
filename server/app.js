@@ -31,6 +31,7 @@ import { mountStageDoor, closesAt } from './stages.js';
 import { mountJoin } from './join.js';
 import { mountCrew, producerOf } from './crew.js';
 import { mountStripe, cardTipsInfo } from './stripe.js';
+import { mountCardTickets, cardTicketsInfo } from './cardticket.js';
 import { setlist, finished, again, cue, cueTimes, lastOrdersNow } from './setlist.js';
 import { keepMoved } from './closing.js';
 import { current, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
@@ -136,7 +137,7 @@ route('GET', '/api/show', async (c) => {
   const list = stageDb().id ? await kv.get('setlist', null) : null;
   const judge = !!list?.only;
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
-  return json({ ...now, show: shown, photo, photos, artistKey: artist, barKey: bar, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), replay: await replayPrice(now.show), ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
+  return json({ ...now, show: shown, photo, photos, artistKey: artist, barKey: bar, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), replay: await replayPrice(now.show), ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link.
 route('GET', '/api/show/qr.svg', async (c) => {
@@ -208,6 +209,7 @@ mountRecover(route, admin); // the 12 words win the gig back (stages only, sessi
 mountTakingsSeal(route, admin); // the takings key kept with the artist's passkey (stages only, session 76)
 mountCrew(route, admin); // show producers by invite (stages only, session 55)
 mountStripe(route, admin, pass); // Connect with Stripe in Cellar: card money straight to the artist's own account (session 62)
+mountCardTickets(route, pass); // tickets by card, the same ticket as a sats one (session 80)
 
 // A page per artist: the show page at /<page> (e.g. /longy), the link the artist shares, and its poster.
 async function showPage(c) {

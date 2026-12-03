@@ -15,7 +15,8 @@ function liveLine() {
   const s = sums;
   const { show } = info;
   return { artist: show.artist, date: show.date, venue: (show.venue || '').split(',')[0].trim(),
-    tickets: { room: s.sold.room?.count || 0, home: s.sold.home?.count || 0, inside: s.sold.room?.inside || 0, sats: s.tickets, roomSats: s.sold.room?.sats ?? null },
+    // Tickets by card (session 80) go on the card lines, so these count the sats ones.
+    tickets: { room: (s.sold.room?.count || 0) - (s.sold.room?.card || 0), home: (s.sold.home?.count || 0) - (s.sold.home?.card || 0), inside: s.sold.room?.inside || 0, sats: s.tickets, roomSats: s.sold.room?.sats ?? null },
     tips: s.tips, tipsN: s.tipsN, home: s.home, replay: s.replay, drinks: s.drinks, drinksN: s.drinksN, poured: s.poured, drinksAll: s.drinksAll,
     sats: s.came, feePercent: s.feePercent, upfront: s.upfront, moved: lastMoved() || true, ...(s.card ? { card: s.card } : {}) };
 }
@@ -45,9 +46,13 @@ function slip(g, { folded = false } = {}) {
   out.push(el('p', 'small', 'not taken on the test mint'));
   // Card tips (session 62b): pounds, through the artist's own Stripe; the 5% there is Stripe's application fee.
   const c = g.card;
-  if (c?.count) {
+  if (c?.count || c?.tickets) {
     out.push(el('div', 'rule'));
-    out.push(ln(folded ? 'By card' : `${n(c.count)} × card tip`, gbp(c.pence)));
+    if (folded) out.push(ln('By card', gbp(c.pence)));
+    else {
+      if (c.count) out.push(ln(`${n(c.count)} × card tip`, gbp(c.tipPence ?? c.pence)));
+      if (c.tickets) out.push(ln(`${n(c.tickets)} × ticket by card`, gbp(c.ticketPence))); // session 80
+    }
     if (!folded) {
       if (c.stripeFee != null) out.push(ln('Stripe’s fee', `(${gbp(c.stripeFee)})`));
       out.push(ln(`The NutPub's ${pct}%`, `(${gbp(c.nutpub || 0)})`));
@@ -183,12 +188,14 @@ function drawCard(card) {
   box.classList.add('on');
   $('card-h').textContent = 'Card money';
   const body = [];
-  if (!card.count) body.push(make('p', 'note card-none', 'No card tips yet tonight. Fans see By card next to the sats tips.'));
+  if (!card.count && !card.tickets) body.push(make('p', 'note card-none', 'No card tips yet tonight. Fans see By card next to the sats tips.'));
   else {
     const dl = make('dl', 'card-sums');
     const line = (k, v, cls) => dl.append(make('dt', cls, k), make('dd', cls, v));
     // Session 63 (Rajesh 26 Nov): two lines, as the Bitcoin card; Stripe's fee and the NutPub's 5% are on the receipt.
-    line(`${card.count} card tip${card.count === 1 ? '' : 's'}`, gbp(card.pence));
+    // Session 80: tickets by card on a line of their own.
+    if (card.count) line(`${card.count} card tip${card.count === 1 ? '' : 's'}`, gbp(card.tipPence ?? card.pence));
+    if (card.tickets) line(`${card.tickets} ticket${card.tickets === 1 ? '' : 's'} by card`, gbp(card.ticketPence));
     line('Stripe pays you', card.net == null ? 'Stripe is still working it out' : gbp(card.net), 'total');
     body.push(dl);
   }

@@ -11,11 +11,11 @@ import { cardMoney } from './stripe.js';
 
 export const KEEP_DAYS = 7;
 // Every table that points at a pass: a pass still named in one of them stays.
-const PASS_TABLES = ['paid', 'live_paid', 'replay_free', 'replay_bought', 'replay_pieces', 'watchers', 'tips', 'tickets', 'blinded', 'drinks', 'messages', 'nostr', 'passkeys'];
+const PASS_TABLES = ['paid', 'live_paid', 'replay_free', 'replay_bought', 'replay_pieces', 'watchers', 'tips', 'tickets', 'card_tickets', 'blinded', 'drinks', 'messages', 'nostr', 'passkeys'];
 const DAY = 86_400_000;
 
 // The night's records, all at once (the gig ended 7 days ago).
-const NIGHT = ['tickets', 'blinded', 'door_in', 'door_words', 'passkeys', 'nostr', 'nutzaps', 'drinks', 'live_paid', 'watchers', 'paid', 'tips', 'messages'];
+const NIGHT = ['tickets', 'card_tickets', 'blinded', 'door_in', 'door_words', 'passkeys', 'nostr', 'nutzaps', 'drinks', 'live_paid', 'watchers', 'paid', 'tips', 'messages'];
 
 // One line per gig kept for good (Takings' Past gigs, and its receipt): the date, the venue and the totals, nothing
 // about anyone. Written by Finish gig (or a new date) before the gig is cleared, or here 7 days on, once per gig: the
@@ -41,7 +41,8 @@ export async function keepGigLine(ended = new Date().toISOString()) {
   const sats = t.ticketSats + t.tips + t.homeSats + t.replaySats + t.drinks; // the artist's: drinks poured are the bar's
   // Card tips (session 62b), Stripe's own figures; Stripe away: the tips without its fee.
   const c = await cardMoney().catch(() => null);
-  const card = c?.count ? { count: c.count, pence: c.pence, nutpub: c.nutpub, stripeFee: c.stripeFee, net: c.net } : null;
+  const card = c?.count || c?.tickets ? { count: c.count, pence: c.pence, nutpub: c.nutpub, stripeFee: c.stripeFee, net: c.net,
+    ...(c.tickets ? { tipPence: c.tipPence, tickets: c.tickets, ticketPence: c.ticketPence } : {}) } : null; // tickets by card: session 80
   if (!sats && !t.room && !t.home && !card) return null; // nothing happened: no line
   // Stream's minutes for budgeting: how long this gig's recordings run (Stream bills storage by the minute).
   const recorded = await recordings().then((vs) => vs.filter((v) => !start || v.created >= start)
@@ -87,6 +88,8 @@ export async function closeNights(at = Date.now()) {
       // Session 68: a card tip whose Stripe box was closed before it was checked leaves the fan's words behind; and a
       // pass nothing points at any more (a random id and a time) has no reason to stay. The page makes a new one.
       sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%' AND json_extract(value, '$.at') < ?", old),
+      // Session 80: a card ticket's payment started but never checked (Stripe's box closed, or the card refused).
+      sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%' AND json_extract(value, '$.at') < ?", old),
       // One NOT EXISTS a table: D1 refuses a UNION of this many.
       sql(`DELETE FROM passes WHERE created < ? ${PASS_TABLES.map((t) => `AND NOT EXISTS (SELECT 1 FROM ${t} WHERE ${t}.pass = passes.id)`).join(' ')}`, old)]);
   }

@@ -61,7 +61,7 @@ const svg = (text) => new Response(text, { headers: { 'Content-Type': 'image/svg
 
 // Tonight's gig key: made once, kept here; its private half never leaves the server. New night deletes it (shows.js),
 // so the next ticket is signed by a new one and last night's tickets don't get in.
-async function gigKey() {
+export async function gigKey() {
   const g = await kv.get('gigKey');
   if (g?.priv) return g;
   await run("INSERT OR IGNORE INTO kv (key, value) VALUES ('gigKey', ?)", JSON.stringify(makeGigKey()));
@@ -70,11 +70,11 @@ async function gigKey() {
 // The blinded ticket a phone sent with its 402 (X-Blind, a point in hex), and the gig's signature on it, kept with the
 // purchase: the same phone, or its passkey on another one, rebuilds the same blinded ticket and asks again (NUT-09 style).
 const blindOf = (c) => String(c.req.headers.get('X-Blind') || '').toLowerCase();
-const signedFor = async (pass, B_) => {
+export const signedFor = async (pass, B_) => {
   const b = await one('SELECT blind, signed FROM blinded WHERE pass = ?', pass);
   return b && b.blind === B_ ? { sig: JSON.parse(b.signed) } : {};
 };
-const keepSigned = async (pass, B_) => run('INSERT OR IGNORE INTO blinded (pass, blind, signed) VALUES (?, ?, ?)', pass, B_, JSON.stringify(signBlind(B_, await gigKey())));
+export const keepSigned = async (pass, B_) => run('INSERT OR IGNORE INTO blinded (pass, blind, signed) VALUES (?, ?, ?)', pass, B_, JSON.stringify(signBlind(B_, await gigKey())));
 
 const counts = () => one("SELECT (SELECT COUNT(*) FROM door_in) AS inside, (SELECT COUNT(*) FROM tickets WHERE kind = 'room') AS sold");
 // The door's three checks on a QR (or a door word's proof). result 'ok': let in once marked (markIn).

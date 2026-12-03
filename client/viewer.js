@@ -44,7 +44,7 @@ const modH = () => (MOD ? { 'X-Pass': pass, ...(MOD_KEY ? { 'X-Mod': MOD_KEY } :
 moneyStart1();
 
 // The first questions (se24, session 75): asked again until answered, so a dropped signal never leaves a blank page.
-const [health, { show, photo: showPhoto, photos: showPhotos = {}, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null }] = await Promise.all([
+const [health, { show, photo: showPhoto, photos: showPhotos = {}, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null }] = await Promise.all([
   ask('/api/health').then((r) => r.json()),
   ask('/api/show').then((r) => r.json()),
 ]);
@@ -365,6 +365,16 @@ var byCard = null; // var: drawUnit can run before this line
 var cardBox = null; // the card box (cardtip.js): a sats button closes it (session 68)
 const cardPaid = (pence) => { cardHere += pence; try { localStorage.setItem(`nutpub-card${KEEP}`, JSON.stringify({ pence: cardHere, at: Date.now() })); } catch {} meter(); setTimeout(() => tick().catch(() => {}), 300); };
 const cardHeaders = () => ({ 'X-Pass': pass, ...modH() });
+// A ticket by card (session 80): on a gig whose artist switched it on in Plan gig. The same ticket as a sats one once
+// the NutPub has asked Stripe: saved with a passkey, the door QR. A payment made just before the tab closed: asked again.
+var cardTicketBox = null; // var, as byCard: render can run before this line
+var cardTicketPence = cardTipsOn && cardTicketsOn ? (AS === 'home' ? cardTicketsOn.home : cardTicketsOn.room) : null;
+async function cardTicketPaid(out) {
+  if (out.pence) cardPaid(out.pence);
+  door = await myDoor();
+  render();
+  if (AS === 'home' && door.ticket && !playing) play();
+}
 if (cardTipsOn) import('./cardtip.js').then(({ cardTips, cardWords }) => {
   cardBox = cardTips({ row: $('tip-btns'), button: $('card-tip'), also: [$('goal-card')], ...cardTipsOn, artist: show.artist, headers: cardHeaders,
     chat: () => { if (PHONE.matches) showTab('chat'); intoView($('say')); $('say-text').focus({ preventScroll: true }); },
@@ -515,7 +525,7 @@ function render() {
   // At home the whole ticket is a button beside the tips (board 2); the ticket box stays for the phone.
   $('whole').hidden = AS !== 'home' || !online || !show.online?.price || ticket || closed || !!MOD; // a mod watches free (session 57)
   $('whole').textContent = `Watch online · ${sats(show.online?.price)}`;
-  $('whole-card').hidden = $('whole').hidden;
+  $('whole-card').hidden = $('whole').hidden || !!cardTicketPence; // the old placeholder; Pay by card in its place (session 80)
   $('price-box').hidden = !pays();
   $('play').disabled = $('big-play').disabled = !live;
   if (!live && playing) stop();
@@ -535,6 +545,10 @@ function render() {
     $('ticket-note').textContent = 'The ticket went through; the drink didn’t.';
     $('buy').textContent = `Pay for the drink · ${sats(s.drink)}`;
   }
+  // Pay by card (session 80): beside Pay while there's no ticket; at home beside Watch online.
+  if (cardTicketBox) cardTicketBox.hidden = ticket || closed || (room ? $('door').hidden || !!door.soldOut : $('whole').hidden);
+  // A gig with a drink at the bar: card tickets come later; one quiet line says so.
+  if (room && !ticket && cardTipsOn && cardTicketsOn?.drinkSoon && !cardTicketPence) $('ticket-note').textContent = 'Ticket by card: soon.';
 
   // Find my ticket, where a ticket is bought; Keep it with a passkey, straight after paying until it's done: in the
   // ticket's box ahead of the gig, beside the door's line on the gig day, under the tips at home.
@@ -852,6 +866,14 @@ async function tick() {
   chat(now);
 }
 render();
+// Pay by card (session 80), once everything render() reads is in place.
+if (cardTicketPence) import('./cardtip.js').then(async ({ cardTicket }) => {
+  cardTicketBox = cardTicket({ spot: AS === 'home' ? $('whole-card') : $('buy'), pence: cardTicketPence, kind: AS === 'home' ? 'home' : 'room',
+    ...cardTipsOn, headers: cardHeaders, keep: KEEP, blind: () => blindFor(pass, KEEP), paid: cardTicketPaid });
+  render();
+  const seen = door.ticket ? null : await cardTicketBox.resume();
+  if (seen?.in) await cardTicketPaid(seen); else if (seen?.detail) say(seen.detail);
+});
 tidyKeys();
 document.body.classList.add('ready'); // the page shows once it knows what to show (no flash of Doors before the ticket)
 tick().catch(() => {}).finally(nextTick);
