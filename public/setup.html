@@ -128,6 +128,17 @@
             <p class="stripe-badge"><img src="/badges/powered-by-stripe.svg" alt="Powered by Stripe" height="26"></p>
           </section>
 
+          <!-- Cellar: refunds (session 82). Set once, the same at every gig, for sats and card tickets alike. -->
+          <section class="panel wide" id="refunds-card" data-room="cellar" data-artist>
+            <h2>Refunds</h2>
+            <p class="replay-sub">Fans see this before they pay, at every gig.</p>
+            <div class="choices" role="radiogroup" aria-label="Refunds">
+              <label class="choice"><input type="radio" name="refunds" value="none" checked> <span>No refunds, unless the gig is cancelled or moved</span></label>
+              <label class="choice"><input type="radio" name="refunds" value="until"> <span>Venue tickets: refunds until <select id="refund-days" aria-label="Days before the gig"><option value="1">1 day</option><option value="2">2 days</option><option value="3" selected>3 days</option><option value="7">7 days</option></select> before</span></label>
+            </div>
+            <p class="switch-note" id="refunds-note" role="status"></p>
+          </section>
+
           <section class="panel wide" data-room="night">
             <h2>Event</h2>
             <div class="three">
@@ -232,8 +243,8 @@
             </div>
             <!-- Tickets by card (session 80): only once Stripe is connected in Cellar (setup-stripe.js shows it). -->
             <div class="door-step card-tickets" id="card-tickets-step" hidden>
-              <label class="choice room-switch"><b>Sell Tickets by card</b><input type="checkbox" role="switch" data-path="cardTickets" id="card-tickets-on" aria-label="Sell Tickets by card"></label>
-              <p class="switch-note">Allow Fans to pay by card using your Stripe.<span data-when="drink.mode=artist"> Venue tickets with a drink at the bar: not by card yet.</span></p>
+              <label class="choice room-switch"><b>Allow Fans to pay by card using your Stripe.</b><input type="checkbox" role="switch" data-path="cardTickets" id="card-tickets-on" aria-label="Allow Fans to pay by card using your Stripe"></label>
+              <p class="switch-note" data-when="drink.mode=artist">Venue tickets with a drink at the bar: not by card yet.</p>
             </div>
             <p class="rate-line" id="rate-line"></p>
           </section>
@@ -325,6 +336,15 @@
             <h3 class="sub">Tip button</h3>
             <p class="sub-note">One tap, for every fan. Any other amount goes in the comment box.</p>
             <label class="field tip-amount">Each tap tips, sats<input type="number" min="21" step="1" inputmode="numeric" data-path="tip.price" placeholder="2100"></label>
+            <!-- Card tip buttons (session 82): only once Stripe is connected in Cellar (setup-stripe.js shows it). -->
+            <div id="card-tip-step" hidden>
+              <h3 class="sub">Card tip buttons</h3>
+              <p class="sub-note">Two one-tap amounts by card. Fans can also pick Other. £2 to £100: Stripe keeps a fixed fee from every card payment, so on a small tip more of it goes in fees.</p>
+              <div class="card-tip-row">
+                <label class="field">£<input type="number" min="2" max="100" step="1" inputmode="numeric" data-path="cardTip.0" placeholder="5" aria-label="First card tip button, pounds"></label>
+                <label class="field">£<input type="number" min="2" max="100" step="1" inputmode="numeric" data-path="cardTip.1" placeholder="10" aria-label="Second card tip button, pounds"></label>
+              </div>
+            </div>
             <h3 class="sub">Nutzap buttons</h3>
             <p class="sub-note">One-tap tips under the chat, for fans signed in with Nostr: public, with their name. Up to three. Leave an amount empty for fewer.</p>
             <div class="nutzap-row">
@@ -511,5 +531,6 @@
   <script type="module" src="/setup.js"></script>
   <script type="module" src="/gig-stub.js"></script>
   <script type="module" src="/setup-stripe.js"></script>
+  <script type="module" src="/setup-refunds.js"></script>
 </body>
 </html>

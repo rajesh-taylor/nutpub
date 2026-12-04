@@ -4,10 +4,11 @@ import { signer, sign, publish } from '../nostr.js';
 import { ask } from '../ask.js';
 import { paidFetch, tipped, show, refusal, balance, cardBox, zapTo, pass, wallet, health, modH } from '../viewer.js';
 import { T, say, $, sats } from './base.js';
-import { reads, inFiat, rate, unit } from './money.js';
+import { inFiat, rate, unit } from './money.js';
 import { unlockAudio } from './player.js';
 import { said, sent } from './chat.js';
 import { nostrMe, el } from './nostr-sign-in.js';
+import { received, W } from './received.js';
 
 // ---- The tip: one tap pays (the price is on the button). Off while paying, so a double tap pays once.
 async function tip(button) {
@@ -15,9 +16,9 @@ async function tip(button) {
   if (button.disabled) return;
   button.disabled = true;
   try {
-    const res = await paidFetch('/api/tip', said());
-    if (res.ok) { sent(); tipped(res); }
-    if (res.ok) thank(T.tipDone(show.tip.label || 'Tip') + feeNote()); else say(await refusal(res));
+    const words = said();
+    const res = await paidFetch('/api/tip', words);
+    if (res.ok) { sent(); tipped(res); paidTip(show.tip.price, !!words['X-Message']); } else say(await refusal(res));
   } catch (e) {
     say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
   }
@@ -61,15 +62,14 @@ async function nutzap(b, n) {
     } catch {}
     if (!event) { // not signed: the sats are locked to the artist already, so they go as a plain tip
       const res = await fetch(`/api/tip/${n}`, { headers: { 'X-Pass': pass, 'X-Cashu': token, ...said(), ...modH() } });
-      if (res.ok) { sent(); tipped(res); }
-      say(res.ok ? 'Not signed, so it went as a plain tip, without your name.' : await refusal(res), res.ok);
+      if (res.ok) { sent(); tipped(res); received({ line: W.plainZap(sats(n)), small: fees() }); } else say(await refusal(res));
       return;
     }
     const res = await fetch(url, { method: 'POST', headers: { 'X-Pass': pass, 'X-Cashu': token, 'Content-Type': 'application/json', ...modH() }, body: JSON.stringify({ event }) });
     if (res.ok) {
       sent(); tipped(res);
       publish(event, zapTo.relays).catch(() => {}); // in public, where any Nostr app can see it
-      thank(`Nutzapped ${reads(n)}: in the chat with your name.${feeNote()}`);
+      received({ line: W.nutzap(sats(n), NUTZAPS().find((z) => z.sats === n)?.emoji), small: fees() });
     } else say(await refusal(res));
   } catch (e) {
     say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
@@ -101,8 +101,10 @@ function thankByTips(text) {
   at.after(box);
   intoView(box);
 }
-// Session 51: the mint's own fee for the swap, when it took one, said after the thank-you (it leaves the wallet too).
-const feeNote = () => { const f = wallet.lastFee; return f > 0 ? ` The mint took ${sats(f)} as its fee.` : ''; };
+// Session 51: the mint's own fee for the swap, when it took one, said under the thank-you (it leaves the wallet too).
+const fees = () => (wallet.lastFee > 0 ? W.fee(wallet.lastFee) : '');
+// A sats tip paid (session 82): Payment received, in sats whatever the page reads in (what was paid stays in sats).
+const paidTip = (n, words = false) => received({ line: W.tip(sats(n), show.artist, words), small: fees() });
 // Session 61: scroll this page only. In Show Time's phone frame, scrollIntoView also scrolled the Show Time page
 // around it, so the comment box moved away from the judge's mouse after a tip.
 function intoView(el) {
@@ -142,8 +144,8 @@ export function tipsStart2() {
     try {
       const res = await paidFetch(`/api/tip/${n}`, said());
       if (res.ok) {
-        sent(); tipped(res); thank(T.ownDone(reads(n)) + feeNote());
-        if (document.body.classList.contains('full')) { $('own-pay').textContent = T.thanks; setTimeout(() => ownForm(false), 1500); } else ownForm(false);
+        sent(); tipped(res); paidTip(n);
+        ownForm(false);
       } else say(await refusal(res));
     } catch (err) {
       say(/insufficient|not enough|balance/i.test(err.message) ? T.empty : err.message);
@@ -153,4 +155,4 @@ export function tipsStart2() {
   };
 }
 
-export { intoView, nutzapButton, tip, MIN_TIP, ownForm, thank, satsIn, feeNote };
+export { intoView, nutzapButton, tip, MIN_TIP, ownForm, thank, satsIn, paidTip };

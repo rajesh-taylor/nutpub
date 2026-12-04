@@ -59,7 +59,7 @@ export function pricesStart() {
   loadRate();
   setInterval(loadRate, 30 * 60 * 1000);
   form.addEventListener('input', (e) => {
-    if (e.target.type === 'file' || ['mod-name', 'mod-icon', 'pin-text', 'chat-words', 'mute-npub'].includes(e.target.id) || e.target.closest('.mod-row')) return; // saved on their own, not with the form
+    if (e.target.type === 'file' || ['mod-name', 'mod-icon', 'pin-text', 'chat-words', 'mute-npub', 'refund-days'].includes(e.target.id) || e.target.name === 'refunds' || e.target.closest('.mod-row')) return; // saved on their own, not with the form
     if (e.target.name === 'night') applyNight(e.target.value);
     // Comments need a tip: on by default for a free stream, off for the others (session 55c); the artist may change it.
     const modeNow = form.querySelector('[data-path="stream.mode"]:checked')?.value;

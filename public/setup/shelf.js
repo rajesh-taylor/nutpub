@@ -26,6 +26,7 @@ const STATE = {
   'you-card': () => (val('[data-path="artist"]') ? KEPT : 'Not yet'),
   'keys-card': () => ($('keys-sum')?.dataset.state === 'kept' ? KEPT : 'Not yet'), // session 77: passkey and 12 words (client/cellar.js)
   'stripe-card': () => ($('stripe-line')?.querySelector('.ok-tick') ? KEPT : 'Optional'),
+  'refunds-card': () => (form.querySelector('input[name="refunds"][value="until"]')?.checked ? `Until ${$('refund-days')?.value || 3} days before` : 'No refunds'), // session 82
   'stream-card': () => (val('#live-server') && val('#live-key') ? KEPT : 'Not yet'),
   'artists-card': () => some(rows('artist-rows'), 'artist', 'artists'),
   'crew-card': () => some(rows('crew-rows'), 'producer', 'producers'),

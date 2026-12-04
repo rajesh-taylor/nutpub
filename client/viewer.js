@@ -13,6 +13,8 @@ import { qrOpen, myDoor, split, drinkDue, receipt, walletLinks, WALLET_CARDS, HO
 import { sent, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
 import { el, waiting, nostrStart } from './viewer/nostr-sign-in.js';
 import { forgetOffer } from './viewer/forget.js';
+import { received, W, pounds } from './viewer/received.js';
+import { refundLine as refundWords } from '../server/refund-line.js';
 
 // ---- Settings, words and formats (viewer/base.js)
 
@@ -44,7 +46,7 @@ const modH = () => (MOD ? { 'X-Pass': pass, ...(MOD_KEY ? { 'X-Mod': MOD_KEY } :
 moneyStart1();
 
 // The first questions (se24, session 75): asked again until answered, so a dropped signal never leaves a blank page.
-const [health, { show, photo: showPhoto, photos: showPhotos = {}, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null }] = await Promise.all([
+const [health, { show, photo: showPhoto, photos: showPhotos = {}, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null }] = await Promise.all([
   ask('/api/health').then((r) => r.json()),
   ask('/api/show').then((r) => r.json()),
 ]);
@@ -370,17 +372,44 @@ const cardHeaders = () => ({ 'X-Pass': pass, ...modH() });
 // the NutPub has asked Stripe: saved with a passkey, the door QR. A payment made just before the tab closed: asked again.
 var cardTicketBox = null; // var, as byCard: render can run before this line
 var cardTicketPence = cardTipsOn && cardTicketsOn ? (AS === 'home' ? cardTicketsOn.home : cardTicketsOn.room) : null;
-async function cardTicketPaid(out) {
+// A card ticket the artist refunded in Stripe (session 81): said once in this browser, until Done (session 82). The
+// venue's ticket note keeps saying it.
+function refundSaid(detail, pence = door?.refundedPence) {
+  const SEEN = `nutpub-refund-seen${KEEP}`;
+  try { if (localStorage.getItem(SEEN)) return; localStorage.setItem(SEEN, '1'); } catch {}
+  received({ back: true, stay: true, line: pence ? W.refund(pounds(pence)) : detail });
+}
+// The artist's refund policy (Cellar, session 82), one line under Pay and Pay by card while there's a ticket to buy.
+let refundEl = null;
+function refundLine(room, ticket) {
+  const at = room ? $('door') : $('whole');
+  const on = !!refundPolicy && !ticket && !nightOver && !at.hidden && !(room && door.soldOut); // Plan gig's phone too: the artist sees what fans read
+  if (!on) { if (refundEl) refundEl.hidden = true; return; }
+  if (!refundEl) refundEl = el('p', { className: 'refund-line' });
+  refundEl.textContent = refundWords(refundPolicy, { kind: room ? 'room' : 'home', date: show.date, today: ukNow().slice(0, 10) });
+  refundEl.hidden = false;
+  const after = $('card-ticket') && !$('card-ticket').hidden ? $('card-ticket') : room ? $('buy') : !$('whole-card').hidden ? $('whole-card') : $('whole');
+  const box = $('card-ticket')?.nextElementSibling?.classList.contains('card-ticket-box') ? $('card-ticket').nextElementSibling : null;
+  const spot = box && !box.hidden ? box : after;
+  if (spot.nextElementSibling !== refundEl) spot.after(refundEl);
+}
+// later: paid, then the tab closed before the page heard (found on the next visit). Payment received either way.
+async function cardTicketPaid(out, later = false) {
   if (out.pence) cardPaid(out.pence);
   door = await myDoor();
   render();
+  const amount = pounds(out.pence || cardTicketPence);
+  received({ stay: true, line: later ? W.laterTicket(amount, AS) : AS === 'home' ? W.online(amount) : W.venue(amount) });
   if (AS === 'home' && door.ticket && !playing) play();
 }
-if (cardTipsOn) import('./cardtip.js').then(({ cardTips, cardWords }) => {
+// The gig's two card tip amounts (Plan gig, session 82): whole pounds; £5 and £10 when the artist left them empty.
+const cardTipAmounts = (show.cardTip || []).filter((n) => Number.isInteger(n)).map((n) => n * 100);
+if (cardTipsOn) import('./cardtip.js').then(({ cardTips, cardWords, resumeTip }) => {
   cardBox = cardTips({ row: $('tip-btns'), button: $('card-tip'), also: [$('goal-card')], ...cardTipsOn, artist: show.artist, headers: cardHeaders,
-    paid: cardPaid });
+    paid: cardPaid, keep: KEEP, ...(cardTipAmounts.length ? { amounts: cardTipAmounts } : {}) });
   byCard = cardWords({ form: $('say'), text: $('say-text'), amount: $('say-sats'), unit: $('say-unit'), ...cardTipsOn, artist: show.artist,
-    headers: cardHeaders, fiat: () => (inFiat() ? SYMBOL[unit] : null), satsLook: () => saysSats(inFiat() ? unit : 'btc'), paid: cardPaid, sent });
+    headers: cardHeaders, fiat: () => (inFiat() ? SYMBOL[unit] : null), satsLook: () => saysSats(inFiat() ? unit : 'btc'), paid: cardPaid, sent, keep: KEEP });
+  resumeTip({ keep: KEEP, artist: show.artist }); // a card tip from a tab closed just after paying: said once
 });
 // Your amount (Rajesh 15 Nov, late): the comment box's sats field is a tip of any amount; this puts the cursor there.
 $('tip-own').onclick = () => {
@@ -422,10 +451,14 @@ function whenLine() {
   let line;
   // One start time (10 Nov): the stream's.
   if (nightOver) line = [day && `Played ${day}`]; // the replay page, or a night that's over: no start time to wait for
-  else if (liveOn) line = ['Live now', show.lastOrders && `ends ${show.lastOrders} ${zone}`];
+  else if (liveOn || stage === 'on') line = []; // live (session 82, Rajesh): the red Live chip in place of the date
   else line = [day, show.streams && `starts ${show.streams} ${zone}`];
   // Each part stays whole on a narrow phone: the line breaks between parts, never inside "show starts 21:30".
   const text = line.filter(Boolean).map((x) => String(x).replace(/ /g, '\u00a0')).join(' · ');
+  const live = !nightOver && (liveOn || stage === 'on');
+  $('when').classList.toggle('is-live', live);
+  $('when').classList.toggle('on-air', live && liveOn);
+  if (live) { if ($('when').textContent !== 'Live') $('when').textContent = 'Live'; return; }
   if ($('when').textContent !== text) $('when').textContent = text;
 }
 try { history.scrollRestoration = 'manual'; } catch {}
@@ -446,7 +479,7 @@ let shownAt = null;
 // ---- The ticket (viewer/ticket.js)
 ticketStart1();
 let door = TICKET_VIEW ? {} : await myDoor();
-if (door.refunded) say(door.refunded, false, 15000); // a card ticket the artist refunded in Stripe (session 81)
+if (door.refunded) refundSaid(door.refunded); // a card ticket the artist refunded in Stripe (session 81)
 ticketHere = door.ticketSats || 0;
 meter();
 // The server's stage: doors, open, on, closed. 'open' is still the doors in the room (the phone is the ticket until
@@ -551,6 +584,7 @@ function render() {
   // A gig with a drink at the bar: card tickets come later; one quiet line says so.
   if (room && !ticket && cardTipsOn && cardTicketsOn?.drinkSoon && !cardTicketPence) $('ticket-note').textContent = 'Ticket by card: soon.';
   if (room && !ticket && door.refunded) $('ticket-note').textContent = door.refunded; // session 81
+  refundLine(room, ticket);
 
   // Find my ticket, where a ticket is bought; Keep it with a passkey, straight after paying until it's done: in the
   // ticket's box ahead of the gig, beside the door's line on the gig day, under the tips at home.
@@ -727,6 +761,8 @@ $('buy').onclick = async () => {
   } else if (have < due) { $('door-topup').hidden = false; return say(`You need ${sats(due)} and have ${sats(have)}.`); }
   $('buy').disabled = true;
   say(AS === 'home' ? 'Paying for your ticket…' : 'Paying at the door…'); // Rajesh 19 Nov: not 'at the door' at home
+  const had = !!door.ticket; // a ticket already: this pays for the drink only
+  let line = '';
   try {
     // A venue ticket: made on this phone, only its blinded copy goes with the 402 (ticket.js).
     let res = door.ticket ? null : AS === 'home' ? await paidFetch('/api/door/ticket?as=home') : await paidFetch('/api/door/ticket', { 'X-Blind': await blindFor(pass, KEEP) });
@@ -737,6 +773,8 @@ $('buy').onclick = async () => {
       owe(false);
     }
     say('');
+    // Payment received (session 82): what was paid, in sats, as on the button.
+    line = had ? W.drink(sats(s.drink)) : AS === 'home' ? W.online(sats(show.online?.price || 0)) : W.venue(sats(s.total), !!s.drink);
   } catch (e) {
     say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
   }
@@ -744,6 +782,7 @@ $('buy').onclick = async () => {
   ticketHere = door.ticketSats || 0;
   meter();
   render();
+  if (line) received({ line, stay: true, small: wallet.lastFee > 0 ? W.fee(wallet.lastFee) : '' });
   $('buy').disabled = false;
   balance();
   // At home the ticket is the way in: the set starts at once (this tap lets the browser play sound).
@@ -836,6 +875,7 @@ async function tick() {
   priceLine();
   readyLive();
   stage = next;
+  whenLine(); // the Live chip follows the stage at once
   if (now.door) {
     const pouredBefore = door.drink?.poured;
     door = await withTicket({ ...door, ...now.door });
@@ -873,8 +913,10 @@ if (cardTicketPence) import('./cardtip.js').then(async ({ cardTicket }) => {
   cardTicketBox = cardTicket({ spot: AS === 'home' ? $('whole-card') : $('buy'), pence: cardTicketPence, kind: AS === 'home' ? 'home' : 'room',
     ...cardTipsOn, headers: cardHeaders, keep: KEEP, blind: () => blindFor(pass, KEEP), paid: cardTicketPaid });
   render();
-  const seen = door.ticket ? null : await cardTicketBox.resume();
-  if (seen?.in) await cardTicketPaid(seen); else if (seen?.detail) say(seen.detail);
+  // Asked even with the ticket already here: Stripe's note may have made it while the tab was closed (session 81),
+  // and the fan hears so once (session 82).
+  const seen = await cardTicketBox.resume();
+  if (seen?.in) await cardTicketPaid(seen, true); else if (seen?.refunded) refundSaid(seen.detail, seen.pence); else if (seen?.detail) say(seen.detail);
 });
 tidyKeys();
 document.body.classList.add('ready'); // the page shows once it knows what to show (no flash of Doors before the ticket)

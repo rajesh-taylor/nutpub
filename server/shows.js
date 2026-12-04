@@ -55,6 +55,7 @@ export const blank = () => ({
   free: { viewers: null },              // a free stream (tips only): the most viewers at once, which the artist pays for up front (session 35)
   online: { price: null, fiat: null, locked: false }, // the Watch online ticket, in sats; fiat: £ by card, which fills the sats unless locked
   tip: { label: '', price: null },      // always on
+  cardTip: [null, null],                // the two one-tap card tip amounts, whole pounds, £2 to £100 (session 82); empty: £5 and £10
   goal: { on: false, amount: null, minutes: 30 }, // all or nothing; refunds itself if missed
   ticket: { on: false, price: null, fiat: null, locked: false }, // the venue ticket in sats; fiat: £, the card price, which fills the sats unless locked
   cardTickets: false,                   // sell tickets by card too (session 80): the £ price, straight to the artist's own Stripe
@@ -126,6 +127,7 @@ export function clean(input = {}) {
     free: { viewers: (() => { const n = Math.floor(Number(input.free?.viewers)); return n >= 1 && n <= FREE_MAX ? n : null; })() },
     online: { price: sats(input.online?.price), fiat: pounds(input.online?.fiat), locked: on(input.online?.locked) },
     tip: { label: text(input.tip?.label, 40), price: sats(input.tip?.price) },
+    cardTip: [0, 1].map((i) => { const n = Number(input.cardTip?.[i]); return Number.isInteger(n) && n >= 2 && n <= 100 ? n : null; }),
     goal: {
       on: on(input.goal?.on),
       amount: sats(input.goal?.amount),

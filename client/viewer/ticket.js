@@ -118,13 +118,18 @@ function ticketTab({ room, ticket, closed, s, confirmed }) {
     $('tt-online-k').textContent = 'Your venue ticket';
     $('tt-online-k').hidden = false;
     $('tt-online-line').textContent = 'Paid. The video plays free with it.';
+    $('tt-online-line').hidden = false;
     $('tt-meter').hidden = true;
     $('tt-venue').hidden = true;
     return;
   }
   $('tt-online').hidden = closed || show.stream.mode === 'off';
   $('tt-online-k').textContent = 'Watching online';
-  $('tt-online-k').hidden = !!(online && !ticket && !MOD); // session 56 (Rajesh): the Watch online button says it already
+  // Paid (session 82, Rajesh): the player working says it, so no "Paid" card; the wallet comes up (a judge's to-do or
+  // the meter keep the card, without the words).
+  const paid = online && !!ticket && !MOD;
+  $('tt-online-k').hidden = !!(online && !ticket && !MOD) || paid; // session 56 (Rajesh): the Watch online button says it already
+  $('tt-online-line').hidden = paid;
   $('tt-online-line').textContent = MOD ? 'You watch free: you’re a mod.'
     : online ? (ticket ? 'Paid: the whole show plays here.' : 'One price for the whole show.')
     : free ? 'Free to watch, with tips.' : 'Stop the video and nothing more is charged.';

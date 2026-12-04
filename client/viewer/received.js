@@ -1,0 +1,70 @@
+// Payment received (session 82, vw24): one moment for every fan payment. A strip pinned to the screen, so it's always in
+// view: on a phone at the bottom; on a laptop and in full screen top right (the tip buttons, the comment box, the
+// controls and the exit button stay free). It says what was
+// paid, how much and to whom. Tips go after 8 seconds (a second tip takes the first one's place); tickets and refunds
+// stay until Done. The tip itself still shows in the chat; this is the payer's alone. Mistakes stay by the button.
+// No imports from the viewer: cardtip.js (its own chunk) shows it too.
+
+const HEAD = { paid: 'Payment received', back: 'Refunded' };
+const whose = (name) => `${name}${/s$/i.test(name) ? '’' : '’s'}`; // The Pickles’ gig, Frankie Peroni’s gig
+const satsWords = (n) => `${Number(n).toLocaleString('en-GB')} sat${n === 1 ? '' : 's'}`;
+const pounds = (p) => `£${p % 100 ? (p / 100).toFixed(2) : p / 100}`;
+
+// The words, one function per payment (test/received.test.js counts them: 15 at most, heading included).
+const W = {
+  tip: (amount, artist, words = false) => `${amount} sent${words ? ' with your words' : ''}. Thanks for supporting ${whose(artist || 'the artist')} gig.`,
+  nutzap: (amount, emoji = '⚡') => `${emoji} ${amount} sent, in the chat with your name.`,
+  plainZap: (amount) => `${amount} sent as a plain tip: not signed, so without your name.`,
+  venue: (amount, drink = false) => drink ? `Venue ticket and a drink, ${amount}. Both are below.` : `Venue ticket, ${amount}. Your ticket is below.`,
+  drink: (amount) => `Your drink, ${amount}. It’s on your ticket below.`,
+  online: (amount) => `Watch online, ${amount}. The whole show plays here.`,
+  replay: (amount, until) => `Replay, ${amount}. Watch it twice through${until ? `, until ${until}` : ''}.`,
+  laterTicket: (amount, kind) => `Your ${amount} ${kind === 'home' ? 'Watch online' : 'venue'} ticket came through after you left.`,
+  laterTip: (amount, artist) => `Your ${amount} tip reached ${artist || 'the artist'} after you left.`,
+  refund: (amount) => `${amount} is going back to your card. This ticket no longer works.`,
+  fee: (n) => `The mint took ${satsWords(n)} as its fee.`,
+};
+
+let timer = 0;
+function strip() {
+  let box = document.getElementById('received');
+  if (box) return box;
+  box = document.createElement('div');
+  box.id = 'received';
+  box.className = 'received';
+  box.setAttribute('role', 'status');
+  box.setAttribute('aria-live', 'polite');
+  box.hidden = true;
+  document.body.append(box);
+  return box;
+}
+const close = () => { clearTimeout(timer); const b = document.getElementById('received'); if (b) b.hidden = true; };
+
+// received({ line, small, stay, back }): line is one of W's; stay keeps it until Done; back is a refund (no tick).
+function received({ line, small = '', stay = false, back = false }) {
+  const box = strip();
+  clearTimeout(timer);
+  const tick = document.createElement('span');
+  tick.className = 'received-tick';
+  tick.setAttribute('aria-hidden', 'true');
+  if (!back) tick.innerHTML = '<svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const words = document.createElement('span');
+  words.className = 'received-words';
+  const b = document.createElement('b');
+  b.textContent = back ? HEAD.back : HEAD.paid;
+  const t = document.createElement('span');
+  t.textContent = line;
+  words.append(b, t);
+  if (small) { const s = document.createElement('small'); s.textContent = small; words.append(s); }
+  const done = document.createElement('button');
+  done.type = 'button';
+  done.className = 'btn quiet';
+  done.textContent = 'Done';
+  done.onclick = close;
+  box.classList.toggle('back', back);
+  box.replaceChildren(tick, words, done);
+  box.hidden = false;
+  if (!stay) timer = setTimeout(close, 8000);
+}
+
+export { received, W, whose, satsWords, pounds, HEAD };

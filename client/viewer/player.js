@@ -1,6 +1,7 @@
 // The gig page's player: the sound and picture bought 10 seconds at a time, live video, stop, volume and full screen.
 import { liveSpentSoFar, resumeAt, cover, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, paidFetch, wallet, setReplay, replay, render, setFreeUntil, refusal, addSpent, meter, balance, replayLines, cues, pass, modH, showTab, body } from '../viewer.js';
-import { KEEP, $, T, say, AS, BUY_AHEAD, PIECE, PLAYER } from './base.js';
+import { KEEP, $, T, say, AS, BUY_AHEAD, PIECE, PLAYER, sats } from './base.js';
+import { received, W } from './received.js';
 import { reads } from './money.js';
 import { TODO, todo, todoDraw, todoMark } from './judge-box.js';
 import { ownForm } from './tips.js';
@@ -168,6 +169,7 @@ async function buyReplay() {
   setReplay({ ...replay, bought: true });
   if (b.paid) { addSpent(b.paid); meter(); balance(); }
   replayLines(true);
+  if (b.paid) received({ stay: true, line: W.replay(sats(b.paid), replay.until ? new Date(replay.until).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '') }); // Payment received (session 82)
   return true;
 }
 async function play() {

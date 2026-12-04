@@ -140,8 +140,10 @@ export async function cardMoney() {
     stripeFee: known ? sum(all2, 'stripe_fee') : null, net: known ? sum(all2, 'net') - refunded + back : null };
 }
 
-// A card tip, in pence: £1 to £100 (Stripe's least in pounds is 30p).
-export const tipPence = (x) => (Number.isInteger(x) && x >= 100 && x <= 10000 ? x : null);
+// A card tip, in pence: £2 to £100 (Rajesh 4 Dec, session 82: Stripe keeps a fixed fee from every card payment, so a
+// smaller tip would lose too much of itself; Stripe's own least in pounds is 30p).
+export const TIP_FLOOR_PENCE = 200;
+export const tipPence = (x) => (Number.isInteger(x) && x >= TIP_FLOOR_PENCE && x <= 10000 ? x : null);
 export const fee = (pence) => Math.round((pence * FEE_PERCENT) / 100);
 
 // The words with a card tip (session 62b, the comment box's £ card): the same checks as a sats comment's (links are
@@ -200,7 +202,7 @@ export function mountStripe(route, admin, pass) {
   // and never go to Stripe.
   route('POST', '/api/card-tip', pass, noGuestLinks(cardText), noBadWords(cardText), async (c) => {
     const pence = tipPence((await body(c))?.pence);
-    if (!pence) return json({ error: 'A card tip is £1 to £100.' }, 400);
+    if (!pence) return json({ error: 'A card tip is £2 to £100.' }, 400);
     const account = await stripeAccount();
     if (!(await cardTipsOn()) || !account) return json({ error: 'Card tips aren’t on for this gig.' }, 400);
     try {

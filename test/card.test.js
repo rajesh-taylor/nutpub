@@ -92,11 +92,11 @@ test("Cellar reads where the artist's Stripe account stands", () => {
   assert.equal(cardState(null), 'unfinished');
 });
 
-test('a card tip is £1 to £100, in whole pence', () => {
-  assert.equal(tipPence(100), 100);
+test('a card tip is £2 to £100, in whole pence (session 82: Stripe’s fixed fee eats a smaller tip)', () => {
+  assert.equal(tipPence(200), 200);
   assert.equal(tipPence(500), 500);
   assert.equal(tipPence(10000), 10000);
-  for (const bad of [99, 10001, 0, -500, 250.5, '500', null, undefined, NaN, Infinity]) assert.equal(tipPence(bad), null, String(bad));
+  for (const bad of [100, 199, 10001, 0, -500, 250.5, '500', null, undefined, NaN, Infinity]) assert.equal(tipPence(bad), null, String(bad));
 });
 
 test("the NutPub's 5% of a card tip, rounded to the penny", () => {

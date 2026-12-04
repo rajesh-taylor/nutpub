@@ -1661,3 +1661,43 @@ html:root .chat-lines .amt.by-card, html:root .lines .amt.by-card { background: 
 /* se24 (session 75): the first questions waiting on the Wi-Fi. */
 .no-signal { position: fixed; z-index: 60; top: calc(44px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); margin: 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--midnight); color: var(--cream); font-size: 15px; white-space: nowrap; }
 .no-signal[hidden] { display: none; }
+/* Payment received (session 82, vw24): one strip for every fan payment, pinned to the bottom of the screen so it is
+   always in view. Phone: bottom, full width. Laptop and full screen: top right. */
+.received { position: fixed; z-index: 40; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 12px; box-sizing: border-box; padding: 12px 14px; color: var(--cream); background: var(--raised);
+  border: 1px solid rgb(140 196 154 / .5); border-radius: 12px; box-shadow: 0 -6px 28px rgb(0 0 0 / .5); }
+.received.back { border-color: var(--line); }
+.received-tick { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--ok); color: var(--midnight); display: grid; place-items: center; }
+.received-tick svg { width: 16px; height: 16px; }
+.received.back .received-tick { background: var(--smoke); }
+.received-words { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; text-align: left; }
+.received-words b { font: 400 26px/1 var(--poster); letter-spacing: .04em; }
+.received-words span { font-size: 16px; line-height: 1.35; }
+.received-words small { font-size: 14px; color: var(--smoke); }
+.received .btn { flex: none; }
+/* Laptop: top right, over the chat's heading: the tip buttons (bottom left) and the comment box (bottom right) stay free
+   for the next tip. */
+@media (min-width: 900px) { .received { left: auto; right: max(20px, env(safe-area-inset-right)); top: 20px; bottom: auto; width: min(440px, calc(100vw - 40px)); } }
+/* Full screen: top right too, under Test mint, where the chat over the picture is empty (its newest lines are at the
+   bottom); the controls and the exit button stay free. */
+body.one.full .received { left: auto; top: calc(48px + env(safe-area-inset-top)); bottom: auto; right: max(16px, env(safe-area-inset-right)); width: min(400px, calc(100vw - 32px)); }
+@media (prefers-reduced-motion: no-preference) { .received:not([hidden]) { animation: received-in .35s ease-out; } @keyframes received-in { from { opacity: 0; } } }
+/* The artist's refund policy (Cellar, session 82): one quiet line under Pay and Pay by card. */
+.refund-line { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: var(--smoke); }
+/* Bought ahead, on a laptop (session 82, Rajesh 28 Nov): the ticket card wide and shallow, across the tab: who, when
+   and where on the left; the one thing to do (save it, the list, the link) on the right. The phone stays as it was. */
+@media (min-width: 900px) {
+  body.one.confirmed .tab-ticket > .save-ticket { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: center; padding: 24px 32px; }
+  body.one.confirmed .tab-ticket > .save-ticket > .st-top { grid-column: 1; grid-row: 1 / span 9; align-self: center; }
+  body.one.confirmed .tab-ticket > .save-ticket > :not(.st-top) { grid-column: 2; }
+  body.one.confirmed .tab-ticket > .save-ticket > .st-list { margin-top: 0; }
+}
+
+/* Live (session 82, Rajesh): the red chip in place of the date under the player; the picture keeps no badge of its own,
+   except in full screen, where the line below is out of view. */
+body.viewer .when.is-live { justify-self: start; align-self: center; width: max-content; font: 600 14px/1 var(--body); letter-spacing: .04em; text-transform: none; color: #fff; background: var(--live); padding: 6px 9px; border-radius: 3px; }
+body.viewer .when.is-live.on-air { box-shadow: 0 0 10px 2px rgb(231 76 60 / .75); animation: on-air 2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { body.viewer .when.is-live.on-air { animation: none; } }
+body.viewer.wallet-card:not(.full) .player .live-badge { display: none; }
+/* Paid to watch (session 82, Rajesh): the Watching online card goes once nothing in it shows. */
+#tt-online:not(:has(> :not([hidden]))), body.fan-strip #tt-online:not(:has(> :not([hidden]):not(#todo))) { display: none; } /* the judges' strip shows the to-do */

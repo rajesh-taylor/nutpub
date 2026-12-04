@@ -61,7 +61,7 @@ export function paidAsNoted(pi, note) {
 const ticketBack = (kind) => `Your ${kind === 'home' ? 'Watch online ticket' : 'ticket'} was refunded. The money is going back to your card.`;
 // What the fan's page hears about a ticket already made: given (the venue ticket's signature with it), or refunded.
 async function madeAnswer(made, pass) {
-  if (made.refunded >= made.pence) return { status: 'refunded', refunded: true, detail: ticketBack(made.kind) };
+  if (made.refunded >= made.pence) return { status: 'refunded', refunded: true, detail: ticketBack(made.kind), pence: made.pence };
   return { status: 'succeeded', in: true, pence: made.pence, ...(made.kind === 'room' ? await signedFor(pass, (await one('SELECT blind FROM blinded WHERE pass = ?', pass))?.blind) : {}) };
 }
 

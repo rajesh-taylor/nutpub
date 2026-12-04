@@ -2,10 +2,10 @@
 import { ask } from '../ask.js';
 import { tipped, MOD, show, opened, stage, modH, free, tippedHere, body, tick, byCard, paidFetch, refusal, balance, pass } from '../viewer.js';
 import { $, STAGE_ID, say, AS, T } from './base.js';
-import { inFiat, fiat, reads } from './money.js';
+import { inFiat, fiat } from './money.js';
 import { IN_SHOW, homeHello, todoMark } from './judge-box.js';
 import { next, unlockAudio } from './player.js';
-import { thank, satsIn, feeNote } from './tips.js';
+import { thank, satsIn, paidTip } from './tips.js';
 import { split } from './ticket.js';
 import { el } from './nostr-sign-in.js';
 
@@ -244,8 +244,9 @@ export function chatStart2() {
       $('say-send').disabled = $('say-free').disabled = true;
       $('say-send').textContent = '…'; // session 51: the mint can take a few seconds; the button says it's on its way
       try {
-        const res = await paidFetch(`/api/tip/${n}`, said());
-        if (res.ok) { sent(); tipped(res); box.value = ''; thank(T.ownDone(reads(n)) + feeNote()); } else {
+        const words = said();
+        const res = await paidFetch(`/api/tip/${n}`, words);
+        if (res.ok) { sent(); tipped(res); box.value = ''; paidTip(n, !!words['X-Message']); } else {
           const why = await res.clone().json().catch(() => ({})); // a word on the list: said under the box, where the words are (session 56)
           (why.error === 'not_welcome' ? thank : say)(await refusal(res));
         }

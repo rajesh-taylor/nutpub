@@ -202,6 +202,11 @@ function refresh() {
     const v = get(show, path);
     el.hidden = want ? String(v) !== want : !v;
   }
+  // 1 BTC = £… right under the price boxes (Rajesh's note from 81, session 82): the venue's when it shows, else Watch
+  // online's; with neither, it waits at the foot of the card.
+  const priced = ['ticket', 'online'].map((k) => form.querySelector(`[data-price="${k}"]`)).find((r) => r && !r.closest('[hidden]:not(#form)')); // the form itself waits hidden until the gig loads
+  const rateLine = $('rate-line');
+  if (priced && rateLine.previousElementSibling !== priced) priced.after(rateLine);
   $('split-artist').textContent = show.artist || 'The artist';
   $('split-artist-pct').textContent = `${artistShare()}%`;
   $('takings-link').textContent = `${show.artist || 'The artist'}’s takings`;

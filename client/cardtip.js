@@ -3,12 +3,15 @@
 // account; the NutPub asks Stripe itself whether it was paid before saying thank you, and only then puts the tip in the
 // live chat, tagged with its pounds (session 62b). Two places open the box: the tip row's By card, and the comment
 // box's £ card (with the fan's words).
-const pounds = (p) => `£${p % 100 ? (p / 100).toFixed(2) : p / 100}`;
+import { received, W, pounds } from './viewer/received.js';
 const el = (tag, props = {}, ...kids) => { const x = Object.assign(document.createElement(tag), props); x.append(...kids); return x; };
 const post = (path, data, headers = {}) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(data) })
   .then(async (r) => ({ ok: r.ok, ...(await r.json().catch(() => ({}))) }));
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-export const okPence = (p) => Number.isInteger(p) && p >= 100 && p <= 10000; // £1 to £100 (Stripe's least in pounds is 30p)
+// £2 to £100 (Rajesh 4 Dec, session 82): Stripe keeps a fixed fee from every card payment, so a smaller tip would lose
+// too much of itself. The server holds to the same (server/stripe.js tipPence).
+export const okPence = (p) => Number.isInteger(p) && p >= 200 && p <= 10000;
+export const TIP_FLOOR = 2;
 const toPence = (v) => (String(v).trim() ? Math.round(Number(v) * 100) : 0);
 const LOOK = { theme: 'night', variables: { colorPrimary: '#d9953a', colorBackground: '#0b1426', colorText: '#efe3c8', borderRadius: '6px' } };
 
@@ -32,9 +35,11 @@ function stripeFields({ pk, account }) {
     field, ready,
     amount: (p) => { if (okPence(p)) elements?.update({ amount: p }); },
     clear: () => elements?.getElement('payment')?.clear(),
-    pay(pence, text, headers) {
+    // made(id): the payment's id, kept in this browser until it's checked, so a tip from a tab closed just after
+    // paying is said on the next visit (session 82).
+    pay(pence, text, headers, made) {
       return this.payWith(pence, () => post('/api/card-tip', { pence, text }, headers),
-        (id) => post('/api/card-tip/check', { id }));
+        (id) => post('/api/card-tip/check', { id }), { made });
     },
     // make: the NutPub makes the payment ({ secret } or a refusal); check(id): the NutPub asks Stripe (session 80: a
     // ticket's check too). A tip is checked a few times; a ticket waits longer for a check already under way.
@@ -61,26 +66,32 @@ function stripeFields({ pk, account }) {
   };
 }
 
-// The thank-you is a moment, not a footnote: it takes the box's place until the fan moves on.
-function thanks(box, lines, buttons) {
-  for (const x of box.children) x.hidden = true;
-  // Rajesh 3 Dec: the words on the left, Done on the right, so the box stays short.
-  const t = el('div', { className: 'card-thanks', role: 'status' }, el('div', { className: 'card-thanks-words' }, el('b', { textContent: 'Thank you!' }),
-    ...lines.map((textContent) => el('span', { textContent }))), el('span', { className: 'card-thanks-btns' }, ...buttons));
-  box.append(t);
-  buttons[0]?.focus({ preventScroll: true });
-  t.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  return t;
+// Paid: the card box closes and Payment received says it, at the bottom of the screen (session 82: one moment for
+// every payment). Rajesh 3 Dec's line: "£5 sent. Thanks for supporting Frankie Peroni’s gig."
+// A card tip's id, kept until it's checked (session 82): a tab closed just after paying still hears about it.
+const tipKey = (keep) => `nutpub-cardtip${keep}`;
+const holdTip = (keep) => (id) => { try { localStorage.setItem(tipKey(keep), JSON.stringify({ id, at: Date.now() })); } catch {} };
+const dropTip = (keep) => { try { localStorage.removeItem(tipKey(keep)); } catch {} };
+// On the next visit: a tip paid, then the tab closed before the page heard (Stripe's note landed it): said once.
+export async function resumeTip({ keep = '', artist }) {
+  let held = null;
+  try { held = JSON.parse(localStorage.getItem(tipKey(keep)) || 'null'); } catch {}
+  if (!held?.id) return;
+  if (Date.now() - held.at > 7 * 86400e3) return dropTip(keep);
+  const seen = await post('/api/card-tip/check', { id: held.id }).catch(() => ({}));
+  if (seen.status === 'succeeded') { dropTip(keep); received({ line: W.laterTip(pounds(seen.pence), artist) }); }
+  else if (seen.status === 'canceled' || seen.error === 'Not a card tip.') dropTip(keep); // Stripe away: asked next time
 }
-// Rajesh 3 Dec: one short line under THANK YOU!: "£5 sent. Thanks for supporting Frankie Peroni’s gig."
-const whose = (name) => `${name}${/s$/i.test(name) ? '’' : '’s'}`; // The Pickles’ gig, Frankie Peroni’s gig
 const button = (textContent, className = 'btn') => el('button', { type: 'button', className, textContent });
 
 // The tip row splits in two (Rajesh 25 Nov): sats on the left, a hairline, then By card: £5, £10 or Other. Each opens
 // Stripe's card box under the row with that amount ready. With no Stripe connected none of this runs.
-export function cardTips({ row, button: oldButton, also = [], pk, account, artist, headers = () => ({}), paid }) {
+// amounts: the gig's two one-tap amounts in pence (Plan gig, session 82); £5 and £10 when the artist left them empty.
+export function cardTips({ row, button: oldButton, also = [], pk, account, artist, headers = () => ({}), paid, amounts: gigAmounts = [500, 1000], keep = '' }) {
   const who = artist || 'the artist';
-  let pence = 500, box = null, card = null;
+  const taps = gigAmounts.filter(okPence).slice(0, 2);
+  if (!taps.length) taps.push(500, 1000);
+  let pence = taps[0], box = null, card = null;
 
   // The row: the sats buttons keep their place, now under "In sats"; the old card button goes.
   oldButton.hidden = true;
@@ -94,7 +105,7 @@ export function cardTips({ row, button: oldButton, also = [], pk, account, artis
   const hint = split.parentElement.querySelector('.hint');
   if (hint) hint.textContent = 'Tip custom amount: any amount of sats, from the comment box, with words or without.';
   const head = el('span', { className: 'tip-k' });
-  const other = el('input', { type: 'number', min: 1, max: 100, step: 1, inputMode: 'numeric', placeholder: '1 to 100', id: 'card-other', autocomplete: 'off' });
+  const other = el('input', { type: 'number', min: TIP_FLOOR, max: 100, step: 1, inputMode: 'numeric', placeholder: `${TIP_FLOOR} to 100`, id: 'card-other', autocomplete: 'off' });
   const otherRow = el('label', { className: 'card-other' }, el('span', { textContent: '£' }), other);
   const pay = el('button', { type: 'button', className: 'btn primary' });
   const note = el('p', { className: 'card-note', role: 'status' });
@@ -114,7 +125,7 @@ export function cardTips({ row, button: oldButton, also = [], pk, account, artis
     show(key === 'other' ? toPence(other.value) : Number(key));
     open().then(() => { if (key === 'other') other.focus({ preventScroll: true }); });
   };
-  for (const [key, label] of [['500', '£5'], ['1000', '£10'], ['other', 'Other']]) {
+  for (const [key, label] of [...taps.map((p) => [String(p), pounds(p)]), ['other', 'Other']]) {
     const b = button(label, 'btn quiet');
     b.onclick = () => pick(key);
     b.dataset.k = key;
@@ -123,7 +134,7 @@ export function cardTips({ row, button: oldButton, also = [], pk, account, artis
   other.oninput = () => show(toPence(other.value));
 
   async function open() {
-    if (box) { box.querySelector('.card-thanks')?.remove(); for (const x of box.children) if (x !== otherRow) x.hidden = false; box.hidden = false; }
+    if (box) box.hidden = false;
     else {
       card = stripeFields({ pk, account });
       box = el('div', { className: 'card-tip-box' }, head, otherRow, card.field, el('p', { className: 'card-pay' }, pay, badge), note);
@@ -140,29 +151,29 @@ export function cardTips({ row, button: oldButton, also = [], pk, account, artis
   pay.onclick = async () => {
     if (pay.disabled) return;
     pay.disabled = true; note.textContent = 'Paying…';
-    const out = await card.pay(pence, '', headers());
+    const out = await card.pay(pence, '', headers(), holdTip(keep));
     pay.disabled = false;
     if (!out.pence) { note.textContent = out.error; return; }
-    // In the chat now, with its pounds (session 62b). Rajesh 3 Dec: Done only; the comment box is in view already.
+    dropTip(keep);
+    // In the chat now, with its pounds (session 62b); the box closes and Payment received says it.
     paid?.(out.pence);
     card.clear();
     other.value = ''; note.textContent = '';
-    const done = button('Done', 'btn quiet');
-    const t = thanks(box, [`${pounds(out.pence)} sent. Thanks for supporting ${whose(who)} gig.`], [done]);
-    done.onclick = () => { t.remove(); close(); };
+    close();
+    received({ line: W.tip(pounds(out.pence), who) });
   };
 
-  for (const b of also) { b.classList.add('on'); b.textContent = 'Tip by card'; b.removeAttribute('title'); b.onclick = () => { split.scrollIntoView({ block: 'center', behavior: 'smooth' }); pick('500'); }; }
+  for (const b of also) { b.classList.add('on'); b.textContent = 'Tip by card'; b.removeAttribute('title'); b.onclick = () => { split.scrollIntoView({ block: 'center', behavior: 'smooth' }); pick(String(taps[0])); }; }
   // Session 68 (Rajesh's Safari): a sats button pressed while the card box is open closes it; the fan chose sats.
-  return { close: () => { if (box && !box.hidden) { box.querySelector('.card-thanks')?.remove(); close(); } } };
+  return { close: () => { if (box && !box.hidden) close(); } };
 }
 
 // Words by card (session 62b, as drawn in "Below the Player"): the comment box gets a ₿ | £ card switch. £ card: the
-// amount is pounds, £1 to £100, and ➤ opens Stripe's card box just above the comment box with the amount and the words,
+// amount is pounds, £2 to £100, and ➤ opens Stripe's card box just above the comment box with the amount and the words,
 // both read from the comment box as the fan changes them. Nothing goes in the chat until Stripe says paid. ₿: the box
 // pays sats as before, and pounds shown for sats say so ("£ in sats"). Full screen keeps sats: the strip has no room.
 // Gives back { on, send, redraw } for the page's own comment box code (viewer.js).
-export function cardWords({ form, text, amount, unit, pk, account, artist, headers = () => ({}), fiat = () => null, satsLook, paid, sent }) {
+export function cardWords({ form, text, amount, unit, pk, account, artist, headers = () => ({}), fiat = () => null, satsLook, paid, sent, keep = '' }) {
   const who = artist || 'the artist';
   const holder = amount.closest('.say-sats');
   let mode = 'sats', box = null, card = null;
@@ -190,7 +201,7 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
   const fill = () => {
     if (!box) return;
     const p = pence(), words = text.value.trim(), ok = okPence(p);
-    head.textContent = ok ? `${pounds(p)} to ${who}${words ? ', with your words' : ''}` : `How much to ${who}? £1 to £100`;
+    head.textContent = ok ? `${pounds(p)} to ${who}${words ? ', with your words' : ''}` : `How much to ${who}? £${TIP_FLOOR} to £100`;
     quote.textContent = words ? `“${words}”` : '';
     quote.hidden = !words;
     pay.textContent = ok ? `Tip ${pounds(p)}` : 'Tip';
@@ -209,8 +220,8 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
       unit.textContent = '£'; unit.disabled = true;
       unit.setAttribute('aria-label', 'Pounds, by card');
       amount.removeAttribute('max');
-      Object.assign(amount, { min: 1, max: 100, step: 0.01, inputMode: 'decimal', placeholder: '1–100' });
-      amount.setAttribute('aria-label', 'A tip by card, £1 to £100');
+      Object.assign(amount, { min: TIP_FLOOR, max: 100, step: 0.01, inputMode: 'decimal', placeholder: `${TIP_FLOOR}–100` });
+      amount.setAttribute('aria-label', `A tip by card, £${TIP_FLOOR} to £100`);
     } else {
       const f = fiat(); // £, $ or € when the page shows sats in money: then the field says it pays sats
       if (f) { amount.placeholder = 'in sats'; amount.setAttribute('aria-label', `A tip with it, in sats, typed in ${f}`); }
@@ -240,7 +251,7 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
       note.textContent = 'Opening Stripe’s card box…';
       card.ready.then(() => { note.textContent = ''; fill(); })
         .catch(() => { note.textContent = 'Stripe’s card box didn’t open. Try again in a minute.'; box.remove(); box = null; });
-    } else { box.querySelector('.card-thanks')?.remove(); for (const x of box.children) x.hidden = false; box.hidden = false; note.textContent = ''; }
+    } else { box.hidden = false; note.textContent = ''; }
     fill();
     await card.ready.catch(() => {});
     box?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -252,7 +263,7 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
     if (!okPence(pence())) {
       if (box) box.hidden = true;
       amount.focus();
-      return 'A card tip is £1 to £100.';
+      return `A card tip is £${TIP_FLOOR} to £100.`;
     }
     open().then(() => pay.focus({ preventScroll: true }));
     return null;
@@ -261,17 +272,17 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
     const p = pence();
     if (pay.disabled || !okPence(p)) return;
     pay.disabled = true; note.textContent = 'Paying…';
-    const out = await card.pay(p, text.value.trim(), headers());
+    const out = await card.pay(p, text.value.trim(), headers(), holdTip(keep));
     pay.disabled = false;
     if (!out.pence) { note.textContent = out.error; if (out.refused) text.focus(); return; }
+    dropTip(keep);
     paid?.(out.pence);
     card.clear();
     const words = !!text.value.trim();
     sent?.(); // the page clears the words and the chat catches up to show them
     text.value = ''; amount.value = '';
-    const done = button('Done', 'btn quiet');
-    const t = thanks(box, [`${pounds(out.pence)} sent${words ? ' with your words' : ''}. Thanks for supporting ${whose(who)} gig.`], [done]);
-    done.onclick = () => { t.remove(); box.hidden = true; text.focus({ preventScroll: true }); };
+    box.hidden = true; note.textContent = '';
+    received({ line: W.tip(pounds(out.pence), who, words) });
   };
 
   redraw();
