@@ -250,12 +250,12 @@ async function finishGig(btn) {
     if (wrapped) finishedLine = pastList[0] || null;
     await refresh();
     // On a stage the gig ticks off the setlist, and the next one is ready there.
-    // Rajesh 14 Nov: "Done. Open 1 · Plan your gig: Frankie Peroni's gig is waiting."
+    // Rajesh 14 Nov: "Done. Open 1 · Plan gig: Frankie Peroni's gig is waiting."
     const link = (href, textContent) => Object.assign(document.createElement('a'), { href, textContent });
     const list = out?.setlist;
     const next = list && !list.done.includes(list.at) && { longy: 'Longy\u2019s gig', frankie: 'Frankie Peroni\u2019s gig', pickle: 'Longy at The Fickle Pickle', yours: 'the venue night' }[list.at];
     finishedNext = list?.only ? null
-      : next ? ['Done. Open ', link('/setup', '1 · Plan your gig'), `: ${next[0].toUpperCase()}${next.slice(1)} is waiting.`]
+      : next ? ['Done. Open ', link('/setup', '1 · Plan gig'), `: ${next[0].toUpperCase()}${next.slice(1)} is waiting.`]
       : list ? ['Done. Every gig on ', link('/', 'your setlist'), ' is ticked off.']
       : ['Finished. ', link('/setup', 'Plan gig'), ' is ready for the next one.'];
     if (finishedLine) paint();

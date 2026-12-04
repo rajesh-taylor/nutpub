@@ -10,7 +10,7 @@ import { one, all, run, sql, batch, kv, siteUrl } from './db.js';
 import { cashuGate } from './gate.js';
 import { stepAt } from './totp.js';
 import { makeGigKey, signBlind, isPoint, readProof, checkProof, shortY } from './blind.js';
-import { current, showOf, publicShow, ticketSplit, lastOrdersAt, opensAt, stageNow, pollEvery, gigOver, drinkOpen, freeStatus } from './shows.js';
+import { current, showOf, publicShow, ticketSplit, lastOrdersAt, opensAt, stageNow, pollEvery, gigOver, drinkOpen, freeStatus, barCollab } from './shows.js';
 import { liveNow, freeUntil } from './live.js';
 import { artistKey } from './takings.js';
 import { json, body, now, randomHex } from './http.js';
@@ -177,7 +177,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     if (!STAGES.includes(stage)) return json({ error: 'bad_stage' }, 400);
     // A free stream opens only once the artist has paid for it up front (upfront.js, session 35).
     if (['open', 'on'].includes(stage) && !(await freeStatus(await showOf(c))).covered) {
-      return json({ error: 'unpaid_stream', detail: 'Pay for the free stream on 1 · Plan your gig first.' }, 409);
+      return json({ error: 'unpaid_stream', detail: 'Pay for the free stream on 1 · Plan gig first.' }, 409);
     }
     await kv.set('stageAt', now()); // pages ask every 2 s for the next half hour: a rehearsal feels live
     // Show Time's step line: when each step began ("The show is on, since 19:05"). Going back drops the later ones.
@@ -211,6 +211,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   const home = (c) => c.url.searchParams.get('as') === 'home';
   const ticketOn = async (c) => {
     const show = await showOf(c);
+    if (show.bitcoin === false) return json({ error: 'not_ready', detail: 'This gig takes cards only.' }, 409); // session 85: How fans pay
     if (home(c)) return show.stream.mode === 'ticket' && show.online.price ? null : json({ error: 'not_ready', detail: 'No Watch online ticket on this show.' }, 409);
     return show.ticket.on && show.ticket.price ? null : json({ error: 'not_ready', detail: 'No ticket price set yet.' }, 409);
   };
@@ -232,6 +233,8 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
       await run('INSERT OR IGNORE INTO tickets (pass, sats, at, kind, code) VALUES (?, ?, ?, ?, ?)', c.pass, c.paid, now(), home(c) ? 'home' : 'room', randomHex(12));
       if (home(c)) return json({ in: true });
       await keepSigned(c.pass, blindOf(c));
+      // Bar collab (session 85): the drink is in the ticket's one price, no coin: a record, poured once (as a card drink).
+      if (barCollab(await showOf(c)) && !(await one('SELECT 1 AS x FROM drinks WHERE pass = ?', c.pass))) await run('INSERT INTO drinks (pass, locked, at, pence) VALUES (?, 0, ?, 0)', c.pass, now());
       return json({ in: true, ...(await signedFor(c.pass, blindOf(c))) });
     });
 
@@ -273,6 +276,8 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // page can tell the password manager they're the only ones for it (client/passkey.js, tidyPasskeys).
   route('GET', '/api/door/me', pass, async (c) => {
     const held = await heldBy(c.pass);
+    // The venue ticket's own door code (session 85): the wallet card's serial, asked by this browser's pass only.
+    if (held.ticketKind === 'room') held.code = (await one('SELECT code FROM tickets WHERE pass = ?', c.pass))?.code ?? null;
     const passkeyIds = held.passkey ? (await all('SELECT id FROM passkeys WHERE pass = ? ORDER BY created', c.pass)).map((r) => r.id) : [];
     return json({ ...held, passkeyIds, soldOut: await roomFull(c) });
   });

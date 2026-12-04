@@ -21,9 +21,9 @@
     <p class="mark">THE NUTPU<span class="nb" aria-hidden="true">₿</span><span class="sr">B</span></p>
     <nav class="tabs" aria-label="The artist's pages">
       <a class="tab-cellar" href="/cellar">Cellar</a>
-      <a href="/setup">1 · Plan <span class="tab-long" data-artist>your </span>gig</a>
+      <a href="/setup">1 · Plan gig</a>
       <a href="/show">2 · Show Time</a>
-      <a href="/takings" data-artist>3 · <span class="tab-long">Your </span>takings</a>
+      <a href="/takings" data-artist>3 · Takings</a>
     </nav>
     <script>{ const a = document.querySelector(`.board-head .tabs a[href="/${document.body.dataset.room === 'night' ? 'setup' : 'cellar'}"]`); a.classList.add('on'); a.setAttribute('aria-current', 'page'); }</script>
     <!-- The fan's page, one click from every artist page (Rajesh 15 Nov), in a tab of its own. -->
@@ -139,38 +139,63 @@
             <p class="switch-note" id="refunds-note" role="status"></p>
           </section>
 
-          <section class="panel wide" data-room="night">
-            <h2>Event</h2>
-            <div class="three">
-              <label class="field venue" id="field-venue">Name &amp; address of venue<input data-path="venue" maxlength="120" placeholder="e.g. The Bell, 1 High Street, Bath" autocomplete="off"></label>
-              <label class="field">Date<input type="date" data-path="date"></label>
-              <label class="field">Stream starts<input type="time" data-path="streams"></label>
-              <label class="field">Ends at<input type="time" data-path="lastOrders"></label>
-              <label class="field">Venue capacity<input type="number" min="1" max="100000" inputmode="numeric" data-path="capacity" placeholder="No limit"></label>
-            </div>
-            <p class="switch-note ends-note" id="ends-note" hidden>Needed: It sets your replay's lowest price (proposed build) and what a free stream costs.</p>
-            <p class="date-warn" id="date-warn" hidden></p>
-            <!-- Session 55d: the gig listed live on Nostr (NIP-53) while it's on; off to start on a judge's practice gig. -->
-            <div class="nostr-pair"><label class="choice room-switch"><b>List it live on Nostr</b><input type="checkbox" role="switch" data-path="nostrLive" aria-label="List it live on Nostr"></label>
-            <p class="switch-note">Nostr apps show live gigs linked to your page. Stream stays behind the ticket.<span id="nostr-practice" hidden> Off on practice gigs.</span></p></div>
-          </section>
-
-          <section class="panel wide" data-room="night">
-            <h2>Ticketing</h2>
-            <!-- Rajesh 11 Nov: in the order an artist decides. The kind of night sets Venue tickets (ticket.on) and the
-                 stream's mode; the two inputs stay, hidden, so the saved show is the same as before. -->
-            <h3 class="step-head">What kind of night?</h3>
+          <!-- Plan gig in five steps (session 85, board tp01; drawn in session 84): what kind of night, when and where, the
+               ticket, how fans pay, the door; then Extras, folded. The steps number themselves (setup.css), so one that
+               isn't needed (How fans pay before Stripe is connected; the door on a stream-only night) leaves no gap. -->
+          <section class="panel wide step" data-room="night">
+            <h2>What kind of night?</h2>
             <div class="night-kinds" role="radiogroup" aria-label="What kind of night">
-              <label class="night"><input type="radio" name="night" value="room"><span><b>Room only</b><small>Tickets for the room, no live stream</small></span></label>
-              <label class="night"><input type="radio" name="night" value="both"><span><b>Room + live stream</b><small>Tickets for the room, and the stream for fans at home</small></span></label>
-              <label class="night"><input type="radio" name="night" value="stream"><span><b>Live stream only</b><small>No venue tickets: the gig is online</small></span></label>
+              <label class="night"><input type="radio" name="night" value="room"><span><b>Room only</b><small>Tickets for the room</small></span></label>
+              <label class="night"><input type="radio" name="night" value="both"><span><b>Room + live stream</b><small>And a stream for fans at home</small></span></label>
+              <label class="night"><input type="radio" name="night" value="stream"><span><b>Live stream only</b><small>The gig is online</small></span></label>
             </div>
             <label hidden><input type="checkbox" data-path="ticket.on" id="ticket-on" aria-label="Sell venue tickets"></label>
-            <!-- Plan gig A (14 Nov): fans at home on the left, the room and its door on the right, the door in plain steps. -->
+          </section>
+
+          <section class="panel wide step" data-room="night">
+            <h2>When and where</h2>
+            <div class="plan-where">
+              <label class="field venue" id="field-venue">Venue<input data-path="venue" maxlength="120" placeholder="e.g. The Fickle Pickle, 7 West Road" autocomplete="off"></label>
+              <label class="field">Town<input data-path="town" maxlength="60" placeholder="e.g. Westcliff-on-Sea" autocomplete="off"></label>
+              <label class="field">Postcode<input data-path="postcode" maxlength="12" placeholder="e.g. SS0 7AA" autocomplete="off" autocapitalize="characters"></label>
+              <label class="field" data-night="room both">How many fit<input type="number" min="1" max="100000" inputmode="numeric" data-path="capacity" placeholder="No limit"></label>
+            </div>
+            <div class="plan-when">
+              <label class="field">Date<input type="date" data-path="date"></label>
+              <label class="field" data-night="room both">Doors<input type="time" data-path="doors"></label>
+              <label class="field">Starts<input type="time" data-path="streams"></label>
+              <label class="field">Ends<input type="time" data-path="lastOrders"></label>
+            </div>
+            <p class="date-warn" id="date-warn" hidden></p>
+            <!-- The poster's photo, from Cellar's images: shown when there's a choice (two tall or two wide). -->
+            <div class="poster-pick" id="poster-pick" hidden>
+              <p class="step-head">Poster photo</p>
+              <div class="picks" id="poster-picks"></div>
+            </div>
+          </section>
+
+          <section class="panel wide step" data-room="night">
+            <h2>The ticket</h2>
             <div class="ticket-split">
+              <div class="half" data-night="room both">
+                <h3 class="step-head">In the room</h3>
+                <div class="price-row" data-price="ticket" data-when="ticket.on">
+              <label class="field fiat">Price<span class="gbp"><span aria-hidden="true">£</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-path="ticket.fiat" aria-label="Ticket price in pounds"></span></label>
+              <span class="about" aria-hidden="true">≈</span>
+              <div class="field sats-field"><label for="ticket-sats">Bitcoin price in Sats</label>
+                <span class="sats-box"><input id="ticket-sats" type="number" min="1" step="1" inputmode="numeric" data-path="ticket.price">
+                  <label class="lock" title="Set own figure: the £ price no longer changes the sats"><input type="checkbox" data-path="ticket.locked" aria-label="Set own figure"><svg class="open" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 7.6-1.8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><svg class="shut" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></label></span></div>
+                </div>
+                <!-- Bar collab (dk01, session 83's decision): a drink at the bar in the one price, no drink price box. The bar
+                     scans the ticket's door QR and pours once (part 2); the artist settles with the venue before the night. -->
+                <div class="drink-step">
+                  <label class="choice room-switch"><b>Bar collab</b><input type="checkbox" role="switch" id="drink-on" aria-label="Bar collab: a drink at the bar in the ticket"></label>
+                  <input type="radio" name="drink" data-path="drink.mode" value="off" hidden><input type="radio" name="drink" data-path="drink.mode" value="artist" hidden>
+                  <p class="switch-note">A drink at the bar, in the ticket. Agree with venue.</p>
+                </div>
+              </div>
               <div class="half" data-night="both stream">
                 <h3 class="step-head">Fans at home</h3>
-                <p class="half-head">How they pay for the live stream</p>
                 <div class="home-choices">
             <label class="choice"><input type="radio" name="home" data-path="stream.mode" value="ticket"> <span><b>Watch online</b></span></label>
                 <div class="price-row online-row" data-price="online" data-when="stream.mode=ticket">
@@ -185,79 +210,11 @@
             <label class="choice"><input type="radio" name="home" data-path="stream.mode" value="free"> <span><b>Live Stream free + accept Tips</b></span></label>
             <label class="choice" hidden><input type="radio" name="home" data-path="stream.mode" value="off"> <span><b>No live stream</b></span></label>
                 </div>
-              </div>
-              <div class="half" data-night="room both">
-                <h3 class="step-head">In the room</h3>
-                <p class="half-head">Venue ticket</p>
-                <div class="price-row" data-price="ticket" data-when="ticket.on">
-              <label class="field fiat">Price<span class="gbp"><span aria-hidden="true">£</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-path="ticket.fiat" aria-label="Ticket price in pounds"></span></label>
-              <span class="about" aria-hidden="true">≈</span>
-              <div class="field sats-field"><label for="ticket-sats">Bitcoin price in Sats</label>
-                <span class="sats-box"><input id="ticket-sats" type="number" min="1" step="1" inputmode="numeric" data-path="ticket.price">
-                  <label class="lock" title="Set own figure: the £ price no longer changes the sats"><input type="checkbox" data-path="ticket.locked" aria-label="Set own figure"><svg class="open" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 7.6-1.8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><svg class="shut" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></label></span></div>
-                </div>
-                <div class="door-step">
-                  <label class="choice room-switch"><b>Scan tickets at the door</b><input type="checkbox" role="switch" data-path="door.on" id="door-on" aria-label="Scan tickets at the door"></label>
-                  <p class="switch-note door-off" data-when="door.on=false">Off: nobody scans. Fans' ticket pages go straight to the show.</p>
-                  <ol class="door-how" data-when="door.on">
-                    <li><span class="num" aria-hidden="true">1</span><span>Each venue ticket shows a QR from a day before the gig. It <b>updates every 15 seconds</b>, so screenshots can't get in.</span></li>
-                    <li><span class="num" aria-hidden="true">2</span><span>To turn a mobile into a <b>door ticket scanner</b>, point its camera at the QR code below, or send it the link.</span></li>
-                    <li><span class="num" aria-hidden="true">3</span><span>They point it at each ticket. <b>Green: Let them in.</b> Each ticket gets in once.</span></li>
-                  </ol>
-                  <div class="door-phone" data-when="door.on">
-                    <input id="door-link" class="door-link-url" readonly aria-label="The door scanner's link">
-                    <span class="key-row"><button type="button" class="btn quiet" id="new-door">Make it</button><button type="button" class="btn quiet" id="qr-door" aria-expanded="false">Show QR</button><button type="button" class="btn quiet" id="copy-door">Copy link</button></span>
-                    <!-- The DOOR pass (Rajesh 16 Nov, "Crew 2" on Gig Page Phone Options; the door one only): a laminate on a
-                         lanyard holding the door scanner's QR. -->
-                    <div class="door-qr-row"><div class="door-pass" id="door-pass-card" hidden>
-                      <svg class="door-strap" viewBox="0 0 120 44" aria-hidden="true"><path d="M14 0 L52 40 M106 0 L68 40" stroke="#c4521a" stroke-width="11"/><rect x="48" y="34" width="24" height="10" rx="2" fill="#9aa0ab"/></svg>
-                      <div class="door-lam"><span class="lam-hole" aria-hidden="true"></span><span class="lam-k">Staff · tonight only</span><span class="lam-role">Door</span>
-                        <img id="door-link-qr" class="door-link-qr" alt="The door scanner's QR: point the door phone's camera at it" hidden>
-                        <span class="lam-job">Point the door phone’s camera here.</span></div>
-                    </div><p class="switch-note door-keep">Keep private. A new QR code stops the old one immediately.</p></div>
-                  </div>
-                </div>
-                <!-- The drink, on judges' practice gigs only until after 27 Nov (show.drinks; server/shows.js). Rajesh 18 Nov:
-                     in the room's column (the fan pays for it in the venue ticket; home fans never get one), with when
-                     its QR reaches the fan's phone. -->
-                <div class="door-step drink-step" data-when="drinks">
-                  <p class="half-head">Collaborations with small businesses</p>
-                  <label class="choice room-switch"><b>Drink at bar</b><input type="checkbox" role="switch" id="drink-on" aria-label="Drink at bar"></label>
-                  <input type="radio" name="drink" data-path="drink.mode" value="off" hidden><input type="radio" name="drink" data-path="drink.mode" value="artist" hidden>
-                  <div class="drink-more" data-when="drink.mode=artist">
-                    <div class="price-row" id="drink-price" data-price="drink">
-                      <label class="field fiat">Price<span class="gbp"><span aria-hidden="true">£</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-path="drink.fiat" aria-label="The drink in pounds"></span></label>
-                      <span class="about" aria-hidden="true">≈</span>
-                      <div class="field sats-field"><label for="drink-sats">Bitcoin price in Sats</label>
-                        <span class="sats-box"><input id="drink-sats" type="number" min="1" step="1" inputmode="numeric" data-path="drink.price">
-                          <label class="lock" title="Set own figure: the £ price no longer changes the sats"><input type="checkbox" data-path="drink.locked" aria-label="Set own figure"><svg class="open" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 7.6-1.8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><svg class="shut" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></label></span></div>
-                    </div>
-                    <div class="drink-when">
-                      <label class="choice"><input type="radio" name="drink-when" value="show"> <span><b>QR when the show starts</b></span></label>
-                      <label class="choice"><input type="radio" name="drink-when" value="time"> <span><b>QR at a time</b></span> <input type="time" id="drink-at" data-path="drink.at" aria-label="The time the drink’s QR reaches the phone"></label>
-                    </div>
-                    <p class="switch-note" id="split"></p>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <!-- Tickets by card (session 80): only once Stripe is connected in Cellar (setup-stripe.js shows it). -->
-            <div class="door-step card-tickets" id="card-tickets-step" hidden>
-              <label class="choice room-switch"><b>Allow Fans to pay by card using your Stripe.</b><input type="checkbox" role="switch" data-path="cardTickets" id="card-tickets-on" aria-label="Allow Fans to pay by card using your Stripe"></label>
-            </div>
-            <p class="rate-line" id="rate-line"></p>
-          </section>
-
-          <!-- Replay (sessions 34-35): after End night the gig page plays the recording until it's deleted, 7 days after the
-               broadcast, for one price (never below the minimum for the show's length; the server holds to it). Paid
-               streams only. -->
-          <section class="panel wide" id="replay-card" data-room="night">
-            <h2>Replay</h2>
-            <p class="replay-sub">After End night your gig page plays the recording for 7 days, until it's deleted.</p>
-            <div class="replay-choices" id="replay-choices">
-              <label class="choice"><input type="radio" name="replay" data-path="replay.mode" value="off"> <span><b>Off</b></span></label>
-              <label class="choice"><input type="radio" name="replay" data-path="replay.mode" value="on"> <span><b>One price for the replay</b></span></label>
-              <div class="replay-more" data-when="replay.mode=on">
+                <!-- Replay (sessions 34-35) on one line: the switch, and the price once it's on. Paid streams only. -->
+                <div class="replay-line" id="replay-card">
+                  <label class="choice room-switch"><b>Replay for 7 days</b><input type="checkbox" role="switch" id="replay-on" aria-label="Replay for 7 days"></label>
+                  <span hidden><input type="radio" name="replay" data-path="replay.mode" value="off"><input type="radio" name="replay" data-path="replay.mode" value="on"></span>
+                  <div class="replay-more" data-when="replay.mode=on">
                 <div class="price-row" id="replay-price" data-price="replay">
                   <label class="field fiat">Price<span class="gbp"><span aria-hidden="true">£</span><input id="replay-fiat" type="number" min="0.01" step="0.01" inputmode="decimal" data-path="replay.fiat" aria-label="The replay’s price in pounds"></span></label>
                   <span class="about" aria-hidden="true">≈</span>
@@ -265,14 +222,24 @@
                     <span class="sats-box"><input id="replay-sats" type="number" min="1" step="1" inputmode="numeric" data-path="replay.price">
                       <label class="lock" title="Set own figure: the £ price no longer changes the sats"><input type="checkbox" data-path="replay.locked" aria-label="Set own figure"><svg class="open" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 7.6-1.8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><svg class="shut" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></label></span></div>
                 </div>
-                <p class="switch-note replay-min" id="replay-min"></p>
+                  </div>
+                  <p class="switch-note replay-min" id="replay-min"></p>
+                </div>
               </div>
             </div>
-            <p class="switch-note" id="replay-note"></p>
+            <p class="rate-line" id="rate-line"></p>
+            <!-- Comments per gig (Rajesh 21 Nov): Off, On, or a tip while no mod is on (session 55c). -->
+            <div class="talk-line" id="comments-card">
+              <span class="step-head">Comments</span>
+              <div class="seg" role="radiogroup" aria-label="Comments">
+                <label><input type="radio" name="talk" value="off"><span>Off</span></label>
+                <label><input type="radio" name="talk" value="on"><span>On</span></label>
+                <label><input type="radio" name="talk" value="tip"><span>Tip while no mod</span></label>
+              </div>
+              <span hidden><input type="checkbox" data-path="comments"><input type="checkbox" data-path="tipWords"></span>
+            </div>
           </section>
 
-          <!-- Free to watch (session 35): a free stream is paid for by the artist before the gig, one 402 from the artist's
-               own wallet, locked to the NutPub's key. Past the most viewers new ones see Full; nobody is cut off. -->
           <section class="panel wide" id="free-card" data-room="night" hidden>
             <h2>Free to watch</h2>
             <p class="replay-sub">Free for your fans. The stream still costs to run, so you pay for it before the gig.</p>
@@ -287,23 +254,42 @@
             <p class="switch-note" id="free-note"></p>
           </section>
 
-          <!-- Comments per gig (Rajesh 21 Nov: a quick 5-minute act may want none); the moderators, people the artist
-               trusts, live in Cellar. -->
-          <section class="panel wide" id="comments-card" data-room="night">
-            <h2>Comments</h2>
-            <label class="choice room-switch"><b>Comments in the live chat</b><input type="checkbox" role="switch" data-path="comments" aria-label="Comments in the live chat"></label>
-            <p class="switch-note" data-when="comments=false">Off: tips still show in the chat, without words. No moderators tonight.</p>
-            <div data-when="comments">
-            <!-- Session 55c: on a free stream, comments go with a tip unless one of the artist's mods is on. -->
-            <label class="choice room-switch"><b>Comments need a tip while no mod is on</b><input type="checkbox" role="switch" data-path="tipWords" aria-label="Comments need a tip while no mod is on"></label>
-            <p class="switch-note">21 sats or more each, so trolls pay you. On for a free stream. Free comments open while one of your mods is on.</p>
-            <label class="field">Pinned message <span class="optional">· optional, over the chat; links work here</span><input id="pin-text" maxlength="140" placeholder="e.g. Merch at longy.com · next gig Fri 12 Dec" autocomplete="off"></label>
-            <p class="switch-note">Every message is checked for slurs before it shows, and a busy chat slows itself down. Between songs, Quiet on Show Time keeps a phone out of your chat tonight.</p>
+          <!-- How fans pay (session 85): Bitcoin and card, both on once Stripe is connected in Cellar (setup-stripe.js
+               shows this step). At least one stays on. -->
+          <section class="panel wide step" id="card-tickets-step" data-room="night" hidden>
+            <h2>How fans pay</h2>
+            <div class="pay-ways">
+              <label class="pay-way"><input type="checkbox" data-path="bitcoin" id="pay-bitcoin"><span>Bitcoin</span></label>
+              <label class="pay-way"><input type="checkbox" data-path="cardTickets" id="card-tickets-on"><span>Card</span></label>
+            </div>
+            <p class="switch-note">Card goes to your Stripe.</p>
+          </section>
+
+          <section class="panel wide step" data-room="night" data-night="room both">
+            <h2>The door</h2>
+            <div class="door-step">
+              <label class="choice room-switch"><b>Scan tickets at the door</b><input type="checkbox" role="switch" data-path="door.on" id="door-on" aria-label="Scan tickets at the door"></label>
+              <p class="switch-note">On with a Bar collab.</p>
+              <!-- The door scanner's link and DOOR pass stay here until they move to Show Time (session 85, part 2). -->
+              <div class="door-phone" data-when="door.on">
+                    <input id="door-link" class="door-link-url" readonly aria-label="The door scanner's link">
+                    <span class="key-row"><button type="button" class="btn quiet" id="new-door">Make it</button><button type="button" class="btn quiet" id="qr-door" aria-expanded="false">Show QR</button><button type="button" class="btn quiet" id="copy-door">Copy link</button></span>
+                    <!-- The DOOR pass (Rajesh 16 Nov, "Crew 2" on Gig Page Phone Options; the door one only): a laminate on a
+                         lanyard holding the door scanner's QR. -->
+                    <div class="door-qr-row"><div class="door-pass" id="door-pass-card" hidden>
+                      <svg class="door-strap" viewBox="0 0 120 44" aria-hidden="true"><path d="M14 0 L52 40 M106 0 L68 40" stroke="#c4521a" stroke-width="11"/><rect x="48" y="34" width="24" height="10" rx="2" fill="#9aa0ab"/></svg>
+                      <div class="door-lam"><span class="lam-hole" aria-hidden="true"></span><span class="lam-k">Staff · tonight only</span><span class="lam-role">Door</span>
+                        <img id="door-link-qr" class="door-link-qr" alt="The door scanner's QR: point the door phone's camera at it" hidden>
+                        <span class="lam-job">Point the door phone’s camera here.</span></div>
+                    </div><p class="switch-note door-keep">Keep private. A new QR code stops the old one immediately.</p></div>
+                  </div>
             </div>
           </section>
-          <!-- One card (Rajesh 15 Nov, late): the stretch goals the tips fill, a hairline, then who shares the takings. -->
-          <section class="panel wide" id="goals-card" data-room="night">
-            <h2>Stretch goals<span data-artist> and splits</span></h2>
+
+          <!-- Extras, folded (session 84): goals, splits, tip buttons, the pinned message, List live on Nostr. -->
+          <details class="panel wide extras" id="extras" data-room="night">
+            <summary><h2>Extras</h2><span class="plus" aria-hidden="true"></span></summary>
+            <div id="goals-card">
             <div class="two-up">
               <div>
                 <h3 class="sub">Stretch goals</h3>
@@ -327,11 +313,8 @@
                 <p class="add-row"><button type="button" class="btn quiet" id="add-split">+ Add a split</button></p>
               </div>
             </div>
-          </section>
-
-          <!-- Tips and Nutzaps (Rajesh 15 Nov, late): the one-tap tip for everyone, then the Nutzap buttons for Nostr fans. -->
-          <section class="panel wide" id="tips-card" data-room="night">
-            <h2>Tips and Nutzaps</h2>
+            </div>
+            <div id="tips-card">
             <h3 class="sub">Tip button</h3>
             <p class="sub-note">One tap, for every fan. Any other amount goes in the comment box.</p>
             <label class="field tip-amount">Each tap tips, sats<input type="number" min="21" step="1" inputmode="numeric" data-path="tip.price" placeholder="2100"></label>
@@ -354,7 +337,11 @@
               <label class="field">Emoji<select data-path="nutzaps.2.emoji" class="nz-emoji"></select></label>
               <label class="field">Sats<input type="number" min="21" step="1" inputmode="numeric" data-path="nutzaps.2.sats" placeholder="2100"></label>
             </div>
-          </section>
+            </div>
+            <label class="field pin-field">Pinned message <span class="optional">· over the chat; links work here</span><input id="pin-text" maxlength="140" placeholder="e.g. Merch at longy.com · next gig Fri 12 Dec" autocomplete="off"></label>
+            <div class="nostr-pair"><label class="choice room-switch"><b>List it live on Nostr</b><input type="checkbox" role="switch" data-path="nostrLive" aria-label="List it live on Nostr"></label>
+            <p class="switch-note">Nostr apps show your gig while it's live.<span id="nostr-practice" hidden> Off on practice gigs.</span></p></div>
+          </details>
 
           <section class="panel wide" id="stream-card" data-room="cellar">
             <h2>Live stream</h2>
@@ -456,6 +443,25 @@
 
         <!-- Kept for older shows and the hidden extras the script still fills. -->
         <div hidden>
+          <!-- Gone from Plan gig in session 85, kept so older shows save as they were: the drink's own price and QR time,
+               the door's three steps, the replay and Ends notes. -->
+          <div class="price-row" id="drink-price" data-price="drink">
+                      <label class="field fiat">Price<span class="gbp"><span aria-hidden="true">£</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-path="drink.fiat" aria-label="The drink in pounds"></span></label>
+                      <span class="about" aria-hidden="true">≈</span>
+                      <div class="field sats-field"><label for="drink-sats">Bitcoin price in Sats</label>
+                        <span class="sats-box"><input id="drink-sats" type="number" min="1" step="1" inputmode="numeric" data-path="drink.price">
+                          <label class="lock" title="Set own figure: the £ price no longer changes the sats"><input type="checkbox" data-path="drink.locked" aria-label="Set own figure"><svg class="open" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 7.6-1.8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><svg class="shut" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></label></span></div>
+                    </div>
+          <div class="drink-when">
+                      <label class="choice"><input type="radio" name="drink-when" value="show"> <span><b>QR when the show starts</b></span></label>
+                      <label class="choice"><input type="radio" name="drink-when" value="time"> <span><b>QR at a time</b></span> <input type="time" id="drink-at" data-path="drink.at" aria-label="The time the drink’s QR reaches the phone"></label>
+                    </div>
+          <p id="split"></p><p id="ends-note"></p><p id="replay-note"></p>
+          <ol class="door-how" data-when="door.on">
+                    <li><span class="num" aria-hidden="true">1</span><span>Each venue ticket shows a QR from a day before the gig. It <b>updates every 15 seconds</b>, so screenshots can't get in.</span></li>
+                    <li><span class="num" aria-hidden="true">2</span><span>To turn a mobile into a <b>door ticket scanner</b>, point its camera at the QR code below, or send it the link.</span></li>
+                    <li><span class="num" aria-hidden="true">3</span><span>They point it at each ticket. <b>Green: Let them in.</b> Each ticket gets in once.</span></li>
+                  </ol>
           <span id="tip-preview"></span>
           <!-- Off for the demo; they come back with a Venue/Hosts section. -->
           <input data-path="tip.label">
@@ -508,23 +514,19 @@
       </dialog>
     </main>
 
-    <aside id="preview" hidden aria-label="The attendee's phone">
-      <p class="cap">The fan's phone</p>
-      <div class="phone-frame"><iframe id="preview-frame" title="The show page, as an attendee sees it"></iframe></div>
-      <section class="panel mini" id="poster-panel" data-room="night">
-        <h2>Gig poster</h2>
-        <!-- A small copy of the A4 poster: the photo fading into the poster's brown, the artist, the date. -->
-        <div class="sheet" aria-hidden="true">
-          <div class="sheet-photo" id="mini-photo"></div>
-          <div class="sheet-words"><b id="mini-artist"></b><span id="mini-title"></span><span id="mini-when"></span></div>
-        </div>
-        <p>A4, made from the details on the left.</p>
+    <!-- The ticket page in a phone, its link, Copy ticket link and the poster (session 84). On a phone: no preview, Copy
+         ticket link and See your ticket page. -->
+    <aside id="preview" hidden aria-label="The fan's ticket page">
+      <div class="phone-frame"><iframe id="preview-frame" title="The ticket page, as a fan sees it"></iframe></div>
+      <div class="share-row">
+        <p class="share-url" id="share-url"></p>
         <div class="mini-buttons">
-          <a class="btn primary" id="poster-link" target="_blank" rel="noopener">Make the poster</a>
-          <a class="btn quiet" id="open-show" target="_blank" rel="noopener">Ticket page</a>
+          <button type="button" class="btn primary" id="copy-ticket">Copy ticket link</button>
+          <a class="btn quiet" id="poster-link" target="_blank" rel="noopener">Make the poster</a>
+          <a class="btn quiet" id="open-show" target="_blank" rel="noopener">See your ticket page</a>
         </div>
-        <div hidden><img id="qr" alt=""><button type="button" id="copy-link"></button><button type="button" id="share-link"></button></div>
-      </section>
+      </div>
+      <div hidden><div id="mini-photo"></div><b id="mini-artist"></b><span id="mini-title"></span><span id="mini-when"></span><img id="qr" alt=""><button type="button" id="copy-link"></button><button type="button" id="share-link"></button></div>
     </aside>
   </div>
   <script type="module" src="/setup.js"></script>

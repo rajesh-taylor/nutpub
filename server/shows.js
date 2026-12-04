@@ -9,7 +9,7 @@ import { endReplay } from './replay.js';
 export const LANGUAGES = ['en', 'de', 'es', 'fr', 'pt'];
 
 // A page address: "Longy" -> longy, "Bitfest '26" -> bitfest-26. Names the site's own folders use are left out.
-const TAKEN = ['api', 'img', 'js', 'fonts', 'gig', 'mod']; // gig: a stage's gig with no page name yet (below); mod: the Mod page
+const TAKEN = ['api', 'img', 'js', 'fonts', 'gig', 'mod', 'ticket']; // gig: a stage's gig with no page name yet (below); mod: the Mod page; ticket: the ticket page (session 85)
 export const pageName = (name) => {
   const s = String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -20,7 +20,7 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const FREE_MAX = 100; // a free stream's most viewers at once, for now (agreed 17 Nov)
 export const SPARE_HOURS = 1; // a free stream is paid for an hour past its end: an overrun (and nobody is cut off)
 export const WATCH_TIMES = 2; // the replay's watching limit: twice through
-const DRINK_LATER = true;
+const DRINK_LATER = false; // session 85: Bar collab for every artist (off until then, outside judges' practice gigs)
 const LN_ADDRESS = /^[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i; // name@wallet.example
 
 // A new show. Prices are left for the account holder: what a pint or a coffee costs depends on the town.
@@ -38,8 +38,11 @@ export const blank = () => ({
   set: '',                              // the recorded clip that plays when nobody's live: '' the default, or a name under media/sets/ (frankie-1)
   artist: '',                           // not on the tag line; the buttons use it ("Tip Longy")
   venue: '',
+  town: '',                             // session 85: the venue's town, its own line on the ticket page (the venue's name once only)
+  postcode: '',                         // session 85 (Rajesh): the full address for fans going, as the ticket page may be all they get
   capacity: null,                       // how many venue tickets can be sold; blank: no limit
   date: '',                             // YYYY-MM-DD, UK time
+  doors: '',                            // HH:MM, session 85: doors open (the door and the bar); before Starts
   streams: '',                          // HH:MM, the one start time: the stream opens to the public then
   starts: '',                           // HH:MM, the show's start: gone from setup 10 Nov (one start time), kept for old shows
   lastOrders: '',                       // HH:MM: an unpoured drink's lock opens for the artist then (NUT-11 locktime)
@@ -58,7 +61,9 @@ export const blank = () => ({
   cardTip: [null, null],                // the two one-tap card tip amounts, whole pounds, £2 to £100 (session 82); empty: £5 and £10
   goal: { on: false, amount: null, minutes: 30 }, // all or nothing; refunds itself if missed
   ticket: { on: false, price: null, fiat: null, locked: false }, // the venue ticket in sats; fiat: £, the card price, which fills the sats unless locked
-  cardTickets: false,                   // sell tickets by card too (session 80): the £ price, straight to the artist's own Stripe
+  cardTickets: true,                    // sell tickets by card too (session 80): the £ price, straight to the artist's own Stripe; on by default once Stripe is connected (session 85)
+  bitcoin: true,                        // session 85: fans may pay in Bitcoin (sats); off: card only
+  poster: { tall: 1, wide: 1 },         // session 85: which of Cellar's photos the ticket page shows: tall on a phone, wide on a laptop
   door: { on: false },                  // door check: the ticket page's QR (new every 15 s) is scanned once at the door (off by default)
   drink: { price: null, mode: 'off' },  // 'off', or 'artist': the artist adds a first drink to the ticket price
   // drink.at: '' (its QR reaches the fan's phone when the show starts) or HH:MM on the gig day (Rajesh 18 Nov: bought
@@ -134,14 +139,19 @@ export function clean(input = {}) {
       minutes: Math.min(Math.max(Math.floor(Number(input.goal?.minutes)) || b.goal.minutes, 1), 600),
     },
     venue: text(input.venue, 120),
+    town: text(input.town, 60),
+    postcode: text(input.postcode, 12).toUpperCase(),
     capacity: (() => { const n = Math.floor(Number(input.capacity)); return input.capacity !== '' && input.capacity != null && n >= 1 && n <= 100_000 ? n : null; })(),
     date: /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : '',
+    doors: TIME.test(input.doors) ? input.doors : '',
     streams: TIME.test(input.streams) ? input.streams : '',
     starts: TIME.test(input.starts) ? input.starts : '',
     lastOrders: TIME.test(input.lastOrders) ? input.lastOrders : '',
     ticket: { on: on(input.ticket?.on), price: sats(input.ticket?.price), fiat: pounds(input.ticket?.fiat), locked: on(input.ticket?.locked) },
     door: { on: on(input.door?.on) },
-    cardTickets: on(input.cardTickets),
+    cardTickets: input.cardTickets !== false, // session 85: on unless the artist turns it off (it only shows once Stripe is connected)
+    bitcoin: input.bitcoin !== false,
+    poster: { tall: input.poster?.tall === 2 ? 2 : 1, wide: input.poster?.wide === 2 ? 2 : 1 },
     // The first drink is off on every gig until after 27 Nov (decided 9 Nov): one kind of ticket for everyone. When it
     // comes back it should lock once a gig's first ticket sells, as the artist's name does. Judges' practice gigs
     // (Frankie's and Your gig, 13–14 Nov) have it: `drinks`, set when the gig opens (setlist.js).
@@ -177,9 +187,10 @@ export function clean(input = {}) {
   if (show.goal.on && !show.goal.amount) problems.push('goal.amount');
   if (show.ticket.on && !show.ticket.price) problems.push('ticket.price');
   if (show.stream.mode === 'ticket' && !show.online.price) problems.push('online.price');
-  if (show.drink.mode === 'artist' && !show.drink.price) problems.push('drink.price');
   if (show.drink.mode === 'artist' && show.drink.price && show.ticket.on && show.ticket.price && show.drink.price >= show.ticket.price) problems.push('drink.over'); // the drink comes out of the ticket
-  if (show.drink.mode === 'artist' && !(show.date && show.lastOrders)) problems.push('lastOrders');
+  // A drink as a coin (judges' gig 3) locks to the bar until last orders; a Bar collab drink (session 85) has no coin.
+  if (show.drink.mode === 'artist' && show.drink.price && !(show.date && show.lastOrders)) problems.push('lastOrders');
+  if (show.doors && show.streams && show.doors > show.streams && !(show.doors >= '18:00' && show.streams < '06:00')) problems.push('doors.late');
   return { show, problems };
 }
 
@@ -309,6 +320,10 @@ export async function freeStatus(show) {
   const due = Math.max(0, pence - (paid?.pence || 0));
   return { pence, due, dueSats: satsOf(due, (await getRate()).gbp), paid, covered: show.stream.mode !== 'free' || due === 0, viewers: show.free.viewers, minutes: showMinutes(show), upfront: UPFRONT };
 }
+
+// Bar collab (session 85, board dk01): the artist agrees a drink with the venue and puts it in the ticket's one price.
+// No drink price and no coin: a record, one per ticket, poured once at the bar.
+export const barCollab = (show) => show.drink?.mode === 'artist' && !show.drink?.price;
 
 // What a ticket costs and who gets what (Rajesh 19 Nov): the ticket's price is what the fan pays; a first drink the
 // artist includes comes out of it, locked to the bar; the rest is the artist's.

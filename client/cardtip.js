@@ -23,7 +23,7 @@ const loadStripe = () => stripeJs || (stripeJs = new Promise((ok, no) => {
 
 // Stripe's fields for one box, and paying with them: Stripe checks its fields, the NutPub makes the payment on the
 // artist's account (and checks the words), Stripe takes the card, then the NutPub asks Stripe whether it was paid.
-function stripeFields({ pk, account }) {
+export function stripeFields({ pk, account }) {
   let stripe = null, elements = null;
   const field = el('div', { className: 'card-field' });
   const ready = loadStripe().then((Stripe) => {
@@ -296,7 +296,7 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
 // in this browser until it's checked, so a tab closed straight after paying still gets its ticket (resume).
 export function cardTicket({ spot, pence, kind, pk, account, headers = () => ({}), blind = async () => null, paid, keep = '' }) {
   const KEY = `nutpub-cardticket${keep}`;
-  const btn = button(`Pay by card · ${pounds(pence)}`, 'btn wide');
+  const btn = button(`Pay by Card · ${pounds(pence)}`, 'btn wide');
   btn.id = 'card-ticket';
   let box = null, card = null;
   const note = el('p', { className: 'card-note', role: 'status' });

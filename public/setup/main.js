@@ -7,8 +7,8 @@ import { drawArtists, artistsStart } from './artists.js';
 
 const LANGS = { en: 'English', de: 'Deutsch', es: 'Español*', fr: 'Français*', pt: 'Português*' };
 const PROBLEMS = {
-  artist: 'artist (in Cellar)', venue: 'venue', 'stream.perMinute': 'price a minute', 'goal.amount': 'goal', 'ticket.price': 'ticket price', 'online.price': 'Watch online price', streamEnds: 'the stream\u2019s end time (Ends at)', 'free.viewers': 'the most viewers at once (Free to watch)', unpaid: 'pay for the free stream (Free to watch)',
-  date: 'date', 'date.past': 'a date that hasn\u2019t passed', 'drink.price': 'drink price', 'drink.over': 'a drink price below the ticket price (the drink is included in it)', lastOrders: 'date and last orders',
+  artist: 'artist (in Cellar)', venue: 'venue', 'stream.perMinute': 'price a minute', 'goal.amount': 'goal', 'ticket.price': 'ticket price', 'online.price': 'Watch online price', streamEnds: 'Ends', 'free.viewers': 'the most viewers at once (Free to watch)', unpaid: 'pay for the free stream (Free to watch)',
+  date: 'date', 'date.past': 'a date that hasn\u2019t passed', 'drink.price': 'drink price', 'drink.over': 'a drink price below the ticket price (the drink is included in it)', lastOrders: 'Ends', 'doors.late': 'Doors before Starts',
 };
 
 // The admin key comes after the # (so it never reaches a server log), then is kept on this computer only.
@@ -162,6 +162,29 @@ function languageChoices() {
   sel.value = show.language;
 }
 
+// The poster's photo (session 85): Cellar's tall and wide images, a choice only where there are two of a shape. The
+// ticket page uses the tall one on phones, the wide one on laptops.
+function drawPosterPick(all = {}) {
+  const box = $('poster-picks');
+  box.replaceChildren();
+  for (const [shape, label] of [['tall', 'Phones'], ['wide', 'Laptops']]) {
+    const urls = [all[`${shape}1`], all[`${shape}2`]];
+    if (!urls[0] || !urls[1]) continue;
+    const row = Object.assign(document.createElement('div'), { className: `pick-row ${shape}` });
+    row.append(Object.assign(document.createElement('span'), { className: 'pick-label', textContent: label }));
+    urls.forEach((url, i) => {
+      const pick = Object.assign(document.createElement('label'), { className: 'pick' });
+      const r = Object.assign(document.createElement('input'), { type: 'radio', name: `poster-${shape}`, value: String(i + 1) });
+      r.checked = (show.poster?.[shape] === 2 ? 2 : 1) === i + 1;
+      r.setAttribute('aria-label', `${label}: photo ${i + 1}`);
+      pick.append(r, Object.assign(document.createElement('img'), { src: url, alt: '' }));
+      row.append(pick);
+    });
+    box.append(row);
+  }
+  $('poster-pick').hidden = !box.children.length;
+}
+
 // ---- Form -> show
 function read() {
   for (const el of fields) {
@@ -177,6 +200,12 @@ function read() {
       lightning: $('split-rows').querySelector(`[data-of="${row.dataset.split}"]`).value };
   });
   show.tip.label = `Tip ${show.artist || 'the artist'}`; // the button takes the artist's name
+  // The poster's photos (session 85): 1 or 2 of Cellar's tall and wide images.
+  show.poster = { tall: show.poster?.tall === 2 ? 2 : 1, wide: show.poster?.wide === 2 ? 2 : 1 };
+  for (const shape of ['tall', 'wide']) { const r = form.querySelector(`[name="poster-${shape}"]:checked`); if (r) show.poster[shape] = Number(r.value) === 2 ? 2 : 1; }
+  // A Bar collab (dk01) is in the ticket's one price: no drink price, no QR time of its own. Judges' practice gigs keep
+  // their drink as it was until part 2.
+  if (!judgeStage && show.drink?.mode === 'artist') Object.assign(show.drink, { price: null, fiat: null, locked: false, at: '' });
   show.languages = [...$('langs').querySelectorAll('[data-lang]:checked')].map((el) => el.dataset.lang);
   if (!show.languages.length) show.languages = ['en'];
   if (!show.languages.includes(show.language)) show.language = show.languages[0];
@@ -221,6 +250,12 @@ function refresh() {
   // The drink's price stays in sight; it only counts (and can only be typed) when the free drink is on.
   for (const box of $('drink-price').querySelectorAll('input')) box.disabled = show.drink?.mode !== 'artist';
   $('drink-on').checked = show.drink?.mode === 'artist';
+  // Bar collab needs the door on: the bar scans the door QR.
+  $('door-on').disabled = show.drink?.mode === 'artist' && !!show.ticket?.on;
+  $('replay-on').checked = show.replay?.mode === 'on';
+  const talk = !show.comments ? 'off' : show.tipWords ? 'tip' : 'on';
+  for (const r of form.querySelectorAll('[name="talk"]')) r.checked = r.value === talk;
+  for (const shape of ['tall', 'wide']) for (const r of form.querySelectorAll(`[name="poster-${shape}"]`)) r.checked = Number(r.value) === (show.poster?.[shape] === 2 ? 2 : 1);
   // When its QR reaches the phone (Rajesh 18 Nov): no time, when the show starts.
   for (const r of form.querySelectorAll('[name="drink-when"]')) r.checked = r.value === (show.drink?.at ? 'time' : 'show');
   $('drink-at').hidden = !show.drink?.at;
@@ -248,7 +283,7 @@ function replayCard() {
   const mins = minutesOf(show);
   const min = replayNow.minPence;
   $('replay-min').classList.toggle('low', !!replayWarn);
-  $('replay-min').textContent = replayWarn && on ? replayWarn : !on ? '' : !mins ? 'Fill in Ends at above: the lowest price goes by the show\u2019s length.'
+  $('replay-min').textContent = replayWarn && on ? replayWarn : !on ? '' : !mins ? 'Fill in Ends above: the lowest price goes by the show\u2019s length.'
     : min ? `${pounds(min)} is the lowest for ${lengthOf(mins)}.` : '';
   $('replay-note').textContent = !on ? 'Off: after End night the page says Cheers, as now.'
     : 'Ticket holders watch free. Everyone else pays once. Each fan can watch it twice through.';
@@ -300,7 +335,7 @@ function freeCard() {
   }
   $('free-pay-row').hidden = !ready || f.covered;
   $('free-pay').textContent = paid ? `Pay the difference: ${pounds(f.due)}` : `Pay ${pounds(f.due)}`;
-  $('free-note').textContent = !mins ? 'Fill in Ends at above: the price goes by the show\u2019s length.'
+  $('free-note').textContent = !mins ? 'Fill in Ends above: the price goes by the show\u2019s length.'
     : !v ? 'How many people may watch at once? You pay for that many.'
       : paid && !f.covered ? 'More viewers or a longer show: you pay the difference. Fewer: nothing back.'
         : `Past ${v}, new viewers see Full. Nobody watching is ever cut off, even if you overrun.${f.covered ? '' : ' Paid from your wallet on this page, locked to the NutPub\u2019s key.'}`;
@@ -337,6 +372,11 @@ function shareLink(path) {
     try { await navigator.clipboard.writeText(link); status('Link copied.', 'ok'); } catch { status(link); }
   };
   $('share-link').onclick = () => navigator.share({ title: show.title || 'The NutPub', url: link }).catch(() => {});
+  $('share-url').textContent = link.replace(/^https?:\/\//, '');
+  $('copy-ticket').onclick = async () => {
+    try { await navigator.clipboard.writeText(link); $('copy-ticket').textContent = 'Copied'; setTimeout(() => { $('copy-ticket').textContent = 'Copy ticket link'; }, 2000); }
+    catch { status(link); }
+  };
 }
 
 let phoneKind = '';
@@ -353,8 +393,9 @@ function saved(res) {
   shareLink(res.path);
   larix();
   dirty = false;
-  // The phone shows the door or the home view by these two: reload it when either changes.
-  const kind = `${res.show.ticket.on}/${res.show.stream.mode}`;
+  // The phone beside the form is the ticket page (session 85): it reloads when anything it shows changes.
+  const s = res.show;
+  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.online, s.stream?.mode, s.drink?.mode, s.bitcoin, s.cardTickets, s.poster, s.door?.on]);
   if (phoneKind && kind !== phoneKind) $('preview-frame').contentWindow?.location.reload();
   phoneKind = kind;
   const at = res.updated ? new Date(res.updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -362,13 +403,12 @@ function saved(res) {
   const head = res.updated ? `Saved ${at}.` : 'A new show.';
   if ('artistKey' in res) artistReady = !!res.artistKey;
   if (!artistReady) todo.push('open Cellar once (it makes the key payments lock to; nothing can be sold until then)');
-  status(todo.length ? `${head} Still to do before going live: ${todo.join(', ')}.` : `${head} Ready to go live.`,
-    todo.length ? 'todo' : 'ok');
-  // The box under the page's title says the same, where the artist starts.
+  // One status line at the top (session 84): "Ready to sell · Saved 17:02", or what's still to fill in.
+  status(todo.length && res.updated ? head : '', todo.length ? 'todo' : 'ok');
   $('ready-box').classList.toggle('ok', !todo.length);
-  $('ready-head').textContent = todo.length ? 'Still to fill in' : 'Ready to go live';
+  $('ready-head').textContent = todo.length ? 'Still to fill in' : ['Ready to sell', res.updated && `Saved ${at}`].filter(Boolean).join(' · ');
   const list = todo.join(', ');
-  $('ready-text').textContent = todo.length ? `${list[0].toUpperCase()}${list.slice(1)}.` : 'Everything is filled in.';
+  $('ready-text').textContent = todo.length ? `${list[0].toUpperCase()}${list.slice(1)}.` : '';
 }
 // ---- Prices, the date warning and templates (setup/prices.js)
 pricesStart();
@@ -405,12 +445,13 @@ try {
     $('next-gig').querySelector('p').textContent = `This gig is over. ${who === 'the artist' ? 'The artist moves' : `${who} moves`} the money and presses Finish gig on Takings; then Plan gig opens for the next one, same settings. Or give the next gig its date here.`;
   }
   if (first.judge) document.body.dataset.judge = '1'; // Cellar's shelf leaves a judge's cards to the Judges line (shelf.js)
+  judgeStage = !!first.judge; // before the first save: a judge's drink keeps its price (read)
   saved(first);
-  judgeStage = !!first.judge;
   // Rajesh 19 Nov: on a judge's stage the drink is Longy's deal with the venue, already in the ticket: no Drink at bar card.
   // An artist's own stage keeps it (venue deals: Refueler Pass, after 27 Nov).
   if (judgeStage) document.querySelector('.drink-step')?.style.setProperty('display', 'none');
   photos(first.photos);
+  drawPosterPick(first.photos);
   const sold = await api('GET', '/api/admin/sold');
   fixAfterSale((sold.room || 0) + (sold.home || 0));
   $('next-gig').hidden = !sold.over;
@@ -424,7 +465,7 @@ try {
   // Session 77 (Rajesh 1 Dec): Plan gig only; Cellar and Keys are one column of cards, no phone.
   if (top === self && document.body.dataset.room === 'night') {
     const frame = $('preview-frame');
-    const io = new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) { io.disconnect(); frame.src = `${first.path}?view=ticket`; } });
+    const io = new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) { io.disconnect(); frame.src = '/ticket'; } });
     io.observe(frame);
     $('preview').hidden = false;
   }

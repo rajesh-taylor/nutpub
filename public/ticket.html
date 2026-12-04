@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c1611">
+  <title>Ticket · The NutPub</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/ticket.css">
+</head>
+<!-- The ticket page (session 85, board tp01; drawn in session 84, "NutPub Plan Gig and Ticket Page": laptop B, phone B).
+     The gig's one link opens it until the show is live (server/app.js ticketFirst), then the player page; always at
+     /ticket. The old A4 poster on screen: the photo, the artist, the venue, the date, the ticket and two ways to pay.
+     Never chat, video, tips, the wallet's balance or the judges' strip. client/ticketpage.js fills it. -->
+<body class="tp" data-view="wait">
+  <p class="no-signal" id="no-signal" role="status" hidden>No signal · trying again</p>
+  <header class="tp-hero" id="tp-hero"><img id="tp-photo" alt=""><i class="tp-brown" aria-hidden="true"></i></header>
+  <!-- Paying on a phone: the photo folds to a small header (Pay by card, Pay in Bitcoin). -->
+  <header class="tp-mini" id="tp-mini"><img id="tp-mini-photo" alt=""><span><b class="bb" id="tp-mini-artist"></b><small id="tp-mini-when"></small></span><b class="bb tp-mini-price" id="tp-mini-price"></b></header>
+  <main class="tp-main">
+    <div class="tp-name">
+      <h1 class="bb" id="tp-artist"></h1>
+      <p class="bb tp-venue" id="tp-venue"></p>
+    </div>
+    <div class="tp-facts">
+      <div class="tp-when"><p class="bb tp-day" id="tp-day"></p><p class="tp-times" id="tp-times"></p><p class="bb tp-phone-day" id="tp-phone-day"></p><p class="tp-phone-when" id="tp-phone-when"></p><p class="tp-phone-where" id="tp-phone-where"></p></div>
+      <div class="tp-where"><p class="bb tp-town" id="tp-town"></p><p id="tp-street"></p></div>
+      <span class="tp-price-top"><span class="bb" id="tp-price-top"></span><small id="tp-sats-top"></small></span>
+    </div>
+
+    <div class="tp-row" id="tp-row">
+      <!-- Before buying: what's in the ticket, the price, Pay in Bitcoin and Pay by card, equal and navy. -->
+      <section class="tp-box" id="tp-buy" aria-labelledby="tp-kind">
+        <div class="tp-box-top">
+          <ul class="tp-gets" id="tp-gets"><li class="bb tp-kind" id="tp-kind"></li></ul>
+          <p class="tp-price"><span class="bb" id="tp-pounds"></span><span class="tp-sats" id="tp-sats"></span></p>
+        </div>
+        <div class="tp-pays" id="tp-pays">
+          <button type="button" class="tp-pay" id="pay-btc">Pay in Bitcoin<small>Any Cashu or Lightning wallet</small></button>
+          <button type="button" class="tp-pay" id="pay-card">Pay by Card<small>Debit or credit card</small></button>
+        </div>
+        <p class="tp-state" id="tp-state" role="status" hidden></p>
+        <p class="tp-small" id="tp-refund"></p>
+        <p class="tp-small tp-after" id="tp-after">After paying, your ticket shows here. No email, no account.</p>
+        <p class="tp-small tp-find-row" id="tp-find-row" hidden><button type="button" class="tp-link" id="tp-find">Bought already? Find my ticket</button></p>
+      </section>
+
+      <!-- Pay by card: Stripe's own form, full width, in the NutPub's navy (client/cardtip.js LOOK). -->
+      <section class="tp-box tp-paybox" id="tp-card" aria-labelledby="tp-card-h" hidden>
+        <h2 class="bb" id="tp-card-h">Pay by Card</h2>
+        <div class="tp-card-spot" id="card-spot"></div>
+        <button type="button" class="tp-go" id="card-go" disabled></button>
+        <p class="tp-note" id="card-note" role="status"></p>
+        <p class="tp-small" id="card-words"></p>
+        <p class="tp-badge"><img src="/badges/powered-by-stripe.svg" alt="Powered by Stripe" height="24"></p>
+        <button type="button" class="tp-link" id="card-back">← Pay in Bitcoin instead</button>
+      </section>
+
+      <!-- Pay in Bitcoin: an invoice for this browser's own wallet; once it's paid, the ticket lands by itself. -->
+      <section class="tp-box tp-paybox" id="tp-btc" aria-labelledby="tp-btc-h" hidden>
+        <h2 class="bb" id="tp-btc-h">Pay in Bitcoin</h2>
+        <p id="btc-line"></p>
+        <a class="tp-go" id="btc-open" href="#">Open my wallet</a>
+        <p class="tp-small tp-scan" id="btc-scan">Wallet on another phone? Scan this.</p>
+        <div class="tp-invoice" id="btc-qr-box"><img id="btc-qr" alt="The payment's QR code, for a Lightning wallet" width="220" height="220"></div>
+        <button type="button" class="tp-quiet" id="btc-copy">Copy</button>
+        <p class="tp-wait" id="btc-wait" role="status"><i aria-hidden="true"></i><span id="btc-wait-text">Making your payment…</span></p>
+        <button type="button" class="tp-link" id="btc-back">← Pay by Card instead</button>
+      </section>
+
+      <!-- Bought: the ticket, saved with a passkey, the phone's own wallet; the door QR here from the day before. -->
+      <section class="tp-bought" id="tp-bought" hidden>
+        <article class="tp-ticket" aria-labelledby="tk-artist">
+          <div class="tk-top">
+            <div><span class="bb tk-kind" id="tk-kind"></span><b class="bb tk-artist" id="tk-artist"></b><span class="tk-line" id="tk-when"></span><span class="tk-line" id="tk-place"></span><span class="tk-line tk-address" id="tk-address"></span></div>
+            <img class="tk-photo" id="tk-photo" alt="">
+          </div>
+          <div class="tk-bottom">
+            <div class="tk-qr-wait" id="tk-qr-wait" aria-hidden="true"></div>
+            <div class="tk-qr" id="tk-qr" hidden><img id="tk-qr-img" alt="Your door QR: show it at the door"><span class="tk-bar"><i id="tk-bar-fill"></i></span></div>
+            <p id="tk-note"></p>
+          </div>
+          <p class="tk-open" id="tk-open-row" hidden><button type="button" class="tp-go" id="tk-open">Open your ticket</button></p>
+        </article>
+        <div class="tp-keep" id="tp-keep">
+          <button type="button" class="tp-go" id="keep">Save with a passkey</button>
+          <p class="tp-small" id="keep-note">So you can open it on any of your devices.</p>
+          <p class="tp-saved" id="keep-done" hidden><span aria-hidden="true">✓</span> Saved with a passkey</p>
+          <div class="tp-wallets" id="tp-wallets">
+            <!-- Words in the NutPub's own quiet style, no logos (Rajesh, session 85: the official badges' colours clashed, and
+                 they can't be recoloured). A phone shows its own one, "Add to your wallet"; a laptop both. -->
+            <a class="tp-wallet" id="wallet-apple" hidden>Add to Apple Wallet</a>
+            <a class="tp-wallet" id="wallet-google" hidden>Add to Google Wallet</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- The page as a QR on a laptop: open it on the phone you'll take to the gig, as the door QR lives there. Gone once bought. -->
+      <aside class="tp-open" id="tp-open"><img id="tp-open-qr" alt="This page as a QR code, to open it on a phone" width="200" height="200"><p>Buy on the phone you’ll bring</p></aside>
+    </div>
+    <p class="tp-home" id="tp-home" hidden></p>
+    <p class="tp-say" id="status" role="status"></p>
+  </main>
+  <script type="module" src="/js/ticketpage.js"></script>
+</body>
+</html>

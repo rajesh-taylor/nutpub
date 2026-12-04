@@ -5,7 +5,7 @@ export const cleanRefunds = (x) => (x?.mode === 'until' && REFUND_DAYS.includes(
 // The fan's line. kind: 'room' (a venue ticket) or 'home' (Watch online, always the plain line). date: the gig's
 // YYYY-MM-DD; today: UK date now. "Refunds until" only while that day is still to come.
 export function refundLine(policy, { kind, date, today }) {
-  const plain = 'No refunds once bought, unless the gig is cancelled or moved.';
+  const plain = 'No refunds, unless the gig is cancelled or moved.'; // Rajesh, session 85
   if (kind !== 'room' || policy?.mode !== 'until' || !/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return plain;
   const until = new Date(`${date}T12:00:00Z`);
   until.setUTCDate(until.getUTCDate() - policy.days);

@@ -1,0 +1,170 @@
+/* The ticket page (session 85, drawn in session 84): the old A4 poster on screen. Brown #1c1611, cream #f3e6cf, gold
+   #e0a65a for the venue line; the ticket box and its buttons in the night's navy. Amber only on the next thing to
+   press: Pay £35, Open my wallet, Save with a passkey. Bebas for headings and big amounts, Plex for everything else. */
+body.tp {
+  --brown: #1c1611; --paper: #f3e6cf; --gold: #e0a65a; --navy: #050914; --navy2: #111c33;
+  background: var(--brown); color: var(--paper); text-align: left; padding: 0 0 calc(32px + env(safe-area-inset-bottom));
+}
+.tp .bb { font-family: var(--poster); font-weight: 400; letter-spacing: .06em; }
+.tp p { margin: 0; }
+.tp-hero { position: relative; height: min(55vh, 780px); min-height: 320px; overflow: hidden; background: #000; }
+/* Cropped mostly from the bottom (Rajesh, 85: full screen cut Longy's head): gig photos have the face in the top third,
+   and the bottom sits under the brown and the name anyway. */
+.tp-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 15%; display: block; }
+/* Browned only in its bottom 40% (Rajesh's laptop B). */
+.tp-brown { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; background: linear-gradient(rgb(28 22 17 / 0), rgb(28 22 17 / .55) 55%, var(--brown)); }
+.tp-main { position: relative; width: min(1240px, calc(100% - 96px)); margin: -150px auto 0; display: flex; flex-direction: column; gap: 22px; padding: 0; max-width: none; }
+.tp-name { display: flex; align-items: baseline; gap: 12px 32px; flex-wrap: wrap; }
+.tp-name h1 { margin: 0; font-size: clamp(72px, 9.2vw, 132px); line-height: .85; letter-spacing: .02em; overflow-wrap: anywhere; }
+.tp-venue { font-size: clamp(24px, 2.5vw, 36px); line-height: 1; color: var(--gold); }
+.tp-facts { display: flex; gap: 16px 56px; flex-wrap: wrap; border-top: 1px solid rgb(243 230 207 / .18); padding-top: 18px; }
+.tp-day, .tp-town { font-size: 28px; line-height: 1.1; }
+.tp-phone-day, .tp-phone-when, .tp-phone-where, .tp-price-top { display: none; }
+.tp-row { display: flex; gap: 36px; align-items: center; }
+.tp-box { flex: 1; min-width: 0; background: var(--navy); color: var(--cream); border-radius: 12px; padding: 26px 28px; display: flex; flex-direction: column; gap: 18px; }
+.tp-box-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.tp-gets { margin: 0; padding: 0; list-style: none; font-size: 18px; display: flex; flex-direction: column; gap: 4px; }
+.tp-gets li:not(.tp-kind)::before { content: "✓ "; }
+.tp-kind { font-size: 20px; color: var(--smoke); }
+.tp-price { text-align: right; display: flex; flex-direction: column; flex: none; }
+.tp-price .bb { font-size: 72px; line-height: 1; letter-spacing: .02em; }
+.tp-sats { color: var(--smoke); }
+.tp-pays { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.tp-pays.one { grid-template-columns: minmax(0, 1fr); }
+/* The two ways to pay: equal, navy, neither amber (the next press is the fan's choice). */
+.tp-pay { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 16px; border-radius: 10px; background: var(--navy2); border: 1px solid rgb(239 227 200 / .35); color: var(--cream); font: 600 18px/1.3 var(--body); cursor: pointer; }
+.tp-pay small { font-weight: 400; font-size: 14px; color: var(--smoke); }
+.tp-small { color: var(--smoke); font-size: 15px; }
+.tp-state { font-size: 18px; font-weight: 600; }
+.tp-link { background: none; border: 0; padding: 6px 0; color: var(--cream); font: 15px var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; align-self: flex-start; }
+/* The page as a QR, big enough for a phone's camera across a desk (Rajesh, session 85): up to 340px, in a column of
+   1,240px with even margins either side. */
+.tp-open { width: clamp(200px, 24vw, 340px); flex: none; display: flex; flex-direction: column; align-items: center; gap: 12px; font-size: 16px; }
+.tp-open img { width: 100%; height: auto; aspect-ratio: 1; border-radius: 10px; background: var(--paper); }
+.tp-home { font-size: 15px; color: #d8ccb4; }
+.tp-home a { color: var(--paper); }
+.tp-say { font-size: 15px; color: var(--paper); min-height: 1px; }
+
+/* Paying: the box becomes the payment, in place on a laptop; a page of its own on a phone (below). */
+.tp-paybox h2 { margin: 0; font-size: 28px; color: var(--cream); }
+.tp-card-spot { min-height: 120px; }
+.tp-go { display: block; width: 100%; border: 0; border-radius: 10px; padding: 15px; font: 600 18px/1.3 var(--body); background: var(--amber); color: var(--navy); text-align: center; text-decoration: none; cursor: pointer; }
+.tp-go:disabled { opacity: .45; cursor: default; }
+.tp-quiet { border: 1px solid rgb(239 227 200 / .35); border-radius: 8px; padding: 10px 18px; background: transparent; color: var(--cream); font: 500 15px var(--body); cursor: pointer; align-self: center; }
+.tp-note { font-size: 15px; min-height: 1px; }
+.tp-badge img { display: block; opacity: .85; }
+.tp-scan { align-self: center; margin-top: 4px; }
+.tp-invoice { align-self: center; width: 220px; height: 220px; border-radius: 8px; background: var(--cream); display: grid; place-items: center; }
+.tp-invoice img { width: 220px; height: 220px; border-radius: 8px; }
+.tp-wait { align-self: center; display: flex; gap: 8px; align-items: center; color: var(--smoke); font-size: 15px; }
+.tp-wait i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--smoke); border-top-color: transparent; animation: tp-spin 1s linear infinite; }
+.tp-wait.done i { animation: none; border-color: var(--ok); background: var(--ok); }
+@keyframes tp-spin { to { transform: rotate(1turn); } }
+
+/* Bought: the ticket card, then the passkey and the wallet. */
+.tp-bought { flex: 1; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.tp-ticket { background: var(--brown); color: var(--paper); border: 1px solid rgb(243 230 207 / .22); border-radius: 14px; overflow: hidden; }
+.tk-top { padding: 16px 18px; display: flex; justify-content: space-between; gap: 14px; border-bottom: 1px dashed rgb(243 230 207 / .3); }
+.tk-top > div { display: flex; flex-direction: column; }
+.tk-kind { font-size: 15px; color: var(--gold); }
+.tk-artist { font-size: 44px; line-height: .95; font-weight: 400; }
+.tk-line { font-size: 15px; }
+.tk-address { color: var(--smoke); }
+.tp-map { color: inherit; text-decoration: underline; text-decoration-color: rgb(243 230 207 / .35); text-underline-offset: 3px; }
+.tp-map:hover { text-decoration-color: currentColor; }
+.tk-address[hidden] { display: none; }
+.tk-photo { width: 72px; height: 98px; border-radius: 6px; object-fit: cover; flex: none; }
+.tk-bottom { padding: 18px; display: flex; gap: 16px; align-items: center; }
+.tk-qr-wait { width: 100px; height: 100px; flex: none; border: 2px dashed rgb(243 230 207 / .35); border-radius: 8px; }
+.tk-bottom p { font-size: 15px; }
+.tk-qr { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.tk-qr img { width: 200px; height: 200px; border-radius: 8px; background: var(--cream); display: block; }
+.tk-bar { height: 4px; border-radius: 2px; background: rgb(243 230 207 / .18); overflow: hidden; }
+.tk-bar i { display: block; height: 100%; background: var(--paper); width: 100%; }
+.tk-open { padding: 0 18px 18px; }
+.tp-keep { display: flex; flex-direction: column; gap: 10px; }
+.tp-keep .tp-small { text-align: center; margin-top: -2px; }
+.tp-keep .tp-home { margin: 72px 0 0; text-align: center; }
+/* Bought: the address is on the ticket, so the date and times have the line to themselves (Rajesh, 85). */
+.tp[data-view="bought"] .tp-where { display: none; }
+.tp-saved { text-align: center; font-weight: 600; color: var(--ok); padding: 8px 0; }
+.tp-wallets { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 4px; }
+.tp-wallets:not(:has(.tp-wallet:not([hidden]))) { display: none; }
+/* The wallet: a quiet button as tall as the passkey's, cream on the page, no logos. */
+.tp-wallet { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 53px; padding: 12px 16px; border-radius: 10px; background: transparent; color: var(--cream); border: 1px solid rgb(243 230 207 / .4); font: 600 17px/1.2 var(--body); text-align: center; text-decoration: none; cursor: pointer; }
+.tp-wallet:hover { background: rgb(243 230 207 / .06); }
+.tp-wallet[hidden] { display: none; }
+
+/* Every press: quick, with a pressed state. */
+.tp-pay, .tp-go, .tp-quiet, .tp-wallet, .tp-link { transition: transform .08s ease-out, filter .08s ease-out, background-color .12s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.tp-pay:hover, .tp-go:not(:disabled):hover, .tp-quiet:hover, .tp-wallet:hover { filter: brightness(1.12); }
+.tp-pay:active, .tp-go:not(:disabled):active, .tp-quiet:active, .tp-wallet:active { transform: scale(.97); filter: brightness(.88); }
+.tp-pay[aria-pressed="true"] { background: #1a2848; border-color: var(--cream); }
+.tp-link:active { opacity: .6; }
+.tp-pay:focus-visible, .tp-go:focus-visible, .tp-quiet:focus-visible, .tp-wallet:focus-visible, .tp-link:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+/* What each view shows. */
+.tp-mini { display: none; }
+.tp[data-view="wait"] .tp-row, .tp[data-view="wait"] .tp-home { visibility: hidden; }
+.tp:not([data-view="buy"]):not([data-view="wait"]) .tp-open { display: none; }
+
+/* Phone (B, photo first): the tall photo, the name and the price on the first screen, the box one short scroll down. */
+@media (max-width: 760px) {
+  .tp-hero { height: min(540px, 64svh); min-height: 0; }
+  .tp-hero img { object-position: center 20%; }
+  .tp-main { width: auto; margin: -96px 0 0; padding: 0 18px; gap: 12px; }
+  .tp-name { display: block; }
+  .tp-name h1 { font-size: 84px; }
+  .tp-venue { font-size: 22px; margin-top: 4px; }
+  .tp-facts { border: 0; padding: 0; flex-wrap: nowrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .tp-day, .tp-times, .tp-where { display: none; }
+  .tp-phone-day { display: block; font-size: 22px; line-height: 1.1; }
+  .tp-phone-when { display: block; font-size: 14px; }
+  .tp-phone-where { display: block; font-size: 14px; color: var(--smoke); }
+  .tp-phone-where:empty { display: none; }
+  .tp-price-top { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+  .tp-price-top .bb { font-size: 34px; line-height: 1; }
+  .tp-price-top small { font-size: 12px; color: var(--smoke); white-space: nowrap; }
+  .tp-row { display: block; margin-top: 6px; }
+  .tp-open { display: none !important; }
+  .tp-box { padding: 16px; gap: 12px; }
+  .tp-box-top { align-items: flex-end; }
+  .tp-kind { display: none; }
+  .tp-gets { font-size: 15px; }
+  .tp-price .bb { display: none; }
+  .tp-sats { display: none; }
+  .tp-box-top:not(:has(.tp-gets li:not(.tp-kind))) { display: none; } /* a room ticket: straight to the ways to pay */
+  /* Side by side on a phone too (Rajesh, session 85): two equal ways to pay, neither first. */
+  .tp-pays { gap: 10px; }
+  .tp-pay { font-size: 17px; padding: 14px 8px; text-align: center; }
+  .tp-pay small { font-size: 13px; }
+  .tp-small { font-size: 13px; }
+  .tp-after { display: none; }
+  .tp-home { font-size: 14px; }
+  /* Paying on a phone: the photo folds to a small header; the payment fills the screen. */
+  .tp[data-view="card"] .tp-hero, .tp[data-view="btc"] .tp-hero, .tp[data-view="card"] .tp-name, .tp[data-view="btc"] .tp-name,
+  .tp[data-view="card"] .tp-facts, .tp[data-view="btc"] .tp-facts, .tp[data-view="card"] .tp-home, .tp[data-view="btc"] .tp-home { display: none; }
+  .tp[data-view="card"], .tp[data-view="btc"] { background: var(--navy); }
+  .tp[data-view="card"] .tp-mini, .tp[data-view="btc"] .tp-mini { display: flex; gap: 12px; align-items: center; padding: 12px 18px; border-bottom: 1px solid rgb(243 230 207 / .15); background: var(--navy); color: var(--cream); }
+  .tp-mini img { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; }
+  .tp-mini span { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .tp-mini b { font-size: 22px; font-weight: 400; line-height: 1.1; }
+  .tp-mini small { font-size: 13px; color: var(--smoke); }
+  .tp-mini .tp-mini-price { flex: none; font-size: 28px; }
+  .tp[data-view="card"] .tp-main, .tp[data-view="btc"] .tp-main { margin-top: 0; padding: 0; }
+  .tp[data-view="card"] .tp-paybox, .tp[data-view="btc"] .tp-paybox { border-radius: 0; padding: 20px; gap: 14px; }
+  /* Bought on a phone: Payment received at the top, the ticket, then the passkey and the wallet, on navy. */
+  .tp[data-view="bought"] { background: var(--navy); }
+  .tp[data-view="bought"] .tp-hero, .tp[data-view="bought"] .tp-name, .tp[data-view="bought"] .tp-facts, .tp[data-view="bought"] .tp-home { display: none; }
+  .tp[data-view="bought"] .tp-main { margin-top: 0; padding: 14px; }
+  .tp-bought { display: flex; flex-direction: column; gap: 18px; }
+  .tk-artist { font-size: 40px; }
+  .tk-bottom { flex-wrap: wrap; }
+  .tk-qr { margin: 0 auto; }
+  .tk-qr img { width: min(260px, 70vw); height: min(260px, 70vw); }
+  .tp-wallets { grid-template-columns: minmax(0, 1fr); }
+  /* Payment received at the top on this page (the bottom elsewhere): the ticket is what the fan looks at next. */
+  .tp .received { top: max(10px, env(safe-area-inset-top)); bottom: auto; }
+  /* While it shows, the ticket starts below it (it hid the ticket's top). */
+  .tp[data-view="bought"]:has(> .received:not([hidden])) .tp-main { padding-top: 124px; }
+}

@@ -19,7 +19,7 @@
     "live-check": "node scripts/live-check.js",
     "test": "node --test test/*.test.js",
     "cut-set": "sh scripts/cut-set.sh",
-    "build": "rm -rf public/js && esbuild client/wallet-page.js client/viewer.js client/bar.js client/night.js client/barstrip.js client/money.js client/showtime.js client/door.js client/qr.js client/screen.js client/front-door.js client/artist-key.js client/upfront.js client/cellar.js client/recover.js client/chatstrip.js client/mute.js client/mod.js client/ask.js client/refund-line.js --bundle --format=esm --target=es2022 --minify --sourcemap=external --splitting --chunk-names=chunks/[name]-[hash] --outdir=public/js"
+    "build": "rm -rf public/js && esbuild client/wallet-page.js client/viewer.js client/bar.js client/night.js client/barstrip.js client/money.js client/showtime.js client/door.js client/qr.js client/screen.js client/front-door.js client/artist-key.js client/upfront.js client/cellar.js client/recover.js client/chatstrip.js client/mute.js client/mod.js client/ask.js client/refund-line.js client/ticketpage.js --bundle --format=esm --target=es2022 --minify --sourcemap=external --splitting --chunk-names=chunks/[name]-[hash] --outdir=public/js"
   },
   "dependencies": {
     "@cashu/cashu-ts": "5.0.0-rc.4",

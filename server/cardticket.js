@@ -19,7 +19,7 @@
 // straight after paying has it waiting on their next visit; whichever comes first takes the note, the other finds the
 // ticket made. A refund the artist gives in Stripe stops the ticket (refunded, below).
 import { one, run, kv } from './db.js';
-import { current, currentShow, ticketSplit } from './shows.js';
+import { current, currentShow, ticketSplit, barCollab } from './shows.js';
 import { json, body, now, randomHex } from './http.js';
 import { stripe, stripeAccount, stageTag, cardTipsOn, fee, fees } from './stripe.js';
 import { isPoint } from './blind.js';
@@ -48,7 +48,7 @@ export function cardDrinkPence(show) {
 export async function cardTicketsInfo(show) {
   if (!show?.cardTickets || !(await cardTipsOn())) return null;
   const room = cardTicketPence(show, 'room'), home = cardTicketPence(show, 'home');
-  return room || home ? { room, home, drink: !!cardDrinkPence(show) } : null;
+  return room || home ? { room, home, drink: !!cardDrinkPence(show) || barCollab(show) } : null;
 }
 
 const KIND = (k) => (k === 'home' ? 'home' : 'room');
@@ -105,7 +105,7 @@ export async function landTicket(pi, account) {
     await run('INSERT INTO tickets (pass, sats, at, kind, code) VALUES (?, 0, ?, ?, ?)', pass, now(), note.kind, randomHex(12));
     if (note.kind === 'room') await keepSigned(pass, note.blind);
     // Its first drink (session 83): no coin, locked = 0; the drink's pence for the bar's share.
-    if (note.drink) await run('INSERT INTO drinks (pass, locked, at, pence) VALUES (?, 0, ?, ?)', pass, now(), note.drink);
+    if (note.drink || note.collab) await run('INSERT INTO drinks (pass, locked, at, pence) VALUES (?, 0, ?, ?)', pass, now(), note.drink || 0);
   } catch (e) {
     // Something broke half way: the note goes back, so the next check tries again; the payment stays the artist's.
     await run('DELETE FROM card_tickets WHERE pi = ? AND NOT EXISTS (SELECT 1 FROM tickets WHERE pass = ?)', id, pass).catch(() => {});
@@ -123,7 +123,7 @@ export async function landTicket(pi, account) {
       return back('sold_out', 'Sold out just before your card went through. Your card has been refunded.');
     }
   }
-  return { status: 'succeeded', in: true, pence: pi.amount, ...(note.drink ? { drink: true } : {}), ...(note.kind === 'room' ? await signedFor(pass, note.blind) : {}) };
+  return { status: 'succeeded', in: true, pence: pi.amount, ...(note.drink || note.collab ? { drink: true } : {}), ...(note.kind === 'room' ? await signedFor(pass, note.blind) : {}) };
 }
 
 // A refund the artist gave in Stripe (Stripe's note; pi asked again by the NutPub, with its charge): kept for Takings
@@ -159,15 +159,16 @@ export function mountCardTickets(route, pass) {
     if (kind === 'room' && (await roomFull(show))) return json({ error: 'sold_out', detail: 'Sold out.' }, 409);
     try {
       const drink = kind === 'room' ? cardDrinkPence(show) : 0;
-      const what = kind === 'room' ? (drink ? 'Venue ticket with a first drink' : 'Venue ticket') : 'Watch online ticket';
+      const collab = kind === 'room' && barCollab(show); // session 85: a drink in the one price, no price of its own
+      const what = kind === 'room' ? (drink || collab ? 'Venue ticket with a first drink' : 'Venue ticket') : 'Watch online ticket';
       const pi = await stripe('POST', '/v1/payment_intents', { account, form: {
         amount: String(pence), currency: 'gbp', application_fee_amount: String(fee(pence)),
         'automatic_payment_methods[enabled]': 'true',
         description: `${what}: ${String(show?.title || show?.artist || 'the show').slice(0, 60)}, on the NutPub`,
         'metadata[nutpub]': 'ticket', 'metadata[kind]': kind, 'metadata[gig]': path, 'metadata[stage]': stageTag(),
-        ...(drink ? { 'metadata[drink]': String(drink) } : {}),
+        ...(drink ? { 'metadata[drink]': String(drink) } : collab ? { 'metadata[drink]': 'collab' } : {}),
       } });
-      await kv.set(`cardTicket:${pi.id}`, { pass: c.pass, kind, blind: kind === 'room' ? blind : null, pence, ...(drink ? { drink } : {}), gig: (await gigKey()).id, at: now() });
+      await kv.set(`cardTicket:${pi.id}`, { pass: c.pass, kind, blind: kind === 'room' ? blind : null, pence, ...(drink ? { drink } : collab ? { collab: true } : {}), gig: (await gigKey()).id, at: now() });
       return json({ secret: pi.client_secret, id: pi.id, pence });
     } catch (e) { return json({ error: 'stripe', detail: e.message }, 502); }
   });

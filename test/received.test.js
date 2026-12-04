@@ -43,7 +43,7 @@ test('each payment says what, how much and to whom, in 15 words or fewer', () =>
 });
 
 test('the refund line: no refunds by default; "until" for venue tickets only, while that day is to come', () => {
-  const plain = 'No refunds once bought, unless the gig is cancelled or moved.';
+  const plain = 'No refunds, unless the gig is cancelled or moved.';
   assert.equal(refundLine(cleanRefunds(null), { kind: 'room', date: '2026-12-11' }), plain);
   const until = cleanRefunds({ mode: 'until', days: 3 });
   assert.deepEqual(until, { mode: 'until', days: 3 });

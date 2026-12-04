@@ -1,0 +1,128 @@
+// The ticket page's words and choices (session 85, board tp01), kept apart from the page so the tests can run them:
+// what kind of ticket the page sells, what this browser sees (buy, bought, sold out, not on sale yet), and how the
+// gig's date, times and place read. No DOM, no fetch.
+
+// The venue's name once only (session 84): "The Fickle Pickle, 7 West Road" + town "Westcliff-on-Sea". A gig saved
+// before session 85 has no town: the last part of the address is the town then ("The Bell, 1 High Street, Bath").
+// Session 85 (Rajesh): the address in full for fans going to the gig, as this page may be all they get from the artist
+// (no email): the postcode on its own box in Plan gig. full: "7 West Road, Westcliff-on-Sea SS0 7AA".
+export function placeOf(show) {
+  const parts = String(show?.venue || '').split(',').map((p) => p.trim()).filter(Boolean);
+  const name = parts[0] || '';
+  let rest = parts.slice(1);
+  let town = String(show?.town || '').trim();
+  const postcode = String(show?.postcode || '').trim().toUpperCase();
+  if (postcode) rest = rest.filter((p) => p.toUpperCase() !== postcode);
+  if (town) rest = rest.filter((p) => p.toLowerCase() !== town.toLowerCase());
+  else if (rest.length) town = rest.pop();
+  const street = rest.join(', ');
+  return { name, street, town, postcode, full: [street, [town, postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ') };
+}
+
+// The address as a map link (Rajesh, session 85): an iPhone opens Apple Maps; Android the fan's own map app (geo:, so
+// Organic Maps on GrapheneOS as well as Google's); a laptop OpenStreetMap. Nothing leaves the page until the fan taps.
+export function mapLink(place, userAgent = '') {
+  if (!place?.full) return '';
+  const q = encodeURIComponent([place.name, place.full].filter(Boolean).join(', '));
+  if (/iPhone|iPad|iPod/.test(userAgent)) return `https://maps.apple.com/?q=${q}`;
+  if (/Android/.test(userAgent)) return `geo:0,0?q=${q}`;
+  return `https://www.openstreetmap.org/search?query=${encodeURIComponent(place.full)}`;
+}
+
+// The time as people say it (Rajesh, session 85): "19:30" → "7:30pm", "20:00" → "8pm", "00:00" → "12am".
+export function clock(hhmm) {
+  const m = /^(\d\d):(\d\d)$/.exec(hhmm || '');
+  if (!m) return '';
+  const h = Number(m[1]);
+  return `${h % 12 || 12}${m[2] === '00' ? '' : `:${m[2]}`}${h < 12 ? 'am' : 'pm'}`;
+}
+// UK time, for fans watching from abroad: the flag (shown as "GB" where a computer has no flags).
+export const UK = '\u{1F1EC}\u{1F1E7}';
+
+const at = (date) => (date ? new Date(`${date}T12:00:00Z`) : null);
+const fmt = (date, opts) => (date ? at(date).toLocaleDateString('en-GB', { ...opts, timeZone: 'Europe/London' }) : '');
+export const dayLong = (date) => fmt(date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''); // Friday 11 December
+export const dayShort = (date) => fmt(date, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', ''); // Fri 11 Dec
+// The day before the gig, when the door QR first shows (server/totp.js qrFrom): "Thu 10 Dec".
+export const dayBefore = (date) => {
+  if (!date) return '';
+  const d = at(date);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return dayShort(d.toISOString().slice(0, 10));
+};
+
+// Doors 7:30pm · Starts 8pm · Ends 11pm 🇬🇧, with what's set: the flag says UK time, here too (Rajesh, session 85).
+export const withUK = (line) => (line ? `${line} ${UK}` : '');
+export const timesLine = (show) => withUK([show.doors && `Doors ${clock(show.doors)}`, show.streams && `Starts ${clock(show.streams)}`, show.lastOrders && `Ends ${clock(show.lastOrders)}`].filter(Boolean).join(' · '));
+// The phone's first line: "Fri 11 Dec · Doors 7:30pm" (Starts when there are no doors).
+export const whenShort = (show) => [dayShort(show.date), show.doors ? `Doors ${clock(show.doors)}` : show.streams ? `Starts ${clock(show.streams)}` : ''].filter(Boolean).join(' · ');
+
+// Which ticket the page sells: the room's, or Watch online on a stream-only night with a ticket. ?as=home asks for
+// Watch online where both are sold. null: nothing to buy (a free stream, pay as you watch).
+export function kindOf(show, asked = 'room') {
+  const room = !!show?.ticket?.on;
+  const home = show?.stream?.mode === 'ticket';
+  if (asked === 'home' && home) return 'home';
+  if (room) return 'room';
+  return home ? 'home' : null;
+}
+
+// The ticket's price: pence (the £ the artist set, for the card and the words) and sats.
+export function priceOf(show, kind) {
+  const p = kind === 'home' ? show?.online : show?.ticket;
+  const pence = p?.fiat ? Math.round(Number(p.fiat) * 100) : 0;
+  return { pence, sats: p?.price || 0 };
+}
+export const pounds = (p) => `£${p % 100 ? (p / 100).toFixed(2) : p / 100}`;
+export const satsText = (n) => `${Number(n).toLocaleString('en-GB')} sats`;
+
+// What's in the ticket, ticked: Watch online, the whole show. A room ticket says nothing (Rajesh, session 85: entry
+// goes without saying, and a Bar collab's drink is a surprise at the gig).
+export function inTicket(show, kind) {
+  return kind === 'home' ? ['The whole show, live'] : [];
+}
+
+// The line under the box when the night streams too (only when it does), in Rajesh's words (session 85): "Or watch
+// online from 8pm 🇬🇧 with this QR." where: 'qr' (a laptop, the page's QR beside the box), 'page' (a phone), or
+// 'bought' (a room ticket bought: "Can't come?"). A Watch online ticket is its own page (the page links "watch online").
+export function homeLine(show, kind, where = 'page') {
+  if (kind !== 'room' || !show?.stream || show.stream.mode === 'off') return '';
+  const from = show.streams ? ` from ${clock(show.streams)} ${UK}` : '';
+  const start = where === 'bought' ? 'Can’t come? Watch online' : 'Or watch online';
+  if (show.stream.mode === 'ticket') return `${start}${from}.`;
+  const how = show.stream.mode === 'pay' ? ' by the minute,' : '';
+  return `${start}${from}${how} ${where === 'qr' ? 'with this QR' : 'on this page'}.`;
+}
+
+// What this browser sees. door: /api/door/me's answer (or {} with no pass yet); preview: Plan gig's phone, which
+// always shows what a new fan sees.
+export function viewOf({ show, door = {}, kind, cardOk = false, preview = false }) {
+  if (!kind) return 'none';
+  if (!preview && door.ticket && (kind === 'home' ? door.ticketKind === 'home' : door.ticketKind === 'room')) return 'bought';
+  const { pence, sats } = priceOf(show, kind);
+  const btc = show.bitcoin !== false && sats > 0;
+  const card = cardOk && pence > 0;
+  if (!btc && !card) return 'notyet';
+  if (kind === 'room' && door.soldOut && !preview) return 'soldout';
+  return 'buy';
+}
+
+// The ways to pay this browser is offered: Bitcoin unless the artist turned it off; card where Stripe is connected
+// and the artist sells by card, and this browser's card ticket wasn't refunded (it couldn't be kept: cardticket.js).
+export function waysOf({ show, kind, cardOk = false, door = {} }) {
+  const { pence, sats } = priceOf(show, kind);
+  return { bitcoin: show.bitcoin !== false && sats > 0, card: cardOk && pence > 0 && !door.refunded };
+}
+
+// The passkey's name in the password manager: "Longy · The Fickle Pickle · ticket · 11 Dec" (as the player page's).
+export function passkeyName(show, kind) {
+  const day = show.date ? fmt(show.date, { day: 'numeric', month: 'short' }) : '';
+  return (kind === 'room' ? [show.artist, placeOf(show).name, 'ticket', day] : ['NutPub ticket', show.artist, dayShort(show.date)]).filter(Boolean).join(' · ');
+}
+
+// The wallet buttons a device shows (session 84): an iPhone Apple's only, Android Google's only, a laptop both.
+export function walletsFor(userAgent = '') {
+  if (/iPhone|iPad|iPod/.test(userAgent)) return ['apple'];
+  if (/Android/.test(userAgent)) return ['google'];
+  return ['apple', 'google'];
+}

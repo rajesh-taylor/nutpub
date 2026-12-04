@@ -3,7 +3,7 @@
 // Static files (CSS, JS, fonts, photos) are served by Cloudflare straight from the assets; this answers the pages
 // (to add the TEST banner and fresh ?v= links), the show's own address (/longy) and /api/*.
 import QRCode from 'qrcode';
-import { configure, VERSION, ASSETS } from './config.js';
+import { configure, VERSION, ASSETS, PASS_KEY, PASS_CERT, GWALLET_KEY } from './config.js';
 import { speedTag, speedLog } from './speed.js';
 import { mintUrl, mintTest } from './mint.js';
 import { kv, stageDb, adminKey, siteUrl } from './db.js';
@@ -35,7 +35,7 @@ import { mountCardTickets, cardTicketsInfo } from './cardticket.js';
 import { mountRefunds, refundsInfo } from './refunds.js';
 import { setlist, finished, again, cue, cueTimes, lastOrdersNow } from './setlist.js';
 import { keepMoved } from './closing.js';
-import { current, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
+import { current, stageNow, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
 
 const routes = [];
 // route(method, '/exact/path' or /regex with (?<named>) groups/, ...steps)
@@ -83,6 +83,7 @@ route('GET', '/doors', redirect('/show')); // its own page for a day, 9 Nov
 route('GET', '/show', page('show.html'));
 route('GET', '/mod', page('mod.html')); // the Mod page (session 55e): a gig's moderators, signed in as now (passkey or Nostr)
 route('GET', '/takings', page('night-takings.html'));
+route('GET', '/ticket', page('ticket.html')); // session 85: the gig's ticket page, always here (the gig's link shows it until live)
 route('GET', '/last-orders', redirect('/takings')); // its name before 29 Oct
 
 route('POST', '/api/speed', speedLog); // session 73: a page's own timings, printed by the local server only
@@ -138,7 +139,7 @@ route('GET', '/api/show', async (c) => {
   const list = stageDb().id ? await kv.get('setlist', null) : null;
   const judge = !!list?.only;
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
-  return json({ ...now, show: shown, photo, photos, artistKey: artist, barKey: bar, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), replay: await replayPrice(now.show), ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
+  return json({ ...now, show: shown, photo, photos, artistKey: artist, barKey: bar, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link.
 route('GET', '/api/show/qr.svg', async (c) => {
@@ -213,10 +214,19 @@ mountStripe(route, admin, pass); // Connect with Stripe in Cellar: card money st
 mountCardTickets(route, pass); // tickets by card, the same ticket as a sats one (session 80)
 mountRefunds(route, admin); // the artist's refund policy, set once in Cellar, said before paying (session 82)
 
+// Session 85 (board tp01): the gig's one link opens the ticket page until the show is live (doors), the player page from
+// then on (open, on, closed) and once its date has gone. ?view=… (Plan gig's and Show Time's frames, the Mod page) and
+// ?live (a mod's link, sent on by the ticket page) always open the player page. Demo gigs open live, so judges land there.
+export async function ticketFirst(c) {
+  if (['view', 'live'].some((k) => c.url.searchParams.has(k))) return false;
+  const now = await current(c);
+  return (await stageNow(now.show)) === 'doors' && !now.problems.includes('date.past');
+}
+
 // A page per artist: the show page at /<page> (e.g. /longy), the link the artist shares, and its poster.
 async function showPage(c) {
   const { path } = await current(c);
-  if (c.url.pathname === path) return page('index.html')(c);
+  if (c.url.pathname === path) return page((await ticketFirst(c)) ? 'ticket.html' : 'index.html')(c);
   if (c.url.pathname === `${path}/poster`) return page('poster.html')(c);
   if (c.url.pathname === `${path}/screen`) return page('screen.html')(c); // the room's tippers screen, for the venue
   return null;
