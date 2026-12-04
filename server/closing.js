@@ -36,14 +36,16 @@ export async function keepGigLine(ended = new Date().toISOString()) {
     (SELECT COALESCE(SUM(sats), 0) FROM locked WHERE kind = 'replay' AND at >= ?1) AS replaySats,
     (SELECT COALESCE(SUM(sats), 0) FROM locked WHERE kind = 'drink' AND collected_by = 'artist' AND at >= ?1) AS drinks,
     (SELECT COUNT(*) FROM locked WHERE kind = 'drink' AND collected_by = 'artist' AND at >= ?1) AS drinksN,
-    (SELECT COUNT(*) FROM locked WHERE kind = 'drink' AND collected_by = 'bar' AND at >= ?1) AS poured,
-    (SELECT COUNT(*) FROM locked WHERE kind = 'drink' AND at >= ?1) AS drinksAll`, start);
+    (SELECT COUNT(*) FROM locked WHERE kind = 'drink' AND collected_by = 'bar' AND at >= ?1)
+      + (SELECT COUNT(*) FROM drinks WHERE locked = 0 AND poured_at IS NOT NULL) AS poured,
+    (SELECT COUNT(*) FROM locked WHERE kind = 'drink' AND at >= ?1) + (SELECT COUNT(*) FROM drinks WHERE locked = 0) AS drinksAll`, start); // card drinks: session 83
   const sats = t.ticketSats + t.tips + t.homeSats + t.replaySats + t.drinks; // the artist's: drinks poured are the bar's
   // Card tips (session 62b), Stripe's own figures; Stripe away: the tips without its fee.
   const c = await cardMoney().catch(() => null);
   const card = c?.count || c?.tickets ? { count: c.count, pence: c.pence, nutpub: c.nutpub, stripeFee: c.stripeFee, net: c.net,
     tipPence: c.tipPence, ...(c.tickets ? { tickets: c.tickets, ticketPence: c.ticketPence } : {}), // tickets by card: session 80
-    ...(c.refunds ? { refunds: c.refunds, refundPence: c.refundPence, ticketsBack: c.ticketsBack } : {}) } : null; // refunds in Stripe: session 81
+    ...(c.refunds ? { refunds: c.refunds, refundPence: c.refundPence, ticketsBack: c.ticketsBack } : {}), // refunds in Stripe: session 81
+    ...(c.drinks ? { drinks: c.drinks, poured: c.poured, barPence: c.barPence } : {}) } : null; // card drinks: session 83
   if (!sats && !t.room && !t.home && !card) return null; // nothing happened: no line
   // Stream's minutes for budgeting: how long this gig's recordings run (Stream bills storage by the minute).
   const recorded = await recordings().then((vs) => vs.filter((v) => !start || v.created >= start)

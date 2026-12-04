@@ -59,7 +59,7 @@ let rate = null;
 const fiatOn = () => !!rate?.[unit] && !!SYMBOL[unit];
 const fig = (v) => (fiatOn() ? money(v, rate[unit], SYMBOL[unit]) : n(v));
 // Card money is pounds (session 62b): as sats at today's rate when the page shows £, $ or €; beside the sats in ₿.
-const gbp = (p) => `£${(p / 100).toFixed(2)}`;
+const gbp = (p) => `${p < 0 ? "−" : ""}£${(Math.abs(p) / 100).toFixed(2)}`; // session 83: −£1.30, never £-1.30 (Stripe keeps its fee on a refund)
 const cardSats = (p) => (p && rate?.gbp > 0 ? Math.round((p / 100 / rate.gbp) * 1e8) : 0);
 const byCard = (g) => (g.card?.pence ? ` + ${gbp(g.card.pence)} by card` : '');
 function drawUnit() {
@@ -104,8 +104,10 @@ async function refresh() {
   $('gig-line').textContent = [name, shortDay(show.date), (show.venue || '').split(',')[0].trim()].filter(Boolean).join(' · ');
 
   // Drinks: poured (the bar's), or after last orders the artist's (collected, or still waiting).
-  const toArtist = drinks.filter((d) => d.collected_by === 'artist');
-  const unpouredLate = afterLastOrders() ? drinks.filter((d) => !d.poured) : [];
+  // Card drinks (session 83) have no sats: the money is in the card ticket; those poured are on the Card money box.
+  const satsDrinks = drinks.filter((d) => !d.card);
+  const toArtist = satsDrinks.filter((d) => d.collected_by === 'artist');
+  const unpouredLate = afterLastOrders() ? satsDrinks.filter((d) => !d.poured) : [];
   const poured = drinks.filter((d) => d.poured && d.collected_by !== 'artist');
   const drinkSum = [...toArtist, ...unpouredLate].reduce((s, d) => s + d.sats, 0);
   const drinkOn = show.drink?.mode === 'artist' || drinks.length > 0;
@@ -136,14 +138,15 @@ async function refresh() {
     const right = document.createElement('span');
     if (d.collected_by === 'artist') { right.className = 'muted'; right.textContent = `Not poured · went to ${name}`; }
     else if (d.poured) {
-      right.append(`Poured · ${n(d.sats)} `);
+      right.append(d.card ? 'Poured · by card ' : `Poured · ${n(d.sats)} `);
       right.append(pourButton(d, 'Pour again'));
-    } else right.append(pourButton(d, 'Pour'));
+    } else if (d.refunded) { right.className = 'muted'; right.textContent = 'Refunded · don’t pour'; }
+    else right.append(pourButton(d, 'Pour'));
     row.append(what, right);
     return row;
   }));
   if (!drinks.length) $('drinks').replaceChildren(Object.assign(document.createElement('p'), { className: 'note', textContent: 'No drinks yet: each ticket with the free drink adds one here.' }));
-  $('v-bar-total').textContent = sats(poured.reduce((s, d) => s + d.sats, 0));
+  $('v-bar-total').textContent = sats(poured.reduce((s, d) => s + (d.sats || 0), 0));
   const ticket = show.ticket.price || 0;
   const drink = show.drink.mode === 'artist' ? show.drink.price || 0 : 0;
   $('w-ticket').textContent = `A ticket · ${n(ticket + drink)}`;

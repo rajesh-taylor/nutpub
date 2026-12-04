@@ -15,7 +15,10 @@ test('each payment says what, how much and to whom, in 15 words or fewer', () =>
     nutzap: W.nutzap('210 sats', '⚡'),
     plainZap: W.plainZap('210 sats'),
     venue: W.venue('£30'),
-    venueDrink: W.venue('35,000 sats', true),
+    venueDrink: W.venue('35,000 sats', true, 'Frankie Peroni'),
+    venueDrinkCard: W.venue('£35', true, 'Longy'),
+    laterDrink: W.laterTicket('£35', 'room', true),
+    refundDrink: W.refund('£35', true),
     drink: W.drink('5,000 sats'),
     online: W.online('£20'),
     replay: W.replay('2,000 sats', 'Thu 10 Dec'),
@@ -24,13 +27,15 @@ test('each payment says what, how much and to whom, in 15 words or fewer', () =>
     refund: W.refund('£20'),
   };
   for (const [k, line] of Object.entries(lines)) {
-    const head = k === 'refund' ? HEAD.back : HEAD.paid;
+    const head = k.startsWith('refund') ? HEAD.back : HEAD.paid;
     assert.ok(count(head, line) <= 15, `${k}: ${count(head, line)} words: ${line}`);
   }
   assert.equal(lines.tip, '2,100 sats sent. Thanks for supporting Frankie Peroni’s gig.'); // Rajesh's 3 Dec line
   assert.equal(lines.tipWords, '£5 sent with your words. Thanks for supporting Frankie Peroni’s gig.');
   assert.equal(lines.laterTicket, 'Your £20 Watch online ticket came through after you left.');
   assert.equal(W.laterTicket('£30', 'room'), 'Your £30 venue ticket came through after you left.');
+  assert.equal(lines.venueDrinkCard, 'Venue ticket, £35, with a drink on Longy. Both are below.'); // session 83: one price
+  assert.equal(lines.refundDrink, '£35 is going back to your card. This ticket and drink no longer work.');
   assert.equal(W.fee(1), 'The mint took 1 sat as its fee.');
   assert.equal(whose('The Pickles'), 'The Pickles’');
   assert.equal(pounds(500), '£5');

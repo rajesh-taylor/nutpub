@@ -57,7 +57,7 @@ $('key-note').textContent = holds ? 'This browser holds the bar’s key.' : 'The
 async function refresh() {
   const drinks = await api('GET', '/api/admin/drinks');
   const poured = drinks.filter((d) => d.poured);
-  $('poured').textContent = `${poured.length} · ${sats(poured.reduce((s, d) => s + d.sats, 0))}`;
+  $('poured').textContent = `${poured.length} · ${sats(poured.reduce((s, d) => s + (d.sats || 0), 0))}`;
   $('held').textContent = sats(await wallet.balance());
   $('drinks').replaceChildren(...drinks.map((d) => {
     const li = document.createElement('li');
@@ -66,7 +66,7 @@ async function refresh() {
     b.className = 'btn quiet';
     b.textContent = d.poured ? 'Pour again' : 'Pour';
     b.onclick = () => pour(d.id);
-    li.append(`Drink ${d.id} · ${d.poured ? 'poured' : 'waiting'} `, b);
+    li.append(`Drink ${d.id}${d.card ? ' · by card' : ''} · ${d.refunded ? 'refunded, don’t pour' : d.poured ? 'poured' : 'waiting'} `, b);
     return li;
   }));
 }
@@ -83,6 +83,15 @@ async function pour(id) {
   say('Pouring…');
   try {
     const d = await api('GET', `/api/admin/drinks/${id}`);
+    if (d.card) { // session 83: a drink in a ticket paid by card: no coin, poured once on the NutPub's record
+      const out = await api('POST', `/api/admin/drinks/${id}/pour`);
+      if (out.result === 'poured') { clink(); pint('Poured. Cheers!', 'In a ticket paid by card. The artist settles with the bar.', true); }
+      else if (out.result === 'refunded') { trombone(); pint('Refunded. Don’t pour.', 'Its ticket was refunded.', false); }
+      else { trombone(); pint('Already poured, mate.', 'One drink per ticket.', false); }
+      say('');
+      await refresh().catch(() => {});
+      return;
+    }
     if (!(await coco.keyring.getKeyPair(d.pubkey))) throw new Error('This drink is locked to a bar key held on another browser.');
     let spent = d.poured;
     if (!spent) {

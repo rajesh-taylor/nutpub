@@ -58,6 +58,8 @@ function slip(g, { folded = false } = {}) {
       if (c.stripeFee != null) out.push(ln('Stripe’s fee', `(${gbp(c.stripeFee)})`));
       out.push(ln(`The NutPub's ${pct}%`, `(${gbp(c.nutpub || 0)})`));
       if (c.net != null) out.push(ln('Stripe pays you', gbp(c.net)));
+      // Card drinks poured (session 83): in the tickets' pounds; the artist settles them with the venue.
+      if (c.poured) out.push(ln(`${n(c.poured)} card drink${c.poured === 1 ? '' : 's'} poured: pay the bar`, gbp(c.barPence)));
     }
     out.push(el('p', 'small', 'through your own Stripe, test mode'));
   }
@@ -196,10 +198,12 @@ function drawCard(card) {
     // Session 63 (Rajesh 26 Nov): two lines, as the Bitcoin card; Stripe's fee and the NutPub's 5% are on the receipt.
     // Session 80: tickets by card on a line of their own.
     if (card.count) line(`${card.count} card tip${card.count === 1 ? '' : 's'}`, gbp(card.tipPence ?? card.pence));
-    if (card.tickets) line(`${card.tickets} ticket${card.tickets === 1 ? '' : 's'} by card`, gbp(card.ticketPence));
+    if (card.tickets) line(`${card.tickets} ticket${card.tickets === 1 ? '' : 's'} by card${card.drinks === card.tickets ? `, a drink in ${card.tickets === 1 ? 'it' : 'each'}` : ''}`, gbp(card.ticketPence));
     // Session 81: refunds the artist gave in Stripe, taken off (Stripe's fee stays Stripe's; the NutPub's 5% comes back).
     if (card.refunds) line(`${card.refunds} refund${card.refunds === 1 ? '' : 's'}`, `−${gbp(card.refundPence)}`);
     line('Stripe pays you', card.net == null ? 'Stripe is still working it out' : gbp(card.net), 'total');
+    // Session 83: card drinks poured are the bar's; the artist pays the venue under their own deal.
+    if (card.poured) line(`${card.poured} card drink${card.poured === 1 ? '' : 's'} poured: pay the bar`, gbp(card.barPence), 'total');
     body.push(dl);
   }
   // The demo account (judges' gigs) is the NutPub's, not the judge's: no Open my Stripe, a plain tag instead.

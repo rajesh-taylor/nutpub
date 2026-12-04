@@ -29,6 +29,13 @@ async function pour(id) {
   say('Pouring…');
   try {
     const d = await api('GET', `/api/admin/drinks/${id}`);
+    if (d.card) { // session 83: a drink in a ticket paid by card: no coin, poured once on the NutPub's record
+      const { result } = await api('POST', `/api/admin/drinks/${id}/pour`);
+      if (result === 'poured') { clink(); say(`Drink ${id} poured: in a ticket paid by card, so you settle it with the bar. Watch the phone.`); }
+      else if (result === 'refunded') { trombone(); say(`Drink ${id}: refunded. Don’t pour.`); }
+      else { trombone(); try { localStorage.setItem('nutpub-second-pint', location.host); } catch {} say(`Drink ${id}: Already poured, mate. One drink per ticket.`); } // marks gig 3's Judges step, as the coin's does
+      return refresh().catch(() => {});
+    }
     if (!(await bar.coco.keyring.getKeyPair(d.pubkey))) throw new Error('This drink is locked to a bar key held on another browser: open page 3 there.');
     // Session 58 (Rajesh 23 Nov): Pour again asks the mint too, so DevTools shows the mint refusing a spent coin.
     let spent = false;
@@ -46,14 +53,20 @@ async function refresh() {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = d.poured ? 'btn quiet' : 'btn';
-    b.textContent = d.collected_by === 'artist' ? `Drink ${d.id} · went to the artist` : d.poured ? `Drink ${d.id} · pour again` : `Pour by hand · drink ${d.id}`;
-    b.disabled = d.collected_by === 'artist';
+    b.textContent = d.collected_by === 'artist' ? `Drink ${d.id} · went to the artist` : d.refunded ? `Drink ${d.id} · refunded, don’t pour`
+      : d.poured ? `Drink ${d.id} · pour again` : `Pour by hand · drink ${d.id}`;
+    b.disabled = d.collected_by === 'artist' || d.refunded;
     b.onclick = () => pour(d.id);
     return b;
   }));
   $('bar-strip').hidden = !drinks.length;
   // Gig 3: the drink is a coin on the fan's phone and the bar pours it here (no camera, Rajesh 17 Nov).
-  if (!$('bar-say').textContent.startsWith('Drink') && (await showNow()).drinkCoin) $('bar-say').textContent = 'The fan’s phone shows the drink as a coin. Pour by hand takes it at the mint with the bar’s key.';
+  // Session 83: a drink in a ticket paid by card has no coin; Pour by hand marks it poured.
+  if (!$('bar-say').textContent.startsWith('Drink')) {
+    const coins = drinks.some((d) => !d.card), cards = drinks.some((d) => d.card);
+    $('bar-say').textContent = coins && (await showNow()).drinkCoin ? `The fan’s phone shows the drink as a coin. Pour by hand takes it at the mint with the bar’s key.${cards ? ' A drink by card has no coin: Pour by hand marks it poured.' : ''}`
+      : cards ? 'A drink in a ticket paid by card has no coin: Pour by hand marks it poured, once.' : $('bar-say').textContent;
+  }
 }
 let shown = null;
 const showNow = async () => (shown ||= await fetch('/api/show').then((r) => r.json()).then((s) => s.show));

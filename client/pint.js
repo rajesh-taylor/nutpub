@@ -34,8 +34,9 @@ export function pintGlass({ artist = '', empty = false } = {}) {
 }
 
 // One frame's QR, drawn on the canvas: alphanumeric mode as one segment (as NUT-16 asks), error correction M.
-function drawFrame(canvas, text) {
-  const { modules } = QRCode.create([{ data: text, mode: 'alphanumeric' }], { errorCorrectionLevel: 'M' });
+// still: any text (the bar's link for a card drink, session 83), in the mode the qrcode library picks.
+function drawFrame(canvas, text, still = false) {
+  const { modules } = QRCode.create(still ? text : [{ data: text, mode: 'alphanumeric' }], { errorCorrectionLevel: 'M' });
   const n = modules.size, quiet = 2, cells = n + quiet * 2;
   const px = Math.max(4, Math.floor((canvas.clientWidth || 220) * (devicePixelRatio || 1) / cells));
   const side = cells * px;
@@ -55,6 +56,14 @@ function drawFrame(canvas, text) {
     g.fillStyle = CREAM; round(x + px, y + px, 5 * px, 1.4 * px);
     g.fillStyle = INK; round(x + 2 * px, y + 2 * px, 3 * px, px);
   }
+}
+
+// A drink in a ticket paid by card (session 83): no coin, so the glass holds one still QR, the drink's number on the
+// bar's page, as a drink on a gig without the coin QR. Drawn once it's on the page (its width sets the dots).
+export function stillCode(glass, text) {
+  const canvas = glass.querySelector('canvas.pint-code');
+  canvas.setAttribute('aria-label', 'Your first drink: a QR code for the bar');
+  requestAnimationFrame(() => drawFrame(canvas, text, true));
 }
 
 // A V4 token names its keysets by short ids: this cashu-ts reads them once it has the mint's keyset list (one request).

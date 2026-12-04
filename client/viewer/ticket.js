@@ -2,7 +2,7 @@
 import { stepAt, STEP, qrFrom } from '../../server/totp.js';
 import { seedFor, keepSeed, seedText, userIdOf, keepSealed, toOpen, signedTicket, proofAt, inAt } from '../ticket.js';
 import { passkeysWork, makePasskey, checkPasskey, tidyPasskeys, handleOf, keepHandle } from '../passkey.js';
-import { pintGlass, playCoin } from '../pint.js';
+import { pintGlass, playCoin, stillCode } from '../pint.js';
 import { show, pass, judge, judgeGig, door, skew, stage, ukNow, online, MOD, free, spentHere, tippedHere, ticketHere, tab, showTab, render, gonePass } from '../viewer.js';
 import { KEEP, AS, TICKET_VIEW, $, say } from './base.js';
 import { reads } from './money.js';
@@ -80,18 +80,21 @@ function coinDrink(waits) {
   // (or the artist's time): an empty glass until then.
   if (!drinkReady()) {
     $('drink-title').textContent = 'Your drink';
-    $('drink-note').textContent = `Paid for and locked to the bar. It reaches your phone ${show.drink?.at ? `at ${show.drink.at}` : 'when the show starts'}.`;
+    $('drink-note').textContent = `${door.drink.card ? 'In your ticket.' : 'Paid for and locked to the bar.'} It reaches your phone ${show.drink?.at ? `at ${show.drink.at}` : 'when the show starts'}.`;
     if (coin.id !== 'soon') { coin.player?.stop(); coin = { id: 'soon', player: null }; $('drink-coin').replaceChildren(pintGlass({ empty: true })); }
     return;
   }
   $('drink-title').textContent = 'Your drink';
   $('drink-note').textContent = coin.failed ? 'This drink’s QR didn’t load: reload the page.'
-    : `Show it at the bar. Locked to the bar until ${show.lastOrders || 'last orders'}; if it’s not poured by then, it goes back to ${show.artist || 'the artist'}.`;
+    : door.drink.card ? `Show it at the bar. It’s in your ticket, on ${show.artist || 'the artist'}.`
+      : `Show it at the bar. Locked to the bar until ${show.lastOrders || 'last orders'}; if it’s not poured by then, it goes back to ${show.artist || 'the artist'}.`;
   if (coin.id === door.drink.id) return;
   coin = { id: door.drink.id, player: null };
   const glass = pintGlass({ artist: show.artist });
   $('drink-coin').replaceChildren(glass);
   const failed = () => { coin.failed = true; $('drink-note').textContent = 'This drink’s QR didn’t load: reload the page.'; };
+  // A drink in a ticket paid by card (session 83): no coin to play; the still QR to the bar's page, in the same glass.
+  if (door.drink.card) { stillCode(glass, `${location.origin}/bar.html#d=${door.drink.id}`); return; }
   fetch('/api/door/drink/coin', { headers: { 'X-Pass': pass } }).then((r) => r.json()).then(async (c) => {
     if (coin.id !== c.id || !c.token) return;
     coin.player = await playCoin(glass, c.token, { onError: failed });

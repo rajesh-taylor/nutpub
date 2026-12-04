@@ -15,13 +15,14 @@ const W = {
   tip: (amount, artist, words = false) => `${amount} sent${words ? ' with your words' : ''}. Thanks for supporting ${whose(artist || 'the artist')} gig.`,
   nutzap: (amount, emoji = '⚡') => `${emoji} ${amount} sent, in the chat with your name.`,
   plainZap: (amount) => `${amount} sent as a plain tip: not signed, so without your name.`,
-  venue: (amount, drink = false) => drink ? `Venue ticket and a drink, ${amount}. Both are below.` : `Venue ticket, ${amount}. Your ticket is below.`,
+  // Session 83 (Rajesh 4 Dec): the drink is the artist's offer in the one price, never a split.
+  venue: (amount, drink = false, artist = '') => drink ? `Venue ticket, ${amount}, with a drink on ${artist || 'the artist'}. Both are below.` : `Venue ticket, ${amount}. Your ticket is below.`,
   drink: (amount) => `Your drink, ${amount}. It’s on your ticket below.`,
   online: (amount) => `Watch online, ${amount}. The whole show plays here.`,
   replay: (amount, until) => `Replay, ${amount}. Watch it twice through${until ? `, until ${until}` : ''}.`,
-  laterTicket: (amount, kind) => `Your ${amount} ${kind === 'home' ? 'Watch online' : 'venue'} ticket came through after you left.`,
+  laterTicket: (amount, kind, drink = false) => `Your ${amount} ${kind === 'home' ? 'Watch online' : 'venue'} ticket${drink ? ' and drink' : ''} came through after you left.`,
   laterTip: (amount, artist) => `Your ${amount} tip reached ${artist || 'the artist'} after you left.`,
-  refund: (amount) => `${amount} is going back to your card. This ticket no longer works.`,
+  refund: (amount, drink = false) => `${amount} is going back to your card. This ticket${drink ? ' and drink' : ''} no longer work${drink ? '' : 's'}.`,
   fee: (n) => `The mint took ${satsWords(n)} as its fee.`,
 };
 

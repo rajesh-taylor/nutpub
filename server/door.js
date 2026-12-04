@@ -22,7 +22,14 @@ import { noBadWords } from './wordlist.js';
 const COMPRESSED = /^0[23][0-9a-f]{64}$/;
 export const barKey = () => kv.get('barKey');
 
-const DRINK = 'SELECT d.id, l.id AS locked, l.token, l.sats, l.pubkey, l.collected_at, l.collected_by FROM drinks d JOIN locked l ON l.id = d.locked';
+// A drink: a sats one is a coin (locked); a card one (session 83, locked = 0) has none: poured on the NutPub's record
+// (poured_at), refunded when its card ticket was refunded in full (and then not poured).
+const DRINK = `SELECT d.id, l.id AS locked, l.token, l.sats, l.pubkey, COALESCE(l.collected_at, d.poured_at) AS collected_at,
+  CASE WHEN d.locked = 0 THEN (CASE WHEN d.poured_at IS NOT NULL THEN 'bar' END) ELSE l.collected_by END AS collected_by,
+  d.locked = 0 AS card, d.pence, COALESCE(ct.refunded >= ct.pence, 0) AS refunded
+  FROM drinks d LEFT JOIN locked l ON l.id = d.locked LEFT JOIN card_tickets ct ON ct.pass = d.pass AND d.locked = 0
+  WHERE (d.locked = 0 OR l.id IS NOT NULL)`;
+const drinkOut = (d) => ({ ...d, card: !!d.card, refunded: !!d.refunded && !d.collected_at, poured: !!d.collected_at });
 export const hasTicket = async (pass) => !!(await one('SELECT 1 AS x FROM tickets WHERE pass = ?', pass));
 const ticketOf = (pass) => one('SELECT kind, sats, at, (SELECT COUNT(*) FROM passkeys p WHERE p.pass = t.pass) AS keys FROM tickets t WHERE pass = ?', pass); // kind: 'room' | 'home'
 const siteOf = (c) => siteUrl(c);
@@ -251,7 +258,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // can't show the door QR), and the door's list of tickets in, in short form: the phone looks for its own there, so it
   // never says which ticket is its own.
   const heldBy = async (id) => {
-    const d = await one(`${DRINK} WHERE d.pass = ?`, id);
+    const d = await one(`${DRINK} AND d.pass = ?`, id);
     const t = await ticketOf(id);
     const room = t?.kind === 'room';
     const b = room ? await one('SELECT blind, signed FROM blinded WHERE pass = ?', id) : null;
@@ -259,7 +266,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     // A ticket bought by card that the artist refunded in full, in Stripe (session 81): its row in tickets went; this says why.
     const back = t ? null : await one('SELECT kind, pence FROM card_tickets WHERE pass = ? AND refunded >= pence', id);
     return { ticket: !!t, ticketKind: t?.kind ?? null, ticketSats: t?.sats ?? 0, ticketAt: t?.at ?? null, passkey: (t?.keys ?? 0) > 0,
-      blind: b?.blind ?? null, sig: b ? JSON.parse(b.signed) : null, inside, drink: d ? { id: d.id, poured: !!d.collected_at } : null,
+      blind: b?.blind ?? null, sig: b ? JSON.parse(b.signed) : null, inside, drink: d && !drinkOut(d).refunded ? { id: d.id, poured: !!d.collected_at, ...(d.card ? { card: true } : {}) } : null,
       ...(back ? { refunded: `Your ${back.kind === 'home' ? 'Watch online ticket' : 'ticket'} was refunded. The money is going back to your card.`, refundedPence: back.pence } : {}) };
   };
   // On the page's first load only (not /api/tick): this ticket's passkeys by id (WebAuthn's own, not secret), so the
@@ -276,8 +283,9 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   route('GET', '/api/door/drink/coin', pass, async (c) => {
     const show = await showOf(c);
     if (!show.drinkCoin) return json({ error: 'no_coin' }, 404);
-    const d = await one(`${DRINK} WHERE d.pass = ?`, c.pass);
-    if (!d) return json({ error: 'no_drink' }, 404);
+    const d = await one(`${DRINK} AND d.pass = ?`, c.pass);
+    if (!d || drinkOut(d).refunded) return json({ error: 'no_drink' }, 404);
+    if (d.card) return json({ id: d.id, card: true, poured: !!d.collected_at }); // no coin: the page shows the drink's number
     // Paid and locked at the ticket; it reaches the phone when the show starts (or at the artist's time).
     if (!d.collected_at && !drinkOpen(show, await stageNow(show))) return json({ error: 'not_yet', id: d.id }, 425);
     return json({ id: d.id, sats: d.sats, poured: !!d.collected_at, token: d.collected_at ? null : d.token });
@@ -299,12 +307,24 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
 
   // ---- The bar: one drink by its number (the QR on the phone carries only that), with its locked token.
   route('GET', /^\/api\/admin\/drinks\/(?<id>\d+)$/, crew, async (c) => {
-    const d = await one(`${DRINK} WHERE d.id = ?`, Number(c.params.id));
+    const d = await one(`${DRINK} AND d.id = ?`, Number(c.params.id));
     if (!d) return json({ error: 'no_drink' }, 404);
-    return json({ ...d, poured: !!d.collected_at });
+    return json(drinkOut(d));
   });
-  route('GET', '/api/admin/drinks', crew, async () =>
-    json((await all(`${DRINK} ORDER BY d.id`)).map((d) => ({ ...d, poured: !!d.collected_at }))));
+  route('GET', '/api/admin/drinks', crew, async () => json((await all(`${DRINK} ORDER BY d.id`)).map(drinkOut)));
+  // A card drink (session 83): no coin to collect, so Pour marks it here, once, in one statement; never one whose ticket
+  // was refunded in full. A second pour finds it poured.
+  route('POST', /^\/api\/admin\/drinks\/(?<id>\d+)\/pour$/, crew, async (c) => {
+    const id = Number(c.params.id);
+    const d = await one(`${DRINK} AND d.id = ?`, id);
+    if (!d) return json({ error: 'no_drink' }, 404);
+    if (!d.card) return json({ error: 'not_card', detail: 'A sats drink: the bar’s key collects it.' }, 409);
+    const done = await run(`UPDATE drinks SET poured_at = ? WHERE id = ? AND locked = 0 AND poured_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM card_tickets ct WHERE ct.pass = drinks.pass AND ct.refunded >= ct.pence)`, now(), id);
+    if (done.meta.changes === 1) return json({ result: 'poured', pence: d.pence });
+    const again = drinkOut(await one(`${DRINK} AND d.id = ?`, id));
+    return json({ result: again.refunded ? 'refunded' : 'already', pence: d.pence });
+  });
 
   // ---- The live chat. Free messages: one per 10 s per phone, 30 s in slow mode; mods any time, and only they may post
   // links. Tips with a message arrive through the tip routes. Session 55c: every message is checked for slurs and the

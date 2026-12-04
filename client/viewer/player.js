@@ -169,7 +169,7 @@ async function buyReplay() {
   setReplay({ ...replay, bought: true });
   if (b.paid) { addSpent(b.paid); meter(); balance(); }
   replayLines(true);
-  if (b.paid) received({ stay: true, line: W.replay(sats(b.paid), replay.until ? new Date(replay.until).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '') }); // Payment received (session 82)
+  if (b.paid) received({ stay: true, small: 'You agreed it starts now, so it can’t be cancelled.', line: W.replay(sats(b.paid), replay.until ? new Date(replay.until).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '') }); // Payment received (session 82)
   return true;
 }
 async function play() {

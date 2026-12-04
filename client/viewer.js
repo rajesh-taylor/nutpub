@@ -377,7 +377,9 @@ var cardTicketPence = cardTipsOn && cardTicketsOn ? (AS === 'home' ? cardTickets
 function refundSaid(detail, pence = door?.refundedPence) {
   const SEEN = `nutpub-refund-seen${KEEP}`;
   try { if (localStorage.getItem(SEEN)) return; localStorage.setItem(SEEN, '1'); } catch {}
-  received({ back: true, stay: true, line: pence ? W.refund(pounds(pence)) : detail });
+  // Its first drink stops too, unless it was poured (session 83): a poured one stays on the page.
+  const drinkToo = AS === 'room' && !!split().drink && !door?.drink?.poured;
+  received({ back: true, stay: true, line: pence ? W.refund(pounds(pence), drinkToo) : detail });
 }
 // The artist's refund policy (Cellar, session 82), one line under Pay and Pay by card while there's a ticket to buy.
 let refundEl = null;
@@ -399,7 +401,8 @@ async function cardTicketPaid(out, later = false) {
   door = await myDoor();
   render();
   const amount = pounds(out.pence || cardTicketPence);
-  received({ stay: true, line: later ? W.laterTicket(amount, AS) : AS === 'home' ? W.online(amount) : W.venue(amount) });
+  const drink = AS === 'room' && !!(out.drink || door.drink); // a first drink in the ticket (session 83)
+  received({ stay: true, line: later ? W.laterTicket(amount, AS, drink) : AS === 'home' ? W.online(amount) : W.venue(amount, drink, show.artist) });
   if (AS === 'home' && door.ticket && !playing) play();
 }
 // The gig's two card tip amounts (Plan gig, session 82): whole pounds; £5 and £10 when the artist left them empty.
@@ -559,7 +562,7 @@ function render() {
   // At home the whole ticket is a button beside the tips (board 2); the ticket box stays for the phone.
   $('whole').hidden = AS !== 'home' || !online || !show.online?.price || ticket || closed || !!MOD; // a mod watches free (session 57)
   $('whole').textContent = `Watch online · ${sats(show.online?.price)}`;
-  $('whole-card').hidden = $('whole').hidden || !!cardTicketPence; // the old placeholder; Pay by card in its place (session 80)
+  $('whole-card').hidden = true; // the old placeholder, never shown since card tickets work (83): only Pay by card's spot
   $('price-box').hidden = !pays();
   $('play').disabled = $('big-play').disabled = !live;
   if (!live && playing) stop();
@@ -580,9 +583,8 @@ function render() {
     $('buy').textContent = `Pay for the drink · ${sats(s.drink)}`;
   }
   // Pay by card (session 80): beside Pay while there's no ticket; at home beside Watch online.
-  if (cardTicketBox) cardTicketBox.hidden = ticket || closed || (room ? $('door').hidden || !!door.soldOut : $('whole').hidden);
-  // A gig with a drink at the bar: card tickets come later; one quiet line says so.
-  if (room && !ticket && cardTipsOn && cardTicketsOn?.drinkSoon && !cardTicketPence) $('ticket-note').textContent = 'Ticket by card: soon.';
+  // Not after a refund here (session 83): this browser can't keep a second card ticket.
+  if (cardTicketBox) cardTicketBox.hidden = ticket || closed || !!door.refunded || (room ? $('door').hidden || !!door.soldOut : $('whole').hidden);
   if (room && !ticket && door.refunded) $('ticket-note').textContent = door.refunded; // session 81
   refundLine(room, ticket);
 
@@ -665,6 +667,7 @@ function render() {
     $('drink-qr').src = `/api/door/drink-qr.svg?id=${door.drink.id}`;
     $('drink-title').textContent = door.drink.poured ? `Cheers from ${show.artist || 'the artist'}!` : 'Get your free drink';
     $('drink-note').textContent = door.drink.poured ? 'One drink per ticket.'
+      : door.drink.card ? `Show this at the bar. It’s in your ticket, on ${show.artist || 'the artist'}.`
       : `Show this at the bar. ${sats(s.drink)}, locked to the bar’s key.${show.lastOrders ? ` Not poured by ${show.lastOrders}? It goes to ${show.artist || 'the artist'}.` : ''}`;
   }
   $('at-home').hidden = $('door').hidden || $('door-home').hidden;
@@ -700,7 +703,8 @@ function replayLines(closed) {
   line.textContent = gone ? (replay.state === 'deleted' ? `${who} deleted the recording.` : 'The recording has gone. Recordings are kept for 7 days after the gig.')
     : !on ? '' : replay.free || door.ticket ? `Your ticket plays the replay free, twice through, until ${until}: press play.`
       : replay.bought ? `Your replay: watch it twice through, until ${until}. Press play.`
-        : `Watch the replay: ${replayPrice()}. Pay once, watch it twice through, until ${until}. Press play.`;
+        // UK reg 37 (session 83): digital content keeps 14 days to cancel unless the fan agrees it starts at once.
+        : `Watch the replay: ${replayPrice()}, twice through, until ${until}. Press play to pay. It starts at once, so you can’t cancel it.`;
   replayStrip();
 }
 const closingSpot = document.createComment('closing');
@@ -715,7 +719,7 @@ function replayStrip() {
   $('fan-line-story').textContent = 'The night’s over, but the replay runs for 7 days.';
   $('fan-line-story').hidden = !!replay.bought;
   $('fan-line-text').textContent = replay.bought ? 'Now press Move my sats: the rest is yours, take it home to Cashu.me, then close that tab. Then back to Show Time.'
-    : `Press play to watch it: ${replayPrice()}, paid once.`;
+    : `Press play to watch it: ${replayPrice()}, paid once. It starts at once, so it can’t be cancelled.`;
   return true;
 }
 function fanStrip(items) {
@@ -774,7 +778,7 @@ $('buy').onclick = async () => {
     }
     say('');
     // Payment received (session 82): what was paid, in sats, as on the button.
-    line = had ? W.drink(sats(s.drink)) : AS === 'home' ? W.online(sats(show.online?.price || 0)) : W.venue(sats(s.total), !!s.drink);
+    line = had ? W.drink(sats(s.drink)) : AS === 'home' ? W.online(sats(show.online?.price || 0)) : W.venue(sats(s.total), !!s.drink, show.artist);
   } catch (e) {
     say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
   }

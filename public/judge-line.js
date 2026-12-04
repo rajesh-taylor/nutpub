@@ -90,6 +90,11 @@ export async function judgeLine(r, page) {
     poured: 'Poured. The bar’s key unlocked the coin (NUT-11) and swapped it at the mint; the fan’s phone saw it spent (NUT-07). Nobody in between held it.',
     again: 'Turned away by the mint itself: a spent coin stays spent (NUT-07), so a drink QR, or a screenshot of it, pours once. No list behind the bar to fiddle.',
     8: 'Closing time. Tickets and tips are locked to Longy’s key; the poured pint’s £5 went to the bar.',
+    // Session 83: a judge who paid by card has a drink with no coin; the bar marks it poured once, and Longy pays the bar.
+    card7: 'Thirsty? Paid by card, the drink has no coin: the fan’s phone shows its QR, and the bar marks it poured, once.',
+    cardPoured: 'Poured. The drink was Longy’s offer inside the £35, so Longy settles its £5 with the bar after the gig.',
+    cardAgain: 'Already poured, mate. The NutPub pours each drink once, so its QR, or a screenshot of it, gets one pint.',
+    card8: 'Closing time. Sats are locked to Longy’s key, card money went to Longy’s Stripe, and Takings says what to pay the bar.',
     // Session 40 (Rajesh 20 Nov): what Takings shows below. The no-show is client/noshow.js, paid at End night.
     takings: 'The no-show’s beer token is Longy’s since last orders. Finish gig files the night’s receipt under Past gigs.', // Rajesh 28 Nov: tighter
   };
@@ -198,9 +203,10 @@ export async function judgeLine(r, page) {
         }
         if (!closed) return say(7, 'The night isn’t over yet: End night is on Show Time.', 'Back to Show Time →', '/show');
         // Rajesh 27 Nov: after Move, a look at the receipt (no printing), then Finish gig.
-        if (movedAll() && receiptSaved()) return say(8, 'Now press Finish gig.', '', '', { story: STORY[8] });
-        if (movedAll()) return say(8, 'Press Save receipt to see it, then close the Print box.', '', '', { story: STORY[8] });
-        return say(8, 'Close any Cashu.me tab, then press Move to my own wallet and follow it to Finish gig.', '', '', { story: STORY[8], note: STORY.takings });
+        const closing = (await drinks()).some((x) => x.card && x.poured) ? STORY.card8 : STORY[8]; // session 83
+        if (movedAll() && receiptSaved()) return say(8, 'Now press Finish gig.', '', '', { story: closing });
+        if (movedAll()) return say(8, 'Press Save receipt to see it, then close the Print box.', '', '', { story: closing });
+        return say(8, 'Close any Cashu.me tab, then press Move to my own wallet and follow it to Finish gig.', '', '', { story: closing, note: STORY.takings });
       }
       const show = (await admin('/api/show'))?.show;
       if (!show) return;
@@ -257,11 +263,17 @@ export async function judgeLine(r, page) {
       // Step 7: the bar, then End night.
       const d = await drinks();
       // Rajesh 27 Nov: the drink sits far below the fan's list; once, at the pour, the phone shows it.
-      if (!d.some((x) => x.poured) && !toDrink) { toDrink = true; try { document.getElementById('phone')?.contentDocument?.getElementById('drink')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {} }
+      if (!d.some((x) => x.poured) && !toDrink) { toDrink = true; try { const ph = document.getElementById('phone')?.contentDocument; ph?.querySelector('#tabs [data-tab="ticket"]')?.click(); ph?.getElementById('drink')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {} } // session 83 (Rajesh 4 Dec): after the tip the phone is on Chat; the drink and its beer are on Ticket
+      const card = d.some((x) => x.card); // session 83: the judge paid by card: no coin, no mint, poured once on the NutPub's record
+      if (card && !d.some((x) => x.poured)) return say(7, 'Press Pour by hand, as the bar would on scanning the fan’s drink QR. Then watch the fan’s phone.', '', '',
+        { story: STORY.card7, extra: pressBtn('Pour by hand', '#bar-drinks button', /^Pour by hand/, 'Pouring…') });
       if (!d.some((x) => x.poured)) return say(7, 'Press Pour by hand: the bar’s key, kept in this browser, signs the coin and swaps it at the mint, as the bar’s scanner would. Then watch the fan’s phone.', '', '',
         { story: STORY[7], extra: pressBtn('Pour by hand', '#bar-drinks button', /^Pour by hand/, 'Pouring…') });
       // Session 58 (Rajesh 23 Nov): the cheeky second pint is a step of its own; DevTools optional, opened before it.
       const second = (() => { try { return localStorage.getItem('nutpub-second-pint') === location.host; } catch { return false; } })();
+      if (card && !second) return say(7, 'Cheeky second pint? Press Pour again.', '', '',
+        { story: STORY.cardPoured, extra: pressBtn('Pour again', '#bar-drinks button', /pour again$/, 'Pouring…') });
+      if (card) return say(7, 'Now press End night, the yellow button below.', '', '', { story: STORY.cardAgain });
       if (!second) return say(7, 'Cheeky second pint? First open developer tools (⌥⌘I), click Network and type “testnut” in its filter box. Then press Pour again: the mint’s swap comes back 400, already spent.', '', '',
         { story: STORY.poured, extra: pressBtn('Pour again', '#bar-drinks button', /pour again$/, 'Pouring…') });
       return say(7, 'Close developer tools (⌥⌘I again), then press End night, the yellow button below.', '', '', { story: STORY.again });

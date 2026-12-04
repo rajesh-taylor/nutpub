@@ -37,6 +37,7 @@ async function pour(id) {
   $('bar-status').textContent = 'Pouring…';
   try {
     const d = await api('GET', `/api/admin/drinks/${id}`);
+    if (d.card) return await pourCard(id); // session 83: no coin, poured on the NutPub's record
     if (!(await bar.coco.keyring.getKeyPair(d.pubkey))) throw new Error('This drink is locked to a bar key held on another browser.');
     let spent = d.poured;
     if (!spent) {
@@ -53,6 +54,18 @@ async function pour(id) {
       $('bar-status').textContent = `Drink ${id} poured: ${sats(d.sats)} to the bar.`;
     }
   } catch (e) { $('bar-status').textContent = e.message; }
+  refresh().catch(() => {});
+}
+// A card drink (session 83): in a ticket paid by card, so no coin; Pour marks it once on the NutPub's record.
+async function pourCard(id) {
+  const out = await api('POST', `/api/admin/drinks/${id}/pour`);
+  if (out.result === 'poured') { clink(); $('bar-status').textContent = `Drink ${id} poured: in a ticket paid by card. You settle with the bar.`; }
+  else {
+    trombone();
+    $('poured-line').textContent = out.result === 'refunded' ? 'Refunded. Don’t pour.' : 'Already poured, mate';
+    $('poured-note').textContent = out.result === 'refunded' ? `Drink ${id}: its ticket was refunded.` : `Drink ${id} again: one drink per ticket.`;
+    $('bar-status').textContent = '';
+  }
   refresh().catch(() => {});
 }
 // ---- The code: kept in this browser (it's the money once it has left the wallet) until the mint says another wallet
