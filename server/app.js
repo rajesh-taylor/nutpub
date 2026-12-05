@@ -76,6 +76,8 @@ route('GET', '/judge', (c) => Response.redirect(new URL(stageDb().id ? '/' : '/d
 route('GET', '/join', (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : page('join.html')(c))); // an artist's invite (session 70)
 route('GET', '/menu', page('menu.html')); // Pub Menu: off every menu since session 45 (the Kitchen says it); kept for old links
 route('GET', '/kitchen', page('kitchen.html')); // The Kitchen (session 43): what the NutPub does, a tick chip each, from the Pub Menu
+route('GET', '/privacy', page('privacy.html')); // session 85b: from every ticket page's footer; its words come later
+route('GET', '/support', page('support.html'));
 route('GET', '/agents', page('agents.html')); // The Pub Board (session 43 as The Regulars): AI agents, the 402 today and MCP on refueler.io
 route('GET', '/board', page('agents.html')); // the Pub Board (Rajesh 24 Nov, session 60)
 route('GET', '/noticeboard', page('agents.html')); // its name from session 45 to 59; kept, like /agents, for old links
@@ -223,6 +225,9 @@ export async function ticketFirst(c) {
   return (await stageNow(now.show)) === 'doors' && !now.problems.includes('date.past');
 }
 
+// Tickets back on sale (session 85b): a sold-out ticket page asks every 30 seconds, so when the artist raises How many
+// fit in Plan gig, Pay comes back without a reload. Only yes or no: no counts.
+route('GET', '/api/show/sold-out', async (c) => json({ soldOut: await roomFull((await current(c)).show) }));
 // The ticket page arrives filled in (session 85b, Rajesh: no brown wait before the poster): the same public answers
 // /api/show and /api/stage give anyone, inside the page, and the photo asked for at once. Sold out is said before a
 // fan can pay, pass or not. A fan's own ticket is still asked for by the page (/api/door/me, with their pass).

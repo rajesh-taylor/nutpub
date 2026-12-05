@@ -85,10 +85,11 @@ export function inTicket(show, kind) {
 // The line under the box when the night streams too (only when it does), in Rajesh's words (session 85): "Or watch
 // online from 8pm 🇬🇧 with this QR." where: 'qr' (a laptop, the page's QR beside the box), 'page' (a phone), or
 // 'bought' (a room ticket bought: "Can't come?"). A Watch online ticket is its own page (the page links "watch online").
-export function homeLine(show, kind, where = 'page') {
+// soldOut (session 85b): no room left, so watching online isn't an "or", it's the way in: "Watch online from 8pm …".
+export function homeLine(show, kind, where = 'page', soldOut = false) {
   if (kind !== 'room' || !show?.stream || show.stream.mode === 'off') return '';
   const from = show.streams ? ` from ${clock(show.streams)} ${UK}` : '';
-  const start = where === 'bought' ? 'Can’t come? Watch online' : 'Or watch online';
+  const start = where === 'bought' ? 'Can’t come? Watch online' : soldOut ? 'Watch online' : 'Or watch online';
   if (show.stream.mode === 'ticket') return `${start}${from}.`;
   const how = show.stream.mode === 'pay' ? ' by the minute,' : '';
   return `${start}${from}${how} ${where === 'qr' ? 'with this QR' : 'on this page'}.`;

@@ -151,14 +151,21 @@ $('tp-open-qr').src = '/api/show/qr.svg';
 // Or watch online: only when the night streams too, "with this QR" where the page's QR shows beside the box. A Watch
 // online ticket is its own page (?as=home).
 function drawHome() {
-  const where = view === 'bought' ? 'bought' : !PHONE.matches && !PREVIEW && view === 'buy' ? 'qr' : 'page';
-  const home = homeLine(show, kind, where);
+  // Sold out (Rajesh, session 85b): watching online is the way in now, so the line sits in the box, the QR beside it.
+  const out = view === 'soldout';
+  const where = view === 'bought' ? 'bought' : !PHONE.matches && !PREVIEW && (view === 'buy' || out) ? 'qr' : 'page';
+  const home = homeLine(show, kind, where, out);
   const p = $('tp-home');
   // Bought, on a laptop: in the free space under the passkey and wallets, apart from them (Rajesh, session 85: less
   // scrolling). Otherwise under the box. (A phone's bought view has no such line: ticket.css.)
   if (view === 'bought') $('tp-keep').append(p);
+  else if (out) $('tp-buy').append(p);
   else if (p.parentElement !== $('tp-row').parentElement) $('tp-row').after(p);
+  p.classList.toggle('tp-offer', out);
   p.hidden = !home;
+  // The page's QR on a sold-out night: only when there's a show to watch, and it says so.
+  $('tp-open').classList.toggle('none', out && !home);
+  $('tp-open-words').hidden = out; // sold out: the line beside the QR says it (Rajesh, 85b)
   if (!home) return;
   if (show.stream.mode === 'ticket') {
     const a = Object.assign(document.createElement('a'), { href: `${location.pathname}?as=home`, textContent: 'watch online' });
@@ -215,8 +222,12 @@ function render() {
   $('tp-state').textContent = state;
   $('tp-state').hidden = !state;
   $('tp-sats').textContent = $('tp-sats-top').textContent = pence && sats && ways.bitcoin ? `or ${satsText(sats)}` : '';
-  $('tp-find-row').hidden = PREVIEW || !passkeysWork() || !['buy', 'soldout'].includes(v); // sold out: a fan with a ticket elsewhere
+  // Not on sold out (Rajesh, session 85b): that page answers from Sold out, with what's left (watching online). A fan's
+  // ticket opens by itself on the phone they bought with, where its door QR lives.
+  $('tp-find-row').hidden = PREVIEW || !passkeysWork() || v !== 'buy';
   $('tp-open').hidden = PREVIEW;
+  // Sold out takes the price's place (said once, not under it too); a phone's top corner says it as well.
+  if (v === 'soldout') { $('tp-pounds').textContent = $('tp-price-top').textContent = 'Sold out'; $('tp-sats').textContent = $('tp-sats-top').textContent = ''; $('tp-state').hidden = true; }
   setView(v === 'buy' ? 'buy' : v);
 }
 
@@ -517,6 +528,11 @@ async function watchStage() {
     const s = await fetch('/api/stage').then((r) => r.json()).catch(() => null);
     if (s?.now) skew = s.now - Date.now();
     if (s?.stage && s.stage !== 'doors' && location.pathname === path && !['card', 'btc'].includes(view)) return location.reload();
+    // Sold out: the artist may add tickets (How many fit in Plan gig); Pay comes back on this page, with a word.
+    if (view === 'soldout') {
+      const o = await fetch('/api/show/sold-out').then((r) => r.json()).catch(() => null);
+      if (o && !o.soldOut) { door.soldOut = false; if (first) first.soldOut = false; render(); $('tp-state').textContent = 'More tickets just went on sale.'; $('tp-state').hidden = false; }
+    }
   }
   watchStage();
 }

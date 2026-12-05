@@ -42,6 +42,8 @@ const PAGES = [
   { file: 'judge.html', at: 'site', path: '/demo', phone: true },
   { file: 'kitchen.html', at: 'site', path: '/kitchen' },
   { file: 'agents.html', at: 'site', path: '/agents' },
+  { file: 'privacy.html', at: 'site', path: '/privacy', phone: true }, // session 85b: the ticket page's footer
+  { file: 'support.html', at: 'site', path: '/support', phone: true },
   { file: 'join.html', at: 'site', path: '/join', phone: true },
   { file: 'crew.html', at: 'site', path: '/crew' },
   { file: 'menu.html', at: 'site', path: '/menu' },

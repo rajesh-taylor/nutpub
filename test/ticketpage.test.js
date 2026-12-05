@@ -219,6 +219,11 @@ test('the ticket page arrives filled in, sold out said before anyone pays', asyn
   ({ first } = await firstOf('/ticket'));
   assert.equal(first.soldOut, true);
   assert.equal(viewOf({ show: first.info.show, door: { soldOut: first.soldOut }, kind: 'room', cardOk: true }), 'soldout'); // no pass yet
+  // The artist adds tickets (How many fit, in Plan gig): an open sold-out page hears it, yes or no only (no counts).
+  const ask = async () => (await serve(new Request('http://stage.test/api/show/sold-out'), env())).json();
+  assert.deepEqual(await ask(), { soldOut: true });
+  await saveGig(gig({ capacity: 2 }));
+  assert.deepEqual(await ask(), { soldOut: false });
 });
 
 test('Pay in Bitcoin and the bought ticket: the words', () => {
@@ -231,6 +236,10 @@ test('Pay in Bitcoin and the bought ticket: the words', () => {
   assert.equal(btcRefusal({ code: 'not_ready', message: 'This gig takes cards only.' }), 'This gig takes cards only.');
   assert.equal(btcRefusal({ message: 'insufficient balance' }), 'Not enough came through. Try again.');
   assert.equal(btcRefusal({}), 'That didn’t work. Try again.');
+  // Sold out: watching online is the way in, not an "or".
+  const free = clean(gig({ stream: { mode: 'free' } })).show;
+  assert.equal(homeLine(free, 'room', 'qr', true), 'Watch online from 8pm \u{1F1EC}\u{1F1E7} with this QR.');
+  assert.equal(homeLine(free, 'room', 'page', true), 'Watch online from 8pm \u{1F1EC}\u{1F1E7} on this page.');
   assert.deepEqual(doorQrLines(), ['Show QR at the door.', 'It updates every 15 seconds,', 'so screenshots won’t work.']);
   // Each line short enough for a phone beside nothing, a laptop beside the QR; 14 words in all.
   assert.equal(doorQrLines().join(' ').split(/\s+/).length, 14);

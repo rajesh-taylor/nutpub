@@ -17,7 +17,7 @@ body.tp {
 .tp-main { position: relative; width: min(1240px, calc(100% - 96px)); margin: -150px auto 0; display: flex; flex-direction: column; gap: 22px; padding: 0; max-width: none; }
 .tp-name { display: flex; align-items: baseline; gap: 12px 32px; flex-wrap: wrap; }
 .tp-name h1 { margin: 0; font-size: clamp(72px, 9.2vw, 132px); line-height: .85; letter-spacing: .02em; overflow-wrap: anywhere; }
-.tp-facts { display: flex; gap: 16px 56px; flex-wrap: wrap; border-top: 1px solid rgb(243 230 207 / .18); padding-top: 18px; }
+.tp-facts { display: flex; gap: 16px 56px; flex-wrap: wrap; padding-top: 6px; } /* no rule above it (Rajesh, 85b) */
 .tp-day, .tp-town { font-size: 28px; line-height: 1.1; }
 .tp-phone-day, .tp-phone-when, .tp-phone-where, .tp-price-top { display: none; }
 .tp-row { display: flex; gap: 36px; align-items: center; }
@@ -124,7 +124,19 @@ body.tp {
 /* What each view shows. */
 .tp-mini { display: none; }
 .tp[data-view="wait"] .tp-row, .tp[data-view="wait"] .tp-home { visibility: hidden; }
-.tp:not([data-view="buy"]):not([data-view="wait"]) .tp-open { display: none; }
+.tp:not([data-view="buy"]):not([data-view="wait"]):not([data-view="soldout"]) .tp-open, .tp-open.none { display: none; }
+/* Sold out (session 85b): the words where the price was; watching online inside the box, as the way in now. */
+/* Sold out (Rajesh, 85b): no card, the poster's own look on the brown: SOLD OUT big, then the way in now (watching
+   online), the page's QR beside it on a laptop. No "Ticket for the room", no empty navy. */
+.tp[data-view="soldout"] .tp-box { background: none; padding: 0; gap: 10px; }
+.tp[data-view="soldout"] .tp-box-top { display: block; }
+.tp[data-view="soldout"] .tp-gets, .tp[data-view="soldout"] .tp-sats { display: none; }
+.tp[data-view="soldout"] .tp-price { text-align: left; }
+.tp[data-view="soldout"] .tp-price .bb { font-size: clamp(88px, 9vw, 132px); line-height: .9; color: var(--paper); }
+.tp[data-view="soldout"] .tp-row { align-items: center; }
+.tp[data-view="soldout"] .tp-open { width: clamp(180px, 18vw, 240px); }
+.tp-home.tp-offer { font-size: 24px; color: var(--paper); line-height: 1.35; }
+.tp-home.tp-offer a { color: var(--cream); }
 
 /* Phone (B, photo first): the tall photo, the name and the price on the first screen, the box one short scroll down. */
 @media (max-width: 760px) {
@@ -149,6 +161,12 @@ body.tp {
   .tp-kind { display: none; }
   .tp-gets { font-size: 15px; }
   .tp-price .bb { display: none; }
+  .tp-home.tp-offer { font-size: 19px; }
+  .tp[data-view="soldout"] .tp-price-top { display: none; } /* the big SOLD OUT below says it */
+  .tp[data-view="soldout"] .tp-box .tp-box-top { display: block; } /* over the room ticket's hidden top, above */
+  .tp[data-view="soldout"] .tp-price .bb { display: block; font-size: 64px; }
+  .tp[data-view="soldout"] .tp-row { margin-top: 14px; }
+  .tp[data-view="soldout"] .tp-price-top .bb { color: var(--smoke); font-size: 24px; white-space: nowrap; }
   .tp-sats { display: none; }
   .tp-box-top:not(:has(.tp-gets li:not(.tp-kind))) { display: none; } /* a room ticket: straight to the ways to pay */
   /* Side by side on a phone too (Rajesh, session 85): two equal ways to pay, neither first. */
@@ -189,3 +207,13 @@ body.tp {
   /* While it shows, the ticket starts below it (it hid the ticket's top). */
   .tp[data-view="bought"]:has(> .received:not([hidden])) .tp-main { padding-top: 124px; }
 }
+
+/* The footer (session 85b): the project, Privacy and Support, quiet, on every ticket page. */
+.tp-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 24px; margin: 56px auto 0; padding: 18px 18px 0; font-size: 14px; }
+.tp-foot a { color: var(--smoke); text-decoration: none; }
+.tp-foot a:hover { color: var(--paper); }
+.tp-foot a:active { opacity: .6; }
+/* Privacy and Support, for now: a heading and a line. */
+.tp-plain .tp-main { margin-top: 0; padding: 72px 0 0; min-height: 50vh; font-size: 17px; }
+.tp-plain h1 { margin: 0; font-size: clamp(56px, 9vw, 96px); line-height: .9; }
+@media (max-width: 760px) { .tp-plain .tp-main { padding: 40px 18px 0; } }
