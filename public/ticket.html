@@ -6,6 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1c1611">
   <title>Ticket · The NutPub</title>
+  <!-- Both fonts asked for at once (session 85b): the date line no longer jumps when they arrive. -->
+  <link rel="preload" href="/fonts/BebasNeue-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/fonts/IBMPlexSans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/ticket.css">
 </head>
@@ -21,7 +24,6 @@
   <main class="tp-main">
     <div class="tp-name">
       <h1 class="bb" id="tp-artist"></h1>
-      <p class="bb tp-venue" id="tp-venue"></p>
     </div>
     <div class="tp-facts">
       <div class="tp-when"><p class="bb tp-day" id="tp-day"></p><p class="tp-times" id="tp-times"></p><p class="bb tp-phone-day" id="tp-phone-day"></p><p class="tp-phone-when" id="tp-phone-when"></p><p class="tp-phone-where" id="tp-phone-where"></p></div>
@@ -61,11 +63,13 @@
       <section class="tp-box tp-paybox" id="tp-btc" aria-labelledby="tp-btc-h" hidden>
         <h2 class="bb" id="tp-btc-h">Pay in Bitcoin</h2>
         <p id="btc-line"></p>
-        <a class="tp-go" id="btc-open" href="#">Open my wallet</a>
+        <p class="tp-small tp-fee" id="btc-fee"></p>
+        <a class="tp-go" id="btc-open">Open my wallet</a>
         <p class="tp-small tp-scan" id="btc-scan">Wallet on another phone? Scan this.</p>
         <div class="tp-invoice" id="btc-qr-box"><img id="btc-qr" alt="The payment's QR code, for a Lightning wallet" width="220" height="220"></div>
         <button type="button" class="tp-quiet" id="btc-copy">Copy</button>
         <p class="tp-wait" id="btc-wait" role="status"><i aria-hidden="true"></i><span id="btc-wait-text">Making your payment…</span></p>
+        <div class="tp-error" id="btc-error" role="alert" hidden><p id="btc-error-text"></p><button type="button" class="tp-quiet" id="btc-again">Try again</button></div>
         <button type="button" class="tp-link" id="btc-back">← Pay by Card instead</button>
       </section>
 
@@ -73,7 +77,9 @@
       <section class="tp-bought" id="tp-bought" hidden>
         <article class="tp-ticket" aria-labelledby="tk-artist">
           <div class="tk-top">
-            <div><span class="bb tk-kind" id="tk-kind"></span><b class="bb tk-artist" id="tk-artist"></b><span class="tk-line" id="tk-when"></span><span class="tk-line" id="tk-place"></span><span class="tk-line tk-address" id="tk-address"></span></div>
+            <!-- Each fact once (Rajesh, session 85b): once bought, the date, the times, the venue and the address live here
+                 only. On a laptop the header above has the photo and the name, so the ticket has neither. -->
+            <div><span class="bb tk-kind" id="tk-kind"></span><b class="bb tk-artist" id="tk-artist"></b><span class="bb tk-when" id="tk-when"></span><span class="tk-line" id="tk-times"></span><span class="tk-line tk-place" id="tk-place"></span><span class="tk-line tk-address" id="tk-address"></span></div>
             <img class="tk-photo" id="tk-photo" alt="">
           </div>
           <div class="tk-bottom">

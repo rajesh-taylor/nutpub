@@ -5,7 +5,7 @@
 // Paying in Bitcoin fills this browser's own wallet from any Lightning or Cashu wallet with the price, then pays the
 // ticket's 402 from it at once; nothing waits on the fan but their own wallet. Paying by card is session 80's: Stripe's
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
-import { placeOf, clock, UK, withUK, dayLong, dayShort, dayBefore, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink } from './ticketview.js';
+import { placeOf, clock, UK, withUK, dayLong, dayShort, dayBefore, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, doorQrLines } from './ticketview.js';
 import { received, W } from './viewer/received.js';
 import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, proofAt } from './ticket.js';
 import { passkeysWork, makePasskey, checkPasskey, openSealed, keepHandle, warm } from './passkey.js';
@@ -40,8 +40,12 @@ const ukNow = () => {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 };
 
-const [health, info, firstStage] = await Promise.all([
-  ask('/api/health').then((r) => r.json()),
+// The page arrives filled in (server/app.js ticketPage, session 85b): the gig and the stage's step inside it, so the
+// poster shows at once. The mint's address (only for Pay in Bitcoin) is asked for meanwhile, never waited on.
+let first = null;
+try { first = JSON.parse($('tp-first')?.textContent || 'null'); } catch {}
+const healthP = ask('/api/health').then((r) => r.json());
+const [info, firstStage] = first?.info ? [first.info, first.stage || {}] : await Promise.all([
   ask('/api/show').then((r) => r.json()),
   ask('/api/stage').then((r) => r.json()).catch(() => ({})),
 ]);
@@ -72,7 +76,7 @@ if (/^[\w-]{8,128}$/.test(linked.get('ticket') || '')) {
 }
 let pass = null;
 try { pass = PREVIEW ? null : localStorage.getItem(`nutpub-pass${KEEP}`); } catch {}
-if (pass && (await ask('/api/pass/me', { headers: { 'X-Pass': pass } })).status === 403) { pass = null; try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} }
+const dropPass = () => { pass = null; try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} };
 // A pass only once the fan presses Pay: looking at the page makes nothing.
 async function ensurePass() {
   if (pass) return pass;
@@ -81,9 +85,13 @@ async function ensurePass() {
   return pass;
 }
 // What this browser holds: its ticket (the venue ticket unblinded here, for the door QR), a sealed one to open.
+// No pass yet: nothing to ask (sold out comes inside the page). A pass the server doesn't know (403) is dropped: one
+// question, not two (session 85b).
 async function myDoor() {
-  if (!pass) return {};
-  const d = await fetch('/api/door/me', { headers: { 'X-Pass': pass } }).then((r) => r.json()).catch(() => ({}));
+  if (!pass) return { soldOut: !!first?.soldOut };
+  const r = await ask('/api/door/me', { headers: { 'X-Pass': pass } });
+  if (r.status === 403) { dropPass(); return { soldOut: !!first?.soldOut }; }
+  const d = await r.json().catch(() => ({}));
   if (d.ticketKind === 'room') {
     try { d.mine = await signedTicket(pass, d, KEEP); } catch { d.mine = null; }
     d.sealed = d.mine ? null : toOpen(pass, KEEP);
@@ -104,10 +112,11 @@ PHONE.addEventListener('change', setPhoto);
 $('tp-photo').alt = [show.artist, place.name && `at ${place.name}`].filter(Boolean).join(' ');
 $('tp-mini-photo').src = $('tk-photo').src = pick('tall');
 $('tp-artist').textContent = show.artist || 'Tickets';
-$('tp-venue').textContent = place.name ? `Live at ${place.name}` : '';
+// The venue's name once, in the facts row (Rajesh, session 85b: the gold "Live at" line went): the name, then the
+// address as a map link. A night with no venue named: the town.
 $('tp-day').textContent = dayLong(show.date);
 $('tp-times').textContent = timesLine(show);
-$('tp-town').textContent = place.town;
+$('tp-town').textContent = place.name || place.town;
 // The address, a link to the phone's own map (mapLink).
 const MAP = mapLink(place, navigator.userAgent);
 function mapInto(el, text) {
@@ -121,7 +130,7 @@ function mapInto(el, text) {
   if (MAP.startsWith('https:')) { a.target = '_blank'; a.rel = 'noopener'; }
   el.append(a);
 }
-mapInto($('tp-street'), [place.street, place.postcode].filter(Boolean).join(', '));
+mapInto($('tp-street'), place.name ? place.full : [place.street, place.postcode].filter(Boolean).join(', '));
 // The phone's times: the flag after the last of them (Starts · Ends, or the doors on the day's line).
 const phoneTimes = [show.doors && show.streams && `Starts ${clock(show.streams)}`, show.lastOrders && `Ends ${clock(show.lastOrders)}`].filter(Boolean).join(' · ');
 const hasTime = !!(show.doors || show.streams);
@@ -182,7 +191,8 @@ function fitHero() {
   if (!PHONE.matches || view !== 'buy') return;
   const full = hero.offsetHeight;
   const below = $('tp-pays').getBoundingClientRect().bottom - hero.getBoundingClientRect().bottom;
-  const fits = Math.round(innerHeight - 14 - hero.offsetTop - below);
+  // The layout's height, not innerHeight (session 85b: in a phone-size window innerHeight said 686 for a 659 screen).
+  const fits = Math.round(document.documentElement.clientHeight - 14 - hero.offsetTop - below);
   hero.style.height = `${Math.max(140, Math.min(fits, full))}px`;
 }
 let fitW = innerWidth;
@@ -205,18 +215,23 @@ function render() {
   $('tp-state').textContent = state;
   $('tp-state').hidden = !state;
   $('tp-sats').textContent = $('tp-sats-top').textContent = pence && sats && ways.bitcoin ? `or ${satsText(sats)}` : '';
-  $('tp-find-row').hidden = PREVIEW || !passkeysWork() || v !== 'buy';
+  $('tp-find-row').hidden = PREVIEW || !passkeysWork() || !['buy', 'soldout'].includes(v); // sold out: a fan with a ticket elsewhere
   $('tp-open').hidden = PREVIEW;
   setView(v === 'buy' ? 'buy' : v);
 }
 
 // ---- Bought: the ticket card, the door QR from the day before, the passkey, the phone's own wallet.
+// A note in lines of its own (Rajesh, session 85b: the door QR's three short lines beside it).
+function lines(el, text) {
+  el.replaceChildren(...[].concat(text).map((t) => Object.assign(document.createElement('span'), { textContent: t })));
+}
 const qrOpen = () => !show.date || ukNow() >= qrFrom(show.date, show.streams);
 function bought() {
   const room = kind === 'room';
   $('tk-kind').textContent = room ? 'Your ticket · the room' : 'Your ticket · watch online';
   $('tk-artist').textContent = show.artist || '';
-  $('tk-when').textContent = hasTime ? withUK(whenShort(show)) : whenShort(show);
+  $('tk-when').textContent = dayLong(show.date);
+  $('tk-times').textContent = timesLine(show);
   $('tk-place').textContent = room ? place.name : '';
   mapInto($('tk-address'), room ? place.full : '');
   $('tk-address').hidden = !room || !place.full;
@@ -227,11 +242,11 @@ function bought() {
   $('tk-qr-wait').hidden = showQr || !room;
   $('tk-open-row').hidden = !(scan && qrOpen() && !door.mine && door.sealed);
   const bar = sayDrink && drinkIn ? ', then at the bar for your drink' : '';
-  $('tk-note').textContent = !room ? `The whole show plays on this page${show.streams ? ` from ${clock(show.streams)} ${UK}` : ''}${show.date ? ` on ${dayShort(show.date)}` : ''}.`
+  lines($('tk-note'), !room ? `The whole show plays on this page${show.streams ? ` from ${clock(show.streams)} ${UK}` : ''}${show.date ? ` on ${dayShort(show.date)}` : ''}.`
     : !scan ? `Bring this page to the gig${sayDrink && drinkIn ? '. Your drink is in your ticket' : ''}.`
-      : showQr ? `Show QR at the door${bar}. It updates every 15 seconds, so screenshots won’t work.`
+      : showQr ? doorQrLines(bar)
         : door.sealed && qrOpen() ? 'Open it with your passkey to show your door QR.'
-          : `Your door QR shows here from ${dayBefore(show.date)}${show.streams ? `, ${clock(show.streams)}` : ''}. Show it at the door${bar}.`;
+          : `Your door QR shows here from ${dayBefore(show.date)}${show.streams ? `, ${clock(show.streams)}` : ''}. Show it at the door${bar}.`);
   if (showQr) { qrDrawn = ''; doorQr(); }
   // Saved with a passkey: once, then a tick. Not in Plan gig's phone, nor where the browser can't.
   const can = passkeysWork() && !PREVIEW;
@@ -290,6 +305,7 @@ const landed = async (line, small = '') => {
   received({ line, small, stay: true });
 };
 const ticketWords = (amount, later = false) => (later ? W.laterTicket(amount, kind, sayDrink && drinkIn) : kind === 'home' ? W.online(amount) : W.venue(amount, sayDrink && drinkIn, show.artist));
+$('pay-card').addEventListener('pointerdown', () => { import('./cardtip.js').then((m) => m.warmStripe()).catch(() => {}); }, { once: true });
 $('pay-card').onclick = async () => {
   $('pay-card').setAttribute('aria-pressed', 'true');
   setView('card');
@@ -309,15 +325,21 @@ $('pay-card').onclick = async () => {
     $('card-go').disabled = false;
   } catch { card = null; $('card-note').textContent = 'Stripe’s card form didn’t open. Try again in a minute.'; }
 };
+// Paying: the amber button itself says so, with a spinner (session 85b), not a small line under it.
+const cardBusy = (on) => {
+  $('card-go').disabled = on;
+  $('card-go').classList.toggle('busy', on);
+  $('card-go').textContent = on ? 'Paying…' : `Pay ${pounds(pence)}`;
+};
 $('card-go').onclick = async () => {
-  $('card-go').disabled = true;
-  $('card-note').textContent = 'Paying…';
+  cardBusy(true);
+  $('card-note').textContent = '';
   await ensurePass();
   const B_ = kind === 'room' ? await blindFor(pass, KEEP) : null;
   const out = await card.payWith(pence, () => post('/api/card-ticket', { as: kind, blind: B_ }, cardHeaders()),
     (id) => post('/api/card-ticket/check', { id }, cardHeaders()),
     { tries: 8, made: (id) => { try { localStorage.setItem(CARD_KEY, JSON.stringify({ id, at: Date.now() })); } catch {} } });
-  $('card-go').disabled = false;
+  cardBusy(false);
   if (!out.in) { $('card-note').textContent = out.error || 'That didn’t go through. Try again in a minute.'; return; }
   try { localStorage.removeItem(CARD_KEY); } catch {}
   $('card-note').textContent = '';
@@ -342,7 +364,7 @@ let paying = 0; // this Pay in Bitcoin's number: going back or paying by card st
 const drinkSats = () => (kind === 'room' && show.drink?.mode === 'artist' ? Math.min(show.drink.price || 0, sats) : 0);
 async function reserve() {
   try {
-    const { keysets = [] } = await fetch(`${health.mint.url}/v1/keysets`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
+    const { keysets = [] } = await fetch(`${(await healthP).mint.url}/v1/keysets`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
     const ppk = Math.max(0, ...keysets.filter((k) => k.active && k.unit === 'sat').map((k) => Number(k.input_fee_ppk) || 0));
     return Math.ceil((ppk * 32) / 1000) * 2; // up to 32 coins a payment, two payments with a drink coin
   } catch { return 4; }
@@ -357,43 +379,74 @@ async function paidFetch(url, extra = {}) {
   }
 }
 const refusal = async (res) => { const b = await res.json().catch(() => ({})); return b.detail || b.error || `Refused (${res.status})`; };
+// The server's no, with its code kept (sold out, not ready), so the page can say it in a fan's words.
+const refused = async (res) => { const b = await res.json().catch(() => ({})); return Object.assign(new Error(b.detail || b.error || `Refused (${res.status})`), { code: b.error }); };
+const ticketUrl = () => (kind === 'home' ? '/api/door/ticket?as=home' : '/api/door/ticket');
+const blindHeader = async () => (kind === 'room' ? { 'X-Blind': await blindFor(pass, KEEP) } : {});
 async function payFromWallet() {
   $('btc-wait-text').textContent = 'Paid. Making your ticket…';
   $('btc-wait').classList.add('done');
   let fee = 0;
-  let res = await paidFetch(kind === 'home' ? '/api/door/ticket?as=home' : '/api/door/ticket', kind === 'room' ? { 'X-Blind': await blindFor(pass, KEEP) } : {});
+  let res = await paidFetch(ticketUrl(), await blindHeader());
   fee += wallet.lastFee || 0;
-  if (!res.ok) throw new Error(await refusal(res));
+  if (!res.ok) throw await refused(res);
   if (drinkSats()) { // judges' gig 3: the drink as a coin locked to the bar (part 2 moves it onto the door QR)
     res = await paidFetch('/api/door/drink');
     fee += wallet.lastFee || 0;
-    if (!res.ok) throw new Error(`You’re in, but the drink didn’t go through: ${await refusal(res)}`);
+    // The ticket is bought: it shows all the same (session 85b), and the drink's sats stay in this browser's wallet.
+    if (!res.ok) return landed(ticketWords(satsText(sats)), 'Your drink didn’t go through. Its sats stay in this browser.');
   }
   await landed(ticketWords(satsText(sats)), fee ? W.fee(fee) : '');
+}
+// The Bitcoin screen keeps its place for the QR, Open my wallet and Copy while the payment is made, so nothing below
+// jumps (session 85b); a no hides them and says so plainly, with Try again.
+const btcMaking = (on) => $('tp-btc').classList.toggle('making', on);
+function btcError(e) {
+  btcMaking(false);
+  $('btc-open').hidden = $('btc-scan').hidden = $('btc-qr-box').hidden = $('btc-copy').hidden = $('btc-wait').hidden = true;
+  $('btc-error-text').textContent = btcRefusal(e, { kept: !!wallet });
+  $('btc-error').hidden = false;
 }
 $('pay-btc').onclick = async () => {
   const mine = ++paying;
   setView('btc');
   $('btc-back').hidden = !waysOf({ show, kind, cardOk, door }).card;
   $('btc-line').textContent = `Pay ${satsText(sats)} from any Cashu or Lightning wallet.`;
-  $('btc-open').hidden = $('btc-scan').hidden = $('btc-qr-box').hidden = $('btc-copy').hidden = true;
+  $('btc-fee').textContent = '';
+  $('btc-error').hidden = true;
+  $('btc-open').hidden = $('btc-scan').hidden = $('btc-qr-box').hidden = $('btc-copy').hidden = $('btc-wait').hidden = false;
+  $('btc-open').removeAttribute('href');
+  btcMaking(true);
   $('btc-wait').classList.remove('done');
   $('btc-wait-text').textContent = 'Making your payment…';
   try {
     await ensurePass();
-    if (!wallet) { const { openWallet } = await import('./wallet.js'); wallet = await openWallet(health.mint.url, `nutpub${KEEP}`); }
+    // Asked before any money moves (session 85b): sold out, or a ticket that can't be sold yet, is said now, not after
+    // the fan has paid into this browser. A ticket already held comes straight back.
+    const probe = await fetch(ticketUrl(), { headers: { 'X-Pass': pass, ...(await blindHeader()) } });
+    if (mine !== paying) return;
+    if (probe.ok) { door = await myDoor(); return render(); }
+    if (probe.status !== 402) {
+      const e = await refused(probe);
+      if (e.code === 'sold_out') { door.soldOut = true; render(); return; }
+      throw e;
+    }
+    if (!wallet) { const { openWallet } = await import('./wallet.js'); wallet = await openWallet((await healthP).mint.url, `nutpub${KEEP}`); }
     const need = sats + (await reserve());
     const have = await wallet.balance();
     if (have < need) {
       const { id, request } = await wallet.topup(need - have);
       if (mine !== paying) return;
+      // One amount, said whole (Rajesh, session 85b): the price, and the few sats the mint may take on top.
+      const extra = need - have - sats;
       $('btc-line').textContent = `Pay ${satsText(need - have)} from any Cashu or Lightning wallet.`;
+      $('btc-fee').textContent = feeLine(sats, extra);
       $('btc-open').href = `lightning:${request}`;
       const { qrSvg } = await import('./qr.js');
       $('btc-qr').src = `data:image/svg+xml,${encodeURIComponent(await qrSvg(request.toUpperCase()))}`;
       $('btc-copy').onclick = async () => { try { await navigator.clipboard.writeText(request); $('btc-copy').textContent = 'Copied ✓'; } catch {} };
       $('btc-copy').textContent = 'Copy';
-      $('btc-open').hidden = $('btc-scan').hidden = $('btc-qr-box').hidden = $('btc-copy').hidden = false;
+      btcMaking(false);
       $('btc-wait-text').textContent = 'Waiting for your payment…';
       // Paid from the fan's own wallet: asked every 2 seconds while this screen is open (the mint keeps the invoice,
       // and this browser's wallet mints it even after a reload).
@@ -403,12 +456,12 @@ $('pay-btc').onclick = async () => {
     await payFromWallet();
   } catch (e) {
     if (mine !== paying) return;
-    $('btc-wait').classList.remove('done');
-    $('btc-wait-text').textContent = /insufficient|not enough|balance/i.test(e.message) ? 'Not enough came through. Press Pay in Bitcoin again.' : e.message;
+    btcError(e);
   }
 };
+$('btc-again').onclick = () => $('pay-btc').onclick();
 $('btc-back').onclick = () => { paying += 1; $('pay-card').onclick(); };
-$('btc-open').onclick = (e) => { if ($('btc-open').getAttribute('href') === '#') e.preventDefault(); };
+$('btc-open').onclick = (e) => { if (!$('btc-open').getAttribute('href')) e.preventDefault(); };
 
 // ---- Save with a passkey (the player page's Save ticket): opened on any of the fan's devices with it.
 $('keep').onclick = async () => {
@@ -435,6 +488,8 @@ $('tp-find').onclick = async () => {
       else if (t.kind === 'room' && t.seed) keepSeed(t.pass, t.seed, keep);
       if (t.kind === 'home' && t.seed) keepHandle(t.pass, t.seed);
     } catch { return say('This browser can’t keep the ticket (private window?).'); }
+    // This page's kind: the ticket shows here at once, no reload (session 85b); the other kind is its own page.
+    if (t.kind === (kind === 'home' ? 'home' : 'room')) { pass = t.pass; door = await myDoor(); return render(); }
     location.replace(`${location.pathname}${t.kind === 'home' ? '?as=home' : ''}`);
   } catch (e) { say(e.message); }
 };

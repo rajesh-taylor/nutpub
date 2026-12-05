@@ -21,6 +21,9 @@ const loadStripe = () => stripeJs || (stripeJs = new Promise((ok, no) => {
   document.head.append(s);
 }));
 
+// Stripe's script fetched ahead, from a fan's first touch of Pay by Card (session 85b): its form opens sooner.
+export const warmStripe = () => loadStripe().catch(() => {});
+
 // Stripe's fields for one box, and paying with them: Stripe checks its fields, the NutPub makes the payment on the
 // artist's account (and checks the words), Stripe takes the card, then the NutPub asks Stripe whether it was paid.
 export function stripeFields({ pk, account }) {

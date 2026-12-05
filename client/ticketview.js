@@ -126,3 +126,18 @@ export function walletsFor(userAgent = '') {
   if (/Android/.test(userAgent)) return ['google'];
   return ['apple', 'google'];
 }
+
+// Pay in Bitcoin's words (session 85b). The amount said whole: the price, and the few sats the mint may take on top
+// (the invoice is for both): "88,900 for the ticket, up to 8 for the mint."
+export const feeLine = (sats, extra) => (extra > 0 ? `${Number(sats).toLocaleString('en-GB')} for the ticket, up to ${extra} for the mint.` : '');
+// The server's no, in a fan's words: sold out (with any sats they sent kept in this browser), a gig not ready to sell
+// (its own words are for the artist), not enough paid; anything else as the server says it.
+export function btcRefusal(e = {}, { kept = false } = {}) {
+  const text = String(e.message || '');
+  if (e.code === 'sold_out') return kept ? 'Sold out just now. Any sats you sent stay in this browser’s wallet.' : 'Sold out just now.';
+  if (e.code === 'not_ready' && /takings/i.test(text)) return 'Tickets can’t be bought just yet. Try again later.';
+  if (/insufficient|not enough|balance/i.test(text)) return 'Not enough came through. Try again.';
+  return text || 'That didn’t work. Try again.';
+}
+// The door QR's line, in three short lines beside it (Rajesh, session 85b).
+export const doorQrLines = (bar = '') => [`Show QR at the door${bar}.`, 'It updates every 15 seconds,', 'so screenshots won’t work.'];

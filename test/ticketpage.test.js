@@ -12,8 +12,8 @@ import { blank, clean, barCollab } from '../server/shows.js';
 import { mountCardTickets, cardTicketsInfo } from '../server/cardticket.js';
 import { mountDoor } from '../server/door.js';
 import { ticketFrom } from '../server/blind.js';
-import { ticketFirst } from '../server/app.js';
-import { placeOf, clock, whenShort, timesLine, dayBefore, kindOf, priceOf, inTicket, homeLine, viewOf, waysOf, walletsFor, passkeyName, mapLink } from '../client/ticketview.js';
+import { ticketFirst, serve } from '../server/app.js';
+import { placeOf, clock, whenShort, timesLine, dayBefore, kindOf, priceOf, inTicket, homeLine, viewOf, waysOf, walletsFor, passkeyName, mapLink, feeLine, btcRefusal, doorQrLines } from '../client/ticketview.js';
 
 let db, routes, stripe, realFetch;
 const meta = (r) => ({ meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } });
@@ -192,4 +192,46 @@ test('the ticket page’s words', () => {
   assert.equal(mapLink(pickle, 'Mozilla/5.0 (Linux; Android 15; Pixel 9)'), 'geo:0,0?q=The%20Fickle%20Pickle%2C%207%20West%20Road%2C%20Westcliff-on-Sea%20SS0%207AA');
   assert.equal(mapLink(pickle, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'), 'https://www.openstreetmap.org/search?query=7%20West%20Road%2C%20Westcliff-on-Sea%20SS0%207AA');
   assert.equal(mapLink(placeOf({ venue: '' }), 'iPhone'), '');
+});
+
+// ---- Session 85b (tp02): the phone screens redone.
+// The page arrives filled in: the gig's public details and sold out inside it, so nothing waits and a fan with no pass
+// yet is told Sold out before paying. Never the artist's Lightning address, the splits or the stream's key.
+const env = () => ({ MINT_URL: 'https://mint.test', MINT_TEST: '1', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_x', FEE_PERCENT: '5',
+  ASSETS: { fetch: async (u) => new Response(readFileSync(`public${new URL(u).pathname}`, 'utf8')) } });
+const firstOf = async (path) => {
+  const html = await (await serve(new Request(`http://stage.test${path}`), env())).text();
+  const m = /<script type="application\/json" id="tp-first">(.*?)<\/script>/s.exec(html);
+  return { html, first: m && JSON.parse(m[1]) };
+};
+test('the ticket page arrives filled in, sold out said before anyone pays', async () => {
+  await saveGig(gig({ capacity: 1, lightning: 'longy@example.com', splits: [{ to: 'x@example.com', pct: 10 }] }));
+  await kv.set('stage', 'doors');
+  let { html, first } = await firstOf('/longy');
+  assert.equal(first.info.show.artist, 'Longy');
+  assert.equal(first.stage.stage, 'doors');
+  assert.equal(first.soldOut, false);
+  assert.equal(first.info.show.lightning, undefined); // the public answer only
+  assert.equal(first.info.show.splits, undefined);
+  assert.match(html, /<link rel="preload" as="image" href="[^"]+" media="\(max-width: 760px\)"/); // the photo asked for at once
+  assert.doesNotMatch(html.split('id="tp-first">')[1].split('</script>')[0], /</); // nothing in it can end the script early
+  await run("INSERT INTO tickets (pass, kind, sats, at) VALUES ('p1', 'room', 88900, ?)", new Date().toISOString());
+  ({ first } = await firstOf('/ticket'));
+  assert.equal(first.soldOut, true);
+  assert.equal(viewOf({ show: first.info.show, door: { soldOut: first.soldOut }, kind: 'room', cardOk: true }), 'soldout'); // no pass yet
+});
+
+test('Pay in Bitcoin and the bought ticket: the words', () => {
+  assert.equal(feeLine(88900, 8), '88,900 for the ticket, up to 8 for the mint.');
+  assert.equal(feeLine(88900, 0), ''); // this browser already holds the mint's few sats: the price alone
+  assert.equal(btcRefusal({ code: 'sold_out', message: 'Sold out.' }), 'Sold out just now.');
+  assert.equal(btcRefusal({ code: 'sold_out' }, { kept: true }), 'Sold out just now. Any sats you sent stay in this browser’s wallet.');
+  // The gate's words are for the artist ("Open Longy's takings page once first."): a fan never sees them.
+  assert.equal(btcRefusal({ code: 'not_ready', message: 'Open Longy’s takings page once first.' }), 'Tickets can’t be bought just yet. Try again later.');
+  assert.equal(btcRefusal({ code: 'not_ready', message: 'This gig takes cards only.' }), 'This gig takes cards only.');
+  assert.equal(btcRefusal({ message: 'insufficient balance' }), 'Not enough came through. Try again.');
+  assert.equal(btcRefusal({}), 'That didn’t work. Try again.');
+  assert.deepEqual(doorQrLines(), ['Show QR at the door.', 'It updates every 15 seconds,', 'so screenshots won’t work.']);
+  // Each line short enough for a phone beside nothing, a laptop beside the QR; 14 words in all.
+  assert.equal(doorQrLines().join(' ').split(/\s+/).length, 14);
 });

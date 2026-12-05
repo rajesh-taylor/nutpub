@@ -52,7 +52,7 @@ export async function cardTicketsInfo(show) {
 }
 
 const KIND = (k) => (k === 'home' ? 'home' : 'room');
-const roomFull = async (show) => !!show.capacity && (await one("SELECT COUNT(*) AS n FROM tickets WHERE kind = 'room'")).n >= show.capacity;
+export const roomFull = async (show) => !!show.capacity && (await one("SELECT COUNT(*) AS n FROM tickets WHERE kind = 'room'")).n >= show.capacity;
 const PI = /^pi_[A-Za-z0-9]{8,64}$/;
 
 // Back to the fan's card, the NutPub's 5% with it. Asked once more if a second check gets here too: Stripe refuses a

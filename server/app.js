@@ -31,7 +31,7 @@ import { mountStageDoor, closesAt } from './stages.js';
 import { mountJoin } from './join.js';
 import { mountCrew, producerOf } from './crew.js';
 import { mountStripe, cardTipsInfo } from './stripe.js';
-import { mountCardTickets, cardTicketsInfo } from './cardticket.js';
+import { mountCardTickets, cardTicketsInfo, roomFull } from './cardticket.js';
 import { mountRefunds, refundsInfo } from './refunds.js';
 import { setlist, finished, again, cue, cueTimes, lastOrdersNow } from './setlist.js';
 import { keepMoved } from './closing.js';
@@ -83,7 +83,7 @@ route('GET', '/doors', redirect('/show')); // its own page for a day, 9 Nov
 route('GET', '/show', page('show.html'));
 route('GET', '/mod', page('mod.html')); // the Mod page (session 55e): a gig's moderators, signed in as now (passkey or Nostr)
 route('GET', '/takings', page('night-takings.html'));
-route('GET', '/ticket', page('ticket.html')); // session 85: the gig's ticket page, always here (the gig's link shows it until live)
+route('GET', '/ticket', (c) => ticketPage(c)); // session 85: the gig's ticket page, always here (the gig's link shows it until live)
 route('GET', '/last-orders', redirect('/takings')); // its name before 29 Oct
 
 route('POST', '/api/speed', speedLog); // session 73: a page's own timings, printed by the local server only
@@ -223,10 +223,31 @@ export async function ticketFirst(c) {
   return (await stageNow(now.show)) === 'doors' && !now.problems.includes('date.past');
 }
 
+// The ticket page arrives filled in (session 85b, Rajesh: no brown wait before the poster): the same public answers
+// /api/show and /api/stage give anyone, inside the page, and the photo asked for at once. Sold out is said before a
+// fan can pay, pass or not. A fan's own ticket is still asked for by the page (/api/door/me, with their pass).
+async function ticketPage(c) {
+  const res = await page('ticket.html')(c);
+  if (!res) return null;
+  const ask = (p) => serve(new Request(new URL(p, c.url)), c.env).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const [info, stage, full] = await Promise.all([ask('/api/show'), ask('/api/stage'), current(c).then((now) => roomFull(now.show))]);
+  if (!info?.show) return res;
+  const first = JSON.stringify({ info, stage, soldOut: full }).replace(/</g, '\\u003c');
+  // The poster's photo: the one the artist picked (tall on a phone, wide on a laptop), as client/ticketpage.js picks it.
+  const { photos = {}, photo } = info;
+  const pick = (shape) => { const n = info.show.poster?.[shape] === 2 ? 2 : 1; return photos[`${shape}${n}`] || photos[`${shape}${3 - n}`] || photo || photos.wide1 || photos.tall1 || '/img/peggy-5-1372.jpg'; };
+  const attr = (u) => String(u).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const head = `<link rel="preload" as="image" href="${attr(pick('tall'))}" media="(max-width: 760px)" fetchpriority="high">`
+    + `<link rel="preload" as="image" href="${attr(pick('wide'))}" media="(min-width: 761px)" fetchpriority="high">`;
+  let html = await res.text();
+  html = html.replace('</head>', `${head}\n</head>`).replace('<script type="module"', `<script type="application/json" id="tp-first">${first}</script>\n  <script type="module"`);
+  return new Response(html, { headers: res.headers });
+}
+
 // A page per artist: the show page at /<page> (e.g. /longy), the link the artist shares, and its poster.
 async function showPage(c) {
   const { path } = await current(c);
-  if (c.url.pathname === path) return page((await ticketFirst(c)) ? 'ticket.html' : 'index.html')(c);
+  if (c.url.pathname === path) return (await ticketFirst(c)) ? ticketPage(c) : page('index.html')(c);
   if (c.url.pathname === `${path}/poster`) return page('poster.html')(c);
   if (c.url.pathname === `${path}/screen`) return page('screen.html')(c); // the room's tippers screen, for the venue
   return null;
