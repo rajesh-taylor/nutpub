@@ -1,7 +1,6 @@
-// The night around the set: the door (a ticket and its first drink), the stage (doors, on, closed), the bar's key
-// and the live chat. A ticket is two locked payments from the phone: the artist's part to the artist's key, and the
-// drink to the bar's key with a locktime at last orders and a refund to the artist's key (NUT-11), so an unpoured
-// drink becomes the artist's and the mint, not this server, enforces it. Nothing here holds a sat.
+// The night around the set: the door (a ticket, checked in once), the bar (a Bar collab's drink, poured once on the
+// same door QR, session 85c), the stage (doors, on, closed) and the live chat. A ticket is one locked payment from the
+// phone, to the artist's key, or a card payment straight to the artist's Stripe. Nothing here holds a sat.
 import { startReplay, endReplay, replayNow, replayFor as replayOf } from './replay.js';
 // The replay as the gig page needs it: and whether this pass watches it free (a ticket at End night) or has bought it.
 const replayFor = async (show, c) => replayOf(await replayNow(show), c.req.headers.get('X-Pass'));
@@ -10,7 +9,7 @@ import { one, all, run, sql, batch, kv, siteUrl } from './db.js';
 import { cashuGate } from './gate.js';
 import { stepAt } from './totp.js';
 import { makeGigKey, signBlind, isPoint, readProof, checkProof, shortY } from './blind.js';
-import { current, showOf, publicShow, ticketSplit, lastOrdersAt, opensAt, stageNow, pollEvery, gigOver, drinkOpen, freeStatus, barCollab } from './shows.js';
+import { current, showOf, publicShow, ticketSplit, opensAt, stageNow, pollEvery, gigOver, freeStatus, barCollab, barHours } from './shows.js';
 import { liveNow, freeUntil } from './live.js';
 import { artistKey } from './takings.js';
 import { json, body, now, randomHex } from './http.js';
@@ -19,17 +18,9 @@ import { nostrOf, handle } from './nostr.js';
 import { tipOnly, hiddenFrom, MIN_TIP, backSince } from './chat.js';
 import { noBadWords } from './wordlist.js';
 
-const COMPRESSED = /^0[23][0-9a-f]{64}$/;
-export const barKey = () => kv.get('barKey');
-
-// A drink: a sats one is a coin (locked); a card one (session 83, locked = 0) has none: poured on the NutPub's record
-// (poured_at), refunded when its card ticket was refunded in full (and then not poured).
-const DRINK = `SELECT d.id, l.id AS locked, l.token, l.sats, l.pubkey, COALESCE(l.collected_at, d.poured_at) AS collected_at,
-  CASE WHEN d.locked = 0 THEN (CASE WHEN d.poured_at IS NOT NULL THEN 'bar' END) ELSE l.collected_by END AS collected_by,
-  d.locked = 0 AS card, d.pence, COALESCE(ct.refunded >= ct.pence, 0) AS refunded
-  FROM drinks d LEFT JOIN locked l ON l.id = d.locked LEFT JOIN card_tickets ct ON ct.pass = d.pass AND d.locked = 0
-  WHERE (d.locked = 0 OR l.id IS NOT NULL)`;
-const drinkOut = (d) => ({ ...d, card: !!d.card, refunded: !!d.refunded && !d.collected_at, poured: !!d.collected_at });
+// A Bar collab's drink (session 85c): poured once per ticket, by the ticket's fingerprint (Y, as the door's list), so
+// the bar can't tell whose drink it pours either. The fan's phone finds its own in the list, as it does at the door.
+const pouredList = async () => (await all('SELECT y, at FROM pours')).map((r) => [shortY(r.y), r.at]);
 export const hasTicket = async (pass) => !!(await one('SELECT 1 AS x FROM tickets WHERE pass = ?', pass));
 const ticketOf = (pass) => one('SELECT kind, sats, at, (SELECT COUNT(*) FROM passkeys p WHERE p.pass = t.pass) AS keys FROM tickets t WHERE pass = ?', pass); // kind: 'room' | 'home'
 const siteOf = (c) => siteUrl(c);
@@ -84,6 +75,7 @@ export const signedFor = async (pass, B_) => {
 export const keepSigned = async (pass, B_) => run('INSERT OR IGNORE INTO blinded (pass, blind, signed) VALUES (?, ?, ?)', pass, B_, JSON.stringify(signBlind(B_, await gigKey())));
 
 const counts = () => one("SELECT (SELECT COUNT(*) FROM door_in) AS inside, (SELECT COUNT(*) FROM tickets WHERE kind = 'room') AS sold");
+const barCounts = () => one("SELECT (SELECT COUNT(*) FROM pours) AS poured, (SELECT COUNT(*) FROM tickets WHERE kind = 'room') AS sold");
 // The door's three checks on a QR (or a door word's proof). result 'ok': let in once marked (markIn).
 async function doorCheck(text) {
   const p = readProof(text);
@@ -92,7 +84,7 @@ async function doorCheck(text) {
   if (!signed) return { result: 'unknown', checks: { signed } };
   const was = await one('SELECT at FROM door_in WHERE y = ?', y);
   const checks = { signed, fresh, first: !was };
-  if (was) return { result: 'already', at: was.at, checks, ...(await counts()) };
+  if (was) return { result: 'already', at: was.at, checks, y, ...(await counts()) };
   if (!fresh) return { result: 'stale', checks };
   return { result: 'ok', y, checks };
 }
@@ -110,34 +102,45 @@ const WORDS = ['PUNTER', 'PINT', 'STOUT', 'LAGER', 'CIDER', 'ENCORE', 'CHORUS', 
 const pick = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 
 export function mountDoor(route, admin, pass, crew = admin) { // crew: the artist or their producer (session 55)
-  const doorman = async (c) => {
-    const k = c.req.headers.get('X-Door') || '';
-    if (/^[0-9a-f]{32}$/.test(k) && (await sha(k)) === (await kv.get('doorKey'))) return null;
-    return (await crew(c)) && json({ error: 'not_door', detail: k ? 'This door scanner has been replaced: ask the artist for the new one.' : 'This phone isn’t the door scanner yet: ask the artist for its QR or link.' }, 403);
+  // The DOOR and BAR passes (session 85c: both on Show Time): each a link with a key of its own; the server keeps only
+  // its SHA-256, and New passes cancels the old ones. The artist's own browser (or their producer's) opens both too.
+  const PASSES = { door: ['X-Door', 'doorKey', 'door scanner'], bar: ['X-Bar', 'barPass', 'bar scanner'] };
+  const holder = (which) => async (c) => {
+    const [header, kvKey, name] = PASSES[which];
+    const k = c.req.headers.get(header) || '';
+    if (/^[0-9a-f]{32}$/.test(k) && (await sha(k)) === (await kv.get(kvKey))) return null;
+    return (await crew(c)) && json({ error: `not_${which}`, detail: k ? `This ${name} has been replaced: ask the artist for the new pass.` : `This phone isn’t the ${name} yet: ask the artist for its pass.` }, 403);
   };
-  route('GET', '/api/admin/door-link', crew, async () => json({ made: !!(await kv.get('doorKey')) }));
-  route('POST', '/api/admin/door-link', crew, async () => {
+  const doorman = holder('door');
+  const barman = holder('bar');
+  route('GET', '/api/admin/door-link', crew, async () => json({ made: !!(await kv.get('doorKey')), bar: !!(await kv.get('barPass')) }));
+  const newPass = (which) => async () => {
     const key = randomHex(16);
-    await kv.set('doorKey', await sha(key));
+    await kv.set(PASSES[which][1], await sha(key));
     return json({ key }); // the key leaves the server this once
-  });
+  };
+  route('POST', '/api/admin/door-link', crew, newPass('door'));
+  route('POST', '/api/admin/bar-link', crew, newPass('bar'));
   // Tonight's gig key, its public half: the same for everyone, so the phone checks its ticket's DLEQ proof against it.
   route('GET', '/api/door/gig', async () => json({ pub: (await gigKey()).pub }));
   // The scan: the ticket's QR opens /door.html#b=<proof> on the doorman's phone (blind.js has the proof's layout).
   route('POST', '/api/door/scan', doorman, async (c) => {
     if (!(await doorOn(c))) return json({ result: 'off' });
-    const out = await doorCheck(String((await body(c))?.proof || ''));
-    return json(out.result === 'ok' ? await markIn(out.y, out.checks) : out);
+    const { y, ...out } = await doorCheck(String((await body(c))?.proof || ''));
+    return json(out.result === 'ok' ? await markIn(y, out.checks) : out);
   });
   // No scanner? Show a door word: from the fan's own phone, with no pass (so the word isn't tied to the purchase).
   route('POST', '/api/door/word', async (c) => {
     if (!(await doorOn(c))) return json({ result: 'off' });
-    const out = await doorCheck(String((await body(c))?.proof || ''));
-    if (out.result !== 'ok') return json(out);
+    const { y: was, ...said } = await doorCheck(String((await body(c))?.proof || ''));
+    // In already, with a Bar collab's drink (session 85c): the same word pours it by hand at a bar with no camera.
+    const forBar = said.result === 'already' && said.checks?.fresh && barCollab(await showOf(c));
+    if (said.result !== 'ok' && !forBar) return json(said);
+    const out = { ...said, y: was };
     const since = Date.now() - WORD_MS;
     await run('DELETE FROM door_words WHERE at < ? AND y NOT IN (SELECT y FROM door_in)', since);
-    const had = await one('SELECT word, at FROM door_words WHERE y = ? AND at >= ?', out.y, since);
-    if (had) return json({ result: 'word', word: had.word, until: had.at + WORD_MS });
+    const had = await one('SELECT word, at FROM door_words WHERE y = ? AND (at >= ? OR y IN (SELECT y FROM door_in))', out.y, since);
+    if (had) return json({ result: 'word', word: had.word, until: forBar ? Date.now() + WORD_MS : had.at + WORD_MS });
     for (let i = 0; i < 20; i++) {
       const word = `${WORDS[pick(WORDS.length)]}-${10 + pick(90)}`;
       const at = Date.now();
@@ -157,7 +160,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     if (w.at < Date.now() - WORD_MS) return json({ result: 'old' });
     return json(await markIn(w.y, { signed: true, fresh: true, first: true }));
   });
-  route('GET', '/api/door/count', doorman, async (c) => json({ on: await doorOn(c), ...(await counts()) }));
+  route('GET', '/api/door/count', doorman, async (c) => json({ on: await doorOn(c), gig: await gigLine(c), ...(await counts()) }));
   // The ticket's door QR is drawn on the phone itself (viewer.js), from the ticket and its key.
 
   // ---- The stage (see stageNow): doors, open, on, closed. Show Time's three buttons move it on.
@@ -198,15 +201,8 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   route('GET', '/api/admin/sold', crew, async (c) => json({ ...Object.fromEntries(
     (await all('SELECT kind, COUNT(*) AS n FROM tickets GROUP BY kind')).map((r) => [r.kind, r.n])), over: await gigOver(await current(c)) }));
 
-  // ---- The bar's key: made in the bar's own browser; only the public half comes here.
-  route('PUT', '/api/admin/bar-key', admin, async (c) => {
-    const pubkey = String((await body(c))?.pubkey || '').toLowerCase();
-    if (!COMPRESSED.test(pubkey)) return json({ error: 'bad_key', detail: 'a 33-byte compressed public key, in hex' }, 400);
-    return json({ pubkey: await kv.set('barKey', pubkey) });
-  });
-
   // ---- The door, step 1: the artist's part of the ticket. Paid already: in (a retry is safe).
-  // ?as=home buys the Watch online ticket instead: its own price, no drink, and it watches the stream but isn't a way into
+  // ?as=home buys the Watch online ticket instead: its own price, and it watches the stream but isn't a way into
   // the room. A venue ticket watches from home too.
   const home = (c) => c.url.searchParams.get('as') === 'home';
   const ticketOn = async (c) => {
@@ -232,68 +228,36 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     async (c) => {
       await run('INSERT OR IGNORE INTO tickets (pass, sats, at, kind, code) VALUES (?, ?, ?, ?, ?)', c.pass, c.paid, now(), home(c) ? 'home' : 'room', randomHex(12));
       if (home(c)) return json({ in: true });
-      await keepSigned(c.pass, blindOf(c));
-      // Bar collab (session 85): the drink is in the ticket's one price, no coin: a record, poured once (as a card drink).
-      if (barCollab(await showOf(c)) && !(await one('SELECT 1 AS x FROM drinks WHERE pass = ?', c.pass))) await run('INSERT INTO drinks (pass, locked, at, pence) VALUES (?, 0, ?, 0)', c.pass, now());
+      await keepSigned(c.pass, blindOf(c)); // a Bar collab's drink rides on this ticket's door QR (session 85c)
       return json({ in: true, ...(await signedFor(c.pass, blindOf(c))) });
-    });
-
-  // ---- The door, step 2: the first drink, locked to the bar's key until last orders, then the artist's.
-  const drinkTags = async (c) => [['locktime', String(lastOrdersAt(await showOf(c)) ?? '')], ['refund', await artistKey()]]
-    .map((t) => (t[1] ? t : [t[0], null]));
-  route('GET', '/api/door/drink', pass, ticketOn,
-    async (c) => {
-      if (!(await hasTicket(c.pass))) return json({ error: 'no_ticket', detail: 'Pay for the ticket first.' }, 403);
-      if (!ticketSplit(await showOf(c)).drink) return json({ error: 'no_drink' }, 409);
-      const d = await one('SELECT id FROM drinks WHERE pass = ?', c.pass);
-      return d ? json({ drink: d.id }) : null;
-    },
-    cashuGate(async (c) => ticketSplit(await showOf(c)).drink, () => 'Your first drink',
-      // Every coin checked, as every payment is (session 72: the CPU it takes is there; session 71 had skipped it here).
-      { lockTo: barKey, tags: drinkTags, kind: 'drink', owner: () => 'the bar' }),
-    async (c) => {
-      const id = (await run('INSERT INTO drinks (pass, locked, at) VALUES (?, ?, ?)', c.pass, c.lockedId, now())).meta.last_row_id;
-      return json({ drink: Number(id) });
     });
 
   // What this phone holds: its ticket, and its drink (poured once the bar has collected it). For a venue ticket: the
   // blinded ticket and the gig's signature on it (useless without the 32 bytes on the phone, so a copied ticket link
   // can't show the door QR), and the door's list of tickets in, in short form: the phone looks for its own there, so it
   // never says which ticket is its own.
-  const heldBy = async (id) => {
-    const d = await one(`${DRINK} AND d.pass = ?`, id);
+  const heldBy = async (id, c) => {
     const t = await ticketOf(id);
     const room = t?.kind === 'room';
     const b = room ? await one('SELECT blind, signed FROM blinded WHERE pass = ?', id) : null;
     const inside = room ? (await all('SELECT y, at FROM door_in')).map((r) => [shortY(r.y), r.at]) : [];
+    const show = room ? await showOf(c) : null;
+    // A Bar collab (session 85c): the night's pours, as the door's list, and whether the artist has told the room yet.
+    const bar = room && barCollab(show) ? { poured: await pouredList(), said: await kv.get('drinkSaid', null) } : null;
     // A ticket bought by card that the artist refunded in full, in Stripe (session 81): its row in tickets went; this says why.
     const back = t ? null : await one('SELECT kind, pence FROM card_tickets WHERE pass = ? AND refunded >= pence', id);
     return { ticket: !!t, ticketKind: t?.kind ?? null, ticketSats: t?.sats ?? 0, ticketAt: t?.at ?? null, passkey: (t?.keys ?? 0) > 0,
-      blind: b?.blind ?? null, sig: b ? JSON.parse(b.signed) : null, inside, drink: d && !drinkOut(d).refunded ? { id: d.id, poured: !!d.collected_at, ...(d.card ? { card: true } : {}) } : null,
+      blind: b?.blind ?? null, sig: b ? JSON.parse(b.signed) : null, inside, ...(bar ? { bar } : {}),
       ...(back ? { refunded: `Your ${back.kind === 'home' ? 'Watch online ticket' : 'ticket'} was refunded. The money is going back to your card.`, refundedPence: back.pence } : {}) };
   };
   // On the page's first load only (not /api/tick): this ticket's passkeys by id (WebAuthn's own, not secret), so the
   // page can tell the password manager they're the only ones for it (client/passkey.js, tidyPasskeys).
   route('GET', '/api/door/me', pass, async (c) => {
-    const held = await heldBy(c.pass);
+    const held = await heldBy(c.pass, c);
     // The venue ticket's own door code (session 85): the wallet card's serial, asked by this browser's pass only.
     if (held.ticketKind === 'room') held.code = (await one('SELECT code FROM tickets WHERE pass = ?', c.pass))?.code ?? null;
     const passkeyIds = held.passkey ? (await all('SELECT id FROM passkeys WHERE pass = ? ORDER BY created', c.pass)).map((r) => r.id) : [];
     return json({ ...held, passkeyIds, soldOut: await roomFull(c) });
-  });
-
-  // The drink as the coin itself (gig 3, 17 Nov): this phone's own drink, the locked token it paid, for its animated
-  // NUT-16 QR. It's locked to the bar's key (and to the artist's after last orders), so showing it to the phone that
-  // paid it gives nothing away: only the bar can spend it. Poured: no token, just that.
-  route('GET', '/api/door/drink/coin', pass, async (c) => {
-    const show = await showOf(c);
-    if (!show.drinkCoin) return json({ error: 'no_coin' }, 404);
-    const d = await one(`${DRINK} AND d.pass = ?`, c.pass);
-    if (!d || drinkOut(d).refunded) return json({ error: 'no_drink' }, 404);
-    if (d.card) return json({ id: d.id, card: true, poured: !!d.collected_at }); // no coin: the page shows the drink's number
-    // Paid and locked at the ticket; it reaches the phone when the show starts (or at the artist's time).
-    if (!d.collected_at && !drinkOpen(show, await stageNow(show))) return json({ error: 'not_yet', id: d.id }, 425);
-    return json({ id: d.id, sats: d.sats, poured: !!d.collected_at, token: d.collected_at ? null : d.token });
   });
 
   // Gig 3 (17 Nov): the fan's page as a QR, in Show Time's Judges line, so the judge's phone becomes the fan. A plain link
@@ -303,33 +267,79 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     return svg(await QRCode.toString(`${siteOf(c)}/${page}`, { type: 'svg', margin: 1, color: { dark: '#050914', light: '#efe3c8' } }));
   });
 
-  // The drink's QR: the bar's page with the drink's number only (the token never leaves the server's sealed list).
-  route('GET', '/api/door/drink-qr.svg', async (c) => {
-    const id = Number(c.url.searchParams.get('id'));
-    if (!Number.isInteger(id) || id < 1) return json({ error: 'bad_drink' }, 400);
-    return svg(await QRCode.toString(`${siteOf(c)}/bar.html#d=${id}`, { type: 'svg', margin: 1, color: { dark: '#050914', light: '#efe3c8' } }));
+  // ---- The bar (session 85c, board dk01): a Bar collab's drink, poured once, on the ticket's own door QR. The bar's
+  // phone scans the same QR as the door; the checks, each a test (test/bar.test.js): a Bar collab on this gig; within
+  // the bar's hours (Doors to the drink's own time, or Ends); told to the room, if the artist chose to say it on stage;
+  // signed by this gig's key; checked in at this gig's door tonight; fresh (a screenshot or an old QR fails); not
+  // poured before. A yes holds the ticket for two minutes for Pour one, which marks it once, in one statement, and
+  // never more pours than room tickets sold: two bar phones pressing at once pour once.
+  const HOLD_MS = 2 * 60 * 1000;
+  const sec = () => Date.now() / 1000;
+  // Whether the bar may pour now: null, or the no with its words' facts.
+  const barShut = async (c) => {
+    const show = await showOf(c);
+    if (!(show.ticket.on && barCollab(show))) return { result: 'off' };
+    const h = barHours(show);
+    if (h.opens && sec() < h.opens) return { result: 'early', opens: h.opensAt };
+    if (h.ends && sec() >= h.ends) return { result: 'closed', ends: h.endsAt };
+    if (show.drink.reveal === 'stage' && !(await kv.get('drinkSaid', null))) return { result: 'wait' };
+    return null;
+  };
+  // The bar's check on a proof (its scan) or a door word's ticket (Pour by hand): the ticket's Y, or the no.
+  async function barCheck(c, y, fresh = true) {
+    const shut = await barShut(c);
+    if (shut) return shut;
+    if (!y) return { result: 'unknown', ...(await barCounts()) };
+    if (!(await one('SELECT 1 AS x FROM door_in WHERE y = ?', y))) return { result: 'door', ...(await barCounts()) };
+    const was = await one('SELECT at FROM pours WHERE y = ?', y);
+    if (was) return { result: 'already', at: was.at, ...(await barCounts()) };
+    if (!fresh) return { result: 'stale', ...(await barCounts()) };
+    return { result: 'ok', y };
+  }
+  async function pourOnce(y) {
+    const done = await run(`INSERT OR IGNORE INTO pours (y, at) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM door_in WHERE y = ?)
+      AND (SELECT COUNT(*) FROM pours) < (SELECT COUNT(*) FROM tickets WHERE kind = 'room')`, y, now(), y);
+    if (done.meta.changes === 1) return { result: 'poured', at: (await one('SELECT at FROM pours WHERE y = ?', y)).at, ...(await barCounts()) };
+    const was = await one('SELECT at FROM pours WHERE y = ?', y);
+    return was ? { result: 'already', at: was.at, ...(await barCounts()) } : { result: 'full', ...(await barCounts()) };
+  }
+  // The gig's line on the BAR (and DOOR) screen: the artist, the venue and the night, so an old pass can't be mixed up.
+  const gigLine = async (c) => {
+    const s = await showOf(c);
+    return { artist: s.artist || '', venue: (s.venue || '').split(',')[0].trim(), date: s.date || '', doors: s.doors || s.streams || '', ends: s.drink?.until || s.lastOrders || '', reveal: s.drink?.reveal || 'door', collab: !!(s.ticket.on && barCollab(s)) };
+  };
+  route('GET', '/api/bar/count', barman, async (c) => json({ gig: await gigLine(c), shut: await barShut(c), ...(await barCounts()) }));
+  route('POST', '/api/bar/scan', barman, async (c) => {
+    const p = readProof(String((await body(c))?.proof || ''));
+    let y = null; let fresh = false;
+    if (p) { const k = checkProof(p, await gigKey(), stepAt(Date.now())); if (k.signed) { y = k.y; fresh = k.fresh; } }
+    const out = await barCheck(c, y, fresh);
+    if (out.result !== 'ok') return json(out);
+    const hold = randomHex(16);
+    await kv.set(`pourHold:${hold}`, { y: out.y, until: Date.now() + HOLD_MS });
+    return json({ result: 'ok', hold, ...(await barCounts()) });
   });
-
-  // ---- The bar: one drink by its number (the QR on the phone carries only that), with its locked token.
-  route('GET', /^\/api\/admin\/drinks\/(?<id>\d+)$/, crew, async (c) => {
-    const d = await one(`${DRINK} AND d.id = ?`, Number(c.params.id));
-    if (!d) return json({ error: 'no_drink' }, 404);
-    return json(drinkOut(d));
+  route('POST', '/api/bar/pour', barman, async (c) => {
+    const hold = String((await body(c))?.hold || '');
+    const h = /^[0-9a-f]{32}$/.test(hold) ? await kv.get(`pourHold:${hold}`, null) : null;
+    if (!h || h.until < Date.now()) return json({ result: 'expired' });
+    const out = await barCheck(c, h.y);
+    if (out.result !== 'ok') return json(out);
+    const done = await pourOnce(h.y);
+    await run('DELETE FROM kv WHERE key = ?', `pourHold:${hold}`);
+    return json(done);
   });
-  route('GET', '/api/admin/drinks', crew, async () => json((await all(`${DRINK} ORDER BY d.id`)).map(drinkOut)));
-  // A card drink (session 83): no coin to collect, so Pour marks it here, once, in one statement; never one whose ticket
-  // was refunded in full. A second pour finds it poured.
-  route('POST', /^\/api\/admin\/drinks\/(?<id>\d+)\/pour$/, crew, async (c) => {
-    const id = Number(c.params.id);
-    const d = await one(`${DRINK} AND d.id = ?`, id);
-    if (!d) return json({ error: 'no_drink' }, 404);
-    if (!d.card) return json({ error: 'not_card', detail: 'A sats drink: the bar’s key collects it.' }, 409);
-    const done = await run(`UPDATE drinks SET poured_at = ? WHERE id = ? AND locked = 0 AND poured_at IS NULL
-      AND NOT EXISTS (SELECT 1 FROM card_tickets ct WHERE ct.pass = drinks.pass AND ct.refunded >= ct.pence)`, now(), id);
-    if (done.meta.changes === 1) return json({ result: 'poured', pence: d.pence });
-    const again = drinkOut(await one(`${DRINK} AND d.id = ?`, id));
-    return json({ result: again.refunded ? 'refunded' : 'already', pence: d.pence });
+  // No camera at the bar? Pour by hand (Show Time): the fan's door word, once they're in.
+  route('POST', '/api/admin/bar/pour-word', crew, async (c) => {
+    const word = String((await body(c))?.word || '').toUpperCase();
+    const w = await one('SELECT y FROM door_words WHERE word = ?', word);
+    const out = await barCheck(c, w?.y ?? null);
+    return json(out.result === 'ok' ? await pourOnce(out.y) : out);
   });
+  // Told the room (Show Time, when the drink is said on stage): the fans' phones show it from now.
+  route('POST', '/api/admin/bar/say', crew, async () => json({ said: (await kv.get('drinkSaid', null)) ?? (await kv.set('drinkSaid', now())) }));
+  route('GET', '/api/admin/bar', crew, async (c) => json({ gig: await gigLine(c), shut: await barShut(c), said: await kv.get('drinkSaid', null), ...(await barCounts()),
+    words: await all('SELECT w.word, i.at AS in_at, p.at AS poured_at FROM door_words w JOIN door_in i ON i.y = w.y LEFT JOIN pours p ON p.y = w.y ORDER BY i.at') }));
 
   // ---- The live chat. Free messages: one per 10 s per phone, 30 s in slow mode; mods any time, and only they may post
   // links. Tips with a message arrive through the tip routes. Session 55c: every message is checked for slurs and the
@@ -396,7 +406,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     const hush = stage === 'closed' && (await crew(c)) !== null;
     const [stageAt, live, chat, door, top, mod] = await Promise.all([
       kv.get('stageAt'), liveNow(show.page), hush ? HUSHED : chatSince(c, Number(q.get('after')) || 0),
-      q.get('door') ? heldBy(c.req.headers.get('X-Pass') || '') : null,
+      q.get('door') ? heldBy(c.req.headers.get('X-Pass') || '', c) : null,
       q.get('top') && !hush ? topTippers() : null,
       q.get('mod') ? modOf(c) : undefined, // a mod's page asks: still a mod? (Remove signs them out at once, session 55b)
     ]);

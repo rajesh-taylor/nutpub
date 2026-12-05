@@ -171,15 +171,15 @@ test('Back to your gigs lists the gig with its role, and signs the producer in w
 test('a producer’s key opens the producer’s list, and nothing of the artist’s own', async () => {
   const { key } = await producer();
   for (const [m, path, data] of [['GET', '/api/admin/setlist'], ['GET', '/api/admin/sold'], ['GET', '/api/admin/door'],
-    ['GET', '/api/admin/drinks'], ['GET', '/api/admin/templates'], ['GET', '/api/admin/mods'], ['PUT', '/api/admin/pin', { text: 'Merch at the bar' }],
-    ['POST', '/api/admin/stage', { stage: 'doors' }], ['GET', '/api/admin/door-link']]) {
+    ['GET', '/api/admin/bar'], ['GET', '/api/admin/templates'], ['GET', '/api/admin/mods'], ['PUT', '/api/admin/pin', { text: 'Merch at the bar' }],
+    ['POST', '/api/admin/stage', { stage: 'doors' }], ['GET', '/api/admin/door-link'], ['POST', '/api/admin/bar-link']]) {
     { const r = await call(m, path, data, key); assert.equal(r.status, 200, `${m} ${path} ${JSON.stringify(r)}`); }
   }
   for (const [m, path, data] of [['PUT', '/api/admin/artist-key', { pubkey: `02${'b'.repeat(64)}` }], ['GET', '/api/admin/locked'], ['GET', '/api/admin/takings'],
     ['POST', '/api/admin/locked/collected', { ids: [1] }], ['POST', '/api/admin/next-gig', {}], ['POST', '/api/admin/handoff'],
     ['GET', '/api/admin/crew'], ['POST', '/api/admin/crew', { role: 'producer', name: 'Me' }], ['DELETE', '/api/admin/crew/1'],
     ['GET', '/api/admin/recover-key'], ['PUT', '/api/admin/recover-key', { pubkey: 'c'.repeat(64) }], ['POST', '/api/admin/mods', { name: 'Me' }],
-    ['PUT', '/api/admin/bar-key', { pubkey: `02${'b'.repeat(64)}` }], ['GET', '/api/admin/gigs'], ['POST', '/api/admin/gigs/delete', { id: 'x' }],
+    ['GET', '/api/admin/gigs'], ['POST', '/api/admin/gigs/delete', { id: 'x' }],
     ['GET', '/api/admin/recordings'], ['PUT', '/api/admin/nutzap-info', {}], ['GET', '/api/admin/free-stream/pay']]) {
     assert.equal((await call(m, path, data, key)).status, 403, `${m} ${path}`);
   }

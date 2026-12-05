@@ -4,10 +4,9 @@
 // The ticket is the same as a sats one: the venue ticket's blinded copy (blind.js) goes with the payment and tonight's
 // gig key signs it once Stripe says paid, so the door can't tell a card ticket from a sats one, nor which purchase it
 // came from. Off unless the artist switches it on in Plan gig (cardTickets) and Stripe is connected in Cellar.
-// Session 83 (Rajesh 4 Dec): a venue ticket with a first drink sells by card too, at its one price: the drink is the
-// artist's offer, costed into the ticket, nothing split out. A sats drink is a coin locked to the bar's key; a card
-// drink has no coin (the whole price is in the artist's Stripe), so it's a number the bar pours once on the NutPub's
-// record (door.js), and the artist settles with the venue for card drinks poured (Takings: pay the bar).
+// Session 83 (Rajesh 4 Dec), one price since 85c: a Bar collab's drink is the artist's offer, costed into the ticket,
+// nothing split out; the bar pours it once on the ticket's door QR (door.js), and the artist settles with the venue
+// before the night.
 //
 // One payment, one ticket: the payment is made by the server when the fan presses Pay, with a note of what it's for
 // (kv cardTicket:<payment id>: this browser, the kind, the blinded ticket, the pounds, tonight's gig key). The ticket
@@ -19,14 +18,14 @@
 // straight after paying has it waiting on their next visit; whichever comes first takes the note, the other finds the
 // ticket made. A refund the artist gives in Stripe stops the ticket (refunded, below).
 import { one, run, kv } from './db.js';
-import { current, currentShow, ticketSplit, barCollab } from './shows.js';
+import { current, currentShow, barCollab } from './shows.js';
 import { json, body, now, randomHex } from './http.js';
 import { stripe, stripeAccount, stageTag, cardTipsOn, fee, fees } from './stripe.js';
 import { isPoint } from './blind.js';
 import { gigKey, keepSigned, signedFor, hasTicket } from './door.js';
 
 // A card ticket's price in pence, from the £ price the artist set in Plan gig; null where there's no card ticket.
-// room: the venue ticket (its one price, a first drink in it or not); home: the Watch online ticket. £1 to £500.
+// room: the venue ticket (its one price); home: the Watch online ticket. £1 to £500.
 const okPence = (p) => (Number.isInteger(p) && p >= 100 && p <= 50000 ? p : null);
 const penceOf = (fiat) => (fiat ? Math.round(Number(fiat) * 100) : null);
 export function cardTicketPence(show, kind) {
@@ -35,20 +34,11 @@ export function cardTicketPence(show, kind) {
   if (kind === 'home') return show.stream?.mode === 'ticket' ? okPence(penceOf(show.online?.fiat)) : null;
   return null;
 }
-// The first drink's share of a card venue ticket, in pence: what the artist owes the bar once it's poured (Takings).
-// The drink's £ price from Plan gig; with none, its share of the ticket's sats. Never the whole ticket.
-export function cardDrinkPence(show) {
-  const ticket = cardTicketPence(show, 'room');
-  const { drink, total } = ticketSplit(show);
-  if (!ticket || !drink) return 0;
-  const p = penceOf(show.drink?.fiat) || Math.round((ticket * drink) / total);
-  return p > 0 && p < ticket ? p : 0;
-}
-// For the fan's page (/api/show): the two prices, and whether the venue ticket has a first drink in it.
+// For the fan's page (/api/show): the two prices.
 export async function cardTicketsInfo(show) {
   if (!show?.cardTickets || !(await cardTipsOn())) return null;
   const room = cardTicketPence(show, 'room'), home = cardTicketPence(show, 'home');
-  return room || home ? { room, home, drink: !!cardDrinkPence(show) || barCollab(show) } : null;
+  return room || home ? { room, home } : null;
 }
 
 const KIND = (k) => (k === 'home' ? 'home' : 'room');
@@ -73,8 +63,7 @@ export const ticketBack = (kind) => `Your ${kind === 'home' ? 'Watch online tick
 // What the fan's page hears about a ticket already made: given (the venue ticket's signature with it), or refunded.
 async function madeAnswer(made, pass) {
   if (made.refunded >= made.pence) return { status: 'refunded', refunded: true, detail: ticketBack(made.kind), pence: made.pence };
-  const drink = made.kind === 'room' && !!(await one('SELECT 1 AS x FROM drinks WHERE pass = ? AND locked = 0', pass));
-  return { status: 'succeeded', in: true, pence: made.pence, ...(drink ? { drink } : {}), ...(made.kind === 'room' ? await signedFor(pass, (await one('SELECT blind FROM blinded WHERE pass = ?', pass))?.blind) : {}) };
+  return { status: 'succeeded', in: true, pence: made.pence, ...(made.kind === 'room' ? await signedFor(pass, (await one('SELECT blind FROM blinded WHERE pass = ?', pass))?.blind) : {}) };
 }
 
 // The ticket for a payment Stripe says is paid (pi: Stripe's own record, asked by the NutPub, with its charge), for the
@@ -104,12 +93,9 @@ export async function landTicket(pi, account) {
       id, pass, note.kind, pi.amount, pi.application_fee_amount || 0, f.stripeFee ?? null, f.net ?? null, now());
     await run('INSERT INTO tickets (pass, sats, at, kind, code) VALUES (?, 0, ?, ?, ?)', pass, now(), note.kind, randomHex(12));
     if (note.kind === 'room') await keepSigned(pass, note.blind);
-    // Its first drink (session 83): no coin, locked = 0; the drink's pence for the bar's share.
-    if (note.drink || note.collab) await run('INSERT INTO drinks (pass, locked, at, pence) VALUES (?, 0, ?, ?)', pass, now(), note.drink || 0);
   } catch (e) {
     // Something broke half way: the note goes back, so the next check tries again; the payment stays the artist's.
     await run('DELETE FROM card_tickets WHERE pi = ? AND NOT EXISTS (SELECT 1 FROM tickets WHERE pass = ?)', id, pass).catch(() => {});
-    await run('DELETE FROM drinks WHERE pass = ? AND locked = 0 AND NOT EXISTS (SELECT 1 FROM card_tickets WHERE pass = ?)', pass, pass).catch(() => {});
     await run('INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)', `cardTicket:${id}`, took.value).catch(() => {});
     console.log(`card ticket ${id}: ${String(e.message).slice(0, 160)}`);
     return { status: 'retry', retry: true, code: 503 };
@@ -119,18 +105,18 @@ export async function landTicket(pi, account) {
     const last = await one("SELECT pass FROM tickets WHERE kind = 'room' ORDER BY at DESC, rowid DESC LIMIT 1");
     if (last?.pass === pass) {
       await run('DELETE FROM tickets WHERE pass = ?', pass); await run('DELETE FROM blinded WHERE pass = ?', pass);
-      await run('DELETE FROM drinks WHERE pass = ? AND locked = 0', pass); await run('DELETE FROM card_tickets WHERE pi = ?', id);
+      await run('DELETE FROM card_tickets WHERE pi = ?', id);
       return back('sold_out', 'Sold out just before your card went through. Your card has been refunded.');
     }
   }
-  return { status: 'succeeded', in: true, pence: pi.amount, ...(note.drink || note.collab ? { drink: true } : {}), ...(note.kind === 'room' ? await signedFor(pass, note.blind) : {}) };
+  return { status: 'succeeded', in: true, pence: pi.amount, ...(note.kind === 'room' ? await signedFor(pass, note.blind) : {}) };
 }
 
 // A refund the artist gave in Stripe (Stripe's note; pi asked again by the NutPub, with its charge): kept for Takings
 // (refunded, and the 5% given back, fee_back). In full, the ticket stops: Watch online won't play for it, and the fan's
-// page says it was refunded and drops the door QR. The door itself can't tell (the ticket is blind, by design). Its
-// first drink stops too unless poured (a pint can't go back): the drink's row stays, so the bar sees "Refunded" (door.js
-// reads the refund from card_tickets). A part refund is between the artist and the fan: the drink stays.
+// page says it was refunded and drops the door QR. The door itself can't tell (the ticket is blind, by design: held
+// for after the privacy page, session 85c's notes); pours never pass room tickets sold. A part refund is between the
+// artist and the fan.
 export async function ticketRefunded(pi, feeBack) {
   const row = await one('SELECT pass, pence FROM card_tickets WHERE pi = ?', pi.id);
   if (!row) return false; // refunded by the NutPub itself before the ticket was made, or not this stage's
@@ -158,17 +144,16 @@ export function mountCardTickets(route, pass) {
     if (kind === 'room' && !isPoint(blind)) return json({ error: 'no_blind', detail: 'Reload the page, then buy the ticket again.' }, 400);
     if (kind === 'room' && (await roomFull(show))) return json({ error: 'sold_out', detail: 'Sold out.' }, 409);
     try {
-      const drink = kind === 'room' ? cardDrinkPence(show) : 0;
-      const collab = kind === 'room' && barCollab(show); // session 85: a drink in the one price, no price of its own
-      const what = kind === 'room' ? (drink || collab ? 'Venue ticket with a first drink' : 'Venue ticket') : 'Watch online ticket';
+      const collab = kind === 'room' && barCollab(show); // a Bar collab's drink is in the one price (and a surprise: session 85c)
+      const what = kind === 'room' ? 'Venue ticket' : 'Watch online ticket';
       const pi = await stripe('POST', '/v1/payment_intents', { account, form: {
         amount: String(pence), currency: 'gbp', application_fee_amount: String(fee(pence)),
         'automatic_payment_methods[enabled]': 'true',
         description: `${what}: ${String(show?.title || show?.artist || 'the show').slice(0, 60)}, on the NutPub`,
         'metadata[nutpub]': 'ticket', 'metadata[kind]': kind, 'metadata[gig]': path, 'metadata[stage]': stageTag(),
-        ...(drink ? { 'metadata[drink]': String(drink) } : collab ? { 'metadata[drink]': 'collab' } : {}),
+        ...(collab ? { 'metadata[drink]': 'collab' } : {}),
       } });
-      await kv.set(`cardTicket:${pi.id}`, { pass: c.pass, kind, blind: kind === 'room' ? blind : null, pence, ...(drink ? { drink } : collab ? { collab: true } : {}), gig: (await gigKey()).id, at: now() });
+      await kv.set(`cardTicket:${pi.id}`, { pass: c.pass, kind, blind: kind === 'room' ? blind : null, pence, gig: (await gigKey()).id, at: now() });
       return json({ secret: pi.client_secret, id: pi.id, pence });
     } catch (e) { return json({ error: 'stripe', detail: e.message }, 502); }
   });

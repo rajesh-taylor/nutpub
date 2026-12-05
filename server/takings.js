@@ -5,7 +5,7 @@ import { replayNow } from './replay.js';
 import { getDecodedToken } from '@cashu/cashu-ts';
 import { one, all, run, kv } from './db.js';
 import { keysetIds, proofStates } from './gate.js';
-import { showOf, lastOrdersAt, gigOver, current } from './shows.js';
+import { showOf, lastOrdersAt, gigOver, current, barCollab } from './shows.js';
 import { json, body, now } from './http.js';
 import { FEE_PERCENT } from './config.js';
 import { cardMoney } from './stripe.js';
@@ -80,7 +80,7 @@ export function mountTakings(route, admin) { // the artist's alone: a show produ
     const stream = await one('SELECT COALESCE(SUM(sats), 0) AS s, COUNT(*) AS n FROM paid');
     const tips = await one('SELECT COALESCE(SUM(sats), 0) AS s, COUNT(*) AS n FROM tips');
     const zaps = await one('SELECT COALESCE(SUM(l.sats), 0) AS s, COUNT(*) AS n FROM nutzaps z JOIN locked l ON l.id = z.locked WHERE l.at >= ?', await kv.get('nightStart', ''));
-    // Tickets sold so far (New night cancels them), the artist's part only: a first drink is the bar's.
+    // Tickets sold so far (New night cancels them), all the artist's (a Bar collab's drink is settled with the venue).
     // Let in: the door's list of tickets in (blind-signed: it can't say whose), all venue tickets.
     const inside = (await one('SELECT COUNT(*) AS n FROM door_in')).n;
     // card: of those, bought by card (session 80), with their pounds.
@@ -97,6 +97,8 @@ export function mountTakings(route, admin) { // the artist's alone: a show produ
       over: await gigOver(await current(c)), // Finish gig shows once the gig is over
       replay: await replayNow(await showOf(c)), // the replay's days left, for its tile (session 34)
       upfront: await kv.get('freePaid', null), // a free stream, paid before the gig: its own line on the receipt (session 35)
+      // A Bar collab (session 85c): drinks poured of room tickets sold, paid to the venue before the night.
+      bar: barCollab(await showOf(c)) ? await one("SELECT (SELECT COUNT(*) FROM pours) AS poured, (SELECT COUNT(*) FROM tickets WHERE kind = 'room') AS sold") : null,
       card: await cardMoney(), // card tips through the artist's own Stripe (session 62): null with no Stripe
       // Send to my Lightning wallet (session 72): on real sats only, to the address on Plan gig ('' : no button).
       lightning: mintTest() ? '' : (await showOf(c)).lightning || '',

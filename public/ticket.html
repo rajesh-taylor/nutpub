@@ -75,7 +75,7 @@
 
       <!-- Bought: the ticket, saved with a passkey, the phone's own wallet; the door QR here from the day before. -->
       <section class="tp-bought" id="tp-bought" hidden>
-        <article class="tp-ticket" aria-labelledby="tk-artist">
+        <article class="tp-ticket" id="tp-ticket" aria-labelledby="tk-artist">
           <div class="tk-top">
             <!-- Each fact once (Rajesh, session 85b): once bought, the date, the times, the venue and the address live here
                  only. On a laptop the header above has the photo and the name, so the ticket has neither. -->
@@ -85,7 +85,16 @@
           <div class="tk-bottom">
             <div class="tk-qr-wait" id="tk-qr-wait" aria-hidden="true"></div>
             <div class="tk-qr" id="tk-qr" hidden><img id="tk-qr-img" alt="Your door QR: show it at the door"><span class="tk-bar"><i id="tk-bar-fill"></i></span></div>
-            <p id="tk-note"></p>
+            <!-- The night (session 85c): the Cheers pint once the bar has poured. -->
+            <svg class="tk-pint" id="tk-pint" viewBox="0 0 200 320" role="img" aria-label="A pint, poured" hidden>
+              <path d="M27 42 L46 282 Q100 292 154 282 L173 42 Z" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/>
+              <path class="ale" d="M34 92 L49 276 Q100 285 151 276 L166 92 Z"/>
+              <path class="head" d="M30 50 L170 50 L166 94 L34 94 Z"/>
+            </svg>
+            <div class="tk-say">
+              <p class="tk-night" id="tk-night" hidden><span class="tk-tick" aria-hidden="true">✓</span> <span id="tk-in"></span></p>
+              <p id="tk-note"></p>
+            </div>
           </div>
           <p class="tk-open" id="tk-open-row" hidden><button type="button" class="tp-go" id="tk-open">Open your ticket</button></p>
         </article>

@@ -9,7 +9,7 @@ import { mintUrl, mintTest } from './mint.js';
 import { kv, stageDb, adminKey, siteUrl } from './db.js';
 import { json, chain, body, same } from './http.js';
 import { mountSet } from './set.js';
-import { mountDoor, barKey } from './door.js';
+import { mountDoor } from './door.js';
 import { mountTakings, artistKey } from './takings.js';
 import { mountRecover } from './recover.js';
 import { mountTakingsSeal } from './takings-seal.js';
@@ -33,7 +33,7 @@ import { mountCrew, producerOf } from './crew.js';
 import { mountStripe, cardTipsInfo } from './stripe.js';
 import { mountCardTickets, cardTicketsInfo, roomFull } from './cardticket.js';
 import { mountRefunds, refundsInfo } from './refunds.js';
-import { setlist, finished, again, cue, cueTimes, lastOrdersNow } from './setlist.js';
+import { setlist, finished, again, cue, cueTimes } from './setlist.js';
 import { keepMoved } from './closing.js';
 import { current, stageNow, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
 
@@ -136,12 +136,12 @@ route('GET', '/api/show', async (c) => {
   const role = await roleOf(c);
   // A producer's pages: the stream's details, never the splits or the artist's Lightning address.
   const shown = role === 'artist' ? now.show : role === 'producer' ? unsplit(now.show) : publicShow(now.show);
-  const [photo, photos, artist, bar] = await Promise.all([photoUrl(), photoUrls(), artistKey(), barKey()]);
+  const [photo, photos, artist] = await Promise.all([photoUrl(), photoUrls(), artistKey()]);
   // judge: a stage made by a gig card on /judge, where nothing asks for a passkey (Rajesh 14 Nov).
   const list = stageDb().id ? await kv.get('setlist', null) : null;
   const judge = !!list?.only;
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
-  return json({ ...now, show: shown, photo, photos, artistKey: artist, barKey: bar, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
+  return json({ ...now, show: shown, photo, photos, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link.
 route('GET', '/api/show/qr.svg', async (c) => {
@@ -165,7 +165,6 @@ route('POST', '/api/admin/setlist/again', admin, attempt(async (c) => {
   return { setlist: list, path: (await current(c)).path };
 }));
 // Gig 3 on a judge's stage: End night calls last orders first (setlist.js, session 40).
-route('POST', '/api/admin/last-orders', crew, attempt(async () => ({ lastOrders: await lastOrdersNow() })));
 // An example gig's chat line, due now in a viewer's set (setlist.js): posted once, whoever asks first.
 route('POST', '/api/cue', attempt(async (c) => ({ posted: await cue(Number((await body(c))?.n)) })));
 // `fan`: the fan's page as the judge should first see it: Longy's and Frankie's online (Rajesh 15 Nov: the venue's page

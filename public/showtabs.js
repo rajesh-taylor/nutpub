@@ -42,7 +42,7 @@ function seen(k) {
 }
 function mark(k) {
   if (k === 'chat') return [...$('chat-lines').children].map((li) => li.textContent).join('\n');
-  if (k === 'door') return `${$('door-tickets').textContent}|${$('door-say').textContent}|${$('bar-drinks').textContent}|${$('bar-say').textContent}`;
+  if (k === 'door') return `${$('door-tickets').textContent}|${$('door-say').textContent}|${$('bar-drinks').textContent}|${$('bar-say').textContent}|${$('say-drink').hidden}`;
   return '';
 }
 function glow(k) {
@@ -59,9 +59,9 @@ new MutationObserver(() => {
   TABS.chat.textContent = `The chat · ${Math.min(99, fresh)}`;
   glow('chat');
 }).observe($('pane-chat'), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
-// Door and bar: shown only with tickets at the door or drinks; glows when what it says changes.
+// Door and bar: shown with the door on (its passes, session 85c), tickets at the door or drinks; glows when what it says changes.
 new MutationObserver(() => {
-  const any = !$('door-strip').hidden || !$('bar-strip').hidden;
+  const any = !$('passes').hidden || !$('door-strip').hidden || !$('bar-strip').hidden;
   hide(TABS.door, !any);
   if (!any && current === 'door') show('fans');
   if (any && marks.door && mark('door') !== marks.door) glow('door');

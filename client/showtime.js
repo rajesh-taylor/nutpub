@@ -8,7 +8,7 @@ try { key = localStorage.getItem('nutpub-admin'); } catch {}
 const api = (method, url, body) => fetch(url, { method, headers: { 'X-Admin': key || '', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
   .then(async (r) => { if (!r.ok) throw Object.assign(new Error(r.statusText), { status: r.status }); return r.json(); });
 
-try { await api('GET', '/api/admin/drinks'); } catch (e) {
+try { await api('GET', '/api/admin/door-link'); } catch (e) {
   // An artist's stage, signed out (session 54): its front page has both ways in, Back to your gigs and the 12 words.
   if (e.status === 403 && /^(?![\d.]+$)[a-z0-9-]+\.(?:localhost|[^.]+\.[^.]+)$/.test(location.hostname)) location.replace('/');
   else $('locked').hidden = false;
@@ -43,12 +43,6 @@ const streamed = info.show.stream.mode !== 'off';
 // light, ● On air, and the signal box says so (Rajesh 14 Nov).
 const LIST = await api('GET', '/api/admin/setlist').then((r) => r.setlist).catch(() => null);
 const EXAMPLE = !!LIST;
-// Gig 3 on a judge's stage (session 40): End night calls last orders, then a no-show's ticket and beer token are paid
-// from a wallet of its own in this browser (noshow.js), so Takings has an unpoured drink going to Longy.
-const NOSHOW = !!LIST?.only && LIST.at === 'pickle' && !!info.show.ticket?.price && !!info.show.drink?.price;
-const mintUrl = NOSHOW ? (await fetch('/api/health').then((r) => r.json()).catch(() => null))?.mint?.url : null;
-if (NOSHOW && mintUrl) import('./noshow.js').then((m) => m.noShowReady(mintUrl, info.show.ticket.price)).catch(() => {}); // test sats ahead of time
-let lastOrders = false; // End night's few seconds: the button says Last orders…
 $('stream-btn').hidden = !streamed;
 $('signal').hidden = !streamed;
 
@@ -82,7 +76,6 @@ const lasted = (iso) => { const m = Math.max(0, Math.floor((now.now - Date.parse
 function steps() {
   const at = ORDER.indexOf(now.stage);
   for (const b of buttons) {
-    if (lastOrders && b.dataset.stage === 'closed') continue; // Last orders… stays until the night's over
     const i = ORDER.indexOf(b.dataset.stage);
     const [next, current, past] = (phone.matches ? SHORT : LABEL)[b.dataset.stage];
     const isNow = i === at && now.stage !== 'doors';
@@ -179,17 +172,6 @@ for (const b of buttons) {
     if (s === 'open' && now.opensAt && Date.now() / 1000 < now.opensAt
       && !(await ask({ title: 'Open the stream now?', text: `It would open to viewers by itself at ${clock(now.opensAt)}.`, yes: 'Open it now', no: 'Not yet' }))) return;
     (async () => {
-      if (s === 'closed' && NOSHOW && mintUrl) {
-        lastOrders = true;
-        b.disabled = true;
-        b.textContent = 'Last orders\u2026';
-        try {
-          await api('POST', '/api/admin/last-orders');
-          const show = await fetch('/api/show').then((r) => r.json());
-          await (await import('./noshow.js')).noShow(mintUrl, show.show.ticket.price);
-        } catch (e) { console.warn('[no-show]', e.message); } // the night ends anyway
-        lastOrders = false;
-      }
       await stage(s);
     })().catch((e) => { if (e.status === 409) { $('unpaid-note').hidden = false; } });
   };

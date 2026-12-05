@@ -6,7 +6,7 @@
 // A stage made by a gig card on /judge (Rajesh 14 Nov) holds one gig only: { at, done, only: true }, no next gig.
 import { endReplay } from './replay.js';
 import { kv, run, one, stageDb } from './db.js';
-import { blank, clean, currentShow, clearGig, lastOrdersAt } from './shows.js';
+import { blank, clean, currentShow, clearGig } from './shows.js';
 import { usePhotos } from './photo.js';
 import { getRate } from './rate.js';
 import { satsFrom } from './money.js';
@@ -100,8 +100,7 @@ const GIGS = {
       { after: 75, text: 'One more!', sats: 21000 }],
   },
   // Gig 3, Longy at The Fickle Pickle: the fan's night (agreed 16 Nov). Bought weeks ahead on the fan's phone from the
-  // gig poster's QR: a £35 venue ticket, £5 of it the first drink (locked to the bar's key until last orders, then
-  // Longy's). No door check. The stream is free with tips (the venue ticket plays it too). The judge types Longy's two
+  // gig poster's QR: a £35 venue ticket with a pint on Longy in it (Bar collab, session 85c: the bar scans the door QR). The stream is free with tips (the venue ticket plays it too). The judge types Longy's two
   // stretch goals on Plan gig, so they start empty. His 1080p clip from the night (media/sets/longy-2).
   pickle: { photos: { tall1: '/img/pickle-tall.jpg', wide1: '/img/pickle-wide.jpg', wide2: '/img/pickle-cheers.jpg' },
     show: {
@@ -109,14 +108,14 @@ const GIGS = {
       // Gigs 3 and 4 folded into one (Rajesh 19 Nov): the night at the venue. The judge types the ticket's price, exactly
       // £35, with a pint (£5 at the venue) included in it, and turns on Scan tickets at the door: both start empty and off.
       ticket: { on: true, price: null, fiat: null, locked: false }, door: { on: false },
-      drinks: true, drink: { mode: 'artist', price: null }, drinkFiat: 5, drinkCoin: true, // the drink as the coin itself (NUT-16)
+      drink: { mode: 'artist', reveal: 'door' }, // Bar collab (session 85c): the pint is on the door QR, revealed at the door
       set: 'longy-2', stream: { mode: 'free', perMinute: null, freeMinutes: null },
       free: { viewers: 30 }, hours: 3, // free to watch, paid up front by Longy: a step of its own for judges (session 35)
       goals: [{ label: '', at: null }, { label: '', at: null }],
       tip: { label: 'Tip Longy', price: 2100 }, lightning: 'longy@fountain.fm', // his own address, under the TV page's QR (session 45)
       nutzaps: [{ sats: 21, emoji: '⚡' }, { sats: 210, emoji: '🎸' }, { sats: 2100, emoji: '🎤' }],
     },
-    pin: 'At The Fickle Pickle: your ticket includes a drink on Longy.',
+    pin: 'Live at The Fickle Pickle tonight. Cheers for coming!', // 85c: no word of the drink before the door (a surprise)
     // Rajesh 20 Nov (session 40): judges watch about 5 seconds, so the chat is busy from the first second: Nostr names,
     // a few one-off Nutzaps, guests and a whale. Scripted tips are words in the chat only (Takings counts real coins).
     cues: [{ after: 1, text: 'Go on Longy! 🎸' },
@@ -126,7 +125,7 @@ const GIGS = {
       { after: 5, text: 'Watching from Leigh-on-Sea 🌊' },
       { after: 6, text: 'Whale in the building 🐋', sats: 210000, nostr: 'deep_cold_storage' },
       { after: 7, text: 'Go on Longy!' },
-      { after: 8, text: 'Beer token worked first time 🍺', nostr: 'pier_kim' },
+      { after: 8, text: 'Pint on Longy, cheers 🍺', nostr: 'pier_kim' },
       { after: 9, text: 'Yes! Yes! Yes!', sats: 2100 },
       { after: 10, text: 'Hello from Berlin 🇩🇪', nostr: 'satsback_sara' },
       { after: 11.5, text: 'Turn it up!' },
@@ -150,7 +149,7 @@ const GIGS = {
     show: {
       artist: 'Frankie Peroni', page: 'frankie-peroni', venue: 'The Fickle Pickle, Westcliff-on-Sea', capacity: 120,
       ticket: { on: true, price: null, fiat: 25, locked: false }, door: { on: true },
-      drinks: true, drink: { mode: 'artist', price: null }, drinkFiat: 5,
+      drink: { mode: 'artist', reveal: 'door' },
       set: 'frankie-2', stream: { mode: 'free', perMinute: null, freeMinutes: null },
       free: { viewers: 30 }, hours: 3,
       tip: { label: 'Tip Frankie', price: 2100 }, lightning: 'frankieperoni@fountain.fm',
@@ -170,11 +169,10 @@ async function open(step, env) {
   // The examples' prices are in pounds: their sats come from today's rate when the gig opens.
   const { gbp } = await getRate();
   for (const p of [gig.ticket, gig.online]) if (p && p.fiat && !p.locked) p.price = satsFrom(p.fiat, gbp);
-  if (gig.drinkFiat) Object.assign(gig.drink, { price: satsFrom(gig.drinkFiat, gbp), fiat: gig.drinkFiat });
   (gig.goalsFiat || []).forEach((f, i) => { if (gig.goals?.[i] && f) gig.goals[i].at = satsFrom(f, gbp); });
   // The end (last orders: an unpoured drink goes to the artist then): the gig's hours from now, by midnight at the latest.
   // Every streamed gig needs one (session 35): the replay's lowest price and a free stream's cost count hours.
-  const lastOrders = gig.lastOrders || (gig.drinks || gig.stream?.mode !== 'off' ? lastOrdersIn(gig.hours || 3) : '');
+  const lastOrders = gig.lastOrders || (gig.drink?.mode === 'artist' || gig.stream?.mode !== 'off' ? lastOrdersIn(gig.hours || 3) : '');
   const { show } = clean({ ...blank(), ...gig, date: ukDay(), streams: ukTime(), ...(lastOrders ? { lastOrders } : {}) });
   await run(`INSERT INTO shows (id, settings, updated) VALUES ('current', ?, ?)
              ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated = excluded.updated`, JSON.stringify(show), new Date().toISOString());
@@ -209,20 +207,6 @@ export async function cue(n) {
   // Its Nutzap tag: a row keyed by minus the message's id, so it never meets a real coin's (Takings joins on those).
   if (id && c.nutzap) await run('INSERT INTO nutzaps (locked, message, pubkey, name, event, at) VALUES (?, ?, ?, ?, ?, ?)', -id, id, '', c.nostr || null, '{}', new Date().toISOString());
   return true;
-}
-
-// Gig 3 on a judge's stage (session 40, agreed with Rajesh 20 Nov): End night calls last orders, at that minute, so the
-// no-show's beer token (client/noshow.js), paid just after, is locked to the bar's key until a time already gone and
-// so Longy's on Takings. Never later than the gig's own last orders; nothing on any other gig or once the night is over.
-// The drinks already bought keep their own time (it's inside the coin): the judge's own was poured anyway.
-export async function lastOrdersNow() {
-  const list = await kv.get('setlist', null);
-  if (!stageDb()?.id || !list?.only || list.at !== 'pickle' || (await kv.get('stage')) === 'closed') return null;
-  const { show } = await currentShow();
-  const at = ukTime();
-  if (lastOrdersAt(show) && lastOrdersAt({ ...show, lastOrders: at }) >= lastOrdersAt(show)) return show.lastOrders;
-  await run("UPDATE shows SET settings = ?, updated = ? WHERE id = 'current'", JSON.stringify({ ...show, lastOrders: at }), new Date().toISOString());
-  return at;
 }
 
 // The stage's setlist: { at, done }. A stage made before the setlist (14 Nov) gets it on first look. An example left

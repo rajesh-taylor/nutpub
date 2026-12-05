@@ -20,7 +20,6 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const FREE_MAX = 100; // a free stream's most viewers at once, for now (agreed 17 Nov)
 export const SPARE_HOURS = 1; // a free stream is paid for an hour past its end: an overrun (and nobody is cut off)
 export const WATCH_TIMES = 2; // the replay's watching limit: twice through
-const DRINK_LATER = false; // session 85: Bar collab for every artist (off until then, outside judges' practice gigs)
 const LN_ADDRESS = /^[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i; // name@wallet.example
 
 // A new show. Prices are left for the account holder: what a pint or a coffee costs depends on the town.
@@ -65,11 +64,7 @@ export const blank = () => ({
   bitcoin: true,                        // session 85: fans may pay in Bitcoin (sats); off: card only
   poster: { tall: 1, wide: 1 },         // session 85: which of Cellar's photos the ticket page shows: tall on a phone, wide on a laptop
   door: { on: false },                  // door check: the ticket page's QR (new every 15 s) is scanned once at the door (off by default)
-  drink: { price: null, mode: 'off' },  // 'off', or 'artist': the artist adds a first drink to the ticket price
-  // drink.at: '' (its QR reaches the fan's phone when the show starts) or HH:MM on the gig day (Rajesh 18 Nov: bought
-  // days ahead, the drink waits for the night; the coin is paid and locked to the bar's key at the ticket either way).
-  drinks: false,                        // the first drink may be on: until after 27 Nov only on a judge's practice gig (setlist.js)
-  drinkCoin: false,                     // the drink travels as the coin itself, an animated NUT-16 QR the bar's camera reads (gig 3, 17 Nov)
+  drink: { mode: 'off', reveal: 'door', until: '' }, // Bar collab (session 85c): 'artist' puts a drink at the bar in the ticket; its phone line shows at the door or when the artist says, until a time or Ends
   goals: [{ label: '', at: null }, { label: '', at: null }], // up to 2 stretch goals, fed by tips (Rajesh 13 Nov: two at most)
   nutzaps: [{ sats: 21, emoji: '⚡' }, { sats: 210, emoji: '⚡' }, { sats: 2100, emoji: '⚡' }], // up to 3 one-tap Nutzaps under the comment box; no amount: no button
   goalsThanks: '',                      // the artist's message once the last goal is met (written before the night)
@@ -152,12 +147,11 @@ export function clean(input = {}) {
     cardTickets: input.cardTickets !== false, // session 85: on unless the artist turns it off (it only shows once Stripe is connected)
     bitcoin: input.bitcoin !== false,
     poster: { tall: input.poster?.tall === 2 ? 2 : 1, wide: input.poster?.wide === 2 ? 2 : 1 },
-    // The first drink is off on every gig until after 27 Nov (decided 9 Nov): one kind of ticket for everyone. When it
-    // comes back it should lock once a gig's first ticket sells, as the artist's name does. Judges' practice gigs
-    // (Frankie's and Your gig, 13–14 Nov) have it: `drinks`, set when the gig opens (setlist.js).
-    drinks: on(input.drinks),
-    drinkCoin: on(input.drinks) && on(input.drinkCoin),
-    drink: { at: TIME.test(input.drink?.at) ? input.drink.at : '', price: sats(input.drink?.price), fiat: pounds(input.drink?.fiat), locked: on(input.drink?.locked), mode: DRINK_LATER && !on(input.drinks) ? 'off' : ['artist', 'venue'].includes(input.drink?.mode) ? 'artist' : 'off' }, // 'venue': before 29 Oct
+    // Bar collab (session 85c, board dk01): a drink at the bar in the ticket's one price, agreed with the venue. No drink
+    // price and no coin: the bar scans the ticket's own door QR and pours once (door.js). reveal: when the fan's phone
+    // says so, 'door' (as soon as the door lets them in) or 'stage' (when the artist tells the room, from Show Time).
+    // until: the time the drink runs out (the last song, say); '' is Ends. Older shows' drink price and QR time go.
+    drink: { mode: ['artist', 'venue'].includes(input.drink?.mode) ? 'artist' : 'off', reveal: input.drink?.reveal === 'stage' ? 'stage' : 'door', until: TIME.test(input.drink?.until) ? input.drink.until : '' }, // 'venue': before 29 Oct
     goalsThanks: text(input.goalsThanks, 140),
     goals: [0, 1].map((i) => ({ label: text(input.goals?.[i]?.label, 60), at: sats(input.goals?.[i]?.at) })),
     // Shows saved before 13 Nov have none: the three defaults. 21 sats or more each (as a tip), an emoji from the list.
@@ -187,9 +181,8 @@ export function clean(input = {}) {
   if (show.goal.on && !show.goal.amount) problems.push('goal.amount');
   if (show.ticket.on && !show.ticket.price) problems.push('ticket.price');
   if (show.stream.mode === 'ticket' && !show.online.price) problems.push('online.price');
-  if (show.drink.mode === 'artist' && show.drink.price && show.ticket.on && show.ticket.price && show.drink.price >= show.ticket.price) problems.push('drink.over'); // the drink comes out of the ticket
-  // A drink as a coin (judges' gig 3) locks to the bar until last orders; a Bar collab drink (session 85) has no coin.
-  if (show.drink.mode === 'artist' && show.drink.price && !(show.date && show.lastOrders)) problems.push('lastOrders');
+  // A Bar collab's drink is good from Doors (or the start) until its own time or Ends: the bar needs both (85c).
+  if (show.drink.mode === 'artist' && show.ticket.on && !(show.date && (show.doors || show.streams) && (show.drink.until || show.lastOrders))) problems.push('drink.times');
   if (show.doors && show.streams && show.doors > show.streams && !(show.doors >= '18:00' && show.streams < '06:00')) problems.push('doors.late');
   return { show, problems };
 }
@@ -211,7 +204,7 @@ export const gigOver = async (settled) => (await kv.get('stage')) === 'closed' |
 // chat and stage. Its one-line totals are kept first (Past gigs). Payments stay to collect.
 export async function clearGig() {
   await keepGigLine((await kv.get('endedAt')) || undefined);
-  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1')]);
+  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1')]);
   const at = now();
   await kv.set('nightStart', at); // Takings counts this gig from here
   await kv.set('stage', 'doors');
@@ -322,15 +315,13 @@ export async function freeStatus(show) {
 }
 
 // Bar collab (session 85, board dk01): the artist agrees a drink with the venue and puts it in the ticket's one price.
-// No drink price and no coin: a record, one per ticket, poured once at the bar.
-export const barCollab = (show) => show.drink?.mode === 'artist' && !show.drink?.price;
+export const barCollab = (show) => show.drink?.mode === 'artist';
 
-// What a ticket costs and who gets what (Rajesh 19 Nov): the ticket's price is what the fan pays; a first drink the
-// artist includes comes out of it, locked to the bar; the rest is the artist's.
+// What a ticket costs (Rajesh 19 Nov; one price since session 85c): all of it the artist's. A Bar collab's drink is
+// in it, settled with the venue before the night.
 export function ticketSplit(show) {
   const total = show.ticket.price || 0;
-  const drink = show.drink.mode === 'artist' ? Math.min(show.drink.price || 0, total) : 0;
-  return { artist: total - drink, drink, total };
+  return { artist: total, drink: 0, total };
 }
 
 // A UK time on the gig's date as Unix seconds. The offset is read for that date, so summer time works too.
@@ -342,8 +333,14 @@ function ukAt(date, hhmm) {
   const hours = Number(tz.replace('GMT', '') || 0);
   return Math.floor(guess.getTime() / 1000) - hours * 3600;
 }
-// When the drink's QR reaches the fan's phone: when the show starts, or at the artist's time on the gig day.
-export const drinkOpen = (show, stage) => stage === 'on' || stage === 'closed' || (() => { const at = ukAt(show.date, show.drink?.at); return !!at && Date.now() / 1000 >= at; })();
+// The bar's hours for a Bar collab's drink (session 85c): from Doors (or the start) to the drink's own time (or Ends),
+// as Unix seconds; an end at or before the start is past midnight. null where a time isn't set.
+export function barHours(show) {
+  const opens = ukAt(show.date, show.doors || show.streams);
+  let ends = ukAt(show.date, show.drink?.until || show.lastOrders);
+  if (opens && ends && ends <= opens) ends += 24 * 3600;
+  return { opens, ends, opensAt: show.doors || show.streams || '', endsAt: show.drink?.until || show.lastOrders || '' };
+}
 // Last orders: an unpoured drink's lock opens for the artist then.
 export const lastOrdersAt = (show) => ukAt(show.date, show.lastOrders);
 // The one start time: the stream opens to the public then, by itself, unless the artist opened it early.

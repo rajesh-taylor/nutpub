@@ -1,6 +1,5 @@
-// Takings: Move to my own wallet, Pour at the bar, and the code kept in this browser until another wallet takes it.
-import { unlockAudio, trombone, clink } from '../sound.js';
-import { state, artist, api, afterLastOrders, $, lateWaiting, refresh, bar, sats, sums, n, health } from '../night.js';
+// Takings: Move to my own wallet, and the code kept in this browser until another wallet takes it.
+import { state, artist, api, afterLastOrders, $, lateWaiting, refresh, sats, sums, n, health } from '../night.js';
 import { ask } from '../ask.js';
 
 // ---- Move to my own wallet: collect everything locked to the artist's key here (and, after last orders, drinks
@@ -30,43 +29,6 @@ async function collectAllHere(say) {
     if (late.length) await mark(late);
   }
   return notYet.length;
-}
-// ---- Pour: the bar collects the drink with its key. A second pour finds it spent at the mint.
-async function pour(id) {
-  unlockAudio();
-  $('bar-status').textContent = 'Pouring…';
-  try {
-    const d = await api('GET', `/api/admin/drinks/${id}`);
-    if (d.card) return await pourCard(id); // session 83: no coin, poured on the NutPub's record
-    if (!(await bar.coco.keyring.getKeyPair(d.pubkey))) throw new Error('This drink is locked to a bar key held on another browser.');
-    let spent = d.poured;
-    if (!spent) {
-      try { await bar.collect(d.token, d.pubkey); } catch (e) { if (!/spent/i.test(e.message)) throw e; spent = true; }
-      await api('POST', '/api/admin/locked/collected', { ids: [d.locked], by: 'bar' });
-    }
-    if (spent) {
-      trombone();
-      $('poured-line').textContent = 'Already poured, mate';
-      $('poured-note').textContent = `Drink ${id} again. The mint says it's spent (NUT-07): one drink per ticket.`;
-      $('bar-status').textContent = '';
-    } else {
-      clink();
-      $('bar-status').textContent = `Drink ${id} poured: ${sats(d.sats)} to the bar.`;
-    }
-  } catch (e) { $('bar-status').textContent = e.message; }
-  refresh().catch(() => {});
-}
-// A card drink (session 83): in a ticket paid by card, so no coin; Pour marks it once on the NutPub's record.
-async function pourCard(id) {
-  const out = await api('POST', `/api/admin/drinks/${id}/pour`);
-  if (out.result === 'poured') { clink(); $('bar-status').textContent = `Drink ${id} poured: in a ticket paid by card. You settle with the bar.`; }
-  else {
-    trombone();
-    $('poured-line').textContent = out.result === 'refunded' ? 'Refunded. Don’t pour.' : 'Already poured, mate';
-    $('poured-note').textContent = out.result === 'refunded' ? `Drink ${id}: its ticket was refunded.` : `Drink ${id} again: one drink per ticket.`;
-    $('bar-status').textContent = '';
-  }
-  refresh().catch(() => {});
 }
 // ---- The code: kept in this browser (it's the money once it has left the wallet) until the mint says another wallet
 // took it. The page asks every few seconds while it's open, then says so and lets it go: nothing to press.
@@ -190,16 +152,6 @@ export function moveStart() {
     catch { getSelection().selectAllChildren($('artist-token')); $('copy-word').textContent = 'Select and copy'; }
     setTimeout(() => { $('copy-word').textContent = 'Copy'; }, 2500);
   };
-  $('bar-home').onclick = async () => {
-    try {
-      const out = await bar.takeHome();
-      if (!out) { $('bar-status').textContent = 'Nothing collected here yet.'; return; }
-      $('bar-token').value = out.token;
-      $('bar-token').hidden = false;
-      await navigator.clipboard?.writeText(out.token).catch(() => {});
-      $('bar-status').textContent = `${sats(out.amount)} as one token: copied.`;
-    } catch (e) { $('bar-status').textContent = e.message; }
-  };
 }
 
-export { kept, lastMoved, pour, MOVED, showKept };
+export { kept, lastMoved, MOVED, showKept };

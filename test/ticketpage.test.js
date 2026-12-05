@@ -128,23 +128,23 @@ test('sold out, not on sale yet, or nothing to buy: the page says so', () => {
   assert.deepEqual(waysOf({ show: clean(gig({ bitcoin: false })).show, kind: 'room', cardOk: true }), { bitcoin: false, card: true });
 });
 
-// ---- Bar collab (dk01): the drink in the one price, no price of its own, poured once on the record.
-test('a Bar collab has no drink price, and a card ticket gets its drink with it', async () => {
+// ---- Bar collab (dk01): the drink in the one price, no price of its own, a surprise until the door scan.
+test('a Bar collab has no drink price, and a card ticket says nothing of the drink', async () => {
   const { show, problems } = clean(gig());
   assert.equal(barCollab(show), true);
   assert.equal(problems.includes('drink.price'), false); // no drink £ box to fill in
-  assert.equal(problems.includes('lastOrders'), false);
-  assert.equal(barCollab(clean(gig({ drink: { price: 5000, fiat: 5 } })).show), false); // gig 3's old priced drink
+  assert.equal(problems.includes('drink.times'), false);
+  assert.deepEqual(clean(gig({ drink: { mode: 'artist', price: 5000, fiat: 5, at: '21:00' } })).show.drink, { mode: 'artist', reveal: 'door', until: '' }); // gig 3's old priced drink: a Bar collab now
   assert.equal(barCollab(clean(gig({ drink: { mode: 'off' } })).show), false);
-  assert.deepEqual(await cardTicketsInfo(show), { room: 3500, home: null, drink: true });
+  assert.deepEqual(await cardTicketsInfo(show), { room: 3500, home: null });
   const made = await call('/api/card-ticket', 'p1', { as: 'room', blind: (await ticketFrom(new Uint8Array(32).fill(6))).B_ });
   assert.equal(stripe.pis[made.id].amount, 3500);
   stripe.pis[made.id].status = 'succeeded';
   const out = await call('/api/card-ticket/check', 'p1', { id: made.id });
-  assert.equal(out.drink, true);
-  const d = await one("SELECT pence, locked, poured_at FROM drinks WHERE pass = 'p1'");
-  assert.deepEqual({ ...d }, { pence: 0, locked: 0, poured_at: null }); // in the ticket's price; not poured yet
-  assert.ok((await doorMe('p1')).drink);
+  assert.equal('drink' in out, false);
+  const me = await doorMe('p1');
+  assert.equal('drink' in me, false);
+  assert.deepEqual(me.bar, { poured: [], said: null }); // the phone finds its own pour here, once it's in
 });
 
 test('Doors before Starts; a gig saved before session 85 still reads', () => {

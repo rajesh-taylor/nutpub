@@ -156,28 +156,7 @@ async function drawCrew() {
   $('crew-full').hidden = !crewFull;
   $('crew-card').hidden = false;
 }
-// ---- The door link: a key of its own, which opens the door page only. Kept in this browser, like the mod links.
-const DOOR_KEY = 'nutpub-door-link';
-function doorLink(made) {
-  let k = null;
-  try { k = localStorage.getItem(DOOR_KEY); } catch {}
-  $('door-link').value = k ? `${site}/door.html#k=${k}` : made ? 'Made on another browser: make a new one to see it here.' : 'No door scanner yet.';
-  $('copy-door').disabled = $('qr-door').disabled = !k;
-  if (!k || !$('door-link-qr').hidden) drawDoorQr(); // a new link redraws an open QR
-  $('new-door').textContent = made ? 'New one' : 'Make it';
-}
-// The door link as a QR, for the door phone's camera: drawn here, hidden until asked for (it carries the key).
-async function drawDoorQr(show = !$('door-link-qr').hidden) {
-  const link = $('copy-door').disabled ? '' : $('door-link').value;
-  $('door-link-qr').hidden = !(show && link);
-  $('door-pass-card').hidden = $('door-link-qr').hidden; // the QR sits on the DOOR pass
-  $('qr-door').setAttribute('aria-expanded', String(show && !!link));
-  $('qr-door').textContent = show && link ? 'Hide QR' : 'Show QR';
-  if (show && link) {
-    const { qrSvg } = await import('/js/qr.js');
-    $('door-link-qr').src = `data:image/svg+xml,${encodeURIComponent(await qrSvg(link))}`;
-  }
-}
+// The door and bar passes moved to Show Time's Door and bar tab in session 85c (client/barstrip.js).
 // The pinned message: saved on its own as you type, like the rest of the page.
 let pinTimer = null;
 
@@ -221,21 +200,6 @@ export function crewStart1() {
 
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function crewStart2() {
-  $('door-on').addEventListener('change', async () => {
-    if (!judgeStage || !$('door-on').checked) return;
-    if ($('copy-door').disabled) await $('new-door').onclick();
-    drawDoorQr(true);
-  });
-  $('qr-door').onclick = () => drawDoorQr($('door-link-qr').hidden);
-  $('copy-door').onclick = async () => { try { await navigator.clipboard.writeText($('door-link').value); copied($('copy-door')); status('Door scanner link copied. Send it to the door privately.', 'ok'); } catch { $('door-link').select(); } };
-  $('new-door').onclick = async () => {
-    const made = $('new-door').textContent === 'New one';
-    if (made && !(await ask({ title: 'Make a new door scanner?', text: 'The old one stops working at once.', yes: 'Make a new one', no: 'Keep the old one' }))) return;
-    const { key: k } = await api('POST', '/api/admin/door-link');
-    try { localStorage.setItem(DOOR_KEY, k); } catch {}
-    doorLink(true);
-    status('The door scanner is ready: press Show QR for the door phone, or copy the link.', 'ok');
-  };
   $('pin-text').addEventListener('input', () => {
     clearTimeout(pinTimer);
     status('Saving…', 'todo');
@@ -266,4 +230,4 @@ export function crewStart2() {
   };
 }
 
-export { drawMods, drawCrew, keepOut, doorLink, drawDoorQr };
+export { drawMods, drawCrew, keepOut };

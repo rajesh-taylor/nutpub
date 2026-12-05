@@ -2,22 +2,16 @@
 import { stepAt, STEP, qrFrom } from '../../server/totp.js';
 import { seedFor, keepSeed, seedText, userIdOf, keepSealed, toOpen, signedTicket, proofAt, inAt } from '../ticket.js';
 import { passkeysWork, makePasskey, checkPasskey, tidyPasskeys, handleOf, keepHandle } from '../passkey.js';
-import { pintGlass, playCoin, stillCode } from '../pint.js';
+import { nightOf, nightWords } from '../ticketview.js';
+import { shortY } from '../../server/blind.js';
 import { show, pass, judge, judgeGig, door, skew, stage, ukNow, online, MOD, free, spentHere, tippedHere, ticketHere, tab, showTab, render, gonePass } from '../viewer.js';
 import { KEEP, AS, TICKET_VIEW, $, say } from './base.js';
 import { reads } from './money.js';
 import { IN_SHOW } from './judge-box.js';
 import { pays, leaveFull } from './player.js';
 
-// The same split as the server's (server/shows.js ticketSplit): with the venue, the drink comes out of the price.
-const split = () => {
-  const total = show.ticket.price || 0;
-  const drink = show.drink.mode === 'artist' ? Math.min(show.drink.price || 0, total) : 0;
-  return { artist: total - drink, drink, total };
-};
-let DUE; // set in ticketStart1()
-const drinkDue = () => { try { return localStorage.getItem(DUE) === pass; } catch { return false; } };
-const owe = (yes) => { try { if (yes) localStorage.setItem(DUE, pass); else localStorage.removeItem(DUE); } catch {} };
+// The same split as the server's (server/shows.js ticketSplit): one price, all the artist's (session 85c).
+const split = () => { const total = show.ticket.price || 0; return { artist: total, drink: 0, total }; };
 // The blind-signed venue ticket (ticket.js): unblinded here from the gig's signature, kept in this browser so the QR
 // works with no signal. Let in: the phone finds its own ticket in the door's list (the server can't say whose is whose).
 async function withTicket(d) {
@@ -25,6 +19,8 @@ async function withTicket(d) {
   try { d.mine = await signedTicket(pass, d, KEEP); } catch { d.mine = null; }
   d.sealed = d.mine ? null : toOpen(pass, KEEP); // sealed in this browser, not opened in this tab yet (session 59)
   d.checkedAt = d.mine ? inAt(d.mine, d.inside) : null;
+  // A Bar collab's drink (session 85c): on this same QR, once the door lets them in (ticketview.js nightOf).
+  d.drink = d.mine ? nightOf({ show, door: d, short: shortY(d.mine.t.y), now: ukNow() }).drink : null;
   return d;
 }
 const myDoor = () => fetch('/api/door/me', { headers: { 'X-Pass': pass } }).then((r) => r.json()).then(withTicket).catch(() => ({}));
@@ -61,57 +57,6 @@ function doorBar() {
   const left = 1 - (((Date.now() + skew) / 1000) % STEP) / STEP;
   $('door-bar-fill').style.width = $('door-bar-tab-fill').style.width = `${Math.round(left * 100)}%`;
 }
-// Gig 3 (17 Nov): the drink as the coin itself. Once bought, the Ticket tab plays this phone's own locked drink token
-// as an animated NUT-16 QR inside a pint glass, for the bar's camera; poured, it says so. Before buying, the empty glass
-// and what the ticket holds fill the space under the buy button (Rajesh 17 Nov).
-let coin = { id: null, player: null };
-function coinDrink(waits) {
-  const on = !!show.drinkCoin && !!door.drink && !waits;
-  if (show.drinkCoin) $('drink-qr').hidden = true;
-  $('drink-coin').hidden = !on || !!door.drink?.poured;
-  if (!on) return;
-  if (door.drink.poured) {
-    coin.player?.stop(); coin = { id: null, player: null };
-    $('drink-title').textContent = `Cheers from ${show.artist || 'the artist'}!`; // Rajesh 18 Nov
-    $('drink-note').textContent = 'The bar has your drink. One per ticket.';
-    return;
-  }
-  // Bought days ahead (Rajesh 18 Nov): paid and locked to the bar at the ticket, but its QR waits for the show to start
-  // (or the artist's time): an empty glass until then.
-  if (!drinkReady()) {
-    $('drink-title').textContent = 'Your drink';
-    $('drink-note').textContent = `${door.drink.card ? 'In your ticket.' : 'Paid for and locked to the bar.'} It reaches your phone ${show.drink?.at ? `at ${show.drink.at}` : 'when the show starts'}.`;
-    if (coin.id !== 'soon') { coin.player?.stop(); coin = { id: 'soon', player: null }; $('drink-coin').replaceChildren(pintGlass({ empty: true })); }
-    return;
-  }
-  $('drink-title').textContent = 'Your drink';
-  $('drink-note').textContent = coin.failed ? 'This drink’s QR didn’t load: reload the page.'
-    : door.drink.card ? `Show it at the bar. It’s in your ticket, on ${show.artist || 'the artist'}.`
-      : `Show it at the bar. Locked to the bar until ${show.lastOrders || 'last orders'}; if it’s not poured by then, it goes back to ${show.artist || 'the artist'}.`;
-  if (coin.id === door.drink.id) return;
-  coin = { id: door.drink.id, player: null };
-  const glass = pintGlass({ artist: show.artist });
-  $('drink-coin').replaceChildren(glass);
-  const failed = () => { coin.failed = true; $('drink-note').textContent = 'This drink’s QR didn’t load: reload the page.'; };
-  // A drink in a ticket paid by card (session 83): no coin to play; the still QR to the bar's page, in the same glass.
-  if (door.drink.card) { stillCode(glass, `${location.origin}/bar.html#d=${door.drink.id}`); return; }
-  fetch('/api/door/drink/coin', { headers: { 'X-Pass': pass } }).then((r) => r.json()).then(async (c) => {
-    if (coin.id !== c.id || !c.token) return;
-    coin.player = await playCoin(glass, c.token, { onError: failed });
-  }).catch(failed);
-}
-// When the drink's QR reaches the phone: the same rule as the server's (server/shows.js drinkOpen).
-const drinkReady = () => stage === 'on' || stage === 'closed' || (!!show.drink?.at && !!show.date && ukNow() >= `${show.date}T${show.drink.at}`);
-function soonDrink(open) {
-  const box = $('drink-soon');
-  box.hidden = !open || !show.drinkCoin;
-  if (box.hidden || box.childElementCount) return;
-  const gets = document.createElement('ul');
-  gets.className = 'drink-gets';
-  for (const t of [`Entry to ${venueName() || 'the gig'}`, `A drink from the bar, on ${show.artist || 'the artist'}`, 'The stream, free'])
-    gets.append(Object.assign(document.createElement('li'), { textContent: t }));
-  box.replaceChildren(gets); // no glass before buying (Rajesh 17 Nov): "A drink from the bar, on Longy" says it
-}
 // The Ticket tab when watching online: how this page watches, and the venue ticket on the venue's page beside it.
 // (The venue's page shows its own ticket box, door QR and drink there, with "Watch online instead".)
 function ticketTab({ room, ticket, closed, s, confirmed }) {
@@ -141,15 +86,14 @@ function ticketTab({ room, ticket, closed, s, confirmed }) {
   $('tt-venue').hidden = !venue;
   if (!venue) return;
   // A judge who has paid to watch: the venue ticket is the next thing to try (Rajesh 14 Nov).
-  const nudge = judge && show.drinks && (spentHere + tippedHere + ticketHere) > 0;
+  const nudge = judge && show.drink?.mode === 'artist' && (spentHere + tippedHere + ticketHere) > 0;
   $('tt-venue-k').textContent = `Going to ${venueName() || 'the gig'}?`; // Rajesh 15 Nov: not "At": they're at home
-  $('tt-venue-line').textContent = `Venue ticket ${reads(s.total)}${s.drink ? ', first drink free' : ''}.`;
+  $('tt-venue-line').textContent = `Venue ticket ${reads(s.total)}.`; // a Bar collab's drink is a surprise (session 85c)
   // A link, not a payment: it opens the venue's page, where the Venue ticket button (with its price) pays. The arrow says so.
   $('tt-venue-go').textContent = `${nudge ? 'Now try the venue ticket' : 'Venue ticket'} →`;
   $('tt-venue-go').href = location.pathname;
-  const then = [show.door?.on && 'your door QR', s.drink && 'your drink'].filter(Boolean);
-  $('tt-venue-note').textContent = then.length ? `${then.join(' and ').replace(/^y/, 'Y')} then show${then.length > 1 ? '' : 's'} here.` : '';
-  $('tt-venue-note').hidden = !then.length;
+  $('tt-venue-note').textContent = show.door?.on ? 'Your door QR then shows here.' : '';
+  $('tt-venue-note').hidden = !show.door?.on;
   $('tabs').querySelector('[data-tab="ticket"]').classList.toggle('nudge', nudge && tab !== 'ticket');
 }
 // No scanner? Show a door word: the phone sends the same proof as its QR, with no pass, and shows the word the door
@@ -171,7 +115,7 @@ function tidyKeys() {
   if (door.ticket === true && Array.isArray(door.passkeyIds)) tidyPasskeys(door.ticketKind === 'room' ? userIdOf(pass, KEEP) : handleOf(pass), door.passkeyIds, passkeyName());
   else if (door.ticket === false) for (const id of [userIdOf(pass, KEEP), handleOf(pass)]) tidyPasskeys(id, []);
 }
-// ---- The Pint Signal: the bar never talks to this phone; the phone sees its drink spent at the mint and lights up.
+// ---- The Pint Signal: the bar never talks to this phone; the phone finds its own pour in the night's list and lights up.
 function pint() {
   // Poured while this page was out of sight (another tab): the pour waits until it's back, so nobody misses it (Rajesh 18 Nov).
   if (document.hidden) {
@@ -220,8 +164,6 @@ const qrOpen = () => !show.date || ukNow() >= qrFrom(show.date, show.streams);
 
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function ticketStart1() {
-  // The drink failed at the door after the ticket went through: remembered in this browser, so the phone offers it again.
-  DUE = `nutpub-drink-due${KEEP}`;
   // Passkeys (passkey.js): on the page itself, not in the setup page's frames. None on a judge's stage (/judge, 14 Nov):
   // no Save ticket, no Find my ticket; the ticket lives in this browser, with its link to keep. Gig 3, the night at the
   // venue (session 39), has one optional step: Save your ticket as a passkey, on the fan's phone beside Show Time too.
@@ -246,6 +188,10 @@ export function ticketStart3() {
     $('door-artist').textContent = show.artist || '';
     $('door-when').textContent = [show.date === ukNow().slice(0, 10) ? 'Tonight' : shortDay(show.date && `${show.date}T12:00:00Z`), venueName()].filter(Boolean).join(' · ');
     $('door-in').hidden = true; $('door-qr').hidden = false; $('door-bar').hidden = $('door-note').hidden = false; doorBar(); $('door-small').textContent = `${location.host}${location.pathname}`; $('door-small').classList.add('door-url'); // the artist's own address
+    // In already, with a Bar collab's drink (session 85c): the same QR, for the bar.
+    const forBar = !!door.checkedAt && !!door.drink && !door.drink.poured;
+    $('door-screen').classList.toggle('bar', forBar);
+    $('door-note').textContent = forBar ? `${nightWords(show, { drink: door.drink }).title} Show this QR at the bar. It updates every 15 seconds.` : 'This QR code for door entry updates every 15 seconds. Do not screenshot it.';
     $('door-screen').hidden = false;
     $('door-close').focus();
   };
@@ -314,4 +260,4 @@ export function ticketStart4() {
   };
 }
 
-export { qrOpen, myDoor, split, drinkDue, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, coinDrink, soonDrink, ticketTab, owe, withTicket, pint, tidyKeys, drinkReady };
+export { qrOpen, myDoor, split, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, ticketTab, withTicket, pint, tidyKeys };

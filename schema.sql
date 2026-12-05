@@ -59,8 +59,10 @@ CREATE TABLE IF NOT EXISTS card_tips (pi TEXT PRIMARY KEY, pence INTEGER NOT NUL
 CREATE TABLE IF NOT EXISTS blinded (pass TEXT PRIMARY KEY, blind TEXT NOT NULL, signed TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS door_in (y TEXT PRIMARY KEY, at TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS door_words (word TEXT PRIMARY KEY, y TEXT NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID;
--- A card drink (session 83): locked = 0 (no coin), pence its share of the card ticket (the bar's, once poured),
--- poured_at set once by the bar's Pour.
+-- A Bar collab's drink poured (session 85c): the ticket's fingerprint (Y, as door_in), once each; goes at New night.
+-- Longy's D1 needs this file run once at the merge (stages get it when they wake).
+CREATE TABLE IF NOT EXISTS pours (y TEXT PRIMARY KEY, at TEXT NOT NULL) WITHOUT ROWID;
+-- Before session 85c: a card drink (session 83, locked = 0) or a sats drink's coin; no longer written, kept for old rows.
 CREATE TABLE IF NOT EXISTS drinks (id INTEGER PRIMARY KEY, pass TEXT UNIQUE NOT NULL, locked INTEGER NOT NULL, at TEXT NOT NULL,
   pence INTEGER NOT NULL DEFAULT 0, poured_at TEXT);
 CREATE TABLE IF NOT EXISTS messages (

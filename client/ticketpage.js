@@ -5,7 +5,8 @@
 // Paying in Bitcoin fills this browser's own wallet from any Lightning or Cashu wallet with the price, then pays the
 // ticket's 402 from it at once; nothing waits on the fan but their own wallet. Paying by card is session 80's: Stripe's
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
-import { placeOf, clock, UK, withUK, dayLong, dayShort, dayBefore, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, doorQrLines } from './ticketview.js';
+import { placeOf, clock, UK, withUK, dayLong, dayShort, dayBefore, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, doorQrLines, nightOf, nightWords, atClock } from './ticketview.js';
+import { shortY } from '../server/blind.js';
 import { received, W } from './viewer/received.js';
 import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, proofAt } from './ticket.js';
 import { passkeysWork, makePasskey, checkPasskey, openSealed, keepHandle, warm } from './passkey.js';
@@ -58,9 +59,8 @@ const kind = kindOf(show, AS);
 const KEEP = kind === 'home' ? '-home' : '';
 const { pence, sats } = priceOf(show, kind);
 const cardOk = !!(stripeInfo && cardInfo && cardInfo[kind]);
-const drinkIn = kind === 'room' && show.drink?.mode === 'artist';
-// A Bar collab's drink is a surprise (Rajesh, session 85): no word of it on this page; the door scan shows it (part 2).
-const sayDrink = false;
+// A Bar collab's drink is a surprise (Rajesh, session 85): no word of it on this page until the door lets the fan in
+// (session 85c, nightOf): then, as the artist chose, at once or when they tell the room.
 const place = placeOf(show);
 const artist = show.artist || 'The artist';
 let skew = firstStage.now ? firstStage.now - Date.now() : 0;
@@ -95,6 +95,7 @@ async function myDoor() {
   if (d.ticketKind === 'room') {
     try { d.mine = await signedTicket(pass, d, KEEP); } catch { d.mine = null; }
     d.sealed = d.mine ? null : toOpen(pass, KEEP);
+    d.night = nightOf({ show, door: d, short: d.mine ? shortY(d.mine.t.y) : null, now: ukNow() });
   }
   return d;
 }
@@ -248,16 +249,22 @@ function bought() {
   $('tk-address').hidden = !room || !place.full;
   $('tk-place').hidden = !room;
   const scan = room && !!show.door?.on;
-  const showQr = scan && qrOpen() && !!door.mine;
+  // In at the door (session 85c): the QR stays only while a Bar collab's drink waits for the bar.
+  const night = door.night || {};
+  const showQr = scan && qrOpen() && !!door.mine && (!night.inAt || (!!night.drink && !night.drink.poured));
+  $('tk-night').hidden = !night.inAt;
+  $('tk-pint').toggleAttribute('hidden', !night.drink?.poured); // an svg: no .hidden of its own
+  $('tk-in').textContent = night.inAt ? `In, ${atClock(night.inAt)}` : '';
+  $('tp-ticket').classList.toggle('in', !!night.inAt);
   $('tk-qr').hidden = !showQr;
-  $('tk-qr-wait').hidden = showQr || !room;
+  $('tk-qr-wait').hidden = showQr || !room || !!night.inAt;
   $('tk-open-row').hidden = !(scan && qrOpen() && !door.mine && door.sealed);
-  const bar = sayDrink && drinkIn ? ', then at the bar for your drink' : '';
   lines($('tk-note'), !room ? `The whole show plays on this page${show.streams ? ` from ${clock(show.streams)} ${UK}` : ''}${show.date ? ` on ${dayShort(show.date)}` : ''}.`
-    : !scan ? `Bring this page to the gig${sayDrink && drinkIn ? '. Your drink is in your ticket' : ''}.`
-      : showQr ? doorQrLines(bar)
+    : !scan ? 'Bring this page to the gig.'
+      : night.inAt ? nightLines() // in at the door: the drink waiting, poured, or the night (85c)
+        : showQr ? doorQrLines()
         : door.sealed && qrOpen() ? 'Open it with your passkey to show your door QR.'
-          : `Your door QR shows here from ${dayBefore(show.date)}${show.streams ? `, ${clock(show.streams)}` : ''}. Show it at the door${bar}.`);
+          : `Your door QR shows here from ${dayBefore(show.date)}${show.streams ? `, ${clock(show.streams)}` : ''}. Show it at the door.`);
   if (showQr) { qrDrawn = ''; doorQr(); }
   // Saved with a passkey: once, then a tick. Not in Plan gig's phone, nor where the browser can't.
   const can = passkeysWork() && !PREVIEW;
@@ -298,6 +305,29 @@ async function doorQr() {
   }
   $('tk-bar-fill').style.width = `${Math.round((1 - (((Date.now() + skew) / 1000) % STEP) / STEP) * 100)}%`;
 }
+// The night (session 85c): in at the door, then a Bar collab's drink on the same QR, then the pour. The lines beside
+// the QR; while the phone waits for the door or the bar on the gig day, it asks every 5 seconds (its own pour is found
+// in the night's list: the NutPub never says whose is whose).
+function nightLines() {
+  const n = door.night;
+  if (!n?.inAt) return null;
+  const w = nightWords(show, n);
+  return w ? [w.title, w.line] : ['Enjoy the night.'];
+}
+const tonight = () => !!show.date && ukNow().slice(0, 10) >= show.date;
+setInterval(async () => {
+  if (document.hidden || PREVIEW || view !== 'bought' || kind !== 'room' || !show.door?.on || !door.mine || !tonight()) return;
+  const n = door.night || {};
+  if (n.drink?.poured || (n.inAt && !door.bar)) return; // nothing more to come
+  const was = JSON.stringify(n);
+  const d = await myDoor().catch(() => null);
+  if (!d?.mine) return;
+  door = d;
+  if (JSON.stringify(door.night) === was) return;
+  bought();
+  if (door.night.drink?.poured && !JSON.parse(was).drink?.poured) $('tk-pint').classList.add('pour');
+  else if (door.night.drink && !JSON.parse(was).drink) $('tp-ticket').classList.add('reveal');
+}, 5000);
 // The QR opens a day before the start: the ticket redraws itself at that moment.
 let wasOpen = null;
 setInterval(() => {
@@ -315,7 +345,7 @@ const landed = async (line, small = '') => {
   render();
   received({ line, small, stay: true });
 };
-const ticketWords = (amount, later = false) => (later ? W.laterTicket(amount, kind, sayDrink && drinkIn) : kind === 'home' ? W.online(amount) : W.venue(amount, sayDrink && drinkIn, show.artist));
+const ticketWords = (amount, later = false) => (later ? W.laterTicket(amount, kind, false) : kind === 'home' ? W.online(amount) : W.venue(amount, false, show.artist));
 $('pay-card').addEventListener('pointerdown', () => { import('./cardtip.js').then((m) => m.warmStripe()).catch(() => {}); }, { once: true });
 $('pay-card').onclick = async () => {
   $('pay-card').setAttribute('aria-pressed', 'true');
@@ -372,12 +402,11 @@ async function resumeCard() {
 // wallet paying it), then pays the ticket at once. The mint's own fee (a sat or two) is added to the invoice.
 let wallet = null;
 let paying = 0; // this Pay in Bitcoin's number: going back or paying by card stops the wait
-const drinkSats = () => (kind === 'room' && show.drink?.mode === 'artist' ? Math.min(show.drink.price || 0, sats) : 0);
 async function reserve() {
   try {
     const { keysets = [] } = await fetch(`${(await healthP).mint.url}/v1/keysets`, { signal: AbortSignal.timeout(4000) }).then((r) => r.json());
     const ppk = Math.max(0, ...keysets.filter((k) => k.active && k.unit === 'sat').map((k) => Number(k.input_fee_ppk) || 0));
-    return Math.ceil((ppk * 32) / 1000) * 2; // up to 32 coins a payment, two payments with a drink coin
+    return Math.ceil((ppk * 32) / 1000); // up to 32 coins a payment
   } catch { return 4; }
 }
 async function paidFetch(url, extra = {}) {
@@ -401,12 +430,6 @@ async function payFromWallet() {
   let res = await paidFetch(ticketUrl(), await blindHeader());
   fee += wallet.lastFee || 0;
   if (!res.ok) throw await refused(res);
-  if (drinkSats()) { // judges' gig 3: the drink as a coin locked to the bar (part 2 moves it onto the door QR)
-    res = await paidFetch('/api/door/drink');
-    fee += wallet.lastFee || 0;
-    // The ticket is bought: it shows all the same (session 85b), and the drink's sats stay in this browser's wallet.
-    if (!res.ok) return landed(ticketWords(satsText(sats)), 'Your drink didn’t go through. Its sats stay in this browser.');
-  }
   await landed(ticketWords(satsText(sats)), fee ? W.fee(fee) : '');
 }
 // The Bitcoin screen keeps its place for the QR, Open my wallet and Copy while the payment is made, so nothing below

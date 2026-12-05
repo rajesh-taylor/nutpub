@@ -1,4 +1,4 @@
-// Takings: the artist's key (made here the first time), its 12 words, and the bar's key.
+// Takings: the artist's key (made here the first time) and its 12 words.
 import { wordsFor, forgetWords } from '../wallet.js';
 import { ask } from '../ask.js';
 import { artist, api, $, refresh, state, key, health, sats } from '../night.js';
@@ -92,22 +92,6 @@ async function showWords() {
   $('words-sheet').showModal();
 }
 const forget = () => $('words-list').replaceChildren(); // the words leave the page once the sheet is shut
-async function keyLine(id, wallet, pubkey, who, path) { // the bar's card (hidden until the first drink returns)
-  const here = await holds(wallet, pubkey);
-  $(id).replaceChildren(here ? `This browser holds ${who}'s key.` : `${who}'s key is on another browser.`);
-  if (here) return;
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'btn quiet pour-btn';
-  b.textContent = 'Make a new key here';
-  b.onclick = async () => {
-    if (!(await ask({ title: `Make ${who}’s key here?`, text: 'Payments locked to the old key can only be collected where that key is.', yes: 'Make it here' }))) return;
-    const { publicKeyHex } = await wallet.coco.keyring.generateKeyPair();
-    await api('PUT', path, { pubkey: publicKeyHex });
-    await refresh();
-  };
-  $(id).append(' ', b);
-}
 
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function keysStart() {
@@ -192,4 +176,4 @@ export function keysStart() {
   };
 }
 
-export { artistKeyHere, settleWords, drawLock, keyLine, keyAway };
+export { artistKeyHere, settleWords, drawLock, keyAway };

@@ -1,132 +1,121 @@
-// The bar's page (/bar.html#k=<admin key>, or #d=<drink> from a phone's QR): the bar's key and its drinks. The key
-// is made here, in this browser's own wallet ('nutpub-bar'); only its public half goes to the server. Pour collects a
-// drink with that key. The server marks it poured only when the mint says it's spent, so a second pour of the
-// same QR finds it spent: "Already poured, mate".
-import { openWallet } from './wallet.js';
-import { ask } from './ask.js'; // session 56: the site's own sheet, not the browser's boxes
-import { unlockAudio, trombone, clink } from './sound.js';
-
+// The bar scanner (session 85c, board dk01; it was the Bar wallet): a Bar collab's drink, poured once, on the ticket's
+// own door QR. /bar.html#k=<the BAR pass's key> makes this phone the bar's; then its camera opens each ticket's QR
+// (/door.html#b=<proof>, which comes here on a bar phone). The server checks the ticket was signed by tonight's gig,
+// let in at this gig's door, fresh, not poured, and that the bar is open (server/door.js); a yes holds it for two
+// minutes for Pour one, which pours it once, whoever else scans it. The artist's own browser opens it too.
 const $ = (id) => document.getElementById(id);
-const sats = (n) => `${Number(n).toLocaleString('en-GB')} sats`;
-const say = (text) => { $('status').textContent = text || ''; };
-
-const hash = new URLSearchParams(location.hash.slice(1));
-let key = hash.get('k');
+const first = new URLSearchParams(location.hash.slice(1));
+let key = null;
+let artist = null;
 try {
-  if (key) localStorage.setItem('nutpub-admin', key);
-  else key = localStorage.getItem('nutpub-admin');
+  if (first.get('k')) { localStorage.setItem('nutpub-bar-pass', first.get('k')); localStorage.setItem('nutpub-scan', 'bar'); }
+  key = localStorage.getItem('nutpub-bar-pass');
+  artist = localStorage.getItem('nutpub-admin');
 } catch {}
-let drinkId = Number(hash.get('d')) || null;
-if (location.hash) history.replaceState(null, '', location.pathname);
+if (first.get('k')) history.replaceState(null, '', location.pathname); // the key stays out of the address bar
 
 async function api(method, path, body) {
-  const r = await fetch(path, {
-    method,
-    headers: { 'X-Admin': key || '', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const r = await fetch(path, { method, headers: { 'X-Bar': key || '', 'X-Admin': artist || '', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(data.detail || data.error || r.statusText), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(data.detail || r.statusText), { status: r.status });
   return data;
 }
+// "19:30" → "7:30pm"; an ISO time → the same, in London.
+const clock = (hhmm) => { const m = /^(\d\d):(\d\d)$/.exec(hhmm || ''); if (!m) return ''; const h = Number(m[1]); return `${h % 12 || 12}${m[2] === '00' ? '' : `:${m[2]}`}${h < 12 ? 'am' : 'pm'}`; };
+const atClock = (iso) => clock(new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+const day = (date) => (date ? new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' }).replace(',', '') : '');
+let gig = {};
+const on = () => gig.artist || 'the artist';
 
-let health;
-try {
-  await api('GET', '/api/admin/drinks');
-  health = await fetch('/api/health').then((r) => r.json());
-} catch (err) {
-  $('locked').hidden = false;
-  if (err.status !== 403) $('locked').textContent = `Couldn't reach the server: ${err.message}`;
-  throw err;
-}
-const wallet = await openWallet(health.mint.url, 'nutpub-bar');
-const { coco } = wallet;
-
-// ---- The bar's key: made here on first open, its public half sent. A key made elsewhere stays there.
-let { barKey } = await fetch('/api/show').then((r) => r.json());
-if (!barKey || !(await coco.keyring.getKeyPair(barKey))) {
-  if (!barKey || (await ask({ title: 'Make the bar’s key here?', text: 'The bar’s key is on another browser. Drinks locked to the old one can only be poured there.', yes: 'Make it here' }))) {
-    const { publicKeyHex } = await coco.keyring.generateKeyPair();
-    barKey = (await api('PUT', '/api/admin/bar-key', { pubkey: publicKeyHex })).pubkey;
-  }
-}
-const holds = !!(await coco.keyring.getKeyPair(barKey));
-$('key-note').textContent = holds ? 'This browser holds the bar’s key.' : 'The bar’s key is on another browser.';
-
-// ---- The night's drinks, and one Pour button each (in a real bar the camera scans the phone's QR instead).
-async function refresh() {
-  const drinks = await api('GET', '/api/admin/drinks');
-  const poured = drinks.filter((d) => d.poured);
-  $('poured').textContent = `${poured.length} · ${sats(poured.reduce((s, d) => s + (d.sats || 0), 0))}`;
-  $('held').textContent = sats(await wallet.balance());
-  $('drinks').replaceChildren(...drinks.map((d) => {
-    const li = document.createElement('li');
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'btn quiet';
-    b.textContent = d.poured ? 'Pour again' : 'Pour';
-    b.onclick = () => pour(d.id);
-    li.append(`Drink ${d.id}${d.card ? ' · by card' : ''} · ${d.refunded ? 'refunded, don’t pour' : d.poured ? 'poured' : 'waiting'} `, b);
-    return li;
-  }));
-}
-
-// ---- Pour: collect it with the bar's key. Spent already: someone poured it (or copied the QR).
-function pint(line, sub, ok) {
-  $('pint-line').textContent = line;
-  $('pint-sub').textContent = sub;
-  $('pint-screen').classList.toggle('again', !ok);
-  $('pint-screen').hidden = false;
-}
-async function pour(id) {
-  unlockAudio();
-  say('Pouring…');
-  try {
-    const d = await api('GET', `/api/admin/drinks/${id}`);
-    if (d.card) { // session 83: a drink in a ticket paid by card: no coin, poured once on the NutPub's record
-      const out = await api('POST', `/api/admin/drinks/${id}/pour`);
-      if (out.result === 'poured') { clink(); pint('Poured. Cheers!', 'In a ticket paid by card. The artist settles with the bar.', true); }
-      else if (out.result === 'refunded') { trombone(); pint('Refunded. Don’t pour.', 'Its ticket was refunded.', false); }
-      else { trombone(); pint('Already poured, mate.', 'One drink per ticket.', false); }
-      say('');
-      await refresh().catch(() => {});
-      return;
-    }
-    if (!(await coco.keyring.getKeyPair(d.pubkey))) throw new Error('This drink is locked to a bar key held on another browser.');
-    let spent = d.poured;
-    if (!spent) {
-      try { await wallet.collect(d.token, d.pubkey); } catch (e) { if (!/spent/i.test(e.message)) throw e; spent = true; }
-      await api('POST', '/api/admin/locked/collected', { ids: [d.locked], by: 'bar' });
-    }
-    if (spent) { trombone(); pint('Already poured, mate.', 'Copy it all you like. It only pours once.', false); }
-    else { clink(); pint('Poured. Cheers!', `${sats(d.sats)} to the bar.`, true); }
-    say('');
-  } catch (e) { say(e.message); }
-  await refresh().catch(() => {});
-}
-$('pint-back').onclick = () => { $('pint-screen').hidden = true; };
-$('pour').onclick = () => pour(drinkId);
-
-// ---- Send to another wallet: the bar's sats as one Cashu token, for any wallet.
-$('home').onclick = async () => {
-  try {
-    const out = await wallet.takeHome();
-    if (!out) return say('Nothing here to send yet.');
-    $('home-token').value = out.token;
-    $('home-token').hidden = false;
-    await navigator.clipboard?.writeText(out.token).catch(() => {});
-    say(`${sats(out.amount)} as one token: copied. Paste it into any Cashu wallet.`);
-  } catch (e) { say(e.message); }
-  refresh().catch(() => {});
+// The answers, 12 to 18 words a screen (84's spec): [look, mark, big, small].
+const WORDS = {
+  ok: () => ['go', '✓', `On ${on()}`, 'Once only.'],
+  poured: () => ['go', '✓', 'Poured', 'Cheers.'],
+  already: (o) => ['stop', '✕', 'Already poured', `At ${atClock(o.at)}. Don’t pour.`],
+  door: () => ['stop', '✕', 'Door first', 'Not scanned in yet.'],
+  unknown: () => ['stop', '✕', 'Not tonight’s gig', 'Don’t pour.'],
+  stale: () => ['retry', '↻', 'Old QR', 'A screenshot or a sleeping phone. Ask them to open their ticket, then scan again.'],
+  expired: () => ['retry', '↻', 'Scan again', 'That scan is over two minutes old.'],
+  full: () => ['stop', '✕', 'Don’t pour', 'Every ticket sold has had its drink.'],
+  closed: (o) => ['stop', '✕', 'Bar’s closed', `Drinks ended ${clock(o.ends)}.`],
+  early: (o) => ['off', '', 'Not yet', `Pours open at ${clock(o.opens)}.`],
+  wait: () => ['off', '', 'Not yet', `${on()} says when, on stage.`],
+  off: () => ['off', '', 'No drink tonight', 'This gig has no Bar collab.'],
+  retry: (o) => ['retry', '↻', 'Try again', o.detail || ''],
 };
-
-if (drinkId) {
-  $('one').hidden = false;
-  $('one-what').textContent = `Drink ${drinkId}, from a ticket's QR.`;
+const READY = ['ready', '', 'Ready', 'Open this phone’s camera and point it at the ticket’s QR.'];
+const HOLD = 15_000;
+const hhmm = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+let back = null;
+let hold = null;
+function show([look, mark, big, small], { at = null, pour = false } = {}) {
+  clearTimeout(back);
+  $('result').dataset.look = look;
+  $('mark').textContent = mark;
+  $('big').textContent = big;
+  $('small').textContent = small;
+  $('small').hidden = !small;
+  $('pour').hidden = !pour;
+  $('pour').disabled = false;
+  $('pour').textContent = 'Pour one';
+  $('when').textContent = at ? `Scanned ${hhmm(at)}` : '';
+  $('when').hidden = !at;
+  $('last').hidden = true;
+  // Back to Ready after 15 seconds (a yes waits two minutes for Pour one), the last answer small under it.
+  if (at) back = setTimeout(() => { hold = null; show(READY); $('last').textContent = `Last: ${big} · ${hhmm(at)}`; $('last').hidden = false; }, pour ? 120_000 : HOLD);
 }
-await refresh();
-$('page').hidden = false;
-setInterval(() => { if (!document.hidden) refresh().catch(() => {}); }, 30_000);
+function counts(c) {
+  if (c.poured == null) return;
+  $('poured').textContent = c.poured; $('sold').textContent = c.sold; $('sold-w').textContent = c.sold === 1 ? 'ticket' : 'tickets'; $('count').hidden = false;
+}
+const answer = (out) => { counts(out); show((WORDS[out.result] || WORDS.unknown)(out), { at: Date.now(), pour: out.result === 'ok' }); };
 
-// Inside page 3 (Takings): compact, without its own title and links.
-if (top !== self) document.body.classList.add('framed');
+async function scan(proof) {
+  try {
+    const out = await api('POST', '/api/bar/scan', { proof });
+    hold = out.hold || null;
+    answer(out);
+  } catch (e) { show(WORDS.retry(e), { at: Date.now() }); }
+}
+$('pour').onclick = async () => {
+  if (!hold) return;
+  $('pour').disabled = true;
+  $('pour').textContent = 'Pouring…';
+  try {
+    const out = await api('POST', '/api/bar/pour', { hold });
+    hold = null;
+    answer(out);
+  } catch (e) { $('pour').disabled = false; $('pour').textContent = 'Pour one'; $('small').textContent = e.message; }
+};
+function fromHash() {
+  const b = new URLSearchParams(location.hash.slice(1)).get('b');
+  if (b) { history.replaceState(null, '', location.pathname); scan(b); }
+}
+async function awake() {
+  if (document.hidden) return;
+  try { await navigator.wakeLock?.request('screen'); } catch {}
+}
+async function count() {
+  const c = await api('GET', '/api/bar/count');
+  gig = c.gig || {};
+  // The gig on the pass (Rajesh: so an old pass can't be mixed up): Longy · The Fickle Pickle · Fri 11 Dec.
+  $('gig').textContent = [gig.artist, gig.venue, day(gig.date)].filter(Boolean).join(' · ');
+  counts(c);
+  return c;
+}
+
+try {
+  const c = await count();
+  if (c.shut && $('result').dataset.look === 'ready') show(WORDS[c.shut.result](c.shut));
+} catch (e) {
+  $('locked').hidden = false;
+  if (e.status !== 403) $('locked').textContent = `Couldn't reach the server: ${e.message}`;
+  else if (key) $('locked').textContent = e.message;
+  throw e;
+}
+$('result').hidden = false;
+fromHash();
+awake();
+addEventListener('hashchange', fromHash);
+document.addEventListener('visibilitychange', awake);
+setInterval(() => { if (!document.hidden) count().catch(() => {}); }, 30_000);

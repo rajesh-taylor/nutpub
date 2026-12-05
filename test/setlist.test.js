@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { configure } from '../server/config.js';
 import { sqliteStage, withStage, useDb, kv, run } from '../server/db.js';
 import { currentShow, nextGig } from '../server/shows.js';
-import { setlist, finished, again, lastOrdersNow } from '../server/setlist.js';
+import { setlist, finished, again } from '../server/setlist.js';
 
 function fakeStorage() {
   const db = new DatabaseSync(':memory:');
@@ -69,7 +69,7 @@ test('Finish gig ticks a gig off and opens the next: Frankie Peroni, then the ve
     assert.equal(show.stream.mode, 'pay');
     assert.equal(show.stream.perMinute, 60);
     assert.equal(show.set, 'frankie-1');
-    assert.equal(show.drinks, false); // no drink, no door: those are gig 3's
+    assert.equal(show.drink.mode, 'off'); // no drink, no door: those are gig 3's
     assert.equal(show.door.on, false);
     assert.deepEqual([...photos.keys()].sort(), ['k3f9x2:photo', 'k3f9x2:photo-wide1']); // Longy's wide photo gone
     assert.deepEqual(await finish(), { at: 'pickle', done: ['longy', 'frankie'] });
@@ -147,11 +147,11 @@ test('the night at the venue (gig 3): Longy’s price left for the judge to type
   await withStage(st, async () => {
     await setlist(env, 'pickle');
     const { show, problems } = await currentShow();
-    assert.deepEqual(problems, ['ticket.price']); // the judge types £30, the drink's £5 on top (Rajesh 19 Nov)
+    assert.deepEqual(problems, ['ticket.price']); // the judge types £35, a pint on Longy in it (Bar collab, session 85c)
     assert.equal(show.artist, 'Longy');
     assert.equal(show.venue, 'The Fickle Pickle, Westcliff-on-Sea');
-    assert.equal(show.drinks, true);
-    assert.ok(show.drink.price > 0 && !show.ticket.price && !show.ticket.fiat);
+    assert.deepEqual(show.drink, { mode: 'artist', reveal: 'door', until: '' });
+    assert.ok(!show.ticket.price && !show.ticket.fiat);
     assert.match(show.lastOrders, /^\d\d:\d\d$/);
     assert.equal(show.door.on, false);
     assert.equal(show.stream.mode, 'free');
@@ -160,37 +160,16 @@ test('the night at the venue (gig 3): Longy’s price left for the judge to type
   });
 });
 
-test('the venue night (gig 4): £30 at the door with the first drink in it, the door on, the stream free, last orders set', async () => {
+test('the venue night (gig 4): £25 at the door with a Bar collab drink in it, the door on, the stream free, Ends set', async () => {
   await withStage(st, async () => {
     await setlist(env, 'yours');
     const { show, problems } = await currentShow();
     assert.deepEqual(problems, []);
-    assert.equal(show.drinks, true);
     assert.equal(show.drink.mode, 'artist');
-    assert.ok(show.drink.price > 0 && show.ticket.price > show.drink.price);
+    assert.ok(show.ticket.price > 0);
     assert.match(show.lastOrders, /^\d\d:\d\d$/);
     assert.equal(show.door.on, true);
     assert.equal(show.stream.mode, 'free');
     assert.equal(show.set, 'frankie-2');
-  });
-});
-
-// Session 40: End night on a judge's gig 3 calls last orders at that minute (the no-show's beer token is then Longy's);
-// never on another gig, never later than planned, never once the night's over.
-test('End night calls last orders on a judge’s gig 3 only', async () => {
-  const ukNow = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
-  await withStage(st, async () => {
-    await setlist(env, 'frankie');
-    assert.equal(await lastOrdersNow(), null); // gig 2: nothing
-  });
-  st = makeStage('p1ckle');
-  await withStage(st, async () => {
-    await setlist(env, 'pickle');
-    const planned = (await currentShow()).show.lastOrders;
-    const at = await lastOrdersNow();
-    assert.equal(at, planned > ukNow() ? ukNow() : planned);
-    assert.equal((await currentShow()).show.lastOrders, at);
-    await kv.set('stage', 'closed');
-    assert.equal(await lastOrdersNow(), null); // the night's over
   });
 });

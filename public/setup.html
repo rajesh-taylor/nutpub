@@ -192,6 +192,15 @@
                   <label class="choice room-switch"><b>Bar collab</b><input type="checkbox" role="switch" id="drink-on" aria-label="Bar collab: a drink at the bar in the ticket"></label>
                   <input type="radio" name="drink" data-path="drink.mode" value="off" hidden><input type="radio" name="drink" data-path="drink.mode" value="artist" hidden>
                   <p class="switch-note">A drink at the bar, in the ticket. Agree with venue.</p>
+                  <!-- Session 85c (Rajesh 5 Dec): fans learn of it at the door scan, or when the artist says so on stage; it
+                       runs out at a time fans are told ("by 10:45pm"), Ends when blank. -->
+                  <div class="drink-more" data-when="drink.mode=artist">
+                    <p class="step-head">Fans find out</p>
+                    <label class="choice"><input type="radio" name="drink-reveal" data-path="drink.reveal" value="door"> <span><b>At the door</b></span></label>
+                    <label class="choice"><input type="radio" name="drink-reveal" data-path="drink.reveal" value="stage"> <span><b>When I say so on stage</b></span></label>
+                    <label class="field drink-until">Drink until<input type="time" data-path="drink.until" aria-label="The drink runs out at"></label>
+                    <p class="switch-note">Blank: until Ends.</p>
+                  </div>
                 </div>
               </div>
               <div class="half" data-night="both stream">
@@ -269,20 +278,7 @@
             <h2>The door</h2>
             <div class="door-step">
               <label class="choice room-switch"><b>Scan tickets at the door</b><input type="checkbox" role="switch" data-path="door.on" id="door-on" aria-label="Scan tickets at the door"></label>
-              <p class="switch-note">On with a Bar collab.</p>
-              <!-- The door scanner's link and DOOR pass stay here until they move to Show Time (session 85, part 2). -->
-              <div class="door-phone" data-when="door.on">
-                    <input id="door-link" class="door-link-url" readonly aria-label="The door scanner's link">
-                    <span class="key-row"><button type="button" class="btn quiet" id="new-door">Make it</button><button type="button" class="btn quiet" id="qr-door" aria-expanded="false">Show QR</button><button type="button" class="btn quiet" id="copy-door">Copy link</button></span>
-                    <!-- The DOOR pass (Rajesh 16 Nov, "Crew 2" on Gig Page Phone Options; the door one only): a laminate on a
-                         lanyard holding the door scanner's QR. -->
-                    <div class="door-qr-row"><div class="door-pass" id="door-pass-card" hidden>
-                      <svg class="door-strap" viewBox="0 0 120 44" aria-hidden="true"><path d="M14 0 L52 40 M106 0 L68 40" stroke="#c4521a" stroke-width="11"/><rect x="48" y="34" width="24" height="10" rx="2" fill="#9aa0ab"/></svg>
-                      <div class="door-lam"><span class="lam-hole" aria-hidden="true"></span><span class="lam-k">Staff · tonight only</span><span class="lam-role">Door</span>
-                        <img id="door-link-qr" class="door-link-qr" alt="The door scanner's QR: point the door phone's camera at it" hidden>
-                        <span class="lam-job">Point the door phone’s camera here.</span></div>
-                    </div><p class="switch-note door-keep">Keep private. A new QR code stops the old one immediately.</p></div>
-                  </div>
+              <p class="switch-note">On with a Bar collab. Door and bar passes are on Show Time.</p>
             </div>
           </section>
 
@@ -443,25 +439,7 @@
 
         <!-- Kept for older shows and the hidden extras the script still fills. -->
         <div hidden>
-          <!-- Gone from Plan gig in session 85, kept so older shows save as they were: the drink's own price and QR time,
-               the door's three steps, the replay and Ends notes. -->
-          <div class="price-row" id="drink-price" data-price="drink">
-                      <label class="field fiat">Price<span class="gbp"><span aria-hidden="true">£</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-path="drink.fiat" aria-label="The drink in pounds"></span></label>
-                      <span class="about" aria-hidden="true">≈</span>
-                      <div class="field sats-field"><label for="drink-sats">Bitcoin price in Sats</label>
-                        <span class="sats-box"><input id="drink-sats" type="number" min="1" step="1" inputmode="numeric" data-path="drink.price">
-                          <label class="lock" title="Set own figure: the £ price no longer changes the sats"><input type="checkbox" data-path="drink.locked" aria-label="Set own figure"><svg class="open" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 7.6-1.8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg><svg class="shut" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></label></span></div>
-                    </div>
-          <div class="drink-when">
-                      <label class="choice"><input type="radio" name="drink-when" value="show"> <span><b>QR when the show starts</b></span></label>
-                      <label class="choice"><input type="radio" name="drink-when" value="time"> <span><b>QR at a time</b></span> <input type="time" id="drink-at" data-path="drink.at" aria-label="The time the drink’s QR reaches the phone"></label>
-                    </div>
-          <p id="split"></p><p id="ends-note"></p><p id="replay-note"></p>
-          <ol class="door-how" data-when="door.on">
-                    <li><span class="num" aria-hidden="true">1</span><span>Each venue ticket shows a QR from a day before the gig. It <b>updates every 15 seconds</b>, so screenshots can't get in.</span></li>
-                    <li><span class="num" aria-hidden="true">2</span><span>To turn a mobile into a <b>door ticket scanner</b>, point its camera at the QR code below, or send it the link.</span></li>
-                    <li><span class="num" aria-hidden="true">3</span><span>They point it at each ticket. <b>Green: Let them in.</b> Each ticket gets in once.</span></li>
-                  </ol>
+          <p id="ends-note"></p><p id="replay-note"></p>
           <span id="tip-preview"></span>
           <!-- Off for the demo; they come back with a Venue/Hosts section. -->
           <input data-path="tip.label">

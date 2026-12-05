@@ -9,12 +9,13 @@ import { rate, inFiat, fiat, SYMBOL, unit, saysSats, reads, moneyStart1, moneySt
 import { todoTip, todoPlace, todoDraw, TODO, todoMark, judgeBoxStart1, judgeBoxStart2, judgeBoxStart3, judgeBoxStart4 } from './viewer/judge-box.js';
 import { liveFees, unlockAudio, playing, readyLive, pays, stop, stoppedAt, next, play, nextPiece, playerStart1, playerStart2, playerStart3 } from './viewer/player.js';
 import { intoView, nutzapButton, tip, tipsStart1, tipsStart2 } from './viewer/tips.js';
-import { qrOpen, myDoor, split, drinkDue, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, coinDrink, soonDrink, ticketTab, owe, withTicket, pint, tidyKeys, ticketStart1, ticketStart2, ticketStart3, ticketStart4 } from './viewer/ticket.js';
+import { qrOpen, myDoor, split, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, ticketTab, withTicket, pint, tidyKeys, ticketStart1, ticketStart2, ticketStart3, ticketStart4 } from './viewer/ticket.js';
 import { sent, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
 import { el, waiting, nostrStart } from './viewer/nostr-sign-in.js';
 import { forgetOffer } from './viewer/forget.js';
 import { received, W, pounds } from './viewer/received.js';
 import { refundLine as refundWords } from '../server/refund-line.js';
+import { nightWords } from './ticketview.js';
 
 // ---- Settings, words and formats (viewer/base.js)
 
@@ -377,9 +378,7 @@ var cardTicketPence = cardTipsOn && cardTicketsOn ? (AS === 'home' ? cardTickets
 function refundSaid(detail, pence = door?.refundedPence) {
   const SEEN = `nutpub-refund-seen${KEEP}`;
   try { if (localStorage.getItem(SEEN)) return; localStorage.setItem(SEEN, '1'); } catch {}
-  // Its first drink stops too, unless it was poured (session 83): a poured one stays on the page.
-  const drinkToo = AS === 'room' && !!split().drink && !door?.drink?.poured;
-  received({ back: true, stay: true, line: pence ? W.refund(pounds(pence), drinkToo) : detail });
+  received({ back: true, stay: true, line: pence ? W.refund(pounds(pence), false) : detail });
 }
 // The artist's refund policy (Cellar, session 82), one line under Pay and Pay by card while there's a ticket to buy.
 let refundEl = null;
@@ -401,8 +400,8 @@ async function cardTicketPaid(out, later = false) {
   door = await myDoor();
   render();
   const amount = pounds(out.pence || cardTicketPence);
-  const drink = AS === 'room' && !!(out.drink || door.drink); // a first drink in the ticket (session 83)
-  received({ stay: true, line: later ? W.laterTicket(amount, AS, drink) : AS === 'home' ? W.online(amount) : W.venue(amount, drink, show.artist) });
+  // A Bar collab's drink is a surprise until the door (session 85c): not a word of it here.
+  received({ stay: true, line: later ? W.laterTicket(amount, AS, false) : AS === 'home' ? W.online(amount) : W.venue(amount, false, show.artist) });
   if (AS === 'home' && door.ticket && !playing) play();
 }
 // The gig's two card tip amounts (Plan gig, session 82): whole pounds; £5 and £10 when the artist left them empty.
@@ -523,11 +522,11 @@ function render() {
   // Full picture with the chat over it: the room once the set plays, and always at home.
   // The door check: late, after Start show, the QR comes first, then the set.
   const doorCheck = !!(show.ticket.on && show.door?.on);
-  const drinkHeld = room && ticket && !closed && !TICKET_VIEW && !!door.drink && !!s.drink && (!doorCheck || !!door.checkedAt);
+  // A Bar collab's drink (session 85c): on the door QR once the door lets them in (viewer/ticket.js withTicket).
+  const drinkHeld = room && ticket && !closed && !TICKET_VIEW && !!door.drink;
   // One screen: no drink card of its own and no full-window room view: the drink and the door live on the Ticket tab.
   $('closing').hidden = !closed;
-  // A ticket bought while the free drink was off stays a ticket: the drink is only offered again if it failed here.
-  $('door').hidden = closed || !room || !show.ticket.on || (ticket && (!room || door.drink || !s.drink || !drinkDue()));
+  $('door').hidden = closed || !room || !show.ticket.on || ticket;
   $('inside').hidden = closed || !room || !ticket;
   $('drink-open').hidden = !drinkHeld || !!door.drink?.poured;
   // Bought ahead of the night: the page is only the confirmation (the photo, the receipt, the link). The tips, goals,
@@ -567,7 +566,7 @@ function render() {
   $('play').disabled = $('big-play').disabled = !live;
   if (!live && playing) stop();
 
-  // At the door: the room's ticket includes the drink; at home, the whole set for the artist's part alone.
+  // At the door: the room's ticket; at home, the whole set.
   if (!ticket) {
     $('door-title').textContent = room ? 'Venue ticket' : 'Watch online';
     $('ticket-note').textContent = room ? '' : free ? 'Or watch free, with tips.' : 'Or press play and pay as you watch.'; // the ticket page has only its buttons
@@ -576,12 +575,7 @@ function render() {
     $('door-home').hidden = !room || show.stream.mode === 'off';
     $('door-home').href = `${location.pathname}?as=home`;
     $('at-home-line').textContent = free ? 'The stream is free, with tips.' : show.stream.mode === 'ticket' ? 'One price for the whole show.' : 'Pay only for the minutes you watch.';
-  } else {
-    $('door-home').hidden = true;
-    $('door-title').textContent = 'Your drink';
-    $('ticket-note').textContent = 'The ticket went through; the drink didn’t.';
-    $('buy').textContent = `Pay for the drink · ${sats(s.drink)}`;
-  }
+  } else $('door-home').hidden = true;
   // Pay by card (session 80): beside Pay while there's no ticket; at home beside Watch online.
   // Not after a refund here (session 83): this browser can't keep a second card ticket.
   if (cardTicketBox) cardTicketBox.hidden = ticket || closed || !!door.refunded || (room ? $('door').hidden || !!door.soldOut : $('whole').hidden);
@@ -644,35 +638,24 @@ function render() {
   }
   if (passOn) {
     const inRoom = !!door.checkedAt;
-    $('door-show').hidden = inRoom;
-    $('door-pass-title').textContent = inRoom ? 'You’re in' : 'Your ticket';
-    $('door-pass-note').textContent = inRoom ? '· enjoy the night' : userIdOf(pass, KEEP) && !seedText(pass, KEEP) ? '· sealed to your passkey' : '';
+    // In, with a Bar collab's drink to come (session 85c): the same QR stays, now for the bar.
+    const night = nightWords(show, { drink: door.drink });
+    const forBar = inRoom && !!door.drink && !door.drink.poured;
+    $('door-show').hidden = inRoom && !forBar;
+    $('door-show').textContent = forBar ? 'Show at the bar' : 'Show at the door';
+    $('door-pass').classList.toggle('bar', forBar);
+    $('door-pass-title').textContent = night ? night.title : inRoom ? 'You’re in' : 'Your ticket';
+    $('door-pass-note').textContent = night ? night.line : inRoom ? '· enjoy the night' : userIdOf(pass, KEEP) && !seedText(pass, KEEP) ? '· sealed to your passkey' : '';
     doorQr();
-    // Scanned while the QR is open: it says so, then closes by itself.
-    if (inRoom && !$('door-screen').hidden && $('door-in').hidden) {
-      $('door-in').hidden = false; $('door-qr').hidden = true; $('door-bar').hidden = $('door-note').hidden = true; $('door-small').textContent = 'Enjoy the night.'; $('door-small').classList.remove('door-url');
-      setTimeout(() => { $('door-screen').hidden = true; }, 3000);
+    // Scanned while the QR is open: it says so, then closes by itself (with the drink's line, if it's said at the door).
+    if (inRoom && !$('door-screen').hidden && $('door-in').hidden && !$('door-screen').classList.contains('bar')) {
+      $('door-in').hidden = false; $('door-qr').hidden = true; $('door-bar').hidden = $('door-note').hidden = true;
+      $('door-small').textContent = night && !door.drink.poured ? `${night.title} ${night.line}` : 'Enjoy the night.'; $('door-small').classList.remove('door-url');
+      setTimeout(() => { $('door-screen').hidden = true; }, night ? 6000 : 3000);
     }
   }
 
-  // The free drink: a QR with its number only. The bar's page finds the locked token and pours it.
-  $('drink').hidden = !door.drink || !s.drink;
-  // One screen: with a door to get through, the drink waits under the door QR until the ticket's scanned.
-  const drinkWaits = doorCheck && !door.checkedAt;
-  $('drink').classList.toggle('waiting', drinkWaits);
-  if (door.drink && drinkWaits) {
-    $('drink-title').textContent = 'Your free drink';
-    $('drink-note').textContent = 'Its QR shows here once you’re in.';
-  } else if (door.drink) {
-    $('drink-qr').src = `/api/door/drink-qr.svg?id=${door.drink.id}`;
-    $('drink-title').textContent = door.drink.poured ? `Cheers from ${show.artist || 'the artist'}!` : 'Get your free drink';
-    $('drink-note').textContent = door.drink.poured ? 'One drink per ticket.'
-      : door.drink.card ? `Show this at the bar. It’s in your ticket, on ${show.artist || 'the artist'}.`
-      : `Show this at the bar. ${sats(s.drink)}, locked to the bar’s key.${show.lastOrders ? ` Not poured by ${show.lastOrders}? It goes to ${show.artist || 'the artist'}.` : ''}`;
-  }
   $('at-home').hidden = $('door').hidden || $('door-home').hidden;
-  coinDrink(drinkWaits);
-  soonDrink(room && show.ticket.on && !ticket && !closed && !$('door').hidden);
   ticketTab({ room, ticket, closed, s, confirmed });
   todoReady = true;
   todoDraw();
@@ -755,7 +738,7 @@ $('buy').onclick = async () => {
   unlockAudio();
   // Enough in the wallet for what's left to pay? Say so before paying half of it.
   const s = split();
-  const due = (door.ticket ? 0 : AS === 'room' ? s.total : show.online?.price || 0) - (door.ticket ? -s.drink : 0);
+  const due = door.ticket ? 0 : AS === 'room' ? s.total : show.online?.price || 0;
   const have = await wallet.balance();
   if (have < due && health.mint.test) {
     // On the test mint, short at the door: fill up by itself and carry on.
@@ -765,20 +748,14 @@ $('buy').onclick = async () => {
   } else if (have < due) { $('door-topup').hidden = false; return say(`You need ${sats(due)} and have ${sats(have)}.`); }
   $('buy').disabled = true;
   say(AS === 'home' ? 'Paying for your ticket…' : 'Paying at the door…'); // Rajesh 19 Nov: not 'at the door' at home
-  const had = !!door.ticket; // a ticket already: this pays for the drink only
   let line = '';
   try {
     // A venue ticket: made on this phone, only its blinded copy goes with the 402 (ticket.js).
     let res = door.ticket ? null : AS === 'home' ? await paidFetch('/api/door/ticket?as=home') : await paidFetch('/api/door/ticket', { 'X-Blind': await blindFor(pass, KEEP) });
     if (res && !res.ok) throw new Error(await refusal(res));
-    if (AS === 'room' && split().drink) {
-      res = await paidFetch('/api/door/drink');
-      if (!res.ok) { owe(true); throw new Error(`You’re in, but the drink didn’t go through: ${await refusal(res)}`); }
-      owe(false);
-    }
     say('');
     // Payment received (session 82): what was paid, in sats, as on the button.
-    line = had ? W.drink(sats(s.drink)) : AS === 'home' ? W.online(sats(show.online?.price || 0)) : W.venue(sats(s.total), !!s.drink, show.artist);
+    line = AS === 'home' ? W.online(sats(show.online?.price || 0)) : W.venue(sats(s.total), false, show.artist);
   } catch (e) {
     say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
   }
@@ -861,8 +838,8 @@ function nextTick() {
   }, tickEvery * 1000);
 }
 async function tick() {
-  // The phone only needs its door state while the door hasn't scanned it, or the bar hasn't poured its drink.
-  const waiting = (show.door?.on && door.ticketKind === 'room' && !door.checkedAt) || (door.drink && !door.drink.poured);
+  // The phone only needs its door state while the door hasn't scanned it, or, with a Bar collab, until its drink's poured.
+  const waiting = (show.door?.on && door.ticketKind === 'room' && !door.checkedAt) || (!!door.bar && !!door.checkedAt && !door.drink?.poured);
   const now = await fetch(`/api/tick?after=${lastMsg}${shownAt ? `&shown=${encodeURIComponent(shownAt)}` : ''}${waiting ? '&door=1' : ''}${MOD ? '&mod=1' : ''}`,
     { headers: { 'X-Pass': pass, ...modH() } }).then((r) => r.json());
   if (MOD && now.mod === false) { // removed by the artist (or the 12 words' lock-out): signed out at once
@@ -883,7 +860,7 @@ async function tick() {
   if (now.door) {
     const pouredBefore = door.drink?.poured;
     door = await withTicket({ ...door, ...now.door });
-    if (door.drink?.poured && !pouredBefore) pint(); // the bar just poured it: the mint says it's spent (NUT-07)
+    if (door.drink?.poured && !pouredBefore) pint(); // the bar just poured it: this phone found its pour in the list
   }
   replay = now.replay || null;
   if (stage === 'closed' && playing && !replaying()) stop(''); // the night is over: nobody goes on paying for a hidden player

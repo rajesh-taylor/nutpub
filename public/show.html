@@ -29,6 +29,26 @@
     .bar-drinks { display: flex; flex-wrap: wrap; gap: 8px; }
     .bar-drinks .btn { font-size: 15px; padding: 8px 12px; }
     .bar-strip .count { flex: 1 1 240px; text-align: right; }
+    /* The DOOR and BAR passes (session 85c): the laminate from Plan gig, now two, each naming the gig. */
+    .passes { margin: 0 0 18px; }
+    .pass-row { display: flex; flex-wrap: wrap; gap: 20px 28px; align-items: center; }
+    .door-pass { flex: none; width: 200px; }
+    .door-pass[hidden] { display: none; }
+    .door-strap { display: block; width: 110px; height: 40px; margin: 0 auto -6px; }
+    .door-lam { border-radius: 12px; background: var(--cream); color: #1a1408; display: flex; flex-direction: column; align-items: center; overflow: hidden; box-shadow: 0 10px 24px rgb(0 0 0 / .55); }
+    .door-lam .lam-hole { width: 34px; height: 8px; margin-top: 10px; border-radius: 4px; background: var(--deep); }
+    .door-lam .lam-k { margin-top: 8px; font: 400 12px/1 var(--poster); letter-spacing: .3em; }
+    .door-lam .lam-role { width: 100%; margin-top: 6px; padding: 6px 0 2px; font: 400 48px/1 var(--poster); letter-spacing: .05em; text-align: center; background: #d9cdb1; }
+    .door-lam .lam-gig { margin: 8px 12px 0; font: 600 12px/1.35 var(--body); text-align: center; white-space: pre-line; }
+    .door-lam .pass-qr { width: 150px; height: 150px; margin: 10px auto 6px; background: #fff; border-radius: 6px; }
+    .door-lam .pass-qr[hidden] { display: none; }
+    .door-lam .pass-qr-wait { width: 150px; height: 150px; margin: 10px auto 6px; display: grid; place-items: center; border: 2px dashed rgb(26 20 8 / .35); border-radius: 6px; font-size: 13px; color: #5a4f3c; }
+    .door-lam .pass-qr-wait[hidden] { display: none; }
+    .door-lam .lam-job { margin: 0 14px 12px; font-size: 12px; line-height: 1.4; text-align: center; }
+    .pass-side { flex: 1 1 220px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+    .pass-side .key-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pass-note { margin: 0; font-size: 13px; color: var(--smoke); }
+    .btn:active:not(:disabled) { transform: scale(.98); filter: brightness(.92); }
     .cap { margin: 0 0 10px; font: 500 13px/1.2 var(--body); letter-spacing: .02em; color: var(--smoke); }
     /* Watching at home: the fan's laptop page, drawn 1280 wide and scaled to fit, so it's the laptop's layout, not the phone's. */
     .frame-box { width: 100%; overflow: hidden; border: 1px solid rgb(239 227 200 / .14); border-radius: 8px; background: var(--deep); }
@@ -182,7 +202,35 @@
         </script>
       </section>
       <section class="st-pane" id="pane-door" role="tabpanel" aria-labelledby="tab-door" hidden>
-        <!-- No phone on the door or the bar (Rajesh 14 Nov): Let in by hand, Pour by hand. -->
+        <!-- The DOOR and BAR passes (session 85c; the DOOR pass was on Plan gig): laminates on lanyards, each naming the
+             gig, so an old pass can't be mixed up. Their QRs carry the keys: shown on a press, never on load. -->
+        <div class="passes" id="passes" hidden>
+          <div class="pass-row">
+            <div class="door-pass"><svg class="door-strap" viewBox="0 0 120 44" aria-hidden="true"><path d="M14 0 L52 40 M106 0 L68 40" stroke="#c4521a" stroke-width="11"/><rect x="48" y="34" width="24" height="10" rx="2" fill="#9aa0ab"/></svg>
+              <div class="door-lam"><span class="lam-hole" aria-hidden="true"></span><span class="lam-k">Staff · tonight only</span><span class="lam-role">Door</span>
+                <span class="lam-gig" data-gig></span>
+                <img id="door-pass-qr" class="pass-qr" alt="The DOOR pass: point the door phone's camera here" hidden><span class="pass-qr-wait" data-wait>QR hidden</span>
+                <span class="lam-job">Point the door phone’s camera here.</span></div></div>
+            <div class="door-pass" id="bar-pass" hidden><svg class="door-strap" viewBox="0 0 120 44" aria-hidden="true"><path d="M14 0 L52 40 M106 0 L68 40" stroke="#c4521a" stroke-width="11"/><rect x="48" y="34" width="24" height="10" rx="2" fill="#9aa0ab"/></svg>
+              <div class="door-lam"><span class="lam-hole" aria-hidden="true"></span><span class="lam-k">Staff · tonight only</span><span class="lam-role">Bar</span>
+                <span class="lam-gig" data-gig></span>
+                <img id="bar-pass-qr" class="pass-qr" alt="The BAR pass: point the bar phone's camera here" hidden><span class="pass-qr-wait" data-wait>QR hidden</span>
+                <span class="lam-job">Point the bar phone’s camera here.</span></div></div>
+            <div class="pass-side">
+              <button type="button" class="btn quiet" id="passes-show" aria-expanded="false">Show passes</button>
+              <span class="key-row"><button type="button" class="btn quiet" id="copy-door">Copy door link</button><button type="button" class="btn quiet" id="copy-bar">Copy bar link</button></span>
+              <button type="button" class="btn quiet" id="passes-new">New passes</button>
+              <p class="pass-note" id="passes-say">Keep private. New passes stop the old ones at once.</p>
+            </div>
+          </div>
+        </div>
+        <!-- A Bar collab said on stage (session 85c): the fans' phones show the drink once the artist presses this. -->
+        <div class="host say-drink" id="say-drink" hidden>
+          <span class="label">The drink</span>
+          <button type="button" class="btn primary" id="say-drink-btn">Tell fans now</button>
+          <span class="count" id="say-drink-line">Say it on stage, then press. Fans’ phones show “A drink on you.”</span>
+        </div>
+        <!-- No camera on the door or the bar (Rajesh 14 Nov): Let in by hand, Pour by hand, with the fan's door word. -->
         <div class="host bar-strip" id="door-strip" hidden>
           <span class="label">The doormen</span>
           <span id="door-tickets" class="bar-drinks"></span>
@@ -191,7 +239,7 @@
         <div class="host bar-strip" id="bar-strip" hidden>
           <span class="label">The bar staff</span>
           <span id="bar-drinks" class="bar-drinks"></span>
-          <span class="count" id="bar-say">The bar staff’s phone scans the drink’s QR. No phone? Pour by hand.</span>
+          <span class="count" id="bar-say">The bar’s phone scans each ticket’s QR. No camera? Pour by hand.</span>
         </div>
       </section>
       <section class="st-pane" id="pane-chat" role="tabpanel" aria-labelledby="tab-chat" hidden>

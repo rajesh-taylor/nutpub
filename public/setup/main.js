@@ -2,13 +2,13 @@
 import { tell } from '/js/ask.js';
 import { templates, fixAfterSale, pricesStart } from './prices.js';
 import { larix, photos, goalPreview, mediaStart } from './media.js';
-import { drawMods, drawCrew, keepOut, doorLink, drawDoorQr, crewStart1, crewStart2 } from './crew.js';
+import { drawMods, drawCrew, keepOut, crewStart1, crewStart2 } from './crew.js';
 import { drawArtists, artistsStart } from './artists.js';
 
 const LANGS = { en: 'English', de: 'Deutsch', es: 'Español*', fr: 'Français*', pt: 'Português*' };
 const PROBLEMS = {
   artist: 'artist (in Cellar)', venue: 'venue', 'stream.perMinute': 'price a minute', 'goal.amount': 'goal', 'ticket.price': 'ticket price', 'online.price': 'Watch online price', streamEnds: 'Ends', 'free.viewers': 'the most viewers at once (Free to watch)', unpaid: 'pay for the free stream (Free to watch)',
-  date: 'date', 'date.past': 'a date that hasn\u2019t passed', 'drink.price': 'drink price', 'drink.over': 'a drink price below the ticket price (the drink is included in it)', lastOrders: 'Ends', 'doors.late': 'Doors before Starts',
+  date: 'date', 'date.past': 'a date that hasn\u2019t passed', 'drink.times': 'a date, Doors and Ends (Bar collab)', lastOrders: 'Ends', 'doors.late': 'Doors before Starts',
 };
 
 // The admin key comes after the # (so it never reaches a server log), then is kept on this computer only.
@@ -203,9 +203,6 @@ function read() {
   // The poster's photos (session 85): 1 or 2 of Cellar's tall and wide images.
   show.poster = { tall: show.poster?.tall === 2 ? 2 : 1, wide: show.poster?.wide === 2 ? 2 : 1 };
   for (const shape of ['tall', 'wide']) { const r = form.querySelector(`[name="poster-${shape}"]:checked`); if (r) show.poster[shape] = Number(r.value) === 2 ? 2 : 1; }
-  // A Bar collab (dk01) is in the ticket's one price: no drink price, no QR time of its own. Judges' practice gigs keep
-  // their drink as it was until part 2.
-  if (!judgeStage && show.drink?.mode === 'artist') Object.assign(show.drink, { price: null, fiat: null, locked: false, at: '' });
   show.languages = [...$('langs').querySelectorAll('[data-lang]:checked')].map((el) => el.dataset.lang);
   if (!show.languages.length) show.languages = ['en'];
   if (!show.languages.includes(show.language)) show.language = show.languages[0];
@@ -246,9 +243,6 @@ function refresh() {
   $('mini-when').textContent = [d, show.streams].filter(Boolean).join(' · ');
   const n = (v) => Number(v || 0).toLocaleString('en-GB');
   $('tip-preview').textContent = `Tip ${show.artist || 'the artist'} · ${n(show.tip.price)} sats`;
-  const drink = show.drink?.mode === 'artist' ? show.drink.price || 0 : 0;
-  // The drink's price stays in sight; it only counts (and can only be typed) when the free drink is on.
-  for (const box of $('drink-price').querySelectorAll('input')) box.disabled = show.drink?.mode !== 'artist';
   $('drink-on').checked = show.drink?.mode === 'artist';
   // Bar collab needs the door on: the bar scans the door QR.
   $('door-on').disabled = show.drink?.mode === 'artist' && !!show.ticket?.on;
@@ -256,14 +250,10 @@ function refresh() {
   const talk = !show.comments ? 'off' : show.tipWords ? 'tip' : 'on';
   for (const r of form.querySelectorAll('[name="talk"]')) r.checked = r.value === talk;
   for (const shape of ['tall', 'wide']) for (const r of form.querySelectorAll(`[name="poster-${shape}"]`)) r.checked = Number(r.value) === (show.poster?.[shape] === 2 ? 2 : 1);
-  // When its QR reaches the phone (Rajesh 18 Nov): no time, when the show starts.
-  for (const r of form.querySelectorAll('[name="drink-when"]')) r.checked = r.value === (show.drink?.at ? 'time' : 'show');
-  $('drink-at').hidden = !show.drink?.at;
   // Short (Rajesh 18 Nov): the rest is the judges' story line.
   replayCard();
   freeCard();
   $('ends-note').hidden = show.stream.mode === 'off';
-  $('split').textContent = drink ? `Included in the ticket price. Not poured by ${show.lastOrders || 'the end'}? It goes to ${show.artist || 'the artist'}.` : '';
 }
 
 // The show's length as people say it: "a 2-hour show", "a 2 h 10 show".
@@ -445,11 +435,8 @@ try {
     $('next-gig').querySelector('p').textContent = `This gig is over. ${who === 'the artist' ? 'The artist moves' : `${who} moves`} the money and presses Finish gig on Takings; then Plan gig opens for the next one, same settings. Or give the next gig its date here.`;
   }
   if (first.judge) document.body.dataset.judge = '1'; // Cellar's shelf leaves a judge's cards to the Judges line (shelf.js)
-  judgeStage = !!first.judge; // before the first save: a judge's drink keeps its price (read)
+  judgeStage = !!first.judge; // a judge's stage turns the door on without asking the venue (crew.js)
   saved(first);
-  // Rajesh 19 Nov: on a judge's stage the drink is Longy's deal with the venue, already in the ticket: no Drink at bar card.
-  // An artist's own stage keeps it (venue deals: Refueler Pass, after 27 Nov).
-  if (judgeStage) document.querySelector('.drink-step')?.style.setProperty('display', 'none');
   photos(first.photos);
   drawPosterPick(first.photos);
   const sold = await api('GET', '/api/admin/sold');
@@ -481,7 +468,6 @@ try {
   if (['cellar', 'keys'].includes(document.body.dataset.room) && !producer) {
     import('/js/cellar.js').then((m) => m.cellarWords(key)).catch((e) => { for (const id of ['words-line', 'sum-words']) $(id).textContent = `Couldn’t open this browser’s wallet: ${e.message || e}`; $('keys-sum').dataset.state = 'unknown'; });
   }
-  api('GET', '/api/admin/door-link').then((d) => { doorLink(d.made); if (judgeStage && $('door-on').checked && !$('copy-door').disabled) drawDoorQr(true); }).catch(() => {});
 } catch (err) {
   // An artist's stage, signed out (session 54): its front page has both ways in, Back to your gigs and the 12 words.
   if (err.status === 403 && /^(?![\d.]+$)[a-z0-9-]+\.(?:localhost|[^.]+\.[^.]+)$/.test(location.hostname)) { location.replace('/'); throw err; }

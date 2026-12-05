@@ -4,6 +4,11 @@
 // The phone's own camera opens the QR's link in its default browser, where the key was saved when the door link was
 // first opened. The artist's own browser opens it too, with the artist's key.
 const $ = (id) => document.getElementById(id);
+// One QR for the door and the bar (session 85c): a phone made the bar's scanner (its BAR pass) pours instead.
+try {
+  if (new URLSearchParams(location.hash.slice(1)).get('k')) localStorage.setItem('nutpub-scan', 'door');
+  else if (localStorage.getItem('nutpub-scan') === 'bar') { location.replace(`/bar.html${location.hash}`); await new Promise(() => {}); }
+} catch {}
 let key = null;
 let artist = null;
 const first = new URLSearchParams(location.hash.slice(1));
@@ -59,8 +64,11 @@ function show(look, big, small, { checks = null, at = null } = {}) {
     $('last').hidden = false;
   }, HOLD);
 }
+const day = (date) => (date ? new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' }).replace(',', '') : '');
 const count = async () => {
   const c = await api('GET', '/api/door/count');
+  // The gig on the pass (session 85c), so an old pass can't be mixed up: Longy · The Fickle Pickle · Fri 11 Dec.
+  if (c.gig) $('gig').textContent = [c.gig.artist, c.gig.venue, day(c.gig.date)].filter(Boolean).join(' · ');
   $('inside').textContent = c.inside; $('sold').textContent = c.sold; $('count').hidden = false;
   return c;
 };

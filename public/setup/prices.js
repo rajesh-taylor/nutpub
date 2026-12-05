@@ -64,7 +64,6 @@ export function pricesStart() {
     // Comments need a tip: on by default for a free stream, off for the others (session 55c); the artist may change it.
     const modeNow = form.querySelector('[data-path="stream.mode"]:checked')?.value;
     if (modeNow && modeNow !== show.stream.mode) form.querySelector('[data-path="tipWords"]').checked = modeNow === 'free';
-    if (e.target.name === 'drink-when') $('drink-at').value = e.target.value === 'time' ? (show.drink?.at || show.streams || '20:00') : '';
     if (e.target.id === 'drink-on') for (const r of form.querySelectorAll('[name="drink"]')) r.checked = r.value === (e.target.checked ? 'artist' : 'off');
     if (e.target.id === 'drink-on' && e.target.checked) $('door-on').checked = true; // Bar collab: the bar scans the door QR
     if (e.target.id === 'replay-on') for (const r of form.querySelectorAll('[name="replay"]')) r.checked = r.value === (e.target.checked ? 'on' : 'off');

@@ -251,7 +251,7 @@
           <div class="tile"><span class="t">Tips</span><span class="v" id="v-tips">0</span><span class="s" id="s-tips"></span></div>
           <div class="tile"><span class="t">Watching from home</span><span class="v" id="v-home">0</span><span class="s" id="s-home"></span></div>
           <div class="tile" id="t-replay" hidden><span class="t">Replays</span><span class="v" id="v-replay">0</span><span class="s" id="s-replay"></span></div>
-          <div class="tile" id="t-drinks"><span class="t">Unpoured drinks</span><span class="v" id="v-drinks">0</span><span class="s" id="s-drinks"></span></div>
+          <div class="tile" id="t-drinks" hidden><span class="t">Bar collab</span><span class="v" id="v-drinks">0</span><span class="s" id="s-drinks"></span></div>
         </div>
         <div class="move-row" id="move-row" data-artist>
           <button type="button" class="btn primary move" id="send-ln" hidden>Send to my Lightning wallet</button>
@@ -330,35 +330,12 @@
     </div>
 
     <div hidden>
-        <section class="card" aria-labelledby="bar-h" hidden>
-          <h2 id="bar-h">The bar's takings</h2>
-          <p class="byline">The bar's page · the key lives in the bar's browser</p>
-          <div id="drinks"></div>
-          <div class="line total"><span>Total</span><span id="v-bar-total">0 sats</span></div>
-          <div class="acts">
-            <button type="button" class="btn quiet" id="bar-home">Send to another wallet</button>
-          </div>
-          <p class="note" id="bar-held"></p>
-          <div class="poured-box">
-            <svg width="54" height="86" viewBox="0 0 200 320" role="img" aria-label="A pint, already poured" style="flex: none;">
-              <defs><clipPath id="g-in"><path d="M27 42 L46 282 Q100 292 154 282 L173 42 Z"/></clipPath><linearGradient id="g-ale" x1="0" x2="1"><stop offset="0" stop-color="#c9771a"/><stop offset=".45" stop-color="#f3b54a"/><stop offset="1" stop-color="#b8650f"/></linearGradient></defs>
-              <g clip-path="url(#g-in)"><rect x="0" y="66" width="200" height="260" fill="url(#g-ale)"/><rect x="0" y="40" width="200" height="30" fill="#fff6e1"/></g>
-              <path d="M22 46 C22 30 40 24 52 30 C60 18 84 18 92 28 C102 16 124 18 130 28 C142 20 168 24 168 36 C180 36 182 46 178 48 L22 48 Z" fill="#fff6e1"/>
-              <path d="M27 42 L46 282 Q100 292 154 282 L173 42" fill="none" stroke="#ffffff66" stroke-width="3"/>
-            </svg>
-            <div><p class="big" id="poured-line">Already poured, mate</p><p id="poured-note">Pour a drink twice: the mint says it's spent (NUT-07). One drink per ticket, whoever copies the QR.</p></div>
-          </div>
-          <p class="key" id="bar-key"></p>
-          <textarea class="token" id="bar-token" readonly rows="4" hidden aria-label="The bar's takings as one Cashu token"></textarea>
-          <p class="status" id="bar-status" role="status"></p>
-        </section>
       </div>
 
       <section class="card where" hidden>
         <h2>Where every sat went</h2>
         <div class="boxes">
-          <div><b id="w-ticket">A ticket</b><span id="w-ticket-text"></span></div>
-          <div><b>A drink not poured</b>At last orders the lock's refund path opens for the artist's key (NUT-11). The mint enforces it, not us.</div>
+          <div><b>A ticket</b>Locked to the artist’s key.</div>
           <div><b>This server · 0 sats</b>It checks each payment and never swaps it. It could not spend a sat if it tried.</div>
         </div>
       </section>

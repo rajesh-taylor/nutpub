@@ -3,7 +3,7 @@ import { judge, MOD, pass, tab, showTab, body, tippedHere, show, door, stage, fr
 import { KEEP, $, sats, AS } from './base.js';
 import { playing, next } from './player.js';
 import { tip } from './tips.js';
-import { split, PASSKEYS, keepSkipped, drinkReady } from './ticket.js';
+import { PASSKEYS, keepSkipped } from './ticket.js';
 
 let IN_SHOW; // set in judgeBoxStart1()
 let TODO; // set in judgeBoxStart1()
@@ -36,13 +36,13 @@ function todoPlace() {
 // picture in full screen, for the steps that can be done there (the rest wait for "leave full screen").
 const FULL_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" role="img" aria-label="the full screen button"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
 function todoItems() {
-  const s = split();
+  const bar = show.drink?.mode === 'artist'; // a Bar collab (session 85c): the pint on the door QR
   // `short`: the words in the laptop's one row; `tip`: the step is a tip (full screen's tip box glows for it).
   const full = { done: !!todo.full, html: `Go full screen ${FULL_ICON} (bottom right of the video): comments land over the picture`, did: 'Went full screen', short: `Full screen ${FULL_ICON}` };
   const tip = { done: tippedHere > 0, text: 'Tip with a comment', did: `Tipped ${sats(tippedHere)}`, now: 'Now tip with a comment: the tip box below', short: 'Tip with a comment', tip: true };
   const hello = { done: !!todo.hello, text: 'Say hello in the chat', did: 'Said hello in the chat', now: 'Say hello: the comment box below', short: 'Say hello in the chat' };
   if (AS === 'room') { // the venue's page, when the venue ticket brings the door or a drink
-    if (!show.ticket.on || !(show.door?.on || s.drink)) return [];
+    if (!show.ticket.on || !(show.door?.on || bar)) return [];
     return [{ done: !!door.ticket, text: 'Scroll down to buy the venue ticket', did: 'Bought the venue ticket', short: 'Buy the venue ticket' },
       // Gig 3's passkey (Rajesh 20 Nov: the list skipped it and went straight to the door): optional, Not now counts.
       PASSKEYS && { done: !!door.passkey || keepSkipped || !!door.checkedAt, text: 'Save your ticket as a passkey, below, or press Not now', did: door.passkey ? 'Saved the ticket as a passkey' : 'Passkey: not now', short: 'Passkey, or Not now' },
@@ -50,14 +50,14 @@ function todoItems() {
       // Rajesh 18 Nov: a comment first, so Longy's clip plays a while (his clip, kindly lent for the demo).
       // A hello in Show Time's desktop view counts too: either way the clip plays on (Rajesh 18 Nov).
       // Rajesh 20 Nov: the phone's player has no play button until the show starts: say where Start show is.
-      s.drink && { done: stage === 'on' || stage === 'closed', text: IN_SHOW ? 'Press Start show, on the left: the set starts here' : 'On the laptop’s Show Time, press Start show: the set starts here', did: 'The show is on', short: 'Start show' },
+      bar && { done: stage === 'on' || stage === 'closed', text: IN_SHOW ? 'Press Start show, on the left: the set starts here' : 'On the laptop’s Show Time, press Start show: the set starts here', did: 'The show is on', short: 'Start show' },
       // Session 58 (Rajesh 23 Nov): a free stream's chat goes with a tip (55c), so on gig 3 hello and the tip are one step.
-      ...(s.drink && free ? [{ ...tip, done: tippedHere > 0 || (IN_SHOW && homeHello()), text: `Press play, then go to the Chat tab. Say hello and tip ${sats(show.tip?.price || 2100)}`, did: tippedHere > 0 ? `Said hello with ${sats(tippedHere)}` : 'Said hello with a tip', short: 'Play, hello with a tip' }]
-        : [s.drink && { ...hello, done: !!todo.hello || (IN_SHOW && homeHello()), text: 'Press play, then say hello in the Chat tab', short: 'Play, say hello in Chat' },
+      ...(bar && free ? [{ ...tip, done: tippedHere > 0 || (IN_SHOW && homeHello()), text: `Press play, then go to the Chat tab. Say hello and tip ${sats(show.tip?.price || 2100)}`, did: tippedHere > 0 ? `Said hello with ${sats(tippedHere)}` : 'Said hello with a tip', short: 'Play, hello with a tip' }]
+        : [bar && { ...hello, done: !!todo.hello || (IN_SHOW && homeHello()), text: 'Press play, then say hello in the Chat tab', short: 'Play, say hello in Chat' },
           free ? { ...tip, text: `Tip ${show.artist || 'the artist'} ${sats(show.tip?.price || 2100)} in the Tip tab`, short: 'Tip: the stream is free' } : tip]),
       // Rajesh 20 Nov (session 40): the drink after the music, hello and tip: a breather before the bar.
       // Rajesh 18 Nov: say exactly where to go. Pour by hand on the laptop stands in for the bar scanning the glass.
-      s.drink && { done: !!door.drink?.poured, text: show.drinkCoin && !drinkReady() ? (IN_SHOW ? 'Your drink arrives here when you press Start show, on the left' : 'Keep this page open. On the laptop’s Show Time, press Start show: your drink arrives here') : (IN_SHOW ? 'Your drink is below. Press Pour by hand in the Judges line on the left: that’s the bar taking it' : 'Get your drink: on the laptop, press Pour by hand on Show Time (that’s the bar scanning this QR)'), did: 'Drink poured', short: 'Get your drink poured' }].filter(Boolean);
+      bar && { done: !!door.drink?.poured, text: IN_SHOW ? 'A drink on Longy, on your QR below. Press Pour by hand in the Judges line on the left: that’s the bar scanning it' : 'Your drink: on the laptop, press Pour by hand on Show Time (that’s the bar scanning this QR)', did: 'Drink poured', short: 'Get your drink poured' }].filter(Boolean);
   }
   // Longy's, gig 1 (Rajesh 21 Nov, session 47): one count for the whole gig, whole numbers, 9 steps. 1 the 12 words, 2 on to
   // Plan gig, 3 Plan gig, 4 Start show; here 5 the ticket, 6 one big tip in full screen (both goals), 7 Pub TV; 8, 9.

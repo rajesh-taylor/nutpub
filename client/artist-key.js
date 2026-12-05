@@ -28,6 +28,5 @@ export async function artistKeyHere(adminKey) {
     const w = wordsHere();
     if (w) await import('./recover.js').then((m) => m.recordWords(w, adminKey)).catch(() => {});
   }
-  if (show.show?.drinks) await keyHere(adminKey, show.barKey, 'nutpub-bar', '/api/admin/bar-key');
   return artist;
 }

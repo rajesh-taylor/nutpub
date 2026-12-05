@@ -133,12 +133,8 @@ export async function cardMoney() {
   const known = all2.every((t) => t.net != null);
   const refunded = sum(all2, 'refunded'), back = sum(all2, 'fee_back');
   const ticketsBack = tickets.filter((t) => (t.refunded || 0) >= t.pence).length;
-  // Card drinks (session 83): in the tickets' pounds already; those poured are the bar's, which the artist settles with
-  // the venue under their own deal (Takings: pay the bar).
-  const drinks = tickets.length ? await one("SELECT COUNT(*) AS n, COUNT(poured_at) AS poured, COALESCE(SUM(CASE WHEN poured_at IS NOT NULL THEN pence END), 0) AS pence FROM drinks WHERE locked = 0") : null;
   return { on, demo: !!(await kv.get('stripe', null))?.demo, count: tips.length, tipPence: sum(tips, 'pence'),
     tickets: tickets.length, ticketPence: sum(tickets, 'pence'),
-    ...(drinks?.n ? { drinks: drinks.n, poured: drinks.poured, barPence: drinks.pence } : {}),
     ...(refunded ? { refunds: all2.filter((t) => t.refunded > 0).length, refundPence: refunded, ticketsBack } : {}),
     pence: sum(all2, 'pence') - refunded, nutpub: sum(all2, 'fee') - back,
     stripeFee: known ? sum(all2, 'stripe_fee') : null, net: known ? sum(all2, 'net') - refunded + back : null };

@@ -277,11 +277,7 @@ body[data-as="home"]:not(.wallet-card) .when { display: none; }
 .at-home .btn { margin-top: 10px; }
 @media (min-width: 900px) { body.one .tab-ticket > .at-home { order: 3; grid-column: 2; align-self: stretch; display: flex; flex-direction: column; } body.one .tab-ticket > .at-home .btn { margin-top: auto; } }
 /* The drink playing: glass and words side by side when there's room, the words under the glass when there isn't. */
-.drink:has(#drink-coin:not([hidden])) { flex-wrap: wrap; justify-content: center; }
-.drink:has(#drink-coin:not([hidden])) > div:not(.drink-coin) { flex: 1 1 200px; }
-@media (min-width: 900px) { body.one .tab-ticket > .inside > .drink:has(#drink-coin:not([hidden])) { grid-column: 1 / -1; } }
 .drink-gets li::before { content: "✓ "; color: var(--amber, #d9953a); }
-.drink-coin { flex: none; }
 .doors-sign { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; font: 400 30px/1 var(--poster); letter-spacing: .14em; color: var(--cream); background: rgb(5 9 20 / .55); z-index: 1; }
 body[data-as="room"][data-stage="doors"] .big-play, body[data-as="room"][data-stage="doors"] .bar { display: none; }
 body.hold-doors[data-stage="doors"] .big-play, body.hold-doors[data-stage="doors"] .bar { display: none; } /* gig 3's desktop view on Show Time */
@@ -964,6 +960,12 @@ body.door-page { display: flex; flex-direction: column; text-align: left; }
 /* Ready: the camera's viewfinder corners, in amber. */
 .dl-corner { display: none; position: absolute; width: 40px; height: 40px; border: 4px solid var(--amber); }
 .dl-field[data-look="ready"] .dl-corner { display: block; }
+/* The bar scanner (session 85c): Pour one, the one amber press, full width at the foot of the green. */
+.bar-pour { margin-top: auto; width: 100%; min-height: 68px; font-size: 24px; }
+.bar-pour[hidden] { display: none; }
+.bar-pour:active:not(:disabled) { transform: scale(.98); filter: brightness(.9); }
+.bar-pour + .dl-when { margin-top: 10px !important; }
+.dl-wm small:empty { display: none; }
 .dl-corner:nth-of-type(1) { top: 14px; left: 14px; border-right: 0; border-bottom: 0; border-top-left-radius: 10px; }
 .dl-corner:nth-of-type(2) { top: 14px; right: 14px; border-left: 0; border-bottom: 0; border-top-right-radius: 10px; }
 .dl-corner:nth-of-type(3) { bottom: 14px; left: 14px; border-right: 0; border-top: 0; border-bottom-left-radius: 10px; }
@@ -1035,8 +1037,6 @@ body[data-as="room"] .chat > .say { order: 6; }
 .free-over b { font: 400 30px/1.05 var(--poster); letter-spacing: .06em; }
 
 /* The door link's QR on Plan gig (session 17; look to design) */
-.door-link-qr { display: block; width: 200px; max-width: 100%; margin: 10px 0 0; border-radius: 8px; }
-.door-link-qr[hidden] { display: none; }
 
 /* Passkeys (12 Nov, technical; the look is for design): Keep it with a passkey, Find my ticket. */
 .keep { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 0; }
@@ -1290,6 +1290,10 @@ body.one #door-show { width: 100%; }
 body.one .door-line.in { flex-direction: row; justify-content: flex-start; padding: 10px 16px; }
 body.one .door-line.in .door-qr-tab, body.one .door-line.in .door-bar-tab, body.one .door-line.in .door-tab-note, body.one .door-line.in .door-btns { display: none; }
 body.one .door-line.in #door-pass-title { color: #5fd38a; }
+/* In, with a Bar collab's drink to come (session 85c): the same QR stays, for the bar; the drink's line over it. */
+body.one .door-line.in.bar { flex-direction: column; justify-content: center; }
+body.one .door-line.in.bar .door-qr-tab, body.one .door-line.in.bar .door-bar-tab, body.one .door-line.in.bar .door-btns { display: revert; }
+body.one .door-line.in.bar #door-pass-title { color: var(--cream); }
 body:not(.one) .door-qr-tab, body:not(.one) .door-bar-tab, body:not(.one) .door-tab-note { display: none; }
 body.one .drink { margin: 0; background: var(--midnight); }
 body.one .drink.waiting { flex-direction: row; text-align: left; opacity: .6; }
@@ -1444,9 +1448,6 @@ body.wallet .role, body.bar .role { display: flex; width: fit-content; margin-le
 .panel .sub-note { margin: -2px 0 12px; font-size: 15px; color: var(--smoke); }
 #goal-2[hidden] { display: none; }
 /* Plan gig's drink (Rajesh 18 Nov): when its QR reaches the fan's phone, the time beside "At a time". */
-.drink-when { display: grid; gap: 6px; }
-.drink-when .choice b { white-space: nowrap; }
-.drink-when input[type="time"] { margin-left: 10px; width: 8.5em; }
 
 /* Gig 2's first step (Rajesh 20 Nov): the empty Pinned message box shimmers until Frankie's link is pasted in. */
 .pin-hint { border-color: var(--amber) !important; background-image: linear-gradient(100deg, transparent 30%, rgb(217 149 58 / .22) 50%, transparent 70%) !important;

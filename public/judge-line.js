@@ -5,7 +5,7 @@
 // the judge's own phone) and Pour by hand right in the line; the fan's phone sits on Show Time itself (Rajesh 18 Nov). No camera on the laptop.
 // r: /api/admin/setlist's answer; page: 'cellar', 'setup', 'show' or 'takings'.
 let toPlay = false; // gig 3: the fan's phone scrolled back to its player once, at step 6
-let toDrink = false; // and down to the drink once, at the pour (step 7)
+let toDrink = false; // and to its Ticket tab once, at the pour (step 7)
 export async function judgeLine(r, page) {
   const list = r?.setlist;
   if (!list?.only) return;
@@ -76,27 +76,21 @@ export async function judgeLine(r, page) {
   };
   // Gig 3's story, one line a step (Rajesh's words, 19 Nov). No laptop camera: the judge's own phone, if any, is the
   // doormen's; the fan is the phone beside Show Time; the bar pours by hand.
-  // Rajesh 19 Nov (late): Longy's deal with the venue, a beer token in the ticket; Drink at bar is off a judge's Plan gig.
+  // Session 85c: a Bar collab, Longy's deal with the venue in the £35. The door QR gets the drink, once; the passes are
+  // on Show Time. Drafted words: Rajesh edits them.
   const STORY = {
-    1: 'Gig 3 gets NUT-heavy: door entry by a QR code that refreshes every 15 seconds, so a screenshot can’t get in, and a £5 beer token that’s a coin, included in Longy’s £35 ticket.',
-    2: 'A ticket’s only as good as the door that checks it. This QR turns a phone into the doormen’s scanner.',
+    1: 'Gig 3 is at the venue: £35 a ticket, with a drink on Longy in it, agreed with the bar. The door scans a QR that changes every 15 seconds, so a screenshot can’t get in.',
+    2: 'A ticket’s only as good as the door that checks it. The DOOR pass turns a phone into the doormen’s scanner, the BAR pass into the bar’s.',
     3: 'You’re a fan at the door of The Fickle Pickle. At the venue, the stream waits for a ticket: fans who’ve paid to be there get the stream on their phones too.',
-    4: 'Ticket bought, with the beer token in it. It was signed blind, so not even the NutPub can tell who comes in. Its door QR changes every 15 seconds, so a screenshot won’t get in.',
-    5: 'Let the Nutter in. The door saw a ticket signed by tonight’s gig and used once, never who bought it. The beer token reaches the fan’s phone when the show starts.',
-    // Rajesh 20 Nov (session 40): Longy's set first, a breather, then the bar.
+    4: 'Ticket bought. It was signed blind, so not even the NutPub can tell who comes in. Its door QR changes every 15 seconds, so a screenshot won’t get in.',
+    5: 'Let the Nutter in. The door saw a ticket signed by tonight’s gig and used once, never who bought it. Only now does the fan’s phone say: a drink on Longy.',
     // Session 58 (Rajesh 23 Nov): gig 3's stream is free, so its chat goes with a tip (55c); hello and the tip are one step.
-    6: 'The show’s on, and the beer token’s on the fan’s phone. A free stream’s chat goes with a tip while no moderator is on, as tipping with hard money stops spam.',
-    7: 'Thirsty? The fan’s phone holds the beer token: a real coin, locked to the bar’s key (NUT-11), so only the bar can spend it.',
-    poured: 'Poured. The bar’s key unlocked the coin (NUT-11) and swapped it at the mint; the fan’s phone saw it spent (NUT-07). Nobody in between held it.',
-    again: 'Turned away by the mint itself: a spent coin stays spent (NUT-07), so a drink QR, or a screenshot of it, pours once. No list behind the bar to fiddle.',
-    8: 'Closing time. Tickets and tips are locked to Longy’s key; the poured pint’s £5 went to the bar.',
-    // Session 83: a judge who paid by card has a drink with no coin; the bar marks it poured once, and Longy pays the bar.
-    card7: 'Thirsty? Paid by card, the drink has no coin: the fan’s phone shows its QR, and the bar marks it poured, once.',
-    cardPoured: 'Poured. The drink was Longy’s offer inside the £35, so Longy settles its £5 with the bar after the gig.',
-    cardAgain: 'Already poured, mate. The NutPub pours each drink once, so its QR, or a screenshot of it, gets one pint.',
-    card8: 'Closing time. Sats are locked to Longy’s key, card money went to Longy’s Stripe, and Takings says what to pay the bar.',
-    // Session 40 (Rajesh 20 Nov): what Takings shows below. The no-show is client/noshow.js, paid at End night.
-    takings: 'The no-show’s beer token is Longy’s since last orders. Finish gig files the night’s receipt under Past gigs.', // Rajesh 28 Nov: tighter
+    6: 'The show’s on. A free stream’s chat goes with a tip while no moderator is on, as tipping with hard money stops spam.',
+    7: 'Thirsty? The same door QR gets the drink. The bar’s phone checks it came in tonight, then pours once.',
+    poured: 'Poured. The bar knows a ticket from tonight’s door, never whose. Two bar phones at once still pour one pint.',
+    again: 'Already poured, mate. One drink per ticket, and never more drinks than tickets sold.',
+    8: 'Closing time. Tickets and tips are locked to Longy’s key. Takings counts the drinks poured; Longy paid the venue before the night.',
+    takings: 'Finish gig files the night’s receipt under Past gigs.',
   };
   // Gigs 1 and 2 (Rajesh 19 Nov): a line of story above each step too.
   // British slang with its meaning on hover or a tap, as the Kitchen's dicky bird (app.css abbr[data-means]).
@@ -125,7 +119,7 @@ export async function judgeLine(r, page) {
   let key = '';
   try { key = localStorage.getItem('nutpub-admin') || ''; } catch {}
   const admin = (path) => fetch(path, { headers: { 'X-Admin': key } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
-  const drinks = () => admin('/api/admin/drinks').then((d) => d || []);
+  const poured = () => admin('/api/admin/bar').then((b) => b?.poured || 0); // 85c: the Bar collab's pours tonight
   // Pour by hand and Let in by hand, right in the line: each presses Show Time's own button (barstrip.js).
   const pressBtn = (words, sel, re, busy) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn primary', textContent: words });
@@ -203,14 +197,14 @@ export async function judgeLine(r, page) {
         }
         if (!closed) return say(7, 'The night isn’t over yet: End night is on Show Time.', 'Back to Show Time →', '/show');
         // Rajesh 27 Nov: after Move, a look at the receipt (no printing), then Finish gig.
-        const closing = (await drinks()).some((x) => x.card && x.poured) ? STORY.card8 : STORY[8]; // session 83
+        const closing = STORY[8];
         if (movedAll() && receiptSaved()) return say(8, 'Now press Finish gig.', '', '', { story: closing });
         if (movedAll()) return say(8, 'Press Save receipt to see it, then close the Print box.', '', '', { story: closing });
         return say(8, 'Close any Cashu.me tab, then press Move to my own wallet and follow it to Finish gig.', '', '', { story: closing, note: STORY.takings });
       }
       const show = (await admin('/api/show'))?.show;
       if (!show) return;
-      // Step 1 on Plan gig (Rajesh 19 Nov): the ticket's price, exactly £35 (the £5 pint in it), and the door on.
+      // Step 1 on Plan gig (Rajesh 19 Nov): the ticket's price, exactly £35 (the Bar collab in it), and the door on.
       const ready = Number(show.ticket?.fiat) === 35 && !!show.door?.on;
       // Rajesh 20 Nov: the box to fill shimmers, as gig 2's pin does: the price first, then the door's switch.
       if (page === 'setup') {
@@ -222,12 +216,7 @@ export async function judgeLine(r, page) {
         if (page !== 'setup') return say(1, 'Back on Plan gig: the venue ticket’s price and the door first.', 'Back to Plan gig →', '/setup');
         return say(1, 'Type £35 for the In the Room venue ticket, then turn on Scan tickets at the door.', '', '', { story: STORY[1] });
       }
-      // Rajesh 20 Nov: ask for the scan before Show Time (the phone stays optional); a button takes them to the pass.
-      if (page === 'setup') {
-        const toPass = Object.assign(document.createElement('button'), { type: 'button', className: 'btn primary', textContent: 'Show me the DOOR pass ↓' });
-        toPass.onclick = () => document.getElementById('door-pass-card')?.scrollIntoView({ block: 'center' });
-        return say(2, 'Scan the DOOR pass with your phone’s camera and open its link: your phone is now the doormen’s scanner. Then click 2 · Show Time, at the top. No phone? Go straight to Show Time.', '', '', { story: STORY[2], extra: toPass });
-      }
+      if (page === 'setup') return say(1, 'Now click 2 · Show Time, at the top.', '', '', { story: STORY[1] });
       // Rajesh 18 Nov: the judges press the artist's own button, at the top; no button of the line's own.
       // The fan's sats home is gig 2's step now (Rajesh 19 Nov): here the night's over, on to Your takings.
       if (closed) { // Rajesh 20 Nov: nothing left on the fan's page
@@ -237,6 +226,23 @@ export async function judgeLine(r, page) {
       // Blind-signed tickets (session 39): the door knows how many are in, never whose. No phone: the fan's phone shows a
       // door word (its own button, in the phone on the right) and Show Time lets it in.
       const door = (await admin('/api/admin/door')) || { sold: 0, inside: 0, words: [] };
+      // Step 2 (85c): the passes are on Show Time's Door and bar tab. The phone stays optional: No phone skips it.
+      const passed = () => { try { return localStorage.getItem('nutpub-passes-seen') === location.host; } catch { return false; } };
+      const pass = () => { try { localStorage.setItem('nutpub-passes-seen', location.host); } catch {} };
+      if (!door.sold && !passed()) {
+        const both = Object.assign(document.createElement('span'), { className: 'jl-btns' });
+        const open = Object.assign(document.createElement('button'), { type: 'button', className: 'btn primary', textContent: 'Show the passes' });
+        open.onclick = () => {
+          pass();
+          document.getElementById('tab-door')?.click();
+          if (document.getElementById('passes-show')?.getAttribute('aria-expanded') !== 'true') document.getElementById('passes-show')?.click();
+          setTimeout(() => document.getElementById('passes')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+        };
+        const skip = Object.assign(document.createElement('button'), { type: 'button', className: 'btn quiet', textContent: 'No phone' });
+        skip.onclick = () => pass(); // a click redraws the line (below)
+        both.append(open, skip);
+        return say(2, 'Scan the DOOR pass with your phone’s camera: it’s now the doormen’s scanner.', '', '', { story: STORY[2], extra: both });
+      }
       if (!door.sold) return say(3, 'On the fan’s phone, on the right: scroll down and buy the venue ticket.', '', '', { story: STORY[3] });
       // The fan's phone offers the one optional step first: Save your ticket as a passkey.
       const keep = document.getElementById('phone')?.contentDocument?.getElementById('keep');
@@ -255,28 +261,21 @@ export async function judgeLine(r, page) {
       // Only tonight's: each list's pass is that fan's pass now, so a hello from an earlier gig on this stage doesn't count.
       const hello = ['', '-home'].some((k) => { try { const t = JSON.parse(localStorage.getItem(`nutpub-todo${k}`) || 'null'); return !!t?.hello && t.pass === localStorage.getItem(`nutpub-pass${k}`); } catch { return false; } });
       const tipped = hello && ((await admin('/api/admin/takings'))?.locked?.tip?.count || 0) > 0; // tonight's tips, real coins
-      // Rajesh 21 Nov: the fan's phone is still scrolled down where the ticket was bought, near the beer token's card:
+      // Rajesh 21 Nov: the fan's phone is still scrolled down where the ticket was bought:
       // once, on reaching step 6, it goes back to the top, with the play button in view.
       if (!hello && !toPlay) { toPlay = true; try { document.getElementById('phone')?.contentWindow?.scrollTo({ top: 0, behavior: 'smooth' }); } catch {} }
       if (!tipped) return say(6, hello ? 'Now tip Longy 2,100 sats in the fan’s Tip tab.'
         : 'On the fan’s phone, on the right: press play, then say hello with a 2,100-sat tip in its Chat tab.', '', '', { story: STORY[6] });
-      // Step 7: the bar, then End night.
-      const d = await drinks();
-      // Rajesh 27 Nov: the drink sits far below the fan's list; once, at the pour, the phone shows it.
-      if (!d.some((x) => x.poured) && !toDrink) { toDrink = true; try { const ph = document.getElementById('phone')?.contentDocument; ph?.querySelector('#tabs [data-tab="ticket"]')?.click(); ph?.getElementById('drink')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {} } // session 83 (Rajesh 4 Dec): after the tip the phone is on Chat; the drink and its beer are on Ticket
-      const card = d.some((x) => x.card); // session 83: the judge paid by card: no coin, no mint, poured once on the NutPub's record
-      if (card && !d.some((x) => x.poured)) return say(7, 'Press Pour by hand, as the bar would on scanning the fan’s drink QR. Then watch the fan’s phone.', '', '',
-        { story: STORY.card7, extra: pressBtn('Pour by hand', '#bar-drinks button', /^Pour by hand/, 'Pouring…') });
-      if (!d.some((x) => x.poured)) return say(7, 'Press Pour by hand: the bar’s key, kept in this browser, signs the coin and swaps it at the mint, as the bar’s scanner would. Then watch the fan’s phone.', '', '',
+      // Step 7: the bar, then End night. The fan's phone goes to its Ticket tab once: the door QR is the drink's too.
+      const n = await poured();
+      if (!n && !toDrink) { toDrink = true; try { document.getElementById('phone')?.contentDocument?.querySelector('#tabs [data-tab="ticket"]')?.click(); } catch {} }
+      if (!n) return say(7, 'Press Pour by hand, as the bar would on scanning the fan’s door QR. Then watch the fan’s phone.', '', '',
         { story: STORY[7], extra: pressBtn('Pour by hand', '#bar-drinks button', /^Pour by hand/, 'Pouring…') });
-      // Session 58 (Rajesh 23 Nov): the cheeky second pint is a step of its own; DevTools optional, opened before it.
+      // Session 58 (Rajesh 23 Nov): the cheeky second pint is a step of its own.
       const second = (() => { try { return localStorage.getItem('nutpub-second-pint') === location.host; } catch { return false; } })();
-      if (card && !second) return say(7, 'Cheeky second pint? Press Pour again.', '', '',
-        { story: STORY.cardPoured, extra: pressBtn('Pour again', '#bar-drinks button', /pour again$/, 'Pouring…') });
-      if (card) return say(7, 'Now press End night, the yellow button below.', '', '', { story: STORY.cardAgain });
-      if (!second) return say(7, 'Cheeky second pint? First open developer tools (⌥⌘I), click Network and type “testnut” in its filter box. Then press Pour again: the mint’s swap comes back 400, already spent.', '', '',
+      if (!second) return say(7, 'Cheeky second pint? Press Pour again.', '', '',
         { story: STORY.poured, extra: pressBtn('Pour again', '#bar-drinks button', /pour again$/, 'Pouring…') });
-      return say(7, 'Close developer tools (⌥⌘I again), then press End night, the yellow button below.', '', '', { story: STORY.again });
+      return say(7, 'Now press End night, the yellow button below.', '', '', { story: STORY.again });
     }
     if (g2) {
       if (page === 'setup') {

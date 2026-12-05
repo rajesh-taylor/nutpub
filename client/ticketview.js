@@ -142,3 +142,35 @@ export function btcRefusal(e = {}, { kept = false } = {}) {
 }
 // The door QR's line, in three short lines beside it (Rajesh, session 85b).
 export const doorQrLines = (bar = '') => [`Show QR at the door${bar}.`, 'It updates every 15 seconds,', 'so screenshots won’t work.'];
+
+// ---- The night (session 85c, board dk01): one QR for the door and the bar. A Bar collab's drink is a surprise until
+// the door lets the fan in; then, as the artist chose, at once ('door') or once they've told the room ('stage', Show
+// Time's Tell fans now). It's good until its own time (the last song, say) or Ends; after that, not a word of it.
+// short: this ticket's short fingerprint (blind.js shortY); door: /api/door/me's answer (inside, bar); now: UK
+// "YYYY-MM-DDTHH:MM" (the page's ukNow). Gives the night's lines: { inAt, drink: null | { poured, by } }.
+export function nightOf({ show, door = {}, short, now }) {
+  const find = (list) => (short ? (list || []).find(([y]) => y === short)?.[1] ?? null : null);
+  const inAt = find(door.inside);
+  const bar = door.bar;
+  if (!inAt || !bar || show?.drink?.mode !== 'artist') return { inAt, drink: null };
+  const poured = find(bar.poured);
+  if (poured) return { inAt, drink: { poured, by: '' } };
+  if (show.drink.reveal === 'stage' && !bar.said) return { inAt, drink: null };
+  const by = show.drink.until || show.lastOrders || '';
+  if (by && show.date) {
+    const opens = show.doors || show.streams || '00:00';
+    const day = by <= opens ? nextDay(show.date) : show.date; // an end past midnight
+    if (now >= `${day}T${by}`) return { inAt, drink: null };
+  }
+  return { inAt, drink: { poured: null, by } };
+}
+const nextDay = (date) => { const t = new Date(`${date}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+// "7:42pm" from the server's ISO time, in London.
+export const atClock = (iso) => (iso ? clock(new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })) : '');
+// The night's words under the QR (84's spec, Rajesh's call 5 Dec): the reveal, then the pour.
+export const nightWords = (show, night) => {
+  const artist = show.artist || 'the artist';
+  if (!night.drink) return null;
+  if (night.drink.poured) return { title: `Cheers from ${artist.split(' ')[0]}!`, line: `Poured ${atClock(night.drink.poured)}.` };
+  return { title: `A drink on ${artist}.`, line: `Show this QR at the bar${night.drink.by ? ` by ${clock(night.drink.by)}` : ''}.` };
+};

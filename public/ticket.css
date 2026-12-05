@@ -98,6 +98,20 @@ body.tp {
 .tk-bar { height: 4px; border-radius: 2px; background: rgb(243 230 207 / .18); overflow: hidden; }
 .tk-bar i { display: block; height: 100%; background: var(--paper); width: 100%; }
 .tk-open { padding: 0 18px 18px; }
+/* The night (session 85c): in at the door, the drink's reveal, the pour. */
+.tk-say { display: flex; flex-direction: column; gap: 6px; }
+.tk-bottom .tk-night { font-size: 18px; font-weight: 600; color: #5fd38a; }
+.tk-bottom .tk-night span { display: inline; }
+.tk-night[hidden], .tk-pint[hidden] { display: none; }
+.tp-ticket.in .tk-note-title, .tp-ticket.in #tk-note span:first-child { font: 400 30px/1.05 var(--poster); letter-spacing: .02em; color: var(--paper); }
+.tp-ticket.reveal #tk-note span:first-child { animation: tk-reveal 1.4s ease-out 1; }
+@keyframes tk-reveal { from { color: var(--gold); transform: scale(1.06); } to { color: var(--paper); transform: none; } }
+.tk-pint { width: 120px; height: 192px; flex: none; color: var(--paper); }
+.tk-pint .ale { fill: #e8a845; }
+.tk-pint .head { fill: #fff6e1; }
+.tk-pint.pour .ale { animation: tk-pour 1.6s ease-out 1; transform-origin: 50% 100%; }
+@keyframes tk-pour { from { transform: scaleY(0); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tp-ticket.reveal #tk-note span:first-child, .tk-pint.pour .ale { animation: none; } }
 .tp-keep { display: flex; flex-direction: column; gap: 10px; }
 .tp-keep .tp-small { text-align: center; margin-top: -2px; }
 .tp-keep .tp-home { margin: 72px 0 0; text-align: center; }
@@ -201,6 +215,8 @@ body.tp {
   .tk-bottom p { text-align: center; }
   .tk-qr { margin: 0 auto; }
   .tk-qr img { width: min(300px, 78vw); height: min(300px, 78vw); }
+  .tk-say { align-items: center; text-align: center; }
+  .tk-pint { margin: 0 auto; }
   .tp-wallets { grid-template-columns: minmax(0, 1fr); }
   /* Payment received at the top on this page (the bottom elsewhere): the ticket is what the fan looks at next. */
   .tp .received { top: max(10px, env(safe-area-inset-top)); bottom: auto; }

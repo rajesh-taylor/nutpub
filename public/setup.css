@@ -139,35 +139,15 @@ dialog.wsheet .err:empty { display: none; }
 .board .door-step .room-switch { justify-content: space-between; } /* the words left, the switch at the card's edge */
 .board .door-step .room-switch b { font-size: 16px; }
 .board .card-tickets .switch-note { margin-bottom: 14px; } /* session 80: room before the rate line */
-.board .door-how { margin: 4px 0 16px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
-.board .door-how li { display: flex; gap: 10px; font-size: 15px; line-height: 1.45; color: var(--cream); }
-.board .door-how .num { flex: none; width: 24px; height: 24px; border-radius: 12px; border: 1px solid var(--line); color: var(--cream); display: grid; place-items: center; font: 400 16px/1 var(--poster); }
 .board .door-off { color: var(--smoke); font-size: 14px; }
-.board .door-phone { padding-left: 34px; } /* under step 2's words */
-@media (max-width: 700px) { .board .door-phone { padding-left: 0; } .board .door-step .key-row { gap: 6px; flex-wrap: nowrap; } .board .door-step .key-row .btn { flex: 1 1 0; min-width: 0; padding: 10px 6px; white-space: nowrap; } }
-.board .door-link-url { width: 100%; } /* the link on a line of its own, so it can be read */
-.board .door-step .key-row { gap: 16px; margin-top: 10px; } /* Show QR, Copy link, New one: room between them */
-.board .door-step .key-row .btn { padding: 10px 18px; }
-.board .door-qr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 12px; } /* the note halfway down the QR */
-.board .door-qr-row .door-link-qr { margin: 0; flex: none; }
-.board .door-keep { flex: 1 1 12em; margin: 0; font-size: 13px; color: var(--smoke); }
-.board .door-pass { flex: none; width: 200px; }
 /* The £ inside the box (Rajesh 19 Nov): no "with card". */
 .board .field.fiat .gbp { position: relative; display: block; }
 .board .field.fiat .gbp > span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--cream); pointer-events: none; }
 .board .field.fiat .gbp input { padding-left: 28px; }
-.board .door-strap { display: block; width: 110px; height: 40px; margin: 0 auto -6px; }
-.board .door-lam { border-radius: 12px; background: var(--cream); color: #1a1408; display: flex; flex-direction: column; align-items: center; overflow: hidden; box-shadow: 0 10px 24px rgb(0 0 0 / .55); }
-.board .door-lam .lam-hole { width: 34px; height: 8px; margin-top: 10px; border-radius: 4px; background: var(--deep); }
-.board .door-lam .lam-k { margin-top: 8px; font: 400 12px/1 var(--poster); letter-spacing: .3em; }
-.board .door-lam .lam-role { width: 100%; margin-top: 6px; padding: 6px 0 2px; font: 400 48px/1 var(--poster); letter-spacing: .05em; text-align: center; background: var(--amber); }
-.board .door-lam .door-link-qr { width: 150px; height: 150px; margin: 12px auto 6px; background: #fff; }
-.board .door-lam .lam-job { margin: 0 14px 12px; font-size: 12px; line-height: 1.4; text-align: center; }
 .board .ticket-split .price-row { max-width: 30em; } .board .ticket-split .half > .step-head { font-size: 22px; color: var(--cream); } /* Room only: the £ and sats stay together, not across the card */
 .board .ticket-split .half { min-width: 0; }
 .board .ticket-split .half:not([hidden]) + .half:not([hidden]) { border-left: 1px solid rgb(239 227 200 / .14); margin-left: 24px; padding-left: 24px; }
 .board .half-head { margin: 0 0 10px; font: 400 15px/1.2 var(--body); letter-spacing: .02em; color: var(--cream); }
-.board .drink-when input[type="time"] { width: 7.5em; flex: none; margin: 0 0 0 12px; padding: 6px 8px; } /* the drink QR's time, beside its words */
 @media (max-width: 700px) {
   .board .ticket-split { grid-template-columns: 1fr; }
   .board .ticket-split .half:not([hidden]) + .half:not([hidden]) { border-left: 0; margin: 4px 0 0; padding: 14px 0 0; border-top: 1px solid rgb(239 227 200 / .14); }
@@ -426,6 +406,12 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
 .board .ticket-split .drink-step { margin-top: 4px; }
 .board .drink-step .room-switch, .board .replay-line .room-switch, .board .door-step .room-switch { justify-content: space-between; max-width: 26em; }
 .board .drink-step .switch-note { margin-top: -6px; }
+.board .drink-more { display: grid; gap: 8px; max-width: 26em; margin-top: 14px; } /* 85c: when fans find out, and until when */
+.board .drink-more[hidden] { display: none; }
+.board .drink-more .step-head { margin: 0; }
+.board .drink-more .drink-until { margin-top: 6px; }
+.board .drink-more .drink-until input { width: 8.5em; }
+.board .drink-more .switch-note { margin-top: -2px; }
 .board .replay-line { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
 .board .replay-line .room-switch { flex: 1 1 14em; margin: 0; }
 .board .replay-line .replay-more { flex: none; }

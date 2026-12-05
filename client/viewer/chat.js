@@ -6,7 +6,6 @@ import { inFiat, fiat } from './money.js';
 import { IN_SHOW, homeHello, todoMark } from './judge-box.js';
 import { next, unlockAudio } from './player.js';
 import { thank, satsIn, paidTip } from './tips.js';
-import { split } from './ticket.js';
 import { el } from './nostr-sign-in.js';
 
 let feed; // set in chatStart1()
@@ -117,7 +116,7 @@ function tipWords(on) {
 const TIP_FIRST = 'Add a tip to send it: 21 sats or more.';
 // Session 58 (Rajesh 23 Nov): gig 3's phone on Show Time holds its chat still until the fan's hello with a tip has gone:
 // nothing new comes in while they read and type. Held lines aren't lost: the next tick after asks from the same place.
-const holdChat = () => IN_SHOW && AS === 'room' && free && !!split().drink && !(tippedHere > 0 || homeHello());
+const holdChat = () => IN_SHOW && AS === 'room' && free && show.drink?.mode === 'artist' && !(tippedHere > 0 || homeHello());
 function chat(r) {
   if (holdChat()) r = { ...r, messages: r.messages.filter((m) => m.id <= lastMsg) }; // Undo's lines back still show
   for (const m of r.messages) {
