@@ -43,7 +43,7 @@ const at = (date) => (date ? new Date(`${date}T12:00:00Z`) : null);
 const fmt = (date, opts) => (date ? at(date).toLocaleDateString('en-GB', { ...opts, timeZone: 'Europe/London' }) : '');
 export const dayLong = (date) => fmt(date, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''); // Friday 11 December
 export const dayShort = (date) => fmt(date, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', ''); // Fri 11 Dec
-// The day before the gig, when the door QR first shows (server/totp.js qrFrom): "Thu 10 Dec".
+// The day before the gig (the player page's door QR first shows then, server/totp.js qrFrom): "Thu 10 Dec".
 export const dayBefore = (date) => {
   if (!date) return '';
   const d = at(date);
@@ -140,8 +140,25 @@ export function btcRefusal(e = {}, { kept = false } = {}) {
   if (/insufficient|not enough|balance/i.test(text)) return 'Not enough came through. Try again.';
   return text || 'That didn’t work. Try again.';
 }
-// The door QR's line, in three short lines beside it (Rajesh, session 85b).
-export const doorQrLines = (bar = '') => [`Show QR at the door${bar}.`, 'It updates every 15 seconds,', 'so screenshots won’t work.'];
+// The door QR's lines beside it (Rajesh, tp03 part 2): what it is, then why a screenshot won't do. The wallet cards
+// aren't named here: their QR opens this page, it isn't the door QR.
+export const doorQrLines = (bar = '') => [`This QR is your ticket. Show it at the door${bar}.`, 'It changes every 15 seconds, so screenshots won’t work.'];
+
+// What a bought ticket says to do next (Rajesh, tp03 part 2). A room ticket with the door check: its door QR from the
+// moment of buying, with the QR's own lines (no QR read as "wait for an email"; it was the day before, session 75).
+// A Watch online ticket: when and where it plays; once it has started, Watch now. now: UK "YYYY-MM-DDTHH:MM".
+// sealed: a ticket saved with a passkey on another device, not opened in this browser yet.
+export function ticketSteps({ show = {}, kind = 'room', now = '', sealed = false }) {
+  const today = now.slice(0, 10);
+  if (kind !== 'room') {
+    const when = show.streams ? ` ${clock(show.streams)} ${UK}` : '';
+    if (show.date === today && show.streams && now.slice(11) >= show.streams) return { lines: ['It’s on now.'], watch: true };
+    if (show.date === today) return { lines: ['You’re in.', `The show starts on this page${when ? ` at${when}` : ''} today.`] };
+    return { lines: ['You’re in.', `The whole show plays on this page${when ? ` from${when}` : ''}${show.date ? ` on ${dayShort(show.date)}` : ''}.`] };
+  }
+  if (!show.door?.on) return { lines: ['Bring this page to the gig.'] };
+  return { lines: sealed ? ['Open it with your passkey to show your door QR.'] : doorQrLines() };
+}
 
 // ---- The night (session 85c, board dk01): one QR for the door and the bar. A Bar collab's drink is a surprise until
 // the door lets the fan in; then, as the artist chose, at once ('door') or once they've told the room ('stage', Show
@@ -174,3 +191,16 @@ export const nightWords = (show, night) => {
   if (night.drink.poured) return { title: `Cheers from ${artist.split(' ')[0]}!`, line: `Poured ${atClock(night.drink.poured)}.` };
   return { title: `A drink on ${artist}.`, line: `Show this QR at the bar${night.drink.by ? ` by ${clock(night.drink.by)}` : ''}.` };
 };
+
+// One photo per gig (tp03, Rajesh's call 3): the landscape one, the page cropping it round a focus point for the
+// laptop's strip, the phone's tall hero and the ticket's thumbnail, so a fan never sees two shots and wonders if it's
+// another gig. A gig with only a portrait photo uses that. The focus point is fixed for now (the face sits in the top
+// third of gig photos); tp03 part 3 lets the artist set it in Plan gig and Cellar.
+export const DEFAULT_PHOTO = '/img/peggy-5-1372.jpg';
+export const FOCUS = '50% 24%';
+export function posterPhoto(show = {}, photos = {}, photo = '') {
+  const n = show.poster?.wide === 2 ? 2 : 1;
+  return photos[`wide${n}`] || photos[`wide${3 - n}`] || photo || photos.tall1 || photos.tall2 || DEFAULT_PHOTO;
+}
+// Pay in Bitcoin's one amount (tp03: "your" wallet, as the button's "Cashu or Lightning wallet" dropped "Any").
+export const btcLine = (n) => `Pay ${satsText(n)} from your Cashu or Lightning wallet.`;

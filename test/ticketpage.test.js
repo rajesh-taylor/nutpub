@@ -13,7 +13,7 @@ import { mountCardTickets, cardTicketsInfo } from '../server/cardticket.js';
 import { mountDoor } from '../server/door.js';
 import { ticketFrom } from '../server/blind.js';
 import { ticketFirst, serve } from '../server/app.js';
-import { placeOf, clock, whenShort, timesLine, dayBefore, kindOf, priceOf, inTicket, homeLine, viewOf, waysOf, walletsFor, passkeyName, mapLink, feeLine, btcRefusal, doorQrLines } from '../client/ticketview.js';
+import { placeOf, clock, whenShort, timesLine, dayBefore, kindOf, priceOf, inTicket, homeLine, viewOf, waysOf, walletsFor, passkeyName, mapLink, feeLine, btcRefusal, doorQrLines, posterPhoto, FOCUS, DEFAULT_PHOTO, btcLine, ticketSteps } from '../client/ticketview.js';
 
 let db, routes, stripe, realFetch;
 const meta = (r) => ({ meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } });
@@ -213,7 +213,9 @@ test('the ticket page arrives filled in, sold out said before anyone pays', asyn
   assert.equal(first.soldOut, false);
   assert.equal(first.info.show.lightning, undefined); // the public answer only
   assert.equal(first.info.show.splits, undefined);
-  assert.match(html, /<link rel="preload" as="image" href="[^"]+" media="\(max-width: 760px\)"/); // the photo asked for at once
+  // the one photo asked for at once, for every screen (tp03: no second, taller shot for a phone)
+  assert.equal(html.match(/<link rel="preload" as="image"/g).length, 1);
+  assert.match(html, /<link rel="preload" as="image" href="[^"]+" fetchpriority="high">/);
   assert.doesNotMatch(html.split('id="tp-first">')[1].split('</script>')[0], /</); // nothing in it can end the script early
   await run("INSERT INTO tickets (pass, kind, sats, at) VALUES ('p1', 'room', 88900, ?)", new Date().toISOString());
   ({ first } = await firstOf('/ticket'));
@@ -240,7 +242,80 @@ test('Pay in Bitcoin and the bought ticket: the words', () => {
   const free = clean(gig({ stream: { mode: 'free' } })).show;
   assert.equal(homeLine(free, 'room', 'qr', true), 'Watch online from 8pm \u{1F1EC}\u{1F1E7} with this QR.');
   assert.equal(homeLine(free, 'room', 'page', true), 'Watch online from 8pm \u{1F1EC}\u{1F1E7} on this page.');
-  assert.deepEqual(doorQrLines(), ['Show QR at the door.', 'It updates every 15 seconds,', 'so screenshots won’t work.']);
-  // Each line short enough for a phone beside nothing, a laptop beside the QR; 14 words in all.
-  assert.equal(doorQrLines().join(' ').split(/\s+/).length, 14);
+  // tp03 part 2 (Rajesh): what the QR is, then why a screenshot won't do; the wallet cards not named (their QR opens
+  // the page, it isn't the door QR). 19 words in all.
+  assert.deepEqual(doorQrLines(), ['This QR is your ticket. Show it at the door.', 'It changes every 15 seconds, so screenshots won’t work.']);
+  assert.equal(doorQrLines().join(' ').split(/\s+/).length, 19);
+  assert.doesNotMatch(doorQrLines().join(' '), /wallet/i);
+});
+
+// ---- tp03 part 2: the ticket page in palette C, to Rajesh's 13 calls.
+test('one photo per gig: the landscape one everywhere, cropped round one focus point', () => {
+  const photos = { wide1: '/w1.jpg', wide2: '/w2.jpg', tall1: '/t1.jpg' };
+  assert.equal(posterPhoto({ poster: { wide: 1, tall: 1 } }, photos), '/w1.jpg');
+  assert.equal(posterPhoto({ poster: { wide: 2, tall: 1 } }, photos), '/w2.jpg'); // the artist's pick of the two
+  assert.equal(posterPhoto({ poster: { wide: 2 } }, { wide1: '/w1.jpg' }), '/w1.jpg');
+  assert.equal(posterPhoto({}, { tall1: '/t1.jpg' }), '/t1.jpg'); // only a portrait: that one
+  assert.equal(posterPhoto({}, {}, '/old.jpg'), '/old.jpg');
+  assert.equal(posterPhoto({}, {}), DEFAULT_PHOTO);
+  assert.match(FOCUS, /^\d+% \d+%$/);
+  // The page uses it for the hero, the small header while paying and the ticket's thumbnail: never a second shot.
+  const js = readFileSync('client/ticketpage.js', 'utf8');
+  assert.match(js, /for \(const id of \['tp-photo', 'tp-mini-photo', 'tk-photo'\]\)/);
+  assert.doesNotMatch(js, /pick\('tall'\)|PHONE\.matches \? 'tall'/);
+});
+
+test('the tries are gone: no ?look= switch, no tries stylesheet, Stripe in the warm panel', () => {
+  const js = readFileSync('client/ticketpage.js', 'utf8');
+  assert.doesNotMatch(js, /TRY|look=|ticket-try|tryStripeLook/);
+  assert.doesNotMatch(readFileSync('client/cardtip.js', 'utf8'), /tryStripeLook/);
+  assert.throws(() => readFileSync('public/ticket-try.css'));
+  assert.match(js, /stripeFields\(stripeInfo, \{ express: true, look: WARM \}\)/);
+  const css = readFileSync('public/ticket.css', 'utf8');
+  assert.doesNotMatch(css, /data-look/);
+  // palette C, before (and after for Payment received and Saved), as named colours
+  for (const v of ['--brown: #1c1611', '--panel: #2a2119', '--raised: #352a20', '--paper: #f2e5ca', '--smoke: #b8b0a1', '--gold: #cfa765', '--after: #17241d']) assert.ok(css.includes(v), v);
+  // no navy left on the ticket page
+  assert.doesNotMatch(css, /var\(--navy|#050914|#111c33|#1a2848/);
+  // the button set: 52px, two-line pays 64px, radius 10; Stripe's reserve 152px on a laptop
+  assert.match(css, /--btn: 52px; --btn-tall: 64px; --r: 10px;/);
+  assert.match(css, /@media \(min-width: 761px\) \{ \.tp-card-spot \{ min-height: 152px; \} \}/);
+});
+
+test('the ticket page’s words after tp03: Cashu or Lightning wallet, one amount, the footer, the white badge', () => {
+  const html = readFileSync('public/ticket.html', 'utf8');
+  assert.match(html, /Pay in Bitcoin<small>Cashu or Lightning wallet<\/small>/); // "Any" dropped: one line at 412px
+  assert.doesNotMatch(html, /Any Cashu/);
+  assert.equal(btcLine(88904), 'Pay 88,904 sats from your Cashu or Lightning wallet.');
+  assert.match(html, /powered-by-stripe-white\.svg/);
+  assert.doesNotMatch(readFileSync('public/badges/powered-by-stripe-white.svg', 'utf8'), /#635bff/);
+  // the QR always in the right-hand stub: Pay in Bitcoin and the bought ticket both
+  assert.match(html, /class="tp-stub btc-stub">\s*<div class="tp-invoice" id="btc-qr-box">/);
+  assert.match(html, /<div class="tk-bottom tp-stub">/);
+  // the footer: the project, Support, Privacy (capitals come from the page's style, the words stay plain)
+  assert.match(html, /<footer class="tp-foot"><a [^>]+>A Refueler Labs Project<\/a><a href="\/support">Support<\/a><a href="\/privacy">Privacy<\/a><\/footer>/);
+  assert.match(readFileSync('public/ticket.css', 'utf8'), /\.tp-foot \{[^}]*letter-spacing: \.18em; text-transform: uppercase;/);
+});
+
+test('a bought ticket shows its door QR at once and says what to do next', () => {
+  const show = clean(gig({ date: '2026-12-28', streams: '20:00', door: { on: true } })).show;
+  // The door QR from the moment of buying, weeks ahead too (Rajesh, tp03: no QR read as "wait for an email").
+  for (const now of ['2026-12-06T18:00', '2026-12-27T19:59', '2026-12-28T20:00']) assert.deepEqual(ticketSteps({ show, kind: 'room', now }), { lines: doorQrLines() });
+  assert.deepEqual(ticketSteps({ show, kind: 'room', now: '2026-12-06T18:00', sealed: true }).lines, ['Open it with your passkey to show your door QR.']);
+  assert.deepEqual(ticketSteps({ show: { ...show, door: { on: false } }, kind: 'room', now: '2026-12-06T18:00' }).lines, ['Bring this page to the gig.']);
+  const js = readFileSync('client/ticketpage.js', 'utf8');
+  assert.match(js, /const showQr = scan && !!door\.mine/); // no day-before wait on this page
+  assert.doesNotMatch(js, /qrFrom|qrOpen/);
+  // Watch online: when and where, then Watch now once it has started.
+  assert.deepEqual(ticketSteps({ show, kind: 'home', now: '2026-12-06T18:00' }).lines, ['You’re in.', 'The whole show plays on this page from 8pm \u{1F1EC}\u{1F1E7} on Mon 28 Dec.']);
+  assert.deepEqual(ticketSteps({ show, kind: 'home', now: '2026-12-28T12:00' }).lines, ['You’re in.', 'The show starts on this page at 8pm \u{1F1EC}\u{1F1E7} today.']);
+  assert.deepEqual(ticketSteps({ show, kind: 'home', now: '2026-12-28T20:01' }), { lines: ['It’s on now.'], watch: true });
+  // Payment received beside the ticket on a laptop.
+  assert.match(js, /\$\('tp-wallets'\)\.after\(r\)/);
+});
+
+test('the test strip says Test Stripe too where Stripe is on (test keys only)', async () => {
+  configure({ MINT_URL: 'https://mint.test', MINT_TEST: '1', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_x', ASSETS: env().ASSETS });
+  const html = await (await serve(new Request('http://stage.test/support'), env())).text();
+  assert.match(html, />Test mint · Test sats · Test Stripe</);
 });

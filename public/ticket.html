@@ -39,7 +39,7 @@
           <p class="tp-price"><span class="bb" id="tp-pounds"></span><span class="tp-sats" id="tp-sats"></span></p>
         </div>
         <div class="tp-pays" id="tp-pays">
-          <button type="button" class="tp-pay" id="pay-btc">Pay in Bitcoin<small>Any Cashu or Lightning wallet</small></button>
+          <button type="button" class="tp-pay" id="pay-btc">Pay in Bitcoin<small>Cashu or Lightning wallet</small></button>
           <button type="button" class="tp-pay" id="pay-card">Pay by Card<small>Debit or credit card</small></button>
         </div>
         <p class="tp-state" id="tp-state" role="status" hidden></p>
@@ -48,7 +48,7 @@
         <p class="tp-small tp-find-row" id="tp-find-row" hidden><button type="button" class="tp-link" id="tp-find">Bought already? Find my ticket</button></p>
       </section>
 
-      <!-- Pay by card: Stripe's own form, full width, in the NutPub's navy (client/cardtip.js LOOK). -->
+      <!-- Pay by card: Stripe's own form, full width, in the page's warm panel (client/cardtip.js WARM). -->
       <section class="tp-box tp-paybox" id="tp-card" aria-labelledby="tp-card-h" hidden>
         <h2 class="bb" id="tp-card-h">Pay by Card</h2>
         <!-- Apple Pay or Google Pay (session 86): Stripe's own buttons, when this browser has a wallet; then the card. -->
@@ -60,35 +60,39 @@
         <button type="button" class="tp-go" id="card-go" disabled></button>
         <p class="tp-note" id="card-note" role="status"></p>
         <p class="tp-small" id="card-words"></p>
-        <p class="tp-badge"><img src="/badges/powered-by-stripe.svg" alt="Powered by Stripe" height="24"></p>
+        <p class="tp-badge"><img src="/badges/powered-by-stripe-white.svg" alt="Powered by Stripe" height="24"></p>
         <button type="button" class="tp-link" id="card-back">← Pay in Bitcoin instead</button>
       </section>
 
-      <!-- Pay in Bitcoin: an invoice for this browser's own wallet; once it's paid, the ticket lands by itself. -->
-      <section class="tp-box tp-paybox" id="tp-btc" aria-labelledby="tp-btc-h" hidden>
-        <h2 class="bb" id="tp-btc-h">Pay in Bitcoin</h2>
-        <p id="btc-line"></p>
-        <p class="tp-small tp-fee" id="btc-fee"></p>
-        <a class="tp-go" id="btc-open">Open my wallet</a>
-        <p class="tp-small tp-scan" id="btc-scan">Wallet on another phone? Scan this.</p>
-        <div class="tp-invoice" id="btc-qr-box"><img id="btc-qr" alt="The payment's QR code, for a Lightning wallet" width="220" height="220"></div>
-        <button type="button" class="tp-quiet" id="btc-copy">Copy</button>
-        <p class="tp-wait" id="btc-wait" role="status"><i aria-hidden="true"></i><span id="btc-wait-text">Making your payment…</span></p>
-        <div class="tp-error" id="btc-error" role="alert" hidden><p id="btc-error-text"></p><button type="button" class="tp-quiet" id="btc-again">Try again</button></div>
-        <button type="button" class="tp-link" id="btc-back">← Pay by Card instead</button>
+      <!-- Pay in Bitcoin: an invoice for this browser's own wallet; once it's paid, the ticket lands by itself. On a laptop
+           in the bought ticket's shape (tp03, Rajesh's call 13): the amount and the presses left, a tear, the QR in the
+           stub on the right. A phone: one column, as before (the two halves' boxes step aside: ticket.css). -->
+      <section class="tp-box tp-paybox tp-stubbed" id="tp-btc" aria-labelledby="tp-btc-h" hidden>
+        <div class="btc-left">
+          <h2 class="bb" id="tp-btc-h">Pay in Bitcoin</h2>
+          <p class="btc-line" id="btc-line"></p>
+          <p class="tp-small tp-fee" id="btc-fee"></p>
+          <div class="btc-acts"><a class="tp-go" id="btc-open">Open my wallet</a><button type="button" class="tp-quiet" id="btc-copy">Copy</button></div>
+          <p class="tp-wait" id="btc-wait" role="status"><i aria-hidden="true"></i><span id="btc-wait-text">Making your payment…</span></p>
+          <div class="tp-error" id="btc-error" role="alert" hidden><p id="btc-error-text"></p><button type="button" class="tp-quiet" id="btc-again">Try again</button></div>
+          <button type="button" class="tp-link" id="btc-back">← Pay by Card instead</button>
+        </div>
+        <div class="tp-stub btc-stub">
+          <div class="tp-invoice" id="btc-qr-box"><img id="btc-qr" alt="The payment's QR code, for a Lightning wallet" width="300" height="300"></div>
+          <p class="tp-small tp-scan" id="btc-scan">Wallet on another phone? Scan this.</p>
+        </div>
       </section>
 
-      <!-- Bought: the ticket, saved with a passkey, the phone's own wallet; the door QR here from the day before. -->
+      <!-- Bought: the ticket with its door QR (from the moment of buying), saved with a passkey, the phone's own wallet. -->
       <section class="tp-bought" id="tp-bought" hidden>
-        <article class="tp-ticket" id="tp-ticket" aria-labelledby="tk-artist">
+        <article class="tp-ticket tp-stubbed" id="tp-ticket" aria-labelledby="tk-artist">
           <div class="tk-top">
             <!-- Each fact once (Rajesh, session 85b): once bought, the date, the times, the venue and the address live here
                  only. On a laptop the header above has the photo and the name, so the ticket has neither. -->
             <div><span class="bb tk-kind" id="tk-kind"></span><b class="bb tk-artist" id="tk-artist"></b><span class="bb tk-when" id="tk-when"></span><span class="tk-line" id="tk-times"></span><span class="tk-line tk-place" id="tk-place"></span><span class="tk-line tk-address" id="tk-address"></span></div>
             <img class="tk-photo" id="tk-photo" alt="">
           </div>
-          <div class="tk-bottom">
-            <div class="tk-qr-wait" id="tk-qr-wait" aria-hidden="true"></div>
+          <div class="tk-bottom tp-stub">
             <div class="tk-qr" id="tk-qr" hidden><img id="tk-qr-img" alt="Your door QR: show it at the door"><span class="tk-bar"><i id="tk-bar-fill"></i></span></div>
             <!-- The night (session 85c): the Cheers pint once the bar has poured. -->
             <svg class="tk-pint" id="tk-pint" viewBox="0 0 200 320" role="img" aria-label="A pint, poured" hidden>
@@ -99,6 +103,7 @@
             <div class="tk-say">
               <p class="tk-night" id="tk-night" hidden><span class="tk-tick" aria-hidden="true">✓</span> <span id="tk-in"></span></p>
               <p id="tk-note"></p>
+              <p class="tk-watch" id="tk-watch-row" hidden><a class="tp-go" id="tk-watch">Watch now</a></p>
             </div>
           </div>
           <p class="tk-open" id="tk-open-row" hidden><button type="button" class="tp-go" id="tk-open">Open your ticket</button></p>

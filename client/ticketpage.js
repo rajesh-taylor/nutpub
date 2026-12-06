@@ -5,12 +5,12 @@
 // Paying in Bitcoin fills this browser's own wallet from any Lightning or Cashu wallet with the price, then pays the
 // ticket's 402 from it at once; nothing waits on the fan but their own wallet. Paying by card is session 80's: Stripe's
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
-import { placeOf, clock, UK, withUK, dayLong, dayShort, dayBefore, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, doorQrLines, nightOf, nightWords, atClock } from './ticketview.js';
+import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, posterPhoto, FOCUS, btcLine, ticketSteps } from './ticketview.js';
 import { shortY } from '../server/blind.js';
 import { received, W } from './viewer/received.js';
 import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, proofAt } from './ticket.js';
 import { passkeysWork, makePasskey, checkPasskey, openSealed, keepHandle, warm } from './passkey.js';
-import { stepAt, STEP, qrFrom } from '../server/totp.js';
+import { stepAt, STEP } from '../server/totp.js';
 import { refundLine } from '../server/refund-line.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,24 +18,6 @@ const body = document.body;
 const PREVIEW = top !== self; // Plan gig's phone: what a new fan sees, nothing to press
 const PHONE = matchMedia('(max-width: 760px)');
 const say = (text) => { $('status').textContent = text || ''; };
-// tp03 part 1, the tries (Rajesh checks them on localhost only; part 2 builds the chosen look and takes this out):
-// ?look=b (the ticket as a stub, keep tiles in a row under it) or ?look=c (the stub, keep tiles in a side panel), both
-// in palette C's "before" colours; &fade=1|2|3 (today's, behind the text, a side scrim) and &photo=wide|tall (one photo
-// for the whole page) mix freely. Anywhere but localhost the URL changes nothing.
-const TRY = (() => {
-  if (!/(^|\.)localhost$/.test(location.hostname)) return null;
-  const q = new URLSearchParams(location.search), look = q.get('look');
-  if (look !== 'b' && look !== 'c') return null;
-  const fade = /^[123]$/.test(q.get('fade') || '') ? q.get('fade') : look === 'b' ? '2' : '3';
-  const photo = ['wide', 'tall'].includes(q.get('photo')) ? q.get('photo') : look === 'b' ? 'wide' : 'tall';
-  return { look, fade, photo };
-})();
-if (TRY) {
-  Object.assign(body.dataset, { look: TRY.look, fade: TRY.fade, shot: TRY.photo });
-  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/ticket-try.css' }));
-  // Stripe's form in the same warm panel (cardtip.js reads this only when it's set).
-  globalThis.tryStripeLook = { theme: 'night', variables: { colorPrimary: '#d9953a', colorBackground: '#352a20', colorText: '#f2e5ca', colorTextSecondary: '#b8b0a1', borderRadius: '8px' } };
-}
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // The first questions, asked again until answered (se24, as the player page's): pub Wi-Fi drops.
@@ -119,21 +101,11 @@ async function myDoor() {
 }
 let door = await myDoor();
 
-// ---- The poster: the photo the artist picked in Plan gig (tall on a phone, wide on a laptop), the name, the venue once.
-const DEFAULT_PHOTO = '/img/peggy-5-1372.jpg';
-const pick = (shape) => {
-  const n = show.poster?.[shape] === 2 ? 2 : 1;
-  return photos[`${shape}${n}`] || photos[`${shape}${3 - n}`] || photo || photos.wide1 || photos.tall1 || DEFAULT_PHOTO;
-};
-// The tries (tp03): one photo for the whole page, the page cropping it round the face (a focus point per shape, as
-// Plan gig would keep it).
-const FOCUS = { wide: '50% 24%', tall: '48% 29%' };
-const setPhoto = () => { $('tp-photo').src = pick(TRY ? TRY.photo : PHONE.matches ? 'tall' : 'wide'); };
-setPhoto();
-PHONE.addEventListener('change', setPhoto);
+// ---- The poster: one photo per gig (tp03), the landscape one, cropped by the page round its focus point for the
+// laptop's strip, the phone's tall hero, the small header while paying and the ticket's thumbnail: the same shot.
+const SHOT = posterPhoto(show, photos, photo);
+for (const id of ['tp-photo', 'tp-mini-photo', 'tk-photo']) { $(id).src = SHOT; $(id).style.objectPosition = FOCUS; }
 $('tp-photo').alt = [show.artist, place.name && `at ${place.name}`].filter(Boolean).join(' ');
-$('tp-mini-photo').src = $('tk-photo').src = pick(TRY ? TRY.photo : 'tall');
-if (TRY) for (const id of ['tp-photo', 'tp-mini-photo', 'tk-photo']) $(id).style.objectPosition = FOCUS[TRY.photo];
 $('tp-artist').textContent = show.artist || 'Tickets';
 // The venue's name once, in the facts row (Rajesh, session 85b: the gold "Live at" line went): the name, then the
 // address as a map link. A night with no venue named: the town.
@@ -259,7 +231,6 @@ function render() {
 function lines(el, text) {
   el.replaceChildren(...[].concat(text).map((t) => Object.assign(document.createElement('span'), { textContent: t })));
 }
-const qrOpen = () => !show.date || ukNow() >= qrFrom(show.date, show.streams);
 function bought() {
   const room = kind === 'room';
   $('tk-kind').textContent = room ? 'Your ticket · the room' : 'Your ticket · watch online';
@@ -273,20 +244,21 @@ function bought() {
   const scan = room && !!show.door?.on;
   // In at the door (session 85c): the QR stays only while a Bar collab's drink waits for the bar.
   const night = door.night || {};
-  const showQr = scan && qrOpen() && !!door.mine && (!night.inAt || (!!night.drink && !night.drink.poured));
+  // The door QR from the moment of buying (Rajesh, tp03 part 2: no QR read as "wait for an email"; was the day before,
+  // session 75). It's a fresh signature every 15 seconds whenever it's drawn, and only the door phone scans it, on the night.
+  const showQr = scan && !!door.mine && (!night.inAt || (!!night.drink && !night.drink.poured));
   $('tk-night').hidden = !night.inAt;
   $('tk-pint').toggleAttribute('hidden', !night.drink?.poured); // an svg: no .hidden of its own
   $('tk-in').textContent = night.inAt ? `In, ${atClock(night.inAt)}` : '';
   $('tp-ticket').classList.toggle('in', !!night.inAt);
   $('tk-qr').hidden = !showQr;
-  $('tk-qr-wait').hidden = showQr || !room || !!night.inAt;
-  $('tk-open-row').hidden = !(scan && qrOpen() && !door.mine && door.sealed);
-  lines($('tk-note'), !room ? `The whole show plays on this page${show.streams ? ` from ${clock(show.streams)} ${UK}` : ''}${show.date ? ` on ${dayShort(show.date)}` : ''}.`
-    : !scan ? 'Bring this page to the gig.'
-      : night.inAt ? nightLines() // in at the door: the drink waiting, poured, or the night (85c)
-        : showQr ? doorQrLines()
-        : door.sealed && qrOpen() ? 'Open it with your passkey to show your door QR.'
-          : `Your door QR shows here from ${dayBefore(show.date)}${show.streams ? `, ${clock(show.streams)}` : ''}. Show it at the door.`);
+  $('tk-open-row').hidden = !(scan && !door.mine && door.sealed);
+  // What to do next (tp03): the door QR's lines, or when and where a Watch online ticket plays.
+  const steps = ticketSteps({ show, kind, now: ukNow(), sealed: !door.mine && !!door.sealed });
+  $('tk-watch-row').hidden = !steps.watch;
+  $('tk-watch').href = `${path}?live`;
+  watching = !!steps.watch;
+  lines($('tk-note'), night.inAt ? nightLines() : steps.lines); // in at the door: the drink waiting, poured, or the night (85c)
   if (showQr) { qrDrawn = ''; doorQr(); }
   // Saved with a passkey: once, then a tick. Not in Plan gig's phone, nor where the browser can't.
   const can = passkeysWork() && !PREVIEW;
@@ -350,11 +322,11 @@ setInterval(async () => {
   if (door.night.drink?.poured && !JSON.parse(was).drink?.poured) $('tk-pint').classList.add('pour');
   else if (door.night.drink && !JSON.parse(was).drink) $('tp-ticket').classList.add('reveal');
 }, 5000);
-// The QR opens a day before the start: the ticket redraws itself at that moment.
-let wasOpen = null;
+// A Watch online ticket's Watch now shows once the show has started.
+let watching = false;
 setInterval(() => {
   if (document.hidden) return;
-  if (view === 'bought' && show?.date) { const o = qrOpen(); if (wasOpen === false && o) bought(); wasOpen = o; }
+  if (view === 'bought' && kind !== 'room' && !!ticketSteps({ show, kind, now: ukNow() }).watch !== watching) bought();
   doorQr();
 }, 1000);
 
@@ -383,7 +355,17 @@ const landed = async (line, small = '') => {
   door = await myDoor();
   render();
   received({ line, small, stay: true });
+  placeReceived();
 };
+// Payment received on a laptop (Rajesh, tp03): in the free space beside the ticket, under the keep tiles, not over the
+// photo; a phone keeps it pinned at the top.
+function placeReceived() {
+  const r = $('received');
+  if (!r) return;
+  if (!PHONE.matches && view === 'bought') $('tp-wallets').after(r);
+  else if (r.parentElement !== body) body.append(r);
+}
+PHONE.addEventListener('change', placeReceived);
 const ticketWords = (amount, later = false) => (later ? W.laterTicket(amount, kind, false) : kind === 'home' ? W.online(amount) : W.venue(amount, false, show.artist));
 $('pay-card').addEventListener('pointerdown', () => { import('./cardtip.js').then((m) => m.warmStripe()).catch(() => {}); }, { once: true });
 $('pay-card').onclick = async () => {
@@ -398,8 +380,8 @@ $('pay-card').onclick = async () => {
   $('tp-card').classList.add('opening');
   $('card-wallets').hidden = false; // laid out (unseen) while Stripe looks for a wallet, so its buttons can measure
   try {
-    const { stripeFields } = await import('./cardtip.js');
-    card = stripeFields(stripeInfo, { express: true });
+    const { stripeFields, WARM } = await import('./cardtip.js');
+    card = stripeFields(stripeInfo, { express: true, look: WARM });
     $('card-spot').replaceChildren(card.field);
     $('card-wallet-spot').replaceChildren(card.wallet.field);
     card.onWallet((pay) => payTicket(pay));
@@ -503,7 +485,7 @@ $('pay-btc').onclick = async () => {
   const mine = ++paying;
   setView('btc');
   $('btc-back').hidden = !waysOf({ show, kind, cardOk, door }).card;
-  $('btc-line').textContent = `Pay ${satsText(sats)} from any Cashu or Lightning wallet.`;
+  $('btc-line').textContent = btcLine(sats);
   $('btc-fee').textContent = '';
   $('btc-error').hidden = true;
   $('btc-open').hidden = $('btc-scan').hidden = $('btc-qr-box').hidden = $('btc-copy').hidden = $('btc-wait').hidden = false;
@@ -531,7 +513,7 @@ $('pay-btc').onclick = async () => {
       if (mine !== paying) return;
       // One amount, said whole (Rajesh, session 85b): the price, and the few sats the mint may take on top.
       const extra = need - have - sats;
-      $('btc-line').textContent = `Pay ${satsText(need - have)} from any Cashu or Lightning wallet.`;
+      $('btc-line').textContent = btcLine(need - have);
       $('btc-fee').textContent = feeLine(sats, extra);
       $('btc-open').href = `lightning:${request}`;
       const { qrSvg } = await import('./qr.js');

@@ -14,6 +14,7 @@ import { mountTakings, artistKey } from './takings.js';
 import { mountRecover } from './recover.js';
 import { mountTakingsSeal } from './takings-seal.js';
 import { mountPhoto, photoUrl, photoUrls } from './photo.js';
+import { posterPhoto } from '../client/ticketview.js';
 import { mountLive, useStream } from './live.js';
 import { mountReplay } from './replay.js';
 import { mountUpfront } from './upfront.js';
@@ -30,7 +31,7 @@ import { mountNostrLive, practiceGig } from './nostrlive.js';
 import { mountStageDoor, closesAt } from './stages.js';
 import { mountJoin } from './join.js';
 import { mountCrew, producerOf } from './crew.js';
-import { mountStripe, cardTipsInfo } from './stripe.js';
+import { mountStripe, cardTipsInfo, stripeOn } from './stripe.js';
 import { mountCardTickets, cardTicketsInfo, roomFull } from './cardticket.js';
 import { mountRefunds, refundsInfo } from './refunds.js';
 import { setlist, finished, again, cue, cueTimes } from './setlist.js';
@@ -51,7 +52,8 @@ const page = (file) => async (c) => {
   html = html.replace(/(["'])(\/(?:[a-z-]+\.css|(?:js\/)?[a-z-]+\.js))\1/g, `$1$2?v=${VERSION}$1`);
   // Rajesh 18 Nov: one strip on every page, the same short words; no name or line on the home page.
   html = html.replace(/<head[^>]*>/, (m) => m + speedTag(c.url)); // session 73: localhost only, with ?speed
-  const strip = 'Test mint · test sats';
+  // Stripe is test mode only (config.js takes sk_test_ keys alone): said too where it's on (Rajesh, tp03).
+  const strip = `Test mint · Test sats${stripeOn() ? ' · Test Stripe' : ''}`;
   if (mintTest()) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`
     // Inside the setup page's frames the page already says so: only the phone keeps its own.
     + '<script>if (top !== self && !/^\\/[a-z0-9-]+$/.test(location.pathname)) document.currentScript.previousElementSibling.remove();</script>');
@@ -237,12 +239,10 @@ async function ticketPage(c) {
   const [info, stage, full] = await Promise.all([ask('/api/show'), ask('/api/stage'), current(c).then((now) => roomFull(now.show))]);
   if (!info?.show) return res;
   const first = JSON.stringify({ info, stage, soldOut: full }).replace(/</g, '\\u003c');
-  // The poster's photo: the one the artist picked (tall on a phone, wide on a laptop), as client/ticketpage.js picks it.
+  // The poster's one photo (tp03): the landscape one on every screen, as client/ticketpage.js shows it.
   const { photos = {}, photo } = info;
-  const pick = (shape) => { const n = info.show.poster?.[shape] === 2 ? 2 : 1; return photos[`${shape}${n}`] || photos[`${shape}${3 - n}`] || photo || photos.wide1 || photos.tall1 || '/img/peggy-5-1372.jpg'; };
   const attr = (u) => String(u).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-  const head = `<link rel="preload" as="image" href="${attr(pick('tall'))}" media="(max-width: 760px)" fetchpriority="high">`
-    + `<link rel="preload" as="image" href="${attr(pick('wide'))}" media="(min-width: 761px)" fetchpriority="high">`;
+  const head = `<link rel="preload" as="image" href="${attr(posterPhoto(info.show, photos, photo))}" fetchpriority="high">`;
   let html = await res.text();
   html = html.replace('</head>', `${head}\n</head>`).replace('<script type="module"', `<script type="application/json" id="tp-first">${first}</script>\n  <script type="module"`);
   return new Response(html, { headers: res.headers });
