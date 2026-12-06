@@ -537,7 +537,7 @@ $('btc-again').onclick = () => $('pay-btc').onclick();
 $('btc-back').onclick = () => { paying += 1; $('pay-card').onclick(); };
 $('btc-open').onclick = (e) => { if (!$('btc-open').getAttribute('href')) e.preventDefault(); };
 
-// ---- Save with a passkey (the player page's Save ticket): opened on any of the fan's devices with it.
+// ---- Save ticket with a passkey (tp03, Rajesh; the player page's Save ticket): opened on any of the fan's devices with it.
 $('keep').onclick = async () => {
   try {
     const room = kind === 'room';

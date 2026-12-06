@@ -288,6 +288,7 @@ test('the ticket page’s words after tp03: Cashu or Lightning wallet, one amoun
   assert.doesNotMatch(html, /Any Cashu/);
   assert.equal(btcLine(88904), 'Pay 88,904 sats from your Cashu or Lightning wallet.');
   assert.match(html, /powered-by-stripe-white\.svg/);
+  assert.match(html, /id="keep">Save ticket with a passkey<\/button>/); // the passkey saves the whole ticket, not only its QR (Rajesh, tp03)
   assert.doesNotMatch(readFileSync('public/badges/powered-by-stripe-white.svg', 'utf8'), /#635bff/);
   // the QR always in the right-hand stub: Pay in Bitcoin and the bought ticket both
   assert.match(html, /class="tp-stub btc-stub">\s*<div class="tp-invoice" id="btc-qr-box">/);
