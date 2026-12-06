@@ -80,7 +80,7 @@ body.tp {
 @keyframes tp-spin { to { transform: rotate(1turn); } }
 
 /* Bought: the ticket card, then the passkey and the wallet. */
-.tp-bought { flex: 1; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.tp-bought { flex: 1; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: stretch; }
 .tp-ticket { background: var(--brown); color: var(--paper); border: 1px solid rgb(243 230 207 / .22); border-radius: 14px; overflow: hidden; }
 .tk-top { padding: 16px 18px; display: flex; justify-content: space-between; gap: 14px; border-bottom: 1px dashed rgb(243 230 207 / .3); }
 .tk-top > div { display: flex; flex-direction: column; }
@@ -122,7 +122,12 @@ body.tp {
 @media (prefers-reduced-motion: reduce) { .tp-ticket.reveal #tk-note span:first-child, .tk-pint.pour .ale { animation: none; } }
 .tp-keep { display: flex; flex-direction: column; gap: 10px; }
 .tp-keep .tp-small { text-align: center; margin-top: -2px; }
-.tp-keep .tp-home { margin: 72px 0 0; text-align: center; }
+.tp-keep .tp-home { margin: auto 0 18px; padding-top: 40px; text-align: center; }
+/* Level with the ticket (Rajesh, session 86): the column as tall as the ticket, its first button on the ticket's top
+   edge and Can't come? on its bottom. Saved: the wallet buttons move up to the top, the tick under them, so the top
+   stays level whether the ticket is saved or not. */
+.tp-keep:has(#keep[hidden]) .tp-wallets { order: -1; margin-top: 0; }
+.tp-keep:has(#keep[hidden]) .tp-saved { padding: 2px 0 0; }
 /* Bought: the date, the times, the venue and the address are on the ticket only (Rajesh, session 85b). */
 .tp[data-view="bought"] .tp-facts { display: none; }
 .tp-saved { text-align: center; font-weight: 600; color: var(--ok); padding: 8px 0; }
