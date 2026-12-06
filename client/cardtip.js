@@ -13,6 +13,7 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export const okPence = (p) => Number.isInteger(p) && p >= 200 && p <= 10000;
 export const TIP_FLOOR = 2;
 const toPence = (v) => (String(v).trim() ? Math.round(Number(v) * 100) : 0);
+// globalThis.tryStripeLook: tp03's tries on localhost only (ticketpage.js sets it); part 2 replaces it.
 const LOOK = { theme: 'night', variables: { colorPrimary: '#d9953a', colorBackground: '#0b1426', colorText: '#efe3c8', borderRadius: '6px' } };
 
 let stripeJs = null; // Stripe's own script, from Stripe (it must be): loaded the first time a fan opens a box
@@ -39,10 +40,10 @@ export function stripeFields({ pk, account }, { express = false } = {}) {
   if (wallet) wallet.ready = new Promise((ok) => { walletSeen = ok; });
   const ready = loadStripe().then((Stripe) => {
     stripe = Stripe(pk, { stripeAccount: account });
-    elements = stripe.elements({ mode: 'payment', amount: 500, currency: 'gbp', appearance: LOOK });
+    elements = stripe.elements({ mode: 'payment', amount: 500, currency: 'gbp', appearance: globalThis.tryStripeLook || LOOK });
     elements.create('payment', { layout: 'tabs', ...(express ? { wallets: { applePay: 'never', googlePay: 'never' } } : {}) }).mount(field);
     if (!express) return;
-    xElements = stripe.elements({ mode: 'payment', amount: 500, currency: 'gbp', appearance: LOOK });
+    xElements = stripe.elements({ mode: 'payment', amount: 500, currency: 'gbp', appearance: globalThis.tryStripeLook || LOOK });
     const x = xElements.create('expressCheckout', {
       buttonType: { applePay: 'buy', googlePay: 'buy' }, buttonTheme: { applePay: 'white', googlePay: 'white' }, buttonHeight: 52,
       // A phone shows its own wallet only; a laptop's Chrome also offers Apple Pay, by Apple's own QR to the iPhone.

@@ -18,6 +18,24 @@ const body = document.body;
 const PREVIEW = top !== self; // Plan gig's phone: what a new fan sees, nothing to press
 const PHONE = matchMedia('(max-width: 760px)');
 const say = (text) => { $('status').textContent = text || ''; };
+// tp03 part 1, the tries (Rajesh checks them on localhost only; part 2 builds the chosen look and takes this out):
+// ?look=b (the ticket as a stub, keep tiles in a row under it) or ?look=c (the stub, keep tiles in a side panel), both
+// in palette C's "before" colours; &fade=1|2|3 (today's, behind the text, a side scrim) and &photo=wide|tall (one photo
+// for the whole page) mix freely. Anywhere but localhost the URL changes nothing.
+const TRY = (() => {
+  if (!/(^|\.)localhost$/.test(location.hostname)) return null;
+  const q = new URLSearchParams(location.search), look = q.get('look');
+  if (look !== 'b' && look !== 'c') return null;
+  const fade = /^[123]$/.test(q.get('fade') || '') ? q.get('fade') : look === 'b' ? '2' : '3';
+  const photo = ['wide', 'tall'].includes(q.get('photo')) ? q.get('photo') : look === 'b' ? 'wide' : 'tall';
+  return { look, fade, photo };
+})();
+if (TRY) {
+  Object.assign(body.dataset, { look: TRY.look, fade: TRY.fade, shot: TRY.photo });
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/ticket-try.css' }));
+  // Stripe's form in the same warm panel (cardtip.js reads this only when it's set).
+  globalThis.tryStripeLook = { theme: 'night', variables: { colorPrimary: '#d9953a', colorBackground: '#352a20', colorText: '#f2e5ca', colorTextSecondary: '#b8b0a1', borderRadius: '8px' } };
+}
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // The first questions, asked again until answered (se24, as the player page's): pub Wi-Fi drops.
@@ -107,11 +125,15 @@ const pick = (shape) => {
   const n = show.poster?.[shape] === 2 ? 2 : 1;
   return photos[`${shape}${n}`] || photos[`${shape}${3 - n}`] || photo || photos.wide1 || photos.tall1 || DEFAULT_PHOTO;
 };
-const setPhoto = () => { $('tp-photo').src = pick(PHONE.matches ? 'tall' : 'wide'); };
+// The tries (tp03): one photo for the whole page, the page cropping it round the face (a focus point per shape, as
+// Plan gig would keep it).
+const FOCUS = { wide: '50% 24%', tall: '48% 29%' };
+const setPhoto = () => { $('tp-photo').src = pick(TRY ? TRY.photo : PHONE.matches ? 'tall' : 'wide'); };
 setPhoto();
 PHONE.addEventListener('change', setPhoto);
 $('tp-photo').alt = [show.artist, place.name && `at ${place.name}`].filter(Boolean).join(' ');
-$('tp-mini-photo').src = $('tk-photo').src = pick('tall');
+$('tp-mini-photo').src = $('tk-photo').src = pick(TRY ? TRY.photo : 'tall');
+if (TRY) for (const id of ['tp-photo', 'tp-mini-photo', 'tk-photo']) $(id).style.objectPosition = FOCUS[TRY.photo];
 $('tp-artist').textContent = show.artist || 'Tickets';
 // The venue's name once, in the facts row (Rajesh, session 85b: the gold "Live at" line went): the name, then the
 // address as a map link. A night with no venue named: the town.
