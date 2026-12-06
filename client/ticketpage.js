@@ -336,6 +336,23 @@ setInterval(() => {
   doorQr();
 }, 1000);
 
+// The UK flag gets equal room on both sides (Rajesh, session 86: in Chrome it touched the word after it). Every line
+// that carries it is plain text, so the flag is wrapped where it lands, once.
+const FLAG = new RegExp(UK, 'u');
+function flagRoom(root) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const hits = [];
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (FLAG.test(n.data) && !n.parentElement?.classList.contains('uk')) hits.push(n);
+  for (const n of hits) {
+    const [before, ...rest] = n.data.split(UK);
+    const parts = [before.replace(/ $/, '')];
+    rest.forEach((after) => parts.push(Object.assign(document.createElement('span'), { className: 'uk', textContent: UK }), after.replace(/^ /, '')));
+    n.replaceWith(...parts);
+  }
+}
+new MutationObserver(() => flagRoom(body)).observe(body, { childList: true, subtree: true, characterData: true });
+flagRoom(body);
+
 // ---- Pay by card: Stripe's form in the NutPub's navy, full width (client/cardtip.js). One payment, one ticket.
 const CARD_KEY = `nutpub-cardticket${KEEP}`;
 let card = null;
@@ -356,15 +373,26 @@ $('pay-card').onclick = async () => {
   $('pay-card').setAttribute('aria-pressed', 'false');
   if (card) return;
   $('card-note').textContent = 'Opening Stripe’s card form…';
+  $('tp-card').classList.add('opening');
+  $('card-wallets').hidden = false; // laid out (unseen) while Stripe looks for a wallet, so its buttons can measure
   try {
     const { stripeFields } = await import('./cardtip.js');
-    card = stripeFields(stripeInfo);
+    card = stripeFields(stripeInfo, { express: true });
     $('card-spot').replaceChildren(card.field);
+    $('card-wallet-spot').replaceChildren(card.wallet.field);
+    card.onWallet((pay) => payTicket(pay));
     await card.ready;
     card.amount(pence);
+    // The wallet buttons and the card form show together, once (session 86: nothing jumps): Stripe says within a
+    // moment (about half a second) whether this browser has Apple Pay or Google Pay; past 2.5 s the card form shows alone.
+    const has = await Promise.race([card.wallet.ready, wait(2500).then(() => false)]);
+    const local = /(^|\.)localhost$/.test(location.hostname);
+    if (!has && local) $('card-wallet-spot').replaceChildren(Object.assign(document.createElement('p'), { className: 'tp-wallet-local', textContent: 'Apple Pay or Google Pay shows here on the stage’s own address.' }));
+    $('card-wallets').hidden = !has && !local;
     $('card-note').textContent = '';
     $('card-go').disabled = false;
-  } catch { card = null; $('card-note').textContent = 'Stripe’s card form didn’t open. Try again in a minute.'; }
+  } catch { card = null; $('card-wallets').hidden = true; $('card-note').textContent = 'Stripe’s card form didn’t open. Try again in a minute.'; }
+  $('tp-card').classList.remove('opening');
 };
 // Paying: the amber button itself says so, with a spinner (session 85b), not a small line under it.
 const cardBusy = (on) => {
@@ -372,20 +400,28 @@ const cardBusy = (on) => {
   $('card-go').classList.toggle('busy', on);
   $('card-go').textContent = on ? 'Paying…' : `Pay ${pounds(pence)}`;
 };
-$('card-go').onclick = async () => {
+// One payment, one ticket, whichever way the card comes: the form (Pay £35) or Apple Pay / Google Pay (session 86).
+// pay: the card form's, or the wallet's (cardtip.js onWallet); the NutPub makes the payment and asks Stripe the same.
+let cardPaying = false;
+async function payTicket(pay) {
+  if (cardPaying) return;
+  cardPaying = true;
   cardBusy(true);
   $('card-note').textContent = '';
-  await ensurePass();
-  const B_ = kind === 'room' ? await blindFor(pass, KEEP) : null;
-  const out = await card.payWith(pence, () => post('/api/card-ticket', { as: kind, blind: B_ }, cardHeaders()),
-    (id) => post('/api/card-ticket/check', { id }, cardHeaders()),
-    { tries: 8, made: (id) => { try { localStorage.setItem(CARD_KEY, JSON.stringify({ id, at: Date.now() })); } catch {} } });
-  cardBusy(false);
-  if (!out.in) { $('card-note').textContent = out.error || 'That didn’t go through. Try again in a minute.'; return; }
-  try { localStorage.removeItem(CARD_KEY); } catch {}
-  $('card-note').textContent = '';
-  await landed(ticketWords(pounds(out.pence || pence)));
-};
+  try {
+    await ensurePass();
+    const B_ = kind === 'room' ? await blindFor(pass, KEEP) : null;
+    const out = await pay(pence, () => post('/api/card-ticket', { as: kind, blind: B_ }, cardHeaders()),
+      (id) => post('/api/card-ticket/check', { id }, cardHeaders()),
+      { tries: 8, made: (id) => { try { localStorage.setItem(CARD_KEY, JSON.stringify({ id, at: Date.now() })); } catch {} } });
+    cardBusy(false);
+    if (!out.in) { $('card-note').textContent = out.error || 'That didn’t go through. Try again in a minute.'; return; }
+    try { localStorage.removeItem(CARD_KEY); } catch {}
+    $('card-note').textContent = '';
+    await landed(ticketWords(pounds(out.pence || pence)));
+  } finally { cardPaying = false; cardBusy(false); }
+}
+$('card-go').onclick = () => payTicket((...a) => card.payWith(...a));
 $('card-back').onclick = () => { if (waysOf({ show, kind, cardOk, door }).bitcoin) $('pay-btc').onclick(); else render(); };
 // Paid, then the tab closed before the page heard (Stripe's note landed it): said once, on the next visit.
 async function resumeCard() {

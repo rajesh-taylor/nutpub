@@ -26,17 +26,60 @@ export const warmStripe = () => loadStripe().catch(() => {});
 
 // Stripe's fields for one box, and paying with them: Stripe checks its fields, the NutPub makes the payment on the
 // artist's account (and checks the words), Stripe takes the card, then the NutPub asks Stripe whether it was paid.
-export function stripeFields({ pk, account }) {
-  let stripe = null, elements = null;
+// express (session 86, the ticket page): Apple Pay and Google Pay as Stripe's own buttons above the card form, in an
+// Elements group of their own, so the wallets show once (not again as tabs in the form). wallet.ready says whether
+// this browser has one (a phone its own; a laptop's Chrome Google Pay, and Apple Pay by Apple's QR to an iPhone).
+// The same payment, the same check, the same one ticket: only where the card comes from differs. No email is asked.
+const PHONE_UA = /iPhone|iPad|iPod|Android/i;
+export function stripeFields({ pk, account }, { express = false } = {}) {
+  let stripe = null, elements = null, xElements = null, onWallet = null;
   const field = el('div', { className: 'card-field' });
+  const wallet = express ? { field: el('div', { className: 'card-wallets' }), ready: null } : null;
+  let walletSeen = null;
+  if (wallet) wallet.ready = new Promise((ok) => { walletSeen = ok; });
   const ready = loadStripe().then((Stripe) => {
     stripe = Stripe(pk, { stripeAccount: account });
     elements = stripe.elements({ mode: 'payment', amount: 500, currency: 'gbp', appearance: LOOK });
-    elements.create('payment', { layout: 'tabs' }).mount(field);
+    elements.create('payment', { layout: 'tabs', ...(express ? { wallets: { applePay: 'never', googlePay: 'never' } } : {}) }).mount(field);
+    if (!express) return;
+    xElements = stripe.elements({ mode: 'payment', amount: 500, currency: 'gbp', appearance: LOOK });
+    const x = xElements.create('expressCheckout', {
+      buttonType: { applePay: 'buy', googlePay: 'buy' }, buttonTheme: { applePay: 'white', googlePay: 'white' }, buttonHeight: 52,
+      // A phone shows its own wallet only; a laptop's Chrome also offers Apple Pay, by Apple's own QR to the iPhone.
+      paymentMethods: { applePay: PHONE_UA.test(navigator.userAgent) ? 'auto' : 'always', googlePay: 'auto', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
+      layout: { maxColumns: 2, maxRows: 1 }, // not overflow 'never' with it: Stripe's ready then never comes (tried, session 86)
+    });
+    x.on('ready', ({ availablePaymentMethods: m }) => walletSeen(!!(m && (m.applePay || m.googlePay))));
+    x.on('loaderror', () => walletSeen(false));
+    x.on('click', (e) => e.resolve({})); // nothing asked of the fan: no email, no address
+    x.on('confirm', (e) => { onWallet ? onWallet(e) : e.paymentFailed({ reason: 'fail' }); });
+    x.mount(wallet.field);
   });
+  ready.catch(() => walletSeen?.(false));
+  // Paid through whichever Elements group: made by the NutPub, taken by Stripe, then asked of Stripe (a ticket waits
+  // longer for a check already under way). failed(): the wallet's sheet told before Stripe was asked to take it.
+  async function settle(group, pence, make, check, { tries = 4, made: onMade } = {}, failed = () => {}) {
+    group.update({ amount: pence });
+    const { error: wrong } = await group.submit();
+    if (wrong) { failed(); return { error: wrong.message }; }
+    const madeIt = await make().catch(() => ({}));
+    // A word on the list or a link: the server's own words (door.js, wordlist.js); nothing is charged.
+    if (!madeIt.secret) { failed(); return { error: madeIt.detail || (/ /.test(madeIt.error || '') ? madeIt.error : 'That didn’t go through. Try again in a minute.'), refused: madeIt.error }; }
+    const { error, paymentIntent } = await stripe.confirmPayment({ elements: group, clientSecret: madeIt.secret, redirect: 'if_required',
+      confirmParams: { return_url: location.href } });
+    if (error) return { error: error.message };
+    onMade?.(paymentIntent.id);
+    for (let i = 0; i < tries; i++) { // a card says paid at once; asked a few times in case Stripe is a moment behind
+      const seen = await check(paymentIntent.id).catch(() => ({}));
+      if (seen.status === 'succeeded') return { pence: seen.pence, ...seen };
+      if (seen.status === 'refunded') return { error: seen.detail, refunded: true };
+      await wait(1500);
+    }
+    return { error: 'Stripe is still taking it. If your card was charged, the artist has it.' };
+  }
   return {
-    field, ready,
-    amount: (p) => { if (okPence(p)) elements?.update({ amount: p }); },
+    field, ready, wallet,
+    amount: (p) => { if (okPence(p)) { elements?.update({ amount: p }); xElements?.update({ amount: p }); } },
     clear: () => elements?.getElement('payment')?.clear(),
     // made(id): the payment's id, kept in this browser until it's checked, so a tip from a tab closed just after
     // paying is said on the next visit (session 82).
@@ -46,25 +89,14 @@ export function stripeFields({ pk, account }) {
     },
     // make: the NutPub makes the payment ({ secret } or a refusal); check(id): the NutPub asks Stripe (session 80: a
     // ticket's check too). A tip is checked a few times; a ticket waits longer for a check already under way.
-    async payWith(pence, make, check, { tries = 4, made: onMade } = {}) {
-      if (!elements) return { error: 'Stripe’s card box isn’t open yet.' };
-      elements.update({ amount: pence });
-      const { error: wrong } = await elements.submit();
-      if (wrong) return { error: wrong.message };
-      const made = await make().catch(() => ({}));
-      // A word on the list or a link: the server's own words (door.js, wordlist.js); nothing is charged.
-      if (!made.secret) return { error: made.detail || (/ /.test(made.error || '') ? made.error : 'That didn’t go through. Try again in a minute.'), refused: made.error };
-      const { error, paymentIntent } = await stripe.confirmPayment({ elements, clientSecret: made.secret, redirect: 'if_required',
-        confirmParams: { return_url: location.href } });
-      if (error) return { error: error.message };
-      onMade?.(paymentIntent.id);
-      for (let i = 0; i < tries; i++) { // a card says paid at once; asked a few times in case Stripe is a moment behind
-        const seen = await check(paymentIntent.id).catch(() => ({}));
-        if (seen.status === 'succeeded') return { pence: seen.pence, ...seen };
-        if (seen.status === 'refunded') return { error: seen.detail, refunded: true };
-        await wait(1500);
-      }
-      return { error: 'Stripe is still taking it. If your card was charged, the artist has it.' };
+    payWith(pence, make, check, opts) {
+      if (!elements) return Promise.resolve({ error: 'Stripe’s card box isn’t open yet.' });
+      return settle(elements, pence, make, check, opts);
+    },
+    // A wallet button pressed and the fan's face or finger said yes: run(pay) is the page's own Pay, given a pay()
+    // that settles through the wallet instead of the card form.
+    onWallet(run) {
+      onWallet = (e) => run((pence, make, check, opts) => settle(xElements, pence, make, check, opts, () => e.paymentFailed({ reason: 'fail' })));
     },
   };
 }

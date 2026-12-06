@@ -67,6 +67,8 @@ dialog.wsheet .err { margin: 10px 0 0; color: #e0675b; font-size: 14px; }
 .board .stripe-badge { margin: 0 0 14px; }
 .board .stripe-badge img { display: block; opacity: .85; }
 .board .stripe-err { flex-basis: 100%; color: var(--amber); font-size: 14px; }
+.board .stripe-wallets { flex-basis: 100%; color: var(--smoke, #b9ad98); font-size: 14px; }
+.board .stripe-wallets:empty { display: none; }
 .board .lost-row { margin: 0; }
 .board .lost-row .link, .board .lost-row button { background: none; border: 0; padding: 0; font: 14px var(--body); color: var(--smoke); text-decoration: underline; cursor: pointer; }
 dialog.wsheet .lost-list { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 4px; font-size: 15px; }

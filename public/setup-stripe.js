@@ -25,6 +25,11 @@ if (document.body.dataset.room === 'cellar') {
     return b;
   };
   const open = () => el('a', { className: 'btn quiet', href: 'https://dashboard.stripe.com/test/dashboard', target: '_blank', rel: 'noopener', textContent: 'Open my Stripe ↗' });
+  // Apple Pay and Google Pay (session 86): this stage's address, registered on the artist's Stripe by the NutPub.
+  const wallets = (w) => el('small', { className: 'stripe-wallets', textContent: !w ? ''
+    : w.on ? 'Apple Pay and Google Pay are on too.'
+      : w.local ? 'Apple Pay and Google Pay work on your stage’s own address, not on this test server.'
+        : 'Apple Pay and Google Pay: Stripe is still checking this address. Look again later.' });
   // Back from Stripe (session 63): Stripe can take a minute or more to say yes after the last Submit, so Cellar
   // keeps asking for two minutes while Stripe checks, and 15 s before it believes details are still missing.
   let tries = 0, gaps = 0;
@@ -46,8 +51,8 @@ if (document.body.dataset.room === 'cellar') {
       };
       line.replaceChildren(el('span', {}, 'Wired for Stripe Connect. An artist connects their own Stripe once. To try card tips on this gig, use the NutPub’s demo account: nothing to fill in.'), demo, connect('Connect with Stripe', false));
     } else if (r.state === 'none') line.replaceChildren(el('span', {}, 'Not connected. Fans tip with sats only.'), connect('Connect with Stripe', true));
-    else if (r.state === 'on' && r.demo) line.replaceChildren(el('span', {}, tick(), 'Connected to the NutPub’s demo Stripe account, test mode. Fans can tip by card: By card on the fan’s page.'));
-    else if (r.state === 'on') line.replaceChildren(el('span', {}, tick(), 'Connected. Fans can tip by card.'), open());
+    else if (r.state === 'on' && r.demo) line.replaceChildren(el('span', {}, tick(), 'Connected to the NutPub’s demo Stripe account, test mode. Fans can tip by card: By card on the fan’s page.'), wallets(r.wallets));
+    else if (r.state === 'on') line.replaceChildren(el('span', {}, tick(), 'Connected. Fans can tip by card.'), wallets(r.wallets), open());
     else if (r.state === 'checking' || (back && gaps++ < 5)) {
       line.replaceChildren(el('span', {}, 'Stripe is checking your details. This can take a minute or two…'));
       if (tries++ < 40) setTimeout(show, 3000); else line.replaceChildren(el('span', {}, 'Stripe is still checking your details. Look again in a few minutes.'), open());

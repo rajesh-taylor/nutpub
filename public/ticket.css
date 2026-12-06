@@ -48,6 +48,14 @@ body.tp {
 /* Paying: the box becomes the payment, in place on a laptop; a page of its own on a phone (below). */
 .tp-paybox h2 { margin: 0; font-size: 28px; color: var(--cream); }
 .tp-card-spot { min-height: 120px; }
+/* Apple Pay or Google Pay above the card form (session 86): Stripe's buttons, 52px; shown with the form, at once. */
+.tp-express { display: grid; gap: 14px; }
+.tp-express[hidden] { display: none; }
+#card-wallet-spot { min-height: 52px; }
+.tp-or { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 14px; color: var(--smoke); }
+.tp-or::before, .tp-or::after { content: ""; flex: 1; border-top: 1px solid rgb(243 230 207 / .2); }
+.tp-wallet-local { display: grid; place-items: center; min-height: 52px; border: 1px dashed rgb(243 230 207 / .35); border-radius: 8px; padding: 0 12px; font-size: 14px; color: var(--smoke); text-align: center; }
+#tp-card.opening .tp-express, #tp-card.opening .tp-card-spot { visibility: hidden; }
 .tp-go { display: block; width: 100%; border: 0; border-radius: 10px; padding: 15px; font: 600 18px/1.3 var(--body); background: var(--amber); color: var(--navy); text-align: center; text-decoration: none; cursor: pointer; }
 .tp-go:disabled { opacity: .45; cursor: default; }
 .tp-quiet { border: 1px solid rgb(239 227 200 / .35); border-radius: 8px; padding: 10px 18px; background: transparent; color: var(--cream); font: 500 15px var(--body); cursor: pointer; align-self: center; }
@@ -233,3 +241,7 @@ body.tp {
 .tp-plain .tp-main { margin-top: 0; padding: 72px 0 0; min-height: 50vh; font-size: 17px; }
 .tp-plain h1 { margin: 0; font-size: clamp(56px, 9vw, 96px); line-height: .9; }
 @media (max-width: 760px) { .tp-plain .tp-main { padding: 40px 18px 0; } }
+
+/* The UK flag with equal room either side (session 86): the line's spaces around it are taken out, this puts them back.
+   Its box as wide as the flag is drawn (about 1.35em in Chrome, wider than the width it reports). */
+.uk { display: inline-block; min-width: 1.3em; margin: 0 .25em; text-align: left; }

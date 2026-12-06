@@ -51,6 +51,11 @@
       <!-- Pay by card: Stripe's own form, full width, in the NutPub's navy (client/cardtip.js LOOK). -->
       <section class="tp-box tp-paybox" id="tp-card" aria-labelledby="tp-card-h" hidden>
         <h2 class="bb" id="tp-card-h">Pay by Card</h2>
+        <!-- Apple Pay or Google Pay (session 86): Stripe's own buttons, when this browser has a wallet; then the card. -->
+        <div class="tp-express" id="card-wallets" hidden>
+          <div id="card-wallet-spot"></div>
+          <p class="tp-or"><span>or pay with card</span></p>
+        </div>
         <div class="tp-card-spot" id="card-spot"></div>
         <button type="button" class="tp-go" id="card-go" disabled></button>
         <p class="tp-note" id="card-note" role="status"></p>

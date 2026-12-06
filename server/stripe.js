@@ -12,6 +12,7 @@ import { json, body, now } from './http.js';
 import { addMessage, noGuestLinks } from './door.js';
 import { noBadWords } from './wordlist.js';
 import { modOf } from './mods.js';
+import { walletDomain } from './wallets.js';
 
 const API = 'https://api.stripe.com';
 const V2_VERSION = '2026-11-18.endive'; // the version Stripe named when it refused v1 accounts (25 Nov 2026)
@@ -69,7 +70,7 @@ export function cardState(acct) {
   return 'checking';
 }
 
-async function status() {
+async function status(c) {
   const account = await stripeAccount();
   if (!account) return { state: 'none', judge: await judgeStage() };
   const acct = await stripe('GET', `/v2/core/accounts/${account}?include=configuration.merchant&include=requirements`);
@@ -77,7 +78,9 @@ async function status() {
   // Kept, so the fan's page knows card tips are on without asking Stripe on every visit.
   const saved = await kv.get('stripe', {});
   if (saved.on !== (state === 'on')) await kv.set('stripe', { ...saved, on: state === 'on' });
-  return { state, name: acct.display_name || null, demo: !!saved.demo };
+  // Apple Pay and Google Pay (session 86): this stage's address registered on the artist's account, once cards are on.
+  const wallets = state === 'on' ? await walletDomain(c, account) : null;
+  return { state, name: acct.display_name || null, demo: !!saved.demo, wallets };
 }
 
 // Card tips are on: this site has Stripe keys and the artist's account takes cards (Cellar saw it so).
@@ -154,7 +157,7 @@ export function mountStripe(route, admin, pass) {
   // Cellar's panel. off: this server has no Stripe keys (a judge sees no panel, nothing changes).
   route('GET', '/api/admin/stripe', admin, async (c) => {
     if (!stripeOn()) return json({ off: true });
-    try { return json(await status()); } catch (e) { return json({ error: e.message }, 502); }
+    try { return json(await status(c)); } catch (e) { return json({ error: e.message }, 502); }
   });
   // Connect with Stripe: the artist's account (made once, then kept), and a fresh link into Stripe's own pages. Back
   // to Cellar either way (finished, or the link ran out). The page's own address, so localhost comes back to localhost.
@@ -186,12 +189,12 @@ export function mountStripe(route, admin, pass) {
   });
 
   // Try it with the demo account (judges' gigs only; see DEMO_ACCOUNT): nothing to fill in, cards on at once.
-  route('POST', '/api/admin/stripe/demo', admin, async () => {
+  route('POST', '/api/admin/stripe/demo', admin, async (c) => {
     if (!stripeOn()) return json({ error: 'Card payments aren’t on for this site yet.' }, 400);
     if (!(await judgeStage())) return json({ error: 'The demo account is for the judges’ gigs only.' }, 403);
     if (await stripeAccount()) return json({ error: 'This stage already has a Stripe account.' }, 409);
     await demoOn(); // stages made before 26 Nov's afternoon: one press, as before
-    return json({ state: 'on', demo: true });
+    return json({ state: 'on', demo: true, wallets: await walletDomain(c, DEMO_ACCOUNT) });
   });
 
   // Tip by card, from the fan's page. A direct charge on the artist's own account: the artist is the merchant, Stripe
