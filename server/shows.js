@@ -47,6 +47,7 @@ export const blank = () => ({
   town: '',                             // session 85: the venue's town, its own line on the ticket page (the venue's name once only)
   postcode: '',                         // session 85 (Rajesh): the full address for fans going, as the ticket page may be all they get
   capacity: null,                       // how many venue tickets can be sold; blank: no limit
+  age: null,                            // tp07 (Rajesh 8 Dec): 18 for an 18+ night, the ticket page's 18+ chip; null: all ages
   date: '',                             // YYYY-MM-DD, UK time
   doors: '',                            // HH:MM, session 85: doors open (the door and the bar); before Starts
   streams: '',                          // HH:MM, the one start time: the stream opens to the public then
@@ -144,6 +145,7 @@ export function clean(input = {}) {
     town: text(input.town, 60),
     postcode: text(input.postcode, 12).toUpperCase(),
     capacity: (() => { const n = Math.floor(Number(input.capacity)); return input.capacity !== '' && input.capacity != null && n >= 1 && n <= 100_000 ? n : null; })(),
+    age: input.age === true || Number(input.age) === 18 ? 18 : null,
     date: /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : '',
     doors: TIME.test(input.doors) ? input.doors : '',
     streams: TIME.test(input.streams) ? input.streams : '',

@@ -5,7 +5,7 @@
 // Paying in Bitcoin fills this browser's own wallet from any Lightning or Cashu wallet with the price, then pays the
 // ticket's 402 from it at once; nothing waits on the fan but their own wallet. Paying by card is session 80's: Stripe's
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
-import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, gigPhoto, focusOf, btcLine, ticketSteps } from './ticketview.js';
+import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, gigPhoto, focusOf, btcLine, ticketSteps, bothKinds, chipsOf, icsOf } from './ticketview.js';
 import { shortY } from '../server/blind.js';
 import { received, W } from './viewer/received.js';
 import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, proofAt } from './ticket.js';
@@ -58,6 +58,8 @@ const AS = new URLSearchParams(location.search).get('as') === 'home' ? 'home' : 
 const kind = kindOf(show, AS);
 const KEEP = kind === 'home' ? '-home' : '';
 const { pence, sats } = priceOf(show, kind);
+// tp07: the choice In the room or Watch online, on a gig that sells both (Rajesh's call b, 8 Dec).
+const BOTH = bothKinds(show);
 const cardOk = !!(stripeInfo && cardInfo && cardInfo[kind]);
 // A Bar collab's drink is a surprise (Rajesh, session 85): no word of it on this page until the door lets the fan in
 // (session 85c, nightOf): then, as the artist chose, at once or when they tell the room.
@@ -225,8 +227,42 @@ function render() {
   $('tp-open').hidden = PREVIEW;
   // Sold out takes the price's place (said once, not under it too); a phone's top corner says it as well.
   if (v === 'soldout') { $('tp-pounds').textContent = $('tp-price-top').textContent = 'Sold out'; $('tp-sats').textContent = $('tp-sats-top').textContent = ''; $('tp-state').hidden = true; }
+  drawChoice(v);
   setView(v === 'buy' ? 'buy' : v);
 }
+
+// ---- tp07: In the room or Watch online (ds03 §3; Rajesh's call b). Only on a gig that sells both, only before buying:
+// the chosen one amber (In the room at first), the price inside each. A Watch online ticket is its own page (?as=home),
+// so choosing the other opens that page in this one's place. Sold out: the room's says so, and Watch online stays.
+for (const k of ['room', 'home']) {
+  const p = priceOf(show, k);
+  $(`pick-${k}-price`).textContent = k === 'room' && first?.soldOut ? 'Sold out' : p.pence ? pounds(p.pence) : p.sats ? satsText(p.sats) : '';
+  $(`pick-${k}`).setAttribute('aria-checked', String(k === kind));
+  $(`pick-${k}`).disabled = k === 'room' && !!first?.soldOut && kind !== 'room';
+  $(`pick-${k}`).onclick = () => { if (k !== kind && !PREVIEW) location.replace(`${location.pathname}${k === 'home' ? '?as=home' : ''}`); };
+}
+function drawChoice(v) {
+  const on = BOTH && v === 'buy';
+  $('tp-choice').hidden = !on;
+  body.classList.toggle('tp-both', on); // the price big above the pays, the "Or watch online" line gone (ticket.css)
+}
+
+// ---- The chips under the photo, Share and Add to calendar (tp07; ds03 §2, §5).
+const PAGE = `${location.origin}${location.pathname}`;
+for (const t of chipsOf(show)) $('tp-chips').append(Object.assign(document.createElement('li'), { textContent: t }));
+$('tp-share').onclick = async () => {
+  if (navigator.share) { try { await navigator.share({ title: `${show.artist || 'Gig'} · ${dayShort(show.date)}`, url: PAGE }); } catch {} return; }
+  try { await navigator.clipboard.writeText(PAGE); say('Link copied.'); } catch { say(PAGE); }
+};
+$('tp-cal').hidden = !icsOf({ show, kind, url: PAGE });
+$('tp-cal').onclick = () => {
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([icsOf({ show, kind, url: PAGE })], { type: 'text/calendar' })),
+    download: `${(show.artist || 'gig').toLowerCase().replace(/\W+/g, '-')}-${show.date}.ics`,
+  });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
 
 // ---- Bought: the ticket card, the door QR from the day before, the passkey, the phone's own wallet.
 // A note in lines of its own (Rajesh, session 85b: the door QR's three short lines beside it).

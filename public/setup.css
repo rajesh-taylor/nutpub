@@ -565,3 +565,4 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
   .board .ph-thumb img { height: 88px; max-width: 180px; }
   .board .ph-add { width: 132px; height: 88px; }
 }
+.board .plan-age { grid-column: 1 / -1; margin-top: 12px; } /* tp07: 18+ only, its own line under the venue */

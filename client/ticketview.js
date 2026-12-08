@@ -221,3 +221,30 @@ export function posterPhoto(show = {}, photos = {}, photo = '') {
 }
 // Pay in Bitcoin's one amount (tp03: "your" wallet, as the button's "Cashu or Lightning wallet" dropped "Any").
 export const btcLine = (n) => `Pay ${satsText(n)} from your Cashu or Lightning wallet.`;
+
+// ---- tp07 (Rajesh's call b, 8 Dec; ds03 §2–5): a Room + Watch online gig asks which ticket first, then how to pay.
+// Only when both are sold: a room ticket and one price for the whole stream (by the minute is paid on the gig page).
+export const bothKinds = (show = {}) => !!show.ticket?.on && show.stream?.mode === 'ticket';
+// The hairline chips under the photo, never on it: what fans need to know before buying, four at most.
+export function chipsOf(show = {}) {
+  return [show.ticket?.on && 'Room', show.stream?.mode && show.stream.mode !== 'off' && 'Online', show.age === 18 && '18+',
+    show.replay?.mode === 'on' && 'Replay 7 days'].filter(Boolean);
+}
+// Add to calendar: the night as a small .ics file the fan's own calendar opens. Times are UK times (TZID), the place
+// the venue for a room ticket, the page for Watch online.
+export function icsOf({ show = {}, kind = 'room', url = '', stamp = new Date() }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(show.date || '')) return '';
+  const at = (hhmm) => `${show.date.replaceAll('-', '')}T${hhmm.replace(':', '')}00`;
+  const from = show.doors || show.streams || '';
+  const place = placeOf(show);
+  const esc = (s) => String(s).replace(/[\;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
+  const room = kind === 'room';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//The NutPub//Ticket//EN', 'BEGIN:VEVENT',
+    `UID:${show.date}-${String(url).replace(/^https?:\/\//, '').replace(/[^\w.-]/g, '-')}@thenutpub.com`,
+    `DTSTAMP:${stamp.toISOString().replace(/[-:]|\.\d+/g, '')}`,
+    from ? `DTSTART;TZID=Europe/London:${at(from)}` : `DTSTART;VALUE=DATE:${show.date.replaceAll('-', '')}`,
+    from && show.lastOrders && show.lastOrders > from && `DTEND;TZID=Europe/London:${at(show.lastOrders)}`,
+    `SUMMARY:${esc(`${show.artist || 'Gig'}${room ? (place.name ? ` at ${place.name}` : '') : ' · Watch online'}`)}`,
+    `LOCATION:${esc(room ? [place.name, place.full].filter(Boolean).join(', ') : url)}`,
+    url && `URL:${url}`, 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
+}

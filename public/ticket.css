@@ -329,3 +329,55 @@ body.tp {
 
 /* The UK flag with equal room either side (session 86). */
 .uk { display: inline-block; min-width: 1.3em; margin: 0 .25em; text-align: left; }
+
+/* ---- tp07 (Rajesh's call b, 8 Dec; ds03 §2–5). Hairline chips under the photo, never on it, and two round quiet
+   buttons (Share, Add to calendar): on a laptop at the facts row's right end, on a phone a row of their own. */
+.tp-tags { display: flex; align-items: center; gap: var(--s4); margin-left: auto; align-self: flex-end; }
+.tp-chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.tp-chips:empty { display: none; }
+.tp-chips li { font: 500 12px/1 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--smoke);
+  border: 1px solid var(--line2); border-radius: 4px; padding: 6px 8px 5px; white-space: nowrap; }
+.tp-round { display: flex; gap: var(--s2); flex: none; margin-left: auto; }
+.tp-circle { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; padding: 0; cursor: pointer;
+  background: none; border: 1px solid var(--line2); color: var(--paper); }
+.tp-circle[hidden] { display: none; }
+.tp-circle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tp-circle:hover { border-color: var(--paper); }
+.tp-circle:active { background: var(--pressed); }
+.tp-circle:focus-visible, .tp-pick:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.tp[data-view="card"] .tp-tags, .tp[data-view="btc"] .tp-tags { display: none; }
+
+/* The choice: two stacked, the label left and its price right, inside the button (Plex 600); the chosen one amber. */
+.tp-choice { display: flex; flex-direction: column; gap: var(--s2); }
+.tp-choice[hidden] { display: none; }
+.tp-pick { box-sizing: border-box; min-height: var(--btn); width: 100%; display: flex; align-items: center; gap: var(--s3);
+  padding: 0 var(--s4); border-radius: var(--r); background: var(--raised); border: 1px solid var(--line2); color: var(--paper);
+  font: 600 17px/1.2 var(--body); text-align: left; cursor: pointer; }
+.tp-pick span { flex: 1; }
+.tp-pick b { font-weight: 600; }
+.tp-pick:active { background: var(--pressed); }
+.tp-pick[aria-checked="true"] { background: var(--amber); border-color: var(--amber); color: var(--ink); cursor: default; }
+.tp-pick:disabled { color: var(--smoke); cursor: default; }
+
+/* With the choice: its price big in Bebas above the pays; the kind's label and "Or watch online" go (the choice says them). */
+.tp-both .tp-gets { display: none; }
+.tp-both .tp-box-top { justify-content: flex-start; align-items: baseline; }
+.tp-both .tp-price { flex-direction: row; align-items: baseline; gap: var(--s3); text-align: left; }
+.tp-both .tp-price .bb { font-size: 52px; line-height: .9; }
+.tp-both .tp-home { display: none; }
+
+@media (max-width: 760px) {
+  .tp-facts { flex-wrap: wrap; }
+  .tp-facts .tp-when { flex: 1 1 0; min-width: 0; } /* the date and the price still share a line */
+  .tp-tags { width: 100%; margin: var(--s1) 0 0; }
+  .tp-chips { flex-wrap: nowrap; gap: 6px; }
+  .tp-chips li { font-size: 11px; padding: 5px 5px 4px; letter-spacing: .08em; }
+  .tp-round { gap: 6px; }
+  .tp-circle { width: 40px; height: 40px; }
+  .tp-pick { min-height: 48px; font-size: 16px; }
+  .tp-both .tp-price-top { display: none; }
+  .tp-both .tp-box-top { display: flex !important; } /* over the room ticket's "straight to the pays" rule above */
+  .tp-both .tp-price .bb { display: inline; font-size: 44px; }
+  .tp-both .tp-sats { display: inline; font-size: 13px; }
+  .tp[data-view="bought"] .tp-tags { display: none; }
+}

@@ -29,11 +29,26 @@
       <div class="tp-when"><p class="bb tp-day" id="tp-day"></p><p class="tp-times" id="tp-times"></p><p class="bb tp-phone-day" id="tp-phone-day"></p><p class="tp-phone-when" id="tp-phone-when"></p><p class="tp-phone-where" id="tp-phone-where"></p></div>
       <div class="tp-where"><p class="bb tp-town" id="tp-town"></p><p id="tp-street"></p></div>
       <span class="tp-price-top"><span class="bb" id="tp-price-top"></span><small id="tp-sats-top"></small></span>
+      <!-- tp07: hairline chips under the photo, never on it (client/ticketview.js chipsOf), and two round quiet buttons. On
+           a laptop at the facts row's right end; a phone, a row of their own. -->
+      <div class="tp-tags" id="tp-tags">
+        <ul class="tp-chips" id="tp-chips"></ul>
+        <span class="tp-round">
+          <button type="button" class="tp-circle" id="tp-share" aria-label="Share" title="Share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button>
+          <button type="button" class="tp-circle" id="tp-cal" aria-label="Add to calendar" title="Add to calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg></button>
+        </span>
+      </div>
     </div>
 
     <div class="tp-row" id="tp-row">
       <!-- Before buying: what's in the ticket, the price, Pay in Bitcoin and Pay by card, equal and navy. -->
       <section class="tp-box" id="tp-buy" aria-labelledby="tp-kind">
+        <!-- tp07 (Rajesh's call b): a Room + Watch online gig asks which first, the price inside each; the chosen one amber,
+             In the room at first. Then its price big, then the two pays as ever. Other gigs: hidden. -->
+        <div class="tp-choice" id="tp-choice" role="radiogroup" aria-label="Which ticket" hidden>
+          <button type="button" class="tp-pick" id="pick-room" role="radio" data-kind="room"><span>In the room</span><b id="pick-room-price"></b></button>
+          <button type="button" class="tp-pick" id="pick-home" role="radio" data-kind="home"><span>Watch online</span><b id="pick-home-price"></b></button>
+        </div>
         <div class="tp-box-top">
           <ul class="tp-gets" id="tp-gets"><li class="bb tp-kind" id="tp-kind"></li></ul>
           <p class="tp-price"><span class="bb" id="tp-pounds"></span><span class="tp-sats" id="tp-sats"></span></p>
@@ -122,7 +137,7 @@
       </section>
 
       <!-- The page as a QR on a laptop: open it on the phone you'll take to the gig, as the door QR lives there. Gone once bought. -->
-      <aside class="tp-open" id="tp-open"><img id="tp-open-qr" alt="This page as a QR code, to open it on a phone" width="200" height="200"><p id="tp-open-words">Buy on the phone you’ll bring</p></aside>
+      <aside class="tp-open" id="tp-open"><img id="tp-open-qr" alt="This page as a QR code, to open it on a phone" width="200" height="200"><p id="tp-open-words">Or scan to buy on your phone</p></aside>
     </div>
     <p class="tp-home" id="tp-home" hidden></p>
     <p class="tp-say" id="status" role="status"></p>
