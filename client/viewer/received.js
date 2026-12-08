@@ -41,8 +41,9 @@ function strip() {
 }
 const close = () => { clearTimeout(timer); const b = document.getElementById('received'); if (b) b.hidden = true; };
 
-// received({ line, small, stay, back }): line is one of W's; stay keeps it until Done; back is a refund (no tick).
-function received({ line, small = '', stay = false, back = false }) {
+// received({ line, small, stay, back, done }): line is one of W's; stay keeps it until Done; back is a refund (no tick).
+// done: false (a ticket, Rajesh 8 Dec): no Done button, so the only press is Save ticket with a passkey.
+function received({ line, small = '', stay = false, back = false, done: withDone = true }) {
   const box = strip();
   clearTimeout(timer);
   const tick = document.createElement('span');
@@ -63,7 +64,7 @@ function received({ line, small = '', stay = false, back = false }) {
   done.textContent = 'Done';
   done.onclick = close;
   box.classList.toggle('back', back);
-  box.replaceChildren(tick, words, done);
+  box.replaceChildren(tick, words, ...(withDone ? [done] : []));
   box.hidden = false;
   if (!stay) timer = setTimeout(close, 8000);
 }

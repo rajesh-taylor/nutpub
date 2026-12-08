@@ -152,7 +152,8 @@ export function clean(input = {}) {
     starts: TIME.test(input.starts) ? input.starts : '',
     lastOrders: TIME.test(input.lastOrders) ? input.lastOrders : '',
     ticket: { on: on(input.ticket?.on), price: sats(input.ticket?.price), fiat: pounds(input.ticket?.fiat), locked: on(input.ticket?.locked) },
-    door: { on: on(input.door?.on) },
+    // Bar collab pours on the door QR, so a ticket with it always scans at the door (8 Dec: the switch could be left off).
+    door: { on: on(input.door?.on) || (['artist', 'venue'].includes(input.drink?.mode) && on(input.ticket?.on)) },
     cardTickets: input.cardTickets !== false, // session 85: on unless the artist turns it off (it only shows once Stripe is connected)
     bitcoin: input.bitcoin !== false,
     poster: posterOf(input.poster),

@@ -146,7 +146,7 @@ $('tp-kind').textContent = kind === 'home' ? 'Watch online' : 'Ticket for the ro
 for (const t of inTicket(show, kind)) $('tp-gets').append(Object.assign(document.createElement('li'), { textContent: t }));
 const refund = refundLine(refunds, { kind: kind || 'room', date: show.date, today: ukNow().slice(0, 10) });
 $('tp-refund').textContent = refund;
-$('tp-open-qr').src = '/api/show/qr.svg';
+$('tp-open-qr').src = `/api/show/qr.svg?to=ticket${kind === 'home' ? '&as=home' : ''}`; // the ticket page, even after the start (8 Dec)
 // Or watch online: only when the night streams too, "with this QR" where the page's QR shows beside the box. A Watch
 // online ticket is its own page (?as=home).
 function drawHome() {
@@ -180,7 +180,8 @@ function setView(v) {
   view = v;
   body.dataset.view = v;
   $('tp-buy').hidden = !['buy', 'soldout', 'notyet', 'none'].includes(v);
-  $('tp-card').hidden = v !== 'card';
+  $('tp-card').hidden = v !== 'card' && !$('tp-card').classList.contains('warming');
+  if (v === 'card' && $('tp-card').classList.contains('warming')) { $('tp-card').classList.remove('warming'); $('tp-card').style.width = ''; }
   $('tp-btc').hidden = v !== 'btc';
   $('tp-bought').hidden = v !== 'bought';
   drawHome();
@@ -292,7 +293,7 @@ function bought() {
   $('tk-qr').hidden = !showQr;
   $('tk-open-row').hidden = !(scan && !door.mine && door.sealed);
   // What to do next (tp03): the door QR's lines, or when and where a Watch online ticket plays.
-  const steps = ticketSteps({ show, kind, now: ukNow(), sealed: !door.mine && !!door.sealed });
+  const steps = ticketSteps({ show, kind, now: ukNow(), sealed: !door.mine && !!door.sealed, saved: !!door.passkey });
   $('tk-watch-row').hidden = !steps.watch;
   $('tk-watch').href = `${path}?live`;
   watching = !!steps.watch;
@@ -392,7 +393,7 @@ const cardHeaders = () => ({ 'X-Pass': pass });
 const landed = async (line, small = '') => {
   door = await myDoor();
   render();
-  received({ line, small, stay: true });
+  received({ line, small, stay: true, done: false }); // no Done (Rajesh 8 Dec): Save ticket with a passkey is the one press
   placeReceived();
 };
 // Payment received on a laptop (Rajesh, tp03): in the free space beside the ticket, under the keep tiles, not over the
@@ -406,6 +407,34 @@ function placeReceived() {
 PHONE.addEventListener('change', placeReceived);
 const ticketWords = (amount, later = false) => (later ? W.laterTicket(amount, kind, false) : kind === 'home' ? W.online(amount) : W.venue(amount, false, show.artist));
 $('pay-card').addEventListener('pointerdown', () => { import('./cardtip.js').then((m) => m.warmStripe()).catch(() => {}); }, { once: true });
+// Stripe's form and the wallet made once, ahead (Rajesh 8 Dec: Pay by Card took 3 to 5 seconds): on a gig that takes
+// cards, as soon as the page is idle, in #tp-card laid out off screen (.warming), so the wallet's buttons can measure
+// and Stripe says whether this browser has Apple Pay or Google Pay before the fan presses Pay by Card. The iframes never
+// move in the page (moving one reloads it): only the class comes off.
+let cardOpen = null, cardShown = false;
+const openCard = () => cardOpen || (cardOpen = (async () => {
+  $('card-wallets').hidden = false; // laid out (unseen) while Stripe looks for a wallet, so its buttons can measure
+  const { stripeFields, WARM } = await import('./cardtip.js');
+  card = stripeFields(stripeInfo, { express: true, look: WARM });
+  $('card-spot').replaceChildren(card.field);
+  $('card-wallet-spot').replaceChildren(card.wallet.field);
+  card.onWallet((pay) => payTicket(pay));
+  await card.ready;
+  card.amount(pence, { ticket: true });
+  // The wallet buttons and the card form show together, once (session 86: nothing jumps): Stripe says within a
+  // moment (about half a second) whether this browser has Apple Pay or Google Pay; past 2.5 s the card form shows alone.
+  const has = await Promise.race([card.wallet.ready, wait(2500).then(() => false)]);
+  const local = /(^|\.)localhost$/.test(location.hostname);
+  if (!has && local) $('card-wallet-spot').replaceChildren(Object.assign(document.createElement('p'), { className: 'tp-wallet-local', textContent: 'Apple Pay or Google Pay shows here on the stage’s own address.' }));
+  $('card-wallets').hidden = !has && !local;
+})().catch((e) => { card = null; cardOpen = null; throw e; }));
+function warmCard() {
+  if (!cardOk || PREVIEW || cardOpen || view !== 'buy') return;
+  $('tp-card').style.width = `${$('tp-buy').getBoundingClientRect().width}px`;
+  $('tp-card').classList.add('warming');
+  $('tp-card').hidden = false;
+  openCard().catch(() => { $('tp-card').classList.remove('warming'); $('tp-card').style.width = ''; $('tp-card').hidden = view !== 'card'; });
+}
 $('pay-card').onclick = async () => {
   $('pay-card').setAttribute('aria-pressed', 'true');
   setView('card');
@@ -413,27 +442,15 @@ $('pay-card').onclick = async () => {
   $('card-words').textContent = `The money goes straight to ${artist}, through Stripe. ${refund}`;
   $('card-back').textContent = waysOf({ show, kind, cardOk, door }).bitcoin ? '← Pay in Bitcoin instead' : '← Back';
   $('pay-card').setAttribute('aria-pressed', 'false');
-  if (card) return;
+  if (cardShown) return;
   $('card-note').textContent = 'Opening Stripe’s card form…';
   $('tp-card').classList.add('opening');
-  $('card-wallets').hidden = false; // laid out (unseen) while Stripe looks for a wallet, so its buttons can measure
   try {
-    const { stripeFields, WARM } = await import('./cardtip.js');
-    card = stripeFields(stripeInfo, { express: true, look: WARM });
-    $('card-spot').replaceChildren(card.field);
-    $('card-wallet-spot').replaceChildren(card.wallet.field);
-    card.onWallet((pay) => payTicket(pay));
-    await card.ready;
-    card.amount(pence);
-    // The wallet buttons and the card form show together, once (session 86: nothing jumps): Stripe says within a
-    // moment (about half a second) whether this browser has Apple Pay or Google Pay; past 2.5 s the card form shows alone.
-    const has = await Promise.race([card.wallet.ready, wait(2500).then(() => false)]);
-    const local = /(^|\.)localhost$/.test(location.hostname);
-    if (!has && local) $('card-wallet-spot').replaceChildren(Object.assign(document.createElement('p'), { className: 'tp-wallet-local', textContent: 'Apple Pay or Google Pay shows here on the stage’s own address.' }));
-    $('card-wallets').hidden = !has && !local;
+    await openCard();
+    cardShown = true;
     $('card-note').textContent = '';
     $('card-go').disabled = false;
-  } catch { card = null; $('card-wallets').hidden = true; $('card-note').textContent = 'Stripe’s card form didn’t open. Try again in a minute.'; }
+  } catch { $('card-wallets').hidden = true; $('card-note').textContent = 'Stripe’s card form didn’t open. Try again in a minute.'; }
   $('tp-card').classList.remove('opening');
 };
 // Paying: the amber button itself says so, with a spinner (session 85b), not a small line under it.
@@ -619,6 +636,8 @@ if (passkeysWork() && !PREVIEW) warm();
 
 render();
 if (!PREVIEW) resumeCard();
+// Stripe ahead, once the page has drawn (8 Dec).
+(window.requestIdleCallback || ((f) => setTimeout(f, 300)))(warmCard);
 
 // ---- Live: once the show opens, the gig's link is the player page. Asked every 30 seconds (10 on the gig day); a
 // fan in the middle of paying is left alone until the ticket lands. /ticket itself stays the ticket page.

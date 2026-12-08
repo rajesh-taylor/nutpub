@@ -223,6 +223,7 @@ function refresh() {
   $('drink-on').checked = show.drink?.mode === 'artist';
   // Bar collab needs the door on: the bar scans the door QR.
   $('door-on').disabled = show.drink?.mode === 'artist' && !!show.ticket?.on;
+  if ($('door-on').disabled) $('door-on').checked = true; // never shown off while it can't be turned on (8 Dec)
   $('replay-on').checked = show.replay?.mode === 'on';
   const talk = !show.comments ? 'off' : show.tipWords ? 'tip' : 'on';
   for (const r of form.querySelectorAll('[name="talk"]')) r.checked = r.value === talk;

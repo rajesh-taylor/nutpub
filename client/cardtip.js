@@ -82,7 +82,9 @@ export function stripeFields({ pk, account }, { express = false, look = LOOK } =
   }
   return {
     field, ready, wallet,
-    amount: (p) => { if (okPence(p)) { elements?.update({ amount: p }); xElements?.update({ amount: p }); } },
+    // A tip's amount while it's typed: only £2 to £100. A ticket's price: any Stripe takes (30p or more), so the wallet's
+    // sheet says what the fan pays (8 Dec: a £1 ticket's Apple Pay sheet said the £5 it opened with).
+    amount: (p, { ticket = false } = {}) => { if (ticket ? Number.isInteger(p) && p >= 30 : okPence(p)) { elements?.update({ amount: p }); xElements?.update({ amount: p }); } },
     clear: () => elements?.getElement('payment')?.clear(),
     // made(id): the payment's id, kept in this browser until it's checked, so a tip from a tab closed just after
     // paying is said on the next visit (session 82).

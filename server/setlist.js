@@ -106,8 +106,8 @@ const GIGS = {
     show: {
       artist: 'Longy', page: 'longy', venue: 'The Fickle Pickle, Westcliff-on-Sea', capacity: 120,
       // Gigs 3 and 4 folded into one (Rajesh 19 Nov): the night at the venue. The judge types the ticket's price, exactly
-      // £35, with a pint (£5 at the venue) included in it, and turns on Scan tickets at the door: both start empty and off.
-      ticket: { on: true, price: null, fiat: null, locked: false }, door: { on: false },
+      // £35, with a pint (£5 at the venue) included in it. The door is on with the Bar collab (8 Dec).
+      ticket: { on: true, price: null, fiat: null, locked: false }, door: { on: true },
       drink: { mode: 'artist', reveal: 'door' }, // Bar collab (session 85c): the pint is on the door QR, revealed at the door
       set: 'longy-2', stream: { mode: 'free', perMinute: null, freeMinutes: null },
       free: { viewers: 30 }, hours: 3, // free to watch, paid up front by Longy: a step of its own for judges (session 35)

@@ -303,7 +303,8 @@ test('a bought ticket shows its door QR at once and says what to do next', () =>
   // The door QR from the moment of buying, weeks ahead too (Rajesh, tp03: no QR read as "wait for an email").
   for (const now of ['2026-12-06T18:00', '2026-12-27T19:59', '2026-12-28T20:00']) assert.deepEqual(ticketSteps({ show, kind: 'room', now }), { lines: doorQrLines() });
   assert.deepEqual(ticketSteps({ show, kind: 'room', now: '2026-12-06T18:00', sealed: true }).lines, ['Open it with your passkey to show your door QR.']);
-  assert.deepEqual(ticketSteps({ show: { ...show, door: { on: false } }, kind: 'room', now: '2026-12-06T18:00' }).lines, ['Bring this page to the gig.']);
+  assert.deepEqual(ticketSteps({ show: { ...show, door: { on: false } }, kind: 'room', now: '2026-12-06T18:00' }).lines, ['Save your ticket with a passkey.']);
+  assert.deepEqual(ticketSteps({ show: { ...show, door: { on: false } }, kind: 'room', now: '2026-12-06T18:00', saved: true }).lines, ['Your ticket is saved in your passkey.']);
   const js = readFileSync('client/ticketpage.js', 'utf8');
   assert.match(js, /const showQr = scan && !!door\.mine/); // no day-before wait on this page
   assert.doesNotMatch(js, /qrFrom|qrOpen/);

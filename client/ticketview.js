@@ -148,7 +148,8 @@ export const doorQrLines = (bar = '') => [`This QR is your ticket. Show it at th
 // moment of buying, with the QR's own lines (no QR read as "wait for an email"; it was the day before, session 75).
 // A Watch online ticket: when and where it plays; once it has started, Watch now. now: UK "YYYY-MM-DDTHH:MM".
 // sealed: a ticket saved with a passkey on another device, not opened in this browser yet.
-export function ticketSteps({ show = {}, kind = 'room', now = '', sealed = false }) {
+// saved: kept with a passkey. With no door check, nothing says bring the page (Rajesh 8 Dec: fans screenshot it).
+export function ticketSteps({ show = {}, kind = 'room', now = '', sealed = false, saved = false }) {
   const today = now.slice(0, 10);
   if (kind !== 'room') {
     const when = show.streams ? ` ${clock(show.streams)} ${UK}` : '';
@@ -156,7 +157,7 @@ export function ticketSteps({ show = {}, kind = 'room', now = '', sealed = false
     if (show.date === today) return { lines: ['You’re in.', `The show starts on this page${when ? ` at${when}` : ''} today.`] };
     return { lines: ['You’re in.', `The whole show plays on this page${when ? ` from${when}` : ''}${show.date ? ` on ${dayShort(show.date)}` : ''}.`] };
   }
-  if (!show.door?.on) return { lines: ['Bring this page to the gig.'] };
+  if (!show.door?.on) return { lines: [saved ? 'Your ticket is saved in your passkey.' : 'Save your ticket with a passkey.'] };
   return { lines: sealed ? ['Open it with your passkey to show your door QR.'] : doorQrLines() };
 }
 

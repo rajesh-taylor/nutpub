@@ -41,7 +41,7 @@ const WORDS = {
 };
 const READY = ['ready', 'Ready', 'Open this phone’s camera and point it at the ticket’s QR. The answer shows here.'];
 const MARKS = { go: '✓', stop: '✕', retry: '↻' };
-const CHECKS = [['signed', 'Signed by tonight’s gig'], ['fresh', 'QR fresh (30 s)'], ['first', 'First time in']];
+const CHECKS = [['signed', 'Signed by tonight’s gig'], ['fresh', 'QR fresh'], ['first', 'First time in']];
 const HOLD = 15_000;
 const hhmm = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 let back = null;

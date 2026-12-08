@@ -101,6 +101,8 @@ body.tp {
 .tp-or::before, .tp-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .tp-wallet-local { display: grid; place-items: center; min-height: var(--btn); border: 1px dashed var(--line2); border-radius: var(--r); padding: 0 var(--s3); font-size: 14px; color: var(--smoke); text-align: center; }
 #tp-card.opening .tp-express, #tp-card.opening .tp-card-spot { visibility: hidden; }
+/* Stripe made ahead, off screen, before Pay by Card (8 Dec): laid out at the box's width, unseen and out of reach. */
+#tp-card.warming { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
 /* Stripe's form grows as it loads: its place is kept at its full height, so Pay doesn't jump (session 85b). A phone's
    form is 384px in one column (300 kept); a laptop's measures 151px (call 10: 152, no gap under it). */
 .tp-card-spot { min-height: 300px; }

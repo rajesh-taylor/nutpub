@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { useDb, kv, run, one } from '../server/db.js';
 import { chain } from '../server/http.js';
-import { blank, clearGig } from '../server/shows.js';
+import { blank, clearGig, clean } from '../server/shows.js';
 import { mountDoor, gigKey } from '../server/door.js';
 import { ticketFrom, signBlind, unblind, doorProof, makeGigKey, shortY } from '../server/blind.js';
 import { stepAt } from '../server/totp.js';
@@ -204,4 +204,11 @@ test('once in, the same door word pours by hand; a screenshot gets no word', asy
   assert.equal((await call('POST', '/api/admin/bar/pour-word', { word: w.word })).result, 'poured');
   await saveGig(gig({ drink: { mode: 'off' } }));
   assert.equal((await call('POST', '/api/door/word', { proof: f.qr() })).result, 'already'); // no Bar collab: in is in
+});
+
+// 8 Dec: gig 3's door switch could sit off under a Bar collab, so the bar had no QR to scan.
+test('a ticket with a Bar collab always scans at the door', () => {
+  assert.equal(clean({ ...blank(), ticket: { on: true }, door: { on: false }, drink: { mode: 'artist' } }).show.door.on, true);
+  assert.equal(clean({ ...blank(), ticket: { on: true }, door: { on: false }, drink: { mode: 'off' } }).show.door.on, false);
+  assert.equal(clean({ ...blank(), ticket: { on: false }, door: { on: false }, drink: { mode: 'artist' } }).show.door.on, false);
 });

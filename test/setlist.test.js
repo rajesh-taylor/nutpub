@@ -143,7 +143,7 @@ test('example gigs bring their chat: Longy’s pin, Aaron of Essex, and his ques
   });
 });
 
-test('the night at the venue (gig 3): Longy’s price left for the judge to type, the drink in it, the door off, the stream free, his 1080p clip', async () => {
+test('the night at the venue (gig 3): Longy’s price left for the judge to type, the drink in it, the door on, the stream free, his 1080p clip', async () => {
   await withStage(st, async () => {
     await setlist(env, 'pickle');
     const { show, problems } = await currentShow();
@@ -153,7 +153,7 @@ test('the night at the venue (gig 3): Longy’s price left for the judge to type
     assert.deepEqual(show.drink, { mode: 'artist', reveal: 'door', until: '' });
     assert.ok(!show.ticket.price && !show.ticket.fiat);
     assert.match(show.lastOrders, /^\d\d:\d\d$/);
-    assert.equal(show.door.on, false);
+    assert.equal(show.door.on, true); // on with the Bar collab (8 Dec)
     assert.equal(show.stream.mode, 'free');
     assert.equal(show.set, 'longy-2');
     assert.ok(show.goals.every((g) => !g.label)); // the judge types his two stretch goals

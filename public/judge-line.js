@@ -204,17 +204,14 @@ export async function judgeLine(r, page) {
       }
       const show = (await admin('/api/show'))?.show;
       if (!show) return;
-      // Step 1 on Plan gig (Rajesh 19 Nov): the ticket's price, exactly £35 (the Bar collab in it), and the door on.
-      const ready = Number(show.ticket?.fiat) === 35 && !!show.door?.on;
-      // Rajesh 20 Nov: the box to fill shimmers, as gig 2's pin does: the price first, then the door's switch.
-      if (page === 'setup') {
-        const priced = Number(show.ticket?.fiat) === 35;
-        document.querySelector('[data-path="ticket.fiat"]')?.classList.toggle('pin-hint', !priced);
-        document.getElementById('door-on')?.closest('.room-switch')?.classList.toggle('pin-hint', priced && !show.door?.on);
-      }
+      // Step 1 on Plan gig (Rajesh 19 Nov): the ticket's price, exactly £35 (the Bar collab in it). The door is on with
+      // the Bar collab (8 Dec), so it is no longer a step.
+      const ready = Number(show.ticket?.fiat) === 35;
+      // Rajesh 20 Nov: the box to fill shimmers, as gig 2's pin does.
+      if (page === 'setup') document.querySelector('[data-path="ticket.fiat"]')?.classList.toggle('pin-hint', !ready);
       if (!ready) {
-        if (page !== 'setup') return say(1, 'Back on Plan gig: the venue ticket’s price and the door first.', 'Back to Plan gig →', '/setup');
-        return say(1, 'Type £35 for the In the Room venue ticket, then turn on Scan tickets at the door.', '', '', { story: STORY[1] });
+        if (page !== 'setup') return say(1, 'Back on Plan gig: the venue ticket’s price first.', 'Back to Plan gig →', '/setup');
+        return say(1, 'Type £35 for the In the Room venue ticket.', '', '', { story: STORY[1] });
       }
       if (page === 'setup') return say(1, 'Now click 2 · Show Time, at the top.', '', '', { story: STORY[1] });
       // Rajesh 18 Nov: the judges press the artist's own button, at the top; no button of the line's own.

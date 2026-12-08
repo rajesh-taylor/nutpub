@@ -62,9 +62,9 @@ const page = (file) => async (c) => {
 route('GET', '/pocket.html', redirect('/wallet.html')); // its name before 6 Oct
 route('GET', '/takings.html', redirect('/takings')); // the artist-only page, before 3 · Takings
 // The home page; on an artist's own stage (<id>.thenutpub.com) its setlist, the stage's home.
-// thenutpub.com opens on the home page (session 70): Sign in, for artists and producers by invite, and Judge for yourself,
-// the three gigs, on /demo. (15 Nov to 28 Nov it opened on Judge for yourself.)
-route('GET', '/', (c) => page(stageDb().id ? 'stage.html' : 'home.html')(c));
+// thenutpub.com opens on the three demo gigs again (Rajesh 8 Dec), until the new home page is done; the cream home
+// page (session 70) stays at /home.html. (15 Nov to 28 Nov it opened on Judge for yourself too.)
+route('GET', '/', (c) => page(stageDb().id ? 'stage.html' : 'judge.html')(c));
 route('GET', /^\/(?<file>[a-z-]+\.html)$/, (c) => page(c.params.file)(c));
 // The night's pages: 1 Show setup, 2 Doors, 3 The show, 4 End night (/takings).
 route('GET', '/setup', page('setup.html'));
@@ -145,9 +145,12 @@ route('GET', '/api/show', async (c) => {
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
   return json({ ...now, show: shown, photo, photos, shelf, roles, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
 });
-// The show page's link as a QR code (posters, the screen in the room). Public: so is the link.
+// The show page's link as a QR code (posters, the screen in the room). Public: so is the link. ?to=ticket: the ticket
+// page's own (its Or scan to buy on your phone, 8 Dec: after the start time the gig's link opens the night, not the
+// ticket), with ?as=home for a Watch online ticket.
 route('GET', '/api/show/qr.svg', async (c) => {
-  const link = `${siteUrl(c)}${(await current(c)).path}`;
+  const q = new URL(c.url).searchParams;
+  const link = q.get('to') === 'ticket' ? `${siteUrl(c)}/ticket${q.get('as') === 'home' ? '?as=home' : ''}` : `${siteUrl(c)}${(await current(c)).path}`;
   const svg = await QRCode.toString(link, { type: 'svg', margin: 2, color: { dark: '#050914', light: '#efe3c8' } });
   return new Response(svg, { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' } });
 });

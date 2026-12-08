@@ -38,8 +38,8 @@ async function playwright() {
 // Every page, where it's opened, and as whom. at: 'site' (thenutpub.com's own pages) or 'stage' (a judge stage).
 // fan: the gig's own address (/longy); key: the artist's setup key in the browser; phone: also at phone size.
 const PAGES = [
-  { file: 'home.html', at: 'site', path: '/', phone: true },
-  { file: 'judge.html', at: 'site', path: '/demo', phone: true },
+  { file: 'home.html', at: 'site', path: '/home.html', phone: true }, // 8 Dec: / opens on the three demo gigs again
+  { file: 'judge.html', at: 'site', path: '/', phone: true }, // also /demo
   { file: 'kitchen.html', at: 'site', path: '/kitchen' },
   { file: 'agents.html', at: 'site', path: '/agents' },
   { file: 'privacy.html', at: 'site', path: '/privacy', phone: true }, // session 85b: the ticket page's footer
