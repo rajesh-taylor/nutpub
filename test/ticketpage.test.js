@@ -155,7 +155,7 @@ test('Doors before Starts; a gig saved before session 85 still reads', () => {
   assert.equal(old.doors, '');
   assert.equal(old.cardTickets, true); // card on by default once Stripe is connected
   assert.equal(old.bitcoin, true);
-  assert.deepEqual(old.poster, { tall: 1, wide: 1 });
+  assert.deepEqual(old.poster, { photo: '', x: 50, y: 24 }); // tp03 part 3: the first wide photo, the old fixed point
   assert.deepEqual(placeOf(old), { name: 'The Bell', street: '1 High Street', town: 'Bath', postcode: '', full: '1 High Street, Bath' });
 });
 
@@ -261,7 +261,7 @@ test('one photo per gig: the landscape one everywhere, cropped round one focus p
   assert.match(FOCUS, /^\d+% \d+%$/);
   // The page uses it for the hero, the small header while paying and the ticket's thumbnail: never a second shot.
   const js = readFileSync('client/ticketpage.js', 'utf8');
-  assert.match(js, /for \(const id of \['tp-photo', 'tp-mini-photo', 'tk-photo'\]\)/);
+  assert.match(js, /\['tp-photo', SHOT\.url\], \['tp-mini-photo', SHOT\.small\], \['tk-photo', SHOT\.small\]/); // part 3: the artist's pick (test/photos.test.js)
   assert.doesNotMatch(js, /pick\('tall'\)|PHONE\.matches \? 'tall'/);
 });
 

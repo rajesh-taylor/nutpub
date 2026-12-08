@@ -25,6 +25,9 @@
   "durable_objects": { "bindings": [{ "name": "STAGES", "class_name": "Stage" }] },
   "migrations": [{ "tag": "v1-stages", "new_sqlite_classes": ["Stage"] }],
   "kv_namespaces": [{ "binding": "PHOTOS", "id": "d3599301789e4a6b916b2a8c365e8880" }],
+  // Cloudflare's Images (tp03 part 3): two sized copies of each photo, made once at upload (server/photo.js); its free
+  // monthly allowance, nothing charged past it (the copies just aren't made). Local dev makes them on this computer.
+  "images": { "binding": "IMAGES" },
   "vars": {
     // A public test mint run by the Cashu developers: fake Lightning, no real value. Never a real mint: a stage on real
     // sats gets its own mint from its invite (REAL_MINT_URL, server/mint.js), e.g. "https://mint.minibits.cash/Bitcoin",

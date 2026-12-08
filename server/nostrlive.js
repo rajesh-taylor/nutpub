@@ -9,7 +9,8 @@
 import { kv, stageDb, siteUrl } from './db.js';
 import { json, body, randomHex } from './http.js';
 import { current, opensAt, stageNow } from './shows.js';
-import { photoUrl, photoUrls } from './photo.js';
+import { photoInfo } from './photo.js';
+import { gigPhoto } from '../client/ticketview.js';
 import { nutzapInfo } from './nutzap.js';
 import { artistKey } from './takings.js';
 import { verifyEvent } from './nostr.js';
@@ -104,8 +105,9 @@ async function gigNow(c) {
   const [stage, times, nightStart, key, practice] = await Promise.all([stageNow(show), kv.get('stageTimes', {}), kv.get('nightStart', ''), artistKey(), practiceGig()]);
   const nostr = await nutzapInfo(key); // the artist's Nostr key and relays: the Nutzap note's
   const site = siteUrl(c);
-  const photos = await photoUrls();
-  const pic = photos.wide1 || photos.wide2 || (await photoUrl());
+  // The gig's one photo (tp03 part 3), the 2,560 px copy: the same shot as the ticket page.
+  const info = await photoInfo();
+  const pic = info.shelf.length || info.photo ? gigPhoto(show, info).url : null;
   const on = show.nostrLive ?? !practice;
   const build = (d) => listingTags({ d, show, stage, times, opens: opensAt(show), link: `${site}${path}`, image: pic ? `${site}${pic}` : null,
     pubkey: nostr.pubkey, relays: nostr.relays });

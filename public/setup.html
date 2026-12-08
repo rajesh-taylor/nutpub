@@ -167,11 +167,26 @@
               <label class="field">Ends<input type="time" data-path="lastOrders"></label>
             </div>
             <p class="date-warn" id="date-warn" hidden></p>
-            <!-- The poster's photo, from Cellar's images: shown when there's a choice (two tall or two wide). -->
-            <div class="poster-pick" id="poster-pick" hidden>
-              <p class="step-head">Poster photo</p>
-              <div class="picks" id="poster-picks"></div>
+          </section>
+
+          <!-- 3 · The photo (tp03 part 4, Rajesh 8 Dec; setup/photos.js): the gig's one photo, wide, from Cellar's library;
+               tap the face, and the laptop's strip, the phone's hero and the ticket's thumbnail crop round it, as the pages
+               do. The Gig page and Cheers photos are set once in Cellar: one quiet line here. -->
+          <section class="panel wide step gp" id="gig-photo" data-room="night">
+            <h2>The photo</h2>
+            <p class="gp-say" id="gp-say">Fans see this first: on the ticket and the poster. Pick one, then tap the face.</p>
+            <a class="btn quiet gp-cellar" id="gp-cellar" href="/cellar#images-card" hidden>Open Cellar</a>
+            <div class="ph-strip gp-strip" id="gp-strip"></div>
+            <div class="gp-work" id="gp-work">
+              <div class="gp-big" id="gp-big" tabindex="0" role="slider" aria-label="The face in the photo: tap it, or move it with the arrow keys"><img id="gp-img" alt="" draggable="false"><i class="gp-ring" id="gp-ring" aria-hidden="true"></i></div>
+              <div class="gp-views" aria-hidden="true">
+                <figure class="gp-laptop"><div class="gp-v"><img alt=""></div><figcaption>Laptop</figcaption></figure>
+                <figure class="gp-phone"><div class="gp-v"><img alt=""></div><figcaption>Phone</figcaption></figure>
+                <figure class="gp-thumb"><div class="gp-v"><img alt=""></div><figcaption>Ticket</figcaption></figure>
+              </div>
             </div>
+            <p class="gp-small" id="gp-small" hidden></p>
+            <p class="gp-more" id="gp-more">Gig page and Cheers photos: <a href="/cellar#images-card">in Cellar</a>.</p>
           </section>
 
           <section class="panel wide step" data-room="night">
@@ -406,16 +421,22 @@
             </div>
           </section>
 
-          <!-- Images sit just above Pre-roll, the other photos and videos (Rajesh 22 Nov). -->
+          <!-- Images sit just above Pre-roll, the other photos and videos (Rajesh 22 Nov). tp03 part 3: one film strip of
+               the artist's photos at full size; the original kept untouched, fans see sharp copies (server/photo.js). -->
           <section class="panel wide" id="images-card" data-room="cellar" data-artist>
-            <h2>Images</h2>
-            <p style="margin: -4px 0 14px; font-size: 15px; color: var(--smoke);">Two tall photos for phones, two wide ones for screens. Drop one in, or click. A JPEG, PNG or WebP, up to 5 MB.</p>
-            <div class="slots">
-              <div class="slot tall" data-slot="tall1"><label><span>+ Tall</span><span><small>1080 × 1920</small></span><input type="file" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" class="btn quiet drop" aria-label="Remove this photo" hidden>✕</button></div>
-              <div class="slot tall" data-slot="tall2"><label><span>+ Tall</span><span><small>1080 × 1920</small></span><input type="file" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" class="btn quiet drop" aria-label="Remove this photo" hidden>✕</button></div>
-              <div class="slot wide" data-slot="wide1"><label><span>+ Wide</span><span><small>1920 × 1080</small></span><input type="file" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" class="btn quiet drop" aria-label="Remove this photo" hidden>✕</button></div>
-              <div class="slot wide" data-slot="wide2"><label><span>+ Wide</span><span><small>1920 × 1080</small></span><input type="file" accept="image/jpeg,image/png,image/webp" hidden></label><button type="button" class="btn quiet drop" aria-label="Remove this photo" hidden>✕</button></div>
+            <h2>Photos</h2>
+            <p class="ph-intro">Your photos, full size.</p>
+            <p class="ph-ask" id="ph-ask" hidden></p>
+            <div class="ph-strip" id="ph-strip">
+              <label class="ph-add" id="ph-add"><span>+ Add</span><small>JPEG, PNG or WebP<br>up to 25 MB</small><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
             </div>
+            <h3 class="step-head ph-where">Where fans see them</h3>
+            <ul class="ph-roles" id="ph-roles">
+              <li data-role="ticket"><span class="ph-pv ph-pv-ticket"><img alt=""></span><span class="ph-say"><b>Ticket</b><small>Each gig's, in Plan gig.</small></span></li>
+              <li data-role="phone"><span class="ph-pv ph-pv-phone"><img alt=""></span><span class="ph-say"><b>Gig page</b><small>A tall one, on fans' phones until the show.</small></span><button type="button" class="btn quiet ph-change" data-role="phone" aria-pressed="false">Change</button></li>
+              <li data-role="cheers"><span class="ph-pv ph-pv-cheers"><img alt=""></span><span class="ph-say"><b>Cheers</b><small>After the show.</small></span><button type="button" class="btn quiet ph-change" data-role="cheers" aria-pressed="false">Change</button></li>
+            </ul>
+            <p class="ph-note" id="ph-note"></p>
           </section>
 
           <!-- Pre-roll (Rajesh 21 Nov): videos and photos lined up before the show, played until Start show. Drawn, not

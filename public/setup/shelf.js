@@ -32,7 +32,7 @@ const STATE = {
   'crew-card': () => some(rows('crew-rows'), 'producer', 'producers'),
   'mods-card': () => some(rows('mod-rows'), 'moderator', 'moderators'),
   'preroll-card': () => 'Not wired yet',
-  'images-card': () => some([...form.querySelectorAll('.slot[data-slot] label')].filter((l) => l.style.backgroundImage).length, 'photo', 'photos', 'Not yet'),
+  'images-card': () => some(form.querySelectorAll('#ph-strip .ph-thumb').length, 'photo', 'photos', 'Not yet'), // tp03 part 3: the film strip
 };
 
 function start(list) {

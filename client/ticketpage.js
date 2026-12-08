@@ -5,7 +5,7 @@
 // Paying in Bitcoin fills this browser's own wallet from any Lightning or Cashu wallet with the price, then pays the
 // ticket's 402 from it at once; nothing waits on the fan but their own wallet. Paying by card is session 80's: Stripe's
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
-import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, posterPhoto, FOCUS, btcLine, ticketSteps } from './ticketview.js';
+import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, gigPhoto, focusOf, btcLine, ticketSteps } from './ticketview.js';
 import { shortY } from '../server/blind.js';
 import { received, W } from './viewer/received.js';
 import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, proofAt } from './ticket.js';
@@ -50,7 +50,7 @@ const [info, firstStage] = first?.info ? [first.info, first.stage || {}] : await
   ask('/api/show').then((r) => r.json()),
   ask('/api/stage').then((r) => r.json()).catch(() => ({})),
 ]);
-const { show, photo, photos = {}, cardTips: stripeInfo = null, cardTickets: cardInfo = null, refunds = null, walletCards = {}, path = '/' } = info;
+const { show, cardTips: stripeInfo = null, cardTickets: cardInfo = null, refunds = null, walletCards = {}, path = '/' } = info;
 // A moderator's link (#mod=… or #invite=…): the player page, where mods work (?live always opens it).
 if (/(^|[#&])(mod|invite)=/.test(location.hash)) { location.replace(`${path}?live${location.hash}`); await new Promise(() => {}); }
 
@@ -103,8 +103,10 @@ let door = await myDoor();
 
 // ---- The poster: one photo per gig (tp03), the landscape one, cropped by the page round its focus point for the
 // laptop's strip, the phone's tall hero, the small header while paying and the ticket's thumbnail: the same shot.
-const SHOT = posterPhoto(show, photos, photo);
-for (const id of ['tp-photo', 'tp-mini-photo', 'tk-photo']) { $(id).src = SHOT; $(id).style.objectPosition = FOCUS; }
+// Part 3: the artist's pick and focus point from Plan gig; the big copy for the hero, the small one for the thumbnails.
+const SHOT = gigPhoto(show, info);
+const FOCUS = focusOf(show);
+for (const [id, src] of [['tp-photo', SHOT.url], ['tp-mini-photo', SHOT.small], ['tk-photo', SHOT.small]]) { $(id).src = src; $(id).style.objectPosition = FOCUS; }
 $('tp-photo').alt = [show.artist, place.name && `at ${place.name}`].filter(Boolean).join(' ');
 $('tp-artist').textContent = show.artist || 'Tickets';
 // The venue's name once, in the facts row (Rajesh, session 85b: the gold "Live at" line went): the name, then the

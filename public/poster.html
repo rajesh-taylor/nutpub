@@ -57,10 +57,13 @@
   <div class="tools"><button class="btn primary" onclick="print()">Print or save as PDF</button><a class="btn quiet" href="javascript:history.back()">Back</a></div>
   <script type="module">
     const $ = (id) => document.getElementById(id);
-    const [{ show, path, photo }, health] = await Promise.all([fetch('/api/show').then((r) => r.json()), fetch('/api/health').then((r) => r.json())]);
+    const [{ show, path, photo, shelf = [] }, health] = await Promise.all([fetch('/api/show').then((r) => r.json()), fetch('/api/health').then((r) => r.json())]);
     const site = health.site || location.origin;
     const n = (v) => Number(v || 0).toLocaleString('en-GB');
-    $('photo').style.backgroundImage = `url("${photo || '/img/fp-32.jpg'}")`;
+    // The gig's one photo and its focus point (tp03 part 3), as on the ticket page; the 2,560 px copy prints at about 300 dpi.
+    const pick = shelf.find((p) => p.id === show.poster?.photo) || shelf.find((p) => p.w && p.w >= p.h) || shelf.find((p) => p.id.startsWith('wide'));
+    $('photo').style.backgroundImage = `url("${pick?.url || photo || '/img/fp-32.jpg'}")`;
+    if (show.poster && pick) $('photo').style.backgroundPosition = `${show.poster.x ?? 50}% ${show.poster.y ?? 24}%`;
     $('artist').textContent = show.artist;
     $('title').textContent = show.title.replace(new RegExp(`^${show.artist}\\s*·\\s*`), '');
     $('date').textContent = show.date ? new Date(`${show.date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';

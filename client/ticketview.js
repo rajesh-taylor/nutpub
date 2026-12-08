@@ -194,12 +194,29 @@ export const nightWords = (show, night) => {
 
 // One photo per gig (tp03, Rajesh's call 3): the landscape one, the page cropping it round a focus point for the
 // laptop's strip, the phone's tall hero and the ticket's thumbnail, so a fan never sees two shots and wonders if it's
-// another gig. A gig with only a portrait photo uses that. The focus point is fixed for now (the face sits in the top
-// third of gig photos); tp03 part 3 lets the artist set it in Plan gig and Cellar.
+// another gig. Part 3: the artist picks it from Cellar's strip in Plan gig and taps the face (show.poster: photo, x, y).
+// The point stays at the same place in every frame (CSS object-position, the same two percentages), so nothing waits
+// for the photo to load. A gig saved before part 3 keeps its wide pick and the old fixed point, 50% 24%.
 export const DEFAULT_PHOTO = '/img/peggy-5-1372.jpg';
 export const FOCUS = '50% 24%';
+const pctOf = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.min(100, Math.max(0, Number(v))) : d);
+export const focusOf = (show = {}) => `${pctOf(show.poster?.x, 50)}% ${pctOf(show.poster?.y, 24)}%`;
+// { url, small, id } from /api/show's answer (shelf, photos, photo): the pick if it's still on the strip, else the
+// first wide photo, else any.
+export function gigPhoto(show = {}, info = {}) {
+  const shelf = info.shelf || [];
+  const photos = info.photos || {};
+  const pick = shelf.find((p) => p.id === show.poster?.photo)
+    || shelf.find((p) => p.id === (show.poster?.wide === 2 ? 'wide2' : 'wide1'))
+    || shelf.find((p) => p.w && p.h && p.w >= p.h) || shelf.find((p) => p.id.startsWith('wide'));
+  if (pick) return { url: pick.url, small: pick.small || pick.url, id: pick.id };
+  const url = posterPhoto(show, photos, info.photo || '') ;
+  const first = shelf[0];
+  return url === DEFAULT_PHOTO && first ? { url: first.url, small: first.small || first.url, id: first.id } : { url, small: url, id: '' };
+}
+// Before part 3 (and the tests): the wide pick, then the other wide, then a tall one.
 export function posterPhoto(show = {}, photos = {}, photo = '') {
-  const n = show.poster?.wide === 2 ? 2 : 1;
+  const n = show.poster?.wide === 2 ? 2 : show.poster?.photo === 'wide2' ? 2 : 1;
   return photos[`wide${n}`] || photos[`wide${3 - n}`] || photo || photos.tall1 || photos.tall2 || DEFAULT_PHOTO;
 }
 // Pay in Bitcoin's one amount (tp03: "your" wallet, as the button's "Cashu or Lightning wallet" dropped "Any").

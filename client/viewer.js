@@ -15,7 +15,7 @@ import { el, waiting, nostrStart } from './viewer/nostr-sign-in.js';
 import { forgetOffer } from './viewer/forget.js';
 import { received, W, pounds } from './viewer/received.js';
 import { refundLine as refundWords } from '../server/refund-line.js';
-import { nightWords } from './ticketview.js';
+import { nightWords, gigPhoto, focusOf } from './ticketview.js';
 
 // ---- Settings, words and formats (viewer/base.js)
 
@@ -47,7 +47,7 @@ const modH = () => (MOD ? { 'X-Pass': pass, ...(MOD_KEY ? { 'X-Mod': MOD_KEY } :
 moneyStart1();
 
 // The first questions (se24, session 75): asked again until answered, so a dropped signal never leaves a blank page.
-const [health, { show, photo: showPhoto, photos: showPhotos = {}, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null }] = await Promise.all([
+const [health, { show, photo: showPhoto, photos: showPhotos = {}, shelf: showShelf = [], roles: photoRoles = {}, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null }] = await Promise.all([
   ask('/api/health').then((r) => r.json()),
   ask('/api/show').then((r) => r.json()),
 ]);
@@ -422,18 +422,20 @@ $('tip-own').onclick = () => {
   $('say-sats').focus({ preventScroll: true });
 };
 const DEFAULT_PHOTO = '/img/peggy-5-1372.jpg';
-$('welcome-photo').src = showPhoto || DEFAULT_PHOTO;
 if (AS === 'home') for (const a of document.querySelectorAll('a[href="/wallet.html"]')) a.href = '/wallet.html?as=home'; // its own wallet
-// Closing time ("Cheers", Take it home): the second wide photo, the night's last picture.
-$('closing-photo').src = showPhotos.wide2 || showPhoto || DEFAULT_PHOTO;
-// Before the set plays, the player shows the artist's photo, like a video's cover picture. One screen: the picture is
-// wide on a phone too, so the wide photo first.
+// Closing time ("Cheers", Take it home): Cellar's Cheers photo (tp03 part 3; before, the second wide one), else the gig's.
+const GIG_PHOTO = gigPhoto(show, { shelf: showShelf, photos: showPhotos, photo: showPhoto });
+$('closing-photo').src = showShelf.find((p) => p.id === photoRoles.cheers)?.url || GIG_PHOTO.url || DEFAULT_PHOTO;
+// The Gig page (fans' phones until the show): Cellar's tall photo; with none, the gig's own photo round its face
+// (part 4, Rajesh 8 Dec), as the ticket page's phone shows it.
+$('welcome-photo').src = showPhoto || GIG_PHOTO.url || DEFAULT_PHOTO;
+if (!showPhoto && GIG_PHOTO.url) $('welcome-photo').style.objectPosition = focusOf(show);
+// Before the set plays, the player shows the gig's one photo (tp03 part 3: the ticket page's, round the same focus
+// point), like a video's cover picture.
 let cover;
 const setCover = () => {
-  cover = showPhotos.wide1 || showPhotos.wide2 || showPhoto || '/img/fp-32.jpg';
-  // Plan gig's phone (Rajesh 15 Nov): the show hasn't started, so the gig's tall photo, the whole of it, as a poster.
-  if (TICKET_VIEW) cover = showPhotos.tall1 || showPhotos.tall2 || showPhoto || cover;
-  $('player').style.background = `#000 50% 28% / cover no-repeat url("${cover}")`;
+  cover = GIG_PHOTO.url || '/img/fp-32.jpg';
+  $('player').style.background = `#000 ${focusOf(show)} / cover no-repeat url("${cover}")`;
   if (playing) $('player').style.backgroundImage = 'none';
 };
 setCover();

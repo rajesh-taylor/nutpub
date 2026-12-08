@@ -13,8 +13,8 @@ import { mountDoor } from './door.js';
 import { mountTakings, artistKey } from './takings.js';
 import { mountRecover } from './recover.js';
 import { mountTakingsSeal } from './takings-seal.js';
-import { mountPhoto, photoUrl, photoUrls } from './photo.js';
-import { posterPhoto } from '../client/ticketview.js';
+import { mountPhoto, photoInfo } from './photo.js';
+import { gigPhoto } from '../client/ticketview.js';
 import { mountLive, useStream } from './live.js';
 import { mountReplay } from './replay.js';
 import { mountUpfront } from './upfront.js';
@@ -138,12 +138,12 @@ route('GET', '/api/show', async (c) => {
   const role = await roleOf(c);
   // A producer's pages: the stream's details, never the splits or the artist's Lightning address.
   const shown = role === 'artist' ? now.show : role === 'producer' ? unsplit(now.show) : publicShow(now.show);
-  const [photo, photos, artist] = await Promise.all([photoUrl(), photoUrls(), artistKey()]);
+  const [{ photo, photos, shelf, roles }, artist] = await Promise.all([photoInfo(), artistKey()]);
   // judge: a stage made by a gig card on /judge, where nothing asks for a passkey (Rajesh 14 Nov).
   const list = stageDb().id ? await kv.get('setlist', null) : null;
   const judge = !!list?.only;
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
-  return json({ ...now, show: shown, photo, photos, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
+  return json({ ...now, show: shown, photo, photos, shelf, roles, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link.
 route('GET', '/api/show/qr.svg', async (c) => {
@@ -192,10 +192,11 @@ route('POST', '/api/admin/templates/load', crew, attempt(async (c) => forRole(c,
 route('POST', '/api/admin/templates/delete', crew, attempt(async (c) => deleteTemplate((await body(c))?.name)));
 
 let PHOTOS;
+let IMAGES; // Cloudflare's Images: the photos' sized copies (server/photo.js)
 const pass = mountSet(route);
 mountDoor(route, admin, pass, crew);
 mountTakings(route, admin);
-mountPhoto(route, admin, () => PHOTOS);
+mountPhoto(route, admin, () => PHOTOS, () => IMAGES);
 mountLive(route, admin, pass, crew);
 mountReplay(route, pass);
 mountUpfront(route, admin, crew);
@@ -240,9 +241,8 @@ async function ticketPage(c) {
   if (!info?.show) return res;
   const first = JSON.stringify({ info, stage, soldOut: full }).replace(/</g, '\\u003c');
   // The poster's one photo (tp03): the landscape one on every screen, as client/ticketpage.js shows it.
-  const { photos = {}, photo } = info;
   const attr = (u) => String(u).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-  const head = `<link rel="preload" as="image" href="${attr(posterPhoto(info.show, photos, photo))}" fetchpriority="high">`;
+  const head = `<link rel="preload" as="image" href="${attr(gigPhoto(info.show, info).url)}" fetchpriority="high">`;
   let html = await res.text();
   html = html.replace('</head>', `${head}\n</head>`).replace('<script type="module"', `<script type="application/json" id="tp-first">${first}</script>\n  <script type="module"`);
   return new Response(html, { headers: res.headers });
@@ -264,6 +264,7 @@ const notFound = (c) => (c.url.pathname.startsWith('/api/') ? json({ error: 'not
 export async function serve(req, env) {
   configure(env);
   PHOTOS = env.PHOTOS;
+  IMAGES = env.IMAGES;
   useStream(env);
   const url = new URL(req.url);
   if (url.protocol === 'http:' && req.headers.get('x-forwarded-proto') === 'http') { // the visitor's own connection; not local dev

@@ -1,7 +1,8 @@
 // The setup page: read the show, edit it, save it to the server. Templates save and load whole shows.
 import { tell } from '/js/ask.js';
 import { templates, fixAfterSale, pricesStart } from './prices.js';
-import { larix, photos, goalPreview, mediaStart } from './media.js';
+import { larix, goalPreview, mediaStart } from './media.js';
+import { photosFrom, photosShow, photosStart, posterNow } from './photos.js';
 import { drawMods, drawCrew, keepOut, crewStart1, crewStart2 } from './crew.js';
 import { drawArtists, artistsStart } from './artists.js';
 
@@ -162,29 +163,6 @@ function languageChoices() {
   sel.value = show.language;
 }
 
-// The poster's photo (session 85): Cellar's tall and wide images, a choice only where there are two of a shape. The
-// ticket page uses the tall one on phones, the wide one on laptops.
-function drawPosterPick(all = {}) {
-  const box = $('poster-picks');
-  box.replaceChildren();
-  for (const [shape, label] of [['tall', 'Phones'], ['wide', 'Laptops']]) {
-    const urls = [all[`${shape}1`], all[`${shape}2`]];
-    if (!urls[0] || !urls[1]) continue;
-    const row = Object.assign(document.createElement('div'), { className: `pick-row ${shape}` });
-    row.append(Object.assign(document.createElement('span'), { className: 'pick-label', textContent: label }));
-    urls.forEach((url, i) => {
-      const pick = Object.assign(document.createElement('label'), { className: 'pick' });
-      const r = Object.assign(document.createElement('input'), { type: 'radio', name: `poster-${shape}`, value: String(i + 1) });
-      r.checked = (show.poster?.[shape] === 2 ? 2 : 1) === i + 1;
-      r.setAttribute('aria-label', `${label}: photo ${i + 1}`);
-      pick.append(r, Object.assign(document.createElement('img'), { src: url, alt: '' }));
-      row.append(pick);
-    });
-    box.append(row);
-  }
-  $('poster-pick').hidden = !box.children.length;
-}
-
 // ---- Form -> show
 function read() {
   for (const el of fields) {
@@ -200,9 +178,8 @@ function read() {
       lightning: $('split-rows').querySelector(`[data-of="${row.dataset.split}"]`).value };
   });
   show.tip.label = `Tip ${show.artist || 'the artist'}`; // the button takes the artist's name
-  // The poster's photos (session 85): 1 or 2 of Cellar's tall and wide images.
-  show.poster = { tall: show.poster?.tall === 2 ? 2 : 1, wide: show.poster?.wide === 2 ? 2 : 1 };
-  for (const shape of ['tall', 'wide']) { const r = form.querySelector(`[name="poster-${shape}"]:checked`); if (r) show.poster[shape] = Number(r.value) === 2 ? 2 : 1; }
+  // The gig's photo and its focus point (tp03 part 3, photos.js).
+  show.poster = posterNow(show.poster);
   show.languages = [...$('langs').querySelectorAll('[data-lang]:checked')].map((el) => el.dataset.lang);
   if (!show.languages.length) show.languages = ['en'];
   if (!show.languages.includes(show.language)) show.language = show.languages[0];
@@ -249,7 +226,6 @@ function refresh() {
   $('replay-on').checked = show.replay?.mode === 'on';
   const talk = !show.comments ? 'off' : show.tipWords ? 'tip' : 'on';
   for (const r of form.querySelectorAll('[name="talk"]')) r.checked = r.value === talk;
-  for (const shape of ['tall', 'wide']) for (const r of form.querySelectorAll(`[name="poster-${shape}"]`)) r.checked = Number(r.value) === (show.poster?.[shape] === 2 ? 2 : 1);
   // Short (Rajesh 18 Nov): the rest is the judges' story line.
   replayCard();
   freeCard();
@@ -376,6 +352,7 @@ function saved(res) {
   if (res.free) freeNow = res.free;
   if (typeof res.practice === 'boolean') practice = res.practice;
   fill(res.show);
+  photosShow(res.show);
   // Not saved yet: on, but off on a practice gig (the server decides the same way, nostrlive.js).
   if (res.show.nostrLive == null) form.querySelector('[data-path="nostrLive"]').checked = !practice;
   $('nostr-practice').hidden = !practice;
@@ -404,6 +381,7 @@ function saved(res) {
 pricesStart();
 // ---- Photos, the goal's bar, the stream key and Larix (setup/media.js)
 mediaStart();
+photosStart();
 // ---- Moderators, producers and the door link (setup/crew.js)
 crewStart1();
 
@@ -437,8 +415,7 @@ try {
   if (first.judge) document.body.dataset.judge = '1'; // Cellar's shelf leaves a judge's cards to the Judges line (shelf.js)
   judgeStage = !!first.judge; // a judge's stage turns the door on without asking the venue (crew.js)
   saved(first);
-  photos(first.photos);
-  drawPosterPick(first.photos);
+  photosFrom(first);
   const sold = await api('GET', '/api/admin/sold');
   fixAfterSale((sold.room || 0) + (sold.home || 0));
   $('next-gig').hidden = !sold.over;

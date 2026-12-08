@@ -17,6 +17,13 @@ export const pageName = (name) => {
 };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+// The gig's photo (tp03 part 3): an id on Cellar's strip and the focus point, whole tenths of a percent. A gig saved
+// before part 3 had a wide pick (1 or 2) and a tall one: the wide one becomes the photo, the point today's 50% 24%.
+const pct = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.round(Math.min(100, Math.max(0, Number(v))) * 10) / 10 : d);
+export function posterOf(p = {}) {
+  const photo = typeof p?.photo === 'string' && /^[a-z0-9]{1,12}$/.test(p.photo) ? p.photo : p?.wide === 2 ? 'wide2' : p?.wide === 1 ? 'wide1' : '';
+  return { photo, x: pct(p?.x, 50), y: pct(p?.y, 24) };
+}
 export const FREE_MAX = 100; // a free stream's most viewers at once, for now (agreed 17 Nov)
 export const SPARE_HOURS = 1; // a free stream is paid for an hour past its end: an overrun (and nobody is cut off)
 export const WATCH_TIMES = 2; // the replay's watching limit: twice through
@@ -62,7 +69,7 @@ export const blank = () => ({
   ticket: { on: false, price: null, fiat: null, locked: false }, // the venue ticket in sats; fiat: £, the card price, which fills the sats unless locked
   cardTickets: true,                    // sell tickets by card too (session 80): the £ price, straight to the artist's own Stripe; on by default once Stripe is connected (session 85)
   bitcoin: true,                        // session 85: fans may pay in Bitcoin (sats); off: card only
-  poster: { tall: 1, wide: 1 },         // session 85: which of Cellar's photos the ticket page shows: tall on a phone, wide on a laptop
+  poster: { photo: '', x: 50, y: 24 },  // tp03 part 3: the gig's one photo (an id on Cellar's strip; '' is the first wide one) and its focus point, % across and down
   door: { on: false },                  // door check: the ticket page's QR (new every 15 s) is scanned once at the door (off by default)
   drink: { mode: 'off', reveal: 'door', until: '' }, // Bar collab (session 85c): 'artist' puts a drink at the bar in the ticket; its phone line shows at the door or when the artist says, until a time or Ends
   goals: [{ label: '', at: null }, { label: '', at: null }], // up to 2 stretch goals, fed by tips (Rajesh 13 Nov: two at most)
@@ -146,7 +153,7 @@ export function clean(input = {}) {
     door: { on: on(input.door?.on) },
     cardTickets: input.cardTickets !== false, // session 85: on unless the artist turns it off (it only shows once Stripe is connected)
     bitcoin: input.bitcoin !== false,
-    poster: { tall: input.poster?.tall === 2 ? 2 : 1, wide: input.poster?.wide === 2 ? 2 : 1 },
+    poster: posterOf(input.poster),
     // Bar collab (session 85c, board dk01): a drink at the bar in the ticket's one price, agreed with the venue. No drink
     // price and no coin: the bar scans the ticket's own door QR and pours once (door.js). reveal: when the fan's phone
     // says so, 'door' (as soon as the door lets them in) or 'stage' (when the artist tells the room, from Show Time).
