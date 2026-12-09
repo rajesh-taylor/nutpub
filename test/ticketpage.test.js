@@ -371,14 +371,33 @@ test('the bought ticket’s right column in Rajesh’s order, and its words (tp0
 test('the door QR’s frame (tp04, Rajesh’s pick b): the artist on top, THE NUTPU₿ in Bebas at the foot, the 10 s round the edge', () => {
   const html = readFileSync('public/ticket.html', 'utf8');
   const css = readFileSync('public/ticket.css', 'utf8');
+  const app = readFileSync('public/app.css', 'utf8');
   const js = readFileSync('client/ticketpage.js', 'utf8');
-  assert.match(html, /<b class="qf-name" id="qf-name"><\/b>\s*<div class="qf-code"><img id="tk-qr-img"[^>]*><\/div>\s*<span class="qf-foot">THE NUTPU<i>₿<\/i><\/span>/);
-  assert.match(html, /<svg class="qf-ring" id="qf-ring" aria-hidden="true"><rect class="qf-track"\/><rect class="qf-run" id="qf-run"\/><\/svg>/);
-  assert.doesNotMatch(html + css + js, /tk-bar|frametry|look=|qf-sign|qf-mark|Georgia/);
-  assert.match(css, /\.qf-foot \{[^}]*var\(--poster\)/); // the same Bebas as the name
-  assert.match(css, /\.qf-run \{ stroke: var\(--brown\);/); // not amber: it isn't a press
-  assert.match(css, /animation: qf-shine 1\.6s \.6s ease-in-out 1 both/); // shines once, then rests
-  assert.match(js, /\$\('qf-name'\)\.textContent = show\.artist/);
+  const frame = readFileSync('client/qframe.js', 'utf8');
+  const FRAME = /<div class="qf[^"]*"[^>]*>\s*<b class="qf-name"><\/b>\s*<div class="qf-code"><img [^>]*><\/div>\s*<span class="qf-foot">THE NUTPU<i>₿<\/i><\/span>\s*<svg class="qf-ring" aria-hidden="true"><rect class="qf-track"\/><rect class="qf-run"\/><\/svg>\s*<\/div>/g;
+  assert.equal(html.match(FRAME)?.length, 1);
+  assert.match(html, /<div class="qf-code"><img id="tk-qr-img"/);
+  // bt01: the gig page's door QR in the same frame, on the Ticket tab and full screen; one set of styles, one script
+  const fan = readFileSync('public/index.html', 'utf8');
+  assert.equal(fan.match(FRAME)?.length, 2);
+  assert.match(fan, /<div class="qf door-qf-tab" id="door-qf-tab">[\s\S]*?<img class="door-qr-tab" id="door-qr-tab"/);
+  assert.match(fan, /<div class="qf door-qf" id="door-qf">[\s\S]*?<img id="door-qr"/);
+  assert.doesNotMatch(fan + app, /door-bar|door-mark|class="door-artist"|Do not screenshot|Don’t screenshot/);
+  assert.equal((fan.match(/It changes every 10 seconds so nobody can copy it\./g) || []).length, 2);
+  assert.doesNotMatch(css, /\.qf/); // the frame's styles live in app.css, shared
+  assert.doesNotMatch(html + css + js + frame, /tk-bar|frametry|look=|qf-sign|qf-mark|Georgia/);
+  assert.match(app, /\.qf-foot \{[^}]*var\(--poster\)/); // the same Bebas as the name
+  assert.match(app, /\.qf-run \{ stroke: var\(--qf-ink\);/); // not amber: it isn't a press
+  assert.match(app, /--qf-paper: #f2e5ca; --qf-ink: #1c1611;/); // the ticket page's paper and brown, on both pages
+  assert.match(app, /animation: qf-shine 1\.6s \.6s ease-in-out 1 both/); // shines once, then rests
+  assert.match(js, /frameName\(QF, show\.artist\)/);
+  assert.match(frame, /getTotalLength\(\)/); // measured, not set
+  const viewer = readFileSync('client/viewer/ticket.js', 'utf8');
+  assert.match(viewer, /frameName\(\$\(id\), show\.artist\)/);
+  assert.match(viewer, /frameRun\(\$\(id\), part\)/);
+  // bt01: a venue ticket's link opened on the gig page keeps its seed (it was read after the # was cleared)
+  const gigPage = readFileSync('client/viewer.js', 'utf8');
+  assert.ok(gigPage.indexOf("const linkedSeed") > 0 && gigPage.indexOf("const linkedSeed") < gigPage.indexOf('if (linkedPass) history.replaceState'));
   assert.match(js, /requestAnimationFrame\(barLoop\)/); // smooth, every frame
   // only the buttons are centred: the words under the QR and the notes read left to right
   assert.match(css, /\.tp-keep \.tp-small \{ text-align: left; \}/);

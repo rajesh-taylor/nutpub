@@ -998,7 +998,7 @@ body.door-page { display: flex; flex-direction: column; text-align: left; }
 .door-word[hidden] { display: none; }
 .door-line .door-word-big { margin: 6px 0 0; text-align: center; font: 400 clamp(40px, 12vw, 56px)/1 var(--poster); letter-spacing: .06em; color: var(--amber); }
 .door-line .door-word .hint { margin: 0; max-width: 32ch; text-align: center; color: var(--cream); }
-.door-line.word .door-qr-tab, .door-line.word .door-bar-tab, .door-line.word .door-tab-note, .door-line.word .door-btns, .door-line.word .door-where { display: none !important; }
+.door-line.word .door-qf-tab, .door-line.word .door-tab-note, .door-line.word .door-btns, .door-line.word .door-where { display: none !important; }
 .wallet-add { text-decoration: none; text-align: center; }
 .wallet-add[hidden] { display: none; }
 /* The .pkpass file for open-source wallets (Catima, PassAndroid): no Google or Apple account sees the card. */
@@ -1010,11 +1010,12 @@ body.door-page { display: flex; flex-direction: column; text-align: left; }
 .door-screen[hidden] { display: none; }
 .door-screen p { margin: 0; }
 .door-top, .door-mid { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.door-mark { font: 400 16px/1 var(--poster); letter-spacing: .3em; color: var(--amber); }
-.door-artist { font: 400 52px/1 var(--poster); letter-spacing: .06em; color: var(--cream); }
 .door-when { font: 400 26px/1.1 var(--poster); letter-spacing: .08em; color: var(--cream); }
 .door-screen .btn { min-width: 160px; }
-.door-screen img { width: min(80vw, 56vh, 380px); aspect-ratio: 1; padding: 14px; box-sizing: border-box; border-radius: 12px; background: var(--cream); }
+/* Full screen (bt01): tp04's frame, bigger than on the tab, the name bigger too, for the door's eyes and camera. */
+.door-screen .qf-code img { width: min(78vw, 50vh, 360px); height: auto; aspect-ratio: 1; }
+.door-screen b.qf-name { font-size: 42px; }
+.door-screen .door-note { max-width: calc(min(78vw, 50vh, 360px) + 28px); }
 .door-in { font: 400 clamp(56px, 18vw, 96px)/1 var(--poster); color: #5fd38a; }
 .door-small { font-size: 18px; color: var(--cream); }
 
@@ -1085,9 +1086,7 @@ body .door-line .door-where { color: var(--smoke); font-size: 14px; }
 /* The door QR: the whole ticket in the middle of the screen, Close at the bottom; a bar empties with the 30 seconds. */
 .door-screen .door-top { margin-top: auto; }
 .door-screen #door-close { margin-top: auto; }
-.door-bar { display: block; width: min(80vw, 56vh, 380px); height: 4px; border-radius: 2px; background: #1c2740; overflow: hidden; }
-.door-bar[hidden], .door-note[hidden] { display: none; }
-.door-bar i { display: block; height: 100%; background: var(--amber); width: 100%; transform-origin: left; transform: scaleX(0); will-change: transform; }
+.door-note[hidden] { display: none; }
 .door-note { max-width: 300px; font-size: 14px; line-height: 1.4; color: var(--smoke); }
 .door-line .st-head p { text-align: center; }
 .door-line .st-head .st-kicker { color: var(--cream); font-size: 15px; }
@@ -1280,21 +1279,21 @@ body.one .door-line { flex-direction: column; align-items: center; gap: 10px; ma
 body.one .door-line[hidden] { display: none; }
 body.one .door-line > p:first-child { text-align: center; }
 body.one .door-line .st-head { display: none; }
-body.one .door-qr-tab { display: block; width: min(220px, 64vw); aspect-ratio: 1; padding: 10px; box-sizing: border-box; border-radius: 10px; background: var(--cream); }
+body.one .door-qr-tab { width: min(260px, 66vw); height: auto; aspect-ratio: 1; }
 body.one .door-qr-tab:not([src]) { visibility: hidden; }
-body.one .door-bar-tab { width: min(220px, 64vw); }
-body.one .door-tab-note { margin: 0; font-size: 13px; color: var(--smoke); }
+body.one .door-tab-note { margin: 0; font-size: 13px; color: var(--smoke); text-wrap: balance; }
 body.one .door-line .door-btns { width: 100%; flex-direction: column; }
 body.one #door-show { width: 100%; }
 /* Scanned in: one line, the QR goes. */
 body.one .door-line.in { flex-direction: row; justify-content: flex-start; padding: 10px 16px; }
-body.one .door-line.in .door-qr-tab, body.one .door-line.in .door-bar-tab, body.one .door-line.in .door-tab-note, body.one .door-line.in .door-btns { display: none; }
+body.one .door-line.in .door-qf-tab, body.one .door-line.in .door-tab-note, body.one .door-line.in .door-btns { display: none; }
 body.one .door-line.in #door-pass-title { color: #5fd38a; }
 /* In, with a Bar collab's drink to come (session 85c): the same QR stays, for the bar; the drink's line over it. */
 body.one .door-line.in.bar { flex-direction: column; justify-content: center; }
-body.one .door-line.in.bar .door-qr-tab, body.one .door-line.in.bar .door-bar-tab, body.one .door-line.in.bar .door-btns { display: revert; }
+body.one .door-line.in.bar .door-qf-tab { display: flex; }
+body.one .door-line.in.bar .door-btns { display: revert; }
 body.one .door-line.in.bar #door-pass-title { color: var(--cream); }
-body:not(.one) .door-qr-tab, body:not(.one) .door-bar-tab, body:not(.one) .door-tab-note { display: none; }
+body:not(.one) .door-qf-tab, body:not(.one) .door-tab-note { display: none; }
 body.one .drink { margin: 0; background: var(--midnight); }
 body.one .drink.waiting { flex-direction: row; text-align: left; opacity: .6; }
 body.one .drink.waiting img { display: none; }
@@ -1702,3 +1701,24 @@ body.viewer .when.is-live.on-air { box-shadow: 0 0 10px 2px rgb(231 76 60 / .75)
 body.viewer.wallet-card:not(.full) .player .live-badge { display: none; }
 /* Paid to watch (session 82, Rajesh): the Watching online card goes once nothing in it shows. */
 #tt-online:not(:has(> :not([hidden]))), body.fan-strip #tt-online:not(:has(> :not([hidden]):not(#todo))) { display: none; } /* the judges' strip shows the to-do */
+
+/* The door QR's frame (tp04, Rajesh's pick b), on the ticket page and the gig page alike (client/qframe.js): a cream card,
+   the artist's name in Bebas on top, THE NUTPU₿ small in Bebas at the foot (halfway between the code and the edge), the
+   10 seconds as a dark brown line round the edge (not amber: it isn’t a press). Nothing inside the code. Its own colours,
+   the ticket page's paper and brown, so it looks the same on both pages. */
+.qf { --qf-paper: #f2e5ca; --qf-ink: #1c1611; position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 14px 0; background: var(--qf-paper); border-radius: 14px; }
+.qf[hidden] { display: none; }
+.qf b.qf-name { margin: 0; font: 400 34px/1 var(--poster); letter-spacing: .06em; color: var(--qf-ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qf-code { line-height: 0; }
+.qf-code img { display: block; padding: 0; border-radius: 0 !important; background: var(--qf-paper); }
+.qf-foot { margin-top: -6px; padding: 9px 0; font: 400 15px/1 var(--poster); letter-spacing: .16em; color: rgb(28 22 17 / .7); }
+.qf-foot i { font-style: normal; color: #c8691a; }
+/* It shines once, as the ticket appears; then it rests (a band of gold passing through the letters). */
+.qf .qf-foot { background: linear-gradient(100deg, rgb(28 22 17 / .7) 42%, #d9a446 50%, rgb(28 22 17 / .7) 58%) 100% 0 / 300% 100% no-repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: qf-shine 1.6s .6s ease-in-out 1 both; }
+.qf .qf-foot i { -webkit-text-fill-color: #c8691a; }
+@keyframes qf-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .qf .qf-foot { animation: none; } }
+.qf-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.qf-ring rect { fill: none; stroke-width: 4; }
+.qf-track { stroke: rgb(28 22 17 / .12); }
+.qf-run { stroke: var(--qf-ink); stroke-linecap: round; stroke-dasharray: 0 9999; }

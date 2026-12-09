@@ -396,21 +396,4 @@ body.tp {
   .tp-both .tp-sats { display: inline; font-size: 13px; }
   .tp[data-view="bought"] .tp-tags { display: none; }
 }
-
-/* The door QR's frame (tp04, Rajesh's pick b): cream card, the artist's name in Bebas on top, THE NUTPU₿ small in Bebas
-   at the foot (halfway between the code and the edge), the 10 seconds as a dark brown line round the edge (not amber: it isn’t a press). Nothing inside the code. */
-.qf { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 14px 0; background: var(--paper); border-radius: 14px; }
-.qf-name { font: 400 34px/1 var(--poster); letter-spacing: .06em; color: var(--brown); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qf-code { line-height: 0; }
-.qf-code img { border-radius: 0 !important; }
-.qf-foot { margin-top: -6px; padding: 9px 0; font: 400 15px/1 var(--poster); letter-spacing: .16em; color: rgb(28 22 17 / .7); }
-.qf-foot i { font-style: normal; color: #c8691a; }
-/* It shines once, as the ticket appears; then it rests (a band of gold passing through the letters). */
-.tk-qr:not([hidden]) .qf-foot { background: linear-gradient(100deg, rgb(28 22 17 / .7) 42%, #d9a446 50%, rgb(28 22 17 / .7) 58%) 100% 0 / 300% 100% no-repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: qf-shine 1.6s .6s ease-in-out 1 both; }
-.tk-qr:not([hidden]) .qf-foot i { -webkit-text-fill-color: #c8691a; }
-@keyframes qf-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .tk-qr:not([hidden]) .qf-foot { animation: none; } }
-.qf-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.qf-ring rect { fill: none; stroke-width: 4; }
-.qf-track { stroke: rgb(28 22 17 / .12); }
-.qf-run { stroke: var(--brown); stroke-linecap: round; stroke-dasharray: 0 9999; }
+/* The door QR's frame (tp04): in app.css, shared with the gig page. */

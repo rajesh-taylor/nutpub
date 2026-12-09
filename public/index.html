@@ -72,10 +72,15 @@
       <!-- On the gig day, with Scan at the door on: one slim line; the QR opens full screen. Scanned once: "You're in". -->
       <div class="door-line" id="door-pass" hidden>
         <p><b id="door-pass-title">Your ticket</b> <span id="door-pass-note"></span></p>
-        <!-- One screen (15 Nov): on the Ticket tab the door QR sits on the tab itself, its 10 seconds under it. -->
-        <img class="door-qr-tab" id="door-qr-tab" alt="Your ticket's QR code, for the door">
-        <span class="door-bar door-bar-tab" aria-hidden="true"><i id="door-bar-tab-fill"></i></span>
-        <p class="door-tab-note">New every 10 seconds. Don’t screenshot it.</p>
+        <!-- One screen (15 Nov): on the Ticket tab the door QR sits on the tab itself. In tp04's frame (bt01), as on the
+             ticket page: the artist's name on top, THE NUTPU₿ at the foot, the 10 seconds round the edge. -->
+        <div class="qf door-qf-tab" id="door-qf-tab">
+          <b class="qf-name"></b>
+          <div class="qf-code"><img class="door-qr-tab" id="door-qr-tab" alt="Your ticket's QR code, for the door"></div>
+          <span class="qf-foot">THE NUTPU<i>₿</i></span>
+          <svg class="qf-ring" aria-hidden="true"><rect class="qf-track"/><rect class="qf-run"/></svg>
+        </div>
+        <p class="door-tab-note">It changes every 10 seconds so nobody can copy it.</p>
         <div class="st-head" id="door-head"><p class="st-kicker" id="door-kicker"></p><h2 class="st-artist" id="door-artist-big"></h2><p class="st-when" id="door-venue"></p></div>
         <span class="door-btns">
           <button type="button" class="btn primary" id="door-show">Show at the door</button>
@@ -262,12 +267,17 @@
     </div>
   </section>
   <div class="door-screen" id="door-screen" role="dialog" aria-modal="true" aria-label="Your ticket, for the door" hidden>
-    <div class="door-top"><p class="door-mark">The NutPu<span class="nb" aria-hidden="true">₿</span><span class="sr">B</span></p><p class="door-artist" id="door-artist"></p><p class="door-when" id="door-when"></p></div>
+    <!-- bt01: the artist's name and THE NUTPU₿ live on tp04's frame now, so the top says only when and where. -->
+    <div class="door-top"><p class="door-when" id="door-when"></p></div>
     <div class="door-mid">
-      <img id="door-qr" alt="Your ticket's QR code, for the door">
+      <div class="qf door-qf" id="door-qf">
+        <b class="qf-name"></b>
+        <div class="qf-code"><img id="door-qr" alt="Your ticket's QR code, for the door"></div>
+        <span class="qf-foot">THE NUTPU<i>₿</i></span>
+        <svg class="qf-ring" aria-hidden="true"><rect class="qf-track"/><rect class="qf-run"/></svg>
+      </div>
       <p class="door-in" id="door-in" hidden>You’re in</p>
-      <span class="door-bar" id="door-bar" aria-hidden="true"><i id="door-bar-fill"></i></span>
-      <p class="door-note" id="door-note">This QR code for door entry updates every 10 seconds. Do not screenshot it.</p>
+      <p class="door-note" id="door-note">It changes every 10 seconds so nobody can copy it.</p>
       <p class="door-small" id="door-small">Show this at the door.</p>
     </div>
     <button type="button" class="btn quiet" id="door-close">Close</button>

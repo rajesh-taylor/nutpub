@@ -12,6 +12,7 @@ import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, p
 import { passkeysWork, makePasskey, checkPasskey, openSealed, keepHandle, warm } from './passkey.js';
 import { stepAt, STEP } from '../server/totp.js';
 import { refundLine } from '../server/refund-line.js';
+import { frameName, frameRun } from './qframe.js';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body;
@@ -343,21 +344,11 @@ async function doorQr() {
 }
 // Round the QR: a line that fills through each step, smoothly, every frame (Rajesh, tp04: steady movement reassures;
 // it jumped once a second and ran right to left).
-// Rajesh's pick in tp04 (b): the line runs round the QR's cream frame, clockwise from the top left. The ring is the
-// frame's own size in pixels, so its corners stay round; its length is measured, not set (browsers differ on that).
-$('qf-name').textContent = show.artist || '';
-const ring = $('qf-ring');
-const fitRing = () => {
-  const { width: w, height: h } = ring.getBoundingClientRect();
-  ring.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  for (const r of ring.querySelectorAll('rect')) Object.entries({ x: 3, y: 3, width: Math.max(0, w - 6), height: Math.max(0, h - 6), rx: 11 }).forEach(([k, v]) => r.setAttribute(k, v));
-};
-new ResizeObserver(fitRing).observe(ring);
+// Rajesh's pick in tp04 (b): the line runs round the QR's cream frame (client/qframe.js, the gig page's too).
+const QF = $('tk-qr').querySelector('.qf');
+frameName(QF, show.artist);
 function barLoop() {
-  if (view === 'bought' && !$('tk-qr').hidden && !document.hidden) {
-    const L = $('qf-run').getTotalLength();
-    $('qf-run').style.strokeDasharray = `${((((Date.now() + skew) / 1000) % STEP) / STEP * L).toFixed(1)} ${L.toFixed(1)}`;
-  }
+  if (view === 'bought' && !$('tk-qr').hidden && !document.hidden) frameRun(QF, (((Date.now() + skew) / 1000) % STEP) / STEP);
   requestAnimationFrame(barLoop);
 }
 requestAnimationFrame(barLoop);

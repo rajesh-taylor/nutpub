@@ -9,6 +9,7 @@ import { KEEP, AS, TICKET_VIEW, $, say } from './base.js';
 import { reads } from './money.js';
 import { IN_SHOW } from './judge-box.js';
 import { pays, leaveFull } from './player.js';
+import { frameName, frameRun } from '../qframe.js';
 
 // The same split as the server's (server/shows.js ticketSplit): one price, all the artist's (session 85c).
 const split = () => { const total = show.ticket.price || 0; return { artist: total, drink: 0, total }; };
@@ -42,6 +43,7 @@ const WALLET_CARDS = false;
 let qrDrawn = '';
 async function doorQr() {
   if (!door.mine || $('door-pass').hidden) return;
+  for (const id of ['door-qf-tab', 'door-qf']) frameName($(id), show.artist);
   const step = stepAt(Date.now() + skew);
   const want = `${door.mine.t.y}.${step}`;
   if (qrDrawn === want) return;
@@ -52,11 +54,11 @@ async function doorQr() {
     if (qrDrawn === want) $('door-qr').src = $('door-qr-tab').src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   } catch (e) { if (qrDrawn === want) qrDrawn = ''; throw e; } // try again next second, not next step
 }
-// Under the QR: a line that fills left to right through each step, on the server's clock, smoothly every frame
-// (tp04: it jumped once a second and emptied right to left).
+// Round the QR: tp04's frame (client/qframe.js), its line running round the edge through each step, on the server's
+// clock, smoothly every frame. Only a frame on screen is drawn.
 function doorBar() {
-  const t = `scaleX(${(((Date.now() + skew) / 1000) % STEP) / STEP})`;
-  $('door-bar-fill').style.transform = $('door-bar-tab-fill').style.transform = t;
+  const part = (((Date.now() + skew) / 1000) % STEP) / STEP;
+  for (const id of ['door-qf-tab', 'door-qf']) if ($(id).offsetParent) frameRun($(id), part);
 }
 (function barLoop() { if (!document.hidden && (!$('door-screen').hidden || !$('door-pass').hidden)) doorBar(); requestAnimationFrame(barLoop); })();
 // The Ticket tab when watching online: how this page watches, and the venue ticket on the venue's page beside it.
@@ -187,13 +189,12 @@ export function ticketStart3() {
   $('drink-open').onclick = () => { leaveFull(); showTab('ticket'); $('tab-ticket').scrollIntoView({ block: 'start' }); };
   // The ticket's QR, full screen: big and plain, so the door's camera reads it at once.
   $('door-show').onclick = async () => {
-    $('door-artist').textContent = show.artist || '';
     $('door-when').textContent = [show.date === ukNow().slice(0, 10) ? 'Tonight' : shortDay(show.date && `${show.date}T12:00:00Z`), venueName()].filter(Boolean).join(' · ');
-    $('door-in').hidden = true; $('door-qr').hidden = false; $('door-bar').hidden = $('door-note').hidden = false; doorBar(); $('door-small').textContent = `${location.host}${location.pathname}`; $('door-small').classList.add('door-url'); // the artist's own address
+    $('door-in').hidden = true; $('door-qf').hidden = $('door-note').hidden = false; frameName($('door-qf'), show.artist); doorBar(); $('door-small').textContent = `${location.host}${location.pathname}`; $('door-small').classList.add('door-url'); // the artist's own address
     // In already, with a Bar collab's drink (session 85c): the same QR, for the bar.
     const forBar = !!door.checkedAt && !!door.drink && !door.drink.poured;
     $('door-screen').classList.toggle('bar', forBar);
-    $('door-note').textContent = forBar ? `${nightWords(show, { drink: door.drink }).title} Show this QR at the bar. It updates every 10 seconds.` : 'This QR code for door entry updates every 10 seconds. Do not screenshot it.';
+    $('door-note').textContent = forBar ? `${nightWords(show, { drink: door.drink }).title} Show this QR at the bar. It changes every 10 seconds.` : 'It changes every 10 seconds so nobody can copy it.';
     $('door-screen').hidden = false;
     $('door-close').focus();
   };

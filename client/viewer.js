@@ -92,10 +92,11 @@ tipLabel(sats(show.tip.price || 0));
 
 // ---- This phone's pass: what paid pieces are recorded against. Kept in this browser.
 // A saved ticket link (…#ticket=<pass>): this browser takes that pass, ticket and all. After the #, so it never reaches a server log.
+// Both read before the # is cleared (bt01: the seed was read after, so a venue ticket's link brought no door QR).
 const linkedPass = new URLSearchParams(location.hash.slice(1)).get('ticket');
+const linkedSeed = new URLSearchParams(location.hash.slice(1)).get('seed');
 const fromLink = /^[\w-]{8,128}$/.test(linkedPass || '') ? linkedPass : null;
 if (linkedPass) history.replaceState(null, '', location.pathname + location.search);
-const linkedSeed = new URLSearchParams(location.hash.slice(1)).get('seed');
 if (fromLink) { try { localStorage.setItem(`nutpub-pass${KEEP}`, fromLink); } catch {} }
 if (fromLink && /^[\w-]{43}$/.test(linkedSeed || '')) keepSeed(fromLink, linkedSeed, KEEP);
 async function getPass(fresh = false) {
@@ -651,7 +652,7 @@ function render() {
     doorQr();
     // Scanned while the QR is open: it says so, then closes by itself (with the drink's line, if it's said at the door).
     if (inRoom && !$('door-screen').hidden && $('door-in').hidden && !$('door-screen').classList.contains('bar')) {
-      $('door-in').hidden = false; $('door-qr').hidden = true; $('door-bar').hidden = $('door-note').hidden = true;
+      $('door-in').hidden = false; $('door-qf').hidden = $('door-note').hidden = true;
       $('door-small').textContent = night && !door.drink.poured ? `${night.title} ${night.line}` : 'Enjoy the night.'; $('door-small').classList.remove('door-url');
       setTimeout(() => { $('door-screen').hidden = true; }, night ? 6000 : 3000);
     }
