@@ -377,8 +377,8 @@ body.board:is([data-room="cellar"], [data-room="keys"]) .page > main { flex: 0 1
 .card-tip-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .card-tip-row .field { flex: 0 1 120px; }
 
-/* ---- Plan gig in five steps (session 85, board tp01; drawn in session 84). The steps number themselves: a step that
-   isn't shown (How fans pay before Stripe; the door on a stream-only night) leaves no gap. */
+/* ---- Plan gig's steps (session 85, board tp01; drawn in session 84). The steps number themselves: a step that
+   isn't shown (the door on a stream-only night) leaves no gap. */
 body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap: 14px; counter-reset: step; }
 .board .panel.step:not([hidden]) { counter-increment: step; }
 .board .panel.step h2 { display: flex; align-items: center; gap: 12px; }
@@ -433,11 +433,6 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
 .board .seg label:has(input:focus-visible) span { outline: 2px solid var(--amber); outline-offset: -2px; }
 .board .seg label:active span { transform: scale(.97); }
 /* Step 4: how fans pay, two ticks. */
-.board .pay-ways { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 8px; }
-.board .pay-way { display: flex; align-items: center; gap: 10px; padding: 12px 18px; min-width: 9em; border: 1px solid rgb(239 227 200 / .25); border-radius: 8px; cursor: pointer; font: 600 16px/1 var(--body); color: var(--cream); transition: border-color .12s, background .12s, transform .08s; }
-.board .pay-way input { accent-color: var(--cream); width: 18px; height: 18px; margin: 0; }
-.board .pay-way:has(input:checked) { border-color: rgb(239 227 200 / .6); background: rgb(239 227 200 / .05); }
-.board .pay-way:active { transform: scale(.98); }
 /* Step 5: the door. */
 .board .panel.step .door-step { margin-top: 0; padding-top: 0; border-top: 0; }
 .board .door-step .room-switch input:disabled { opacity: .7; cursor: default; }

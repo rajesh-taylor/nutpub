@@ -144,6 +144,13 @@ body.tp {
 .tp-map { color: inherit; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
 .tp-map:hover { text-decoration-color: currentColor; }
 .tk-address[hidden] { display: none; }
+/* The gig day (tp04): Tonight small, the venue big in the date's place, its map link under it, then the times. */
+.tonight .tk-kind { order: 0; } .tonight .tk-artist { order: 1; } .tonight .tk-place { order: 2; }
+.tonight .tk-address { order: 3; } .tonight .tk-when { order: 4; } .tonight #tk-times { order: 5; } .tonight .tk-online { order: 6; }
+.tk-online { color: var(--smoke); }
+.tk-online[hidden] { display: none; }
+.tonight .tk-place { font-family: var(--poster); font-weight: 400; letter-spacing: .06em; font-size: 44px; line-height: 1; margin-top: 0; }
+.tonight .tk-when { font-size: 22px; line-height: 1.1; margin-top: var(--s4); }
 .tk-photo { width: 76px; height: 100px; border-radius: var(--s2); object-fit: cover; flex: none; }
 .tk-bottom { padding: var(--s5); display: flex; gap: var(--s5); align-items: center; }
 .tk-watch { margin-top: var(--s2); }
@@ -152,8 +159,6 @@ body.tp {
 .tk-bottom p span { display: block; } /* the door QR's three short lines */
 .tk-qr { flex: none; display: flex; flex-direction: column; gap: var(--s2); }
 .tk-qr img { width: 260px; height: 260px; border-radius: var(--s2); background: var(--paper); display: block; }
-.tk-bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
-.tk-bar i { display: block; height: 100%; background: var(--paper); width: 100%; }
 .tk-open { padding: 0 var(--s4) var(--s4); }
 /* The night (session 85c): in at the door, the drink's reveal, the pour. */
 .tk-say { display: flex; flex-direction: column; gap: 6px; }
@@ -172,12 +177,16 @@ body.tp {
 /* The keep tiles (calls 4, 5, 6): Save with a passkey (amber, the next press), the wallets, equal; saved, the green
    tile in the passkey's place. A laptop: a column beside the ticket, as tall as it, Can't come? on its bottom line. */
 .tp-keep { display: flex; flex-direction: column; gap: var(--s3); }
-.tp-keep .tp-small { text-align: center; }
+.tp-keep .tp-small { text-align: left; } /* tp04: only the buttons are centred */
 .tp-wallets { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
 .tp-wallets:not(:has(.tp-wallet:not([hidden]))) { display: none; }
 .tp-keep .tp-home { margin: auto 0 0; padding-top: var(--s5); }
 /* Payment received on a laptop (Rajesh, tp03): in the keep column's free space, under the tiles, not over the photo. */
-@media (min-width: 761px) { .tp-keep .received { position: static; inset: auto; width: auto; margin-top: var(--s3); box-shadow: none; } }
+@media (min-width: 761px) { .tp-keep .received { position: static; inset: auto; width: auto; margin: 0; box-shadow: none; } }
+/* The wallet cards (tp04): reminders, quieter than Save my ticket: no fill, a hairline, smaller words. */
+.tp-keep .tp-wallet { background: transparent; border-color: var(--line); min-height: 44px; font-size: 14px; font-weight: 500; }
+.tp-keep .tp-wallets { gap: var(--s2); }
+.tp-keep .tp-remind { margin: 0; font-size: 13px; }
 /* Bought: the date, the times, the venue and the address are on the ticket only (session 85b). */
 .tp[data-view="bought"] .tp-facts { display: none; }
 
@@ -192,8 +201,10 @@ body.tp {
   /* the bought ticket */
   .tk-top { padding: var(--s6); flex-direction: column; justify-content: center; gap: var(--s5); }
   .tk-qr img { width: 300px; height: 300px; }
-  .tk-bottom p { text-align: center; font-size: 15px; }
-  .tk-say { align-items: center; text-align: center; max-width: 300px; }
+  .tk-bottom p { font-size: 15px; }
+  /* tp04 (Rajesh): the words under the QR read left to right like the address, on the frame's own width. */
+  .tk-say { width: 328px; }
+  .tk-say p { font-size: 14px; } /* two lines on the frame's width */
   .tk-open { grid-column: 1 / -1; padding: 0 var(--s6) var(--s5); }
   /* Pay in Bitcoin: the box's own padding moves into its halves */
   #tp-btc { padding: 0; gap: 0; }
@@ -299,14 +310,16 @@ body.tp {
   .tk-line { font-size: 15px; }
   .tk-place { font-size: 15px; margin-top: var(--s2); }
   .tk-bottom { flex-direction: column; gap: 14px; padding: 20px 18px; }
-  .tk-bottom p { text-align: center; }
   .tk-qr { margin: 0 auto; }
   .tk-qr img { width: min(300px, 78vw); height: min(300px, 78vw); }
-  .tk-say { align-items: center; text-align: center; }
+  .tk-say { width: calc(min(300px, 78vw) + 28px); margin: 0 auto; }
+  .tk-say p { font-size: min(14px, 3.6vw); } /* two lines on the frame's width, down to 375 */
   .tk-pint { margin: 0 auto; }
   /* Payment received at the top on this page (the bottom elsewhere): the ticket is what the fan looks at next. */
   .tp .received { top: max(10px, env(safe-area-inset-top)); bottom: auto; }
-  .tp[data-view="bought"]:has(> .received:not([hidden])) .tp-main { padding-top: 124px; }
+  /* tp04: on a bought ticket it sits above the ticket in the page and scrolls away, never over the QR. */
+  .tp-bought .received { position: static; inset: auto; width: auto; margin: 0 0 var(--s3); box-shadow: none; }
+  .tonight .tk-place { font-size: 30px; }
 }
 
 /* ---- The footer in capitals, spaced (call 8): the project left, SUPPORT · PRIVACY right, a hairline above; on a
@@ -383,3 +396,21 @@ body.tp {
   .tp-both .tp-sats { display: inline; font-size: 13px; }
   .tp[data-view="bought"] .tp-tags { display: none; }
 }
+
+/* The door QR's frame (tp04, Rajesh's pick b): cream card, the artist's name in Bebas on top, THE NUTPU₿ small in Bebas
+   at the foot (halfway between the code and the edge), the 10 seconds as a dark brown line round the edge (not amber: it isn’t a press). Nothing inside the code. */
+.qf { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 14px 0; background: var(--paper); border-radius: 14px; }
+.qf-name { font: 400 34px/1 var(--poster); letter-spacing: .06em; color: var(--brown); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qf-code { line-height: 0; }
+.qf-code img { border-radius: 0 !important; }
+.qf-foot { margin-top: -6px; padding: 9px 0; font: 400 15px/1 var(--poster); letter-spacing: .16em; color: rgb(28 22 17 / .7); }
+.qf-foot i { font-style: normal; color: #c8691a; }
+/* It shines once, as the ticket appears; then it rests (a band of gold passing through the letters). */
+.tk-qr:not([hidden]) .qf-foot { background: linear-gradient(100deg, rgb(28 22 17 / .7) 42%, #d9a446 50%, rgb(28 22 17 / .7) 58%) 100% 0 / 300% 100% no-repeat; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: qf-shine 1.6s .6s ease-in-out 1 both; }
+.tk-qr:not([hidden]) .qf-foot i { -webkit-text-fill-color: #c8691a; }
+@keyframes qf-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .tk-qr:not([hidden]) .qf-foot { animation: none; } }
+.qf-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.qf-ring rect { fill: none; stroke-width: 4; }
+.qf-track { stroke: rgb(28 22 17 / .12); }
+.qf-run { stroke: var(--brown); stroke-linecap: round; stroke-dasharray: 0 9999; }

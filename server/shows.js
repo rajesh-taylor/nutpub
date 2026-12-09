@@ -57,7 +57,7 @@ export const blank = () => ({
   lightning: '',                        // the artist's Lightning address: where the takings page pays out
   splits: [],                           // more people's shares: { name, percent, lightning }. Saved, not paid out yet
   comments: true,                       // the live chat's words: on unless the artist turns them off (tips still come, without words)
-  // tipWords (session 55c): comments need a tip (21 sats or more) while no mod is on. Not stored until the artist saves:
+  // tipWords (session 55c): comments need a tip (21 sats or more), mods or not (tp04). Not stored until the artist saves:
   // clean() makes it true for a free stream, false otherwise.
   chatRows: 5,                          // over the picture, the newest 3, 5 or 10 lines of the chat (Rajesh 14 Nov; 5 from 19 Nov: at 3, lines went by while typing)
   stream: { mode: 'pay', perMinute: null, freeMinutes: null }, // freeMinutes: Pay as you watch only, the first minutes free (10 Nov). Watching from home: 'ticket' (a Watch online ticket), 'pay' (sats a minute), 'free' (tips only) or 'off' (no stream)
@@ -68,10 +68,10 @@ export const blank = () => ({
   cardTip: [null, null],                // the two one-tap card tip amounts, whole pounds, £2 to £100 (session 82); empty: £5 and £10
   goal: { on: false, amount: null, minutes: 30 }, // all or nothing; refunds itself if missed
   ticket: { on: false, price: null, fiat: null, locked: false }, // the venue ticket in sats; fiat: £, the card price, which fills the sats unless locked
-  cardTickets: true,                    // sell tickets by card too (session 80): the £ price, straight to the artist's own Stripe; on by default once Stripe is connected (session 85)
-  bitcoin: true,                        // session 85: fans may pay in Bitcoin (sats); off: card only
+  // How fans pay (tp04, Rajesh 9 Dec): set once, not per gig: Bitcoin always, card once Stripe is connected in Cellar.
+  // Gigs saved with cardTickets or bitcoin off (sessions 80-85) take both now; the old fields are ignored.
   poster: { photo: '', x: 50, y: 24 },  // tp03 part 3: the gig's one photo (an id on Cellar's strip; '' is the first wide one) and its focus point, % across and down
-  door: { on: false },                  // door check: the ticket page's QR (new every 15 s) is scanned once at the door (off by default)
+  door: { on: false },                  // door check: the ticket page's QR (new every 10 s) is scanned once at the door (off by default)
   drink: { mode: 'off', reveal: 'door', until: '' }, // Bar collab (session 85c): 'artist' puts a drink at the bar in the ticket; its phone line shows at the door or when the artist says, until a time or Ends
   goals: [{ label: '', at: null }, { label: '', at: null }], // up to 2 stretch goals, fed by tips (Rajesh 13 Nov: two at most)
   nutzaps: [{ sats: 21, emoji: '⚡' }, { sats: 210, emoji: '⚡' }, { sats: 2100, emoji: '⚡' }], // up to 3 one-tap Nutzaps under the comment box; no amount: no button
@@ -154,8 +154,6 @@ export function clean(input = {}) {
     ticket: { on: on(input.ticket?.on), price: sats(input.ticket?.price), fiat: pounds(input.ticket?.fiat), locked: on(input.ticket?.locked) },
     // Bar collab pours on the door QR, so a ticket with it always scans at the door (8 Dec: the switch could be left off).
     door: { on: on(input.door?.on) || (['artist', 'venue'].includes(input.drink?.mode) && on(input.ticket?.on)) },
-    cardTickets: input.cardTickets !== false, // session 85: on unless the artist turns it off (it only shows once Stripe is connected)
-    bitcoin: input.bitcoin !== false,
     poster: posterOf(input.poster),
     // Bar collab (session 85c, board dk01): a drink at the bar in the ticket's one price, agreed with the venue. No drink
     // price and no coin: the bar scans the ticket's own door QR and pours once (door.js). reveal: when the fan's phone

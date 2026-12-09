@@ -52,7 +52,7 @@ const GIGS = {
   frankie: {
     photos: { tall1: '/img/frankie-tall.jpg', wide1: '/img/yours-wide.jpg' }, // Rajesh 23 Nov: the home poster's picture for wide screens
     show: {
-      artist: 'Frankie Peroni', page: 'frankie-peroni', venue: 'The Fickle Pickle, Westcliff-on-Sea',
+      artist: 'Frankie Peroni', page: 'frankie-peroni', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG',
       description: 'The Devils Train, filmed at The Fickle Pickle. Russ Strutter, bass · Levent Basharan, lead guitar solo · Emma Jane Beaumont, backing vocals. Frankie’s Lightning address: frankieperoni@fountain.fm',
       set: 'frankie-1',
       // Pay as you watch (Rajesh 15 Nov, late): 60 sats a minute online, the only way judges pay here. A £30 venue
@@ -104,7 +104,7 @@ const GIGS = {
   // stretch goals on Plan gig, so they start empty. His 1080p clip from the night (media/sets/longy-2).
   pickle: { photos: { tall1: '/img/pickle-tall.jpg', wide1: '/img/pickle-wide.jpg', wide2: '/img/pickle-cheers.jpg' },
     show: {
-      artist: 'Longy', page: 'longy', venue: 'The Fickle Pickle, Westcliff-on-Sea', capacity: 120,
+      artist: 'Longy', page: 'longy', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', capacity: 120,
       // Gigs 3 and 4 folded into one (Rajesh 19 Nov): the night at the venue. The judge types the ticket's price, exactly
       // £35, with a pint (£5 at the venue) included in it. The door is on with the Bar collab (8 Dec).
       ticket: { on: true, price: null, fiat: null, locked: false }, door: { on: true },
@@ -147,7 +147,7 @@ const GIGS = {
   // ticket's QR. Sats from today's rate.
   yours: { photos: { tall1: '/img/yours-tall.jpg', wide1: '/img/yours-wide.jpg' },
     show: {
-      artist: 'Frankie Peroni', page: 'frankie-peroni', venue: 'The Fickle Pickle, Westcliff-on-Sea', capacity: 120,
+      artist: 'Frankie Peroni', page: 'frankie-peroni', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', capacity: 120,
       ticket: { on: true, price: null, fiat: 25, locked: false }, door: { on: true },
       drink: { mode: 'artist', reveal: 'door' },
       set: 'frankie-2', stream: { mode: 'free', perMinute: null, freeMinutes: null },

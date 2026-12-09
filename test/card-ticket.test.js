@@ -62,8 +62,8 @@ beforeEach(async () => {
 });
 afterEach(() => { globalThis.fetch = realFetch; });
 
-test('a card ticket has a price only where the artist switched it on, a first drink in it or not', () => {
-  assert.equal(cardTicketPence(gig({ cardTickets: false }), 'room'), null); // off by default: the judges' gigs don't change
+test('a card ticket has a price on every gig (tp04: set once by Stripe in Cellar), a first drink in it or not', () => {
+  assert.equal(cardTicketPence(gig({ cardTickets: false }), 'room'), 3000); // a gig saved with the old switch off takes cards now
   assert.equal(cardTicketPence(gig(), 'room'), 3000);
   assert.equal(cardTicketPence(gig({ drink: { mode: 'artist', price: 5000 } }), 'room'), 3000); // session 83: the drink is in the one price
   assert.equal(cardTicketPence(gig({ ticket: { fiat: null } }), 'room'), null); // no £ price
@@ -131,7 +131,7 @@ test('a venue ticket by card needs its blinded copy, and nobody buys two', async
   assert.equal((await call('/api/card-ticket', 'p1', { as: 'room', blind: 'nonsense' })).error, 'no_blind');
   await run("INSERT INTO tickets (pass, sats, at, kind, code) VALUES ('p1', 30000, ?, 'room', 'c1')", new Date().toISOString());
   assert.equal((await call('/api/card-ticket', 'p1', { as: 'room', blind: (await ticketFrom(new Uint8Array(32).fill(3))).B_ })).error, 'have_one');
-  await saveGig(gig({ cardTickets: false }));
+  await saveGig(gig({ ticket: { on: false } }));
   assert.equal((await call('/api/card-ticket', 'p2', { as: 'room', blind: (await ticketFrom(new Uint8Array(32).fill(4))).B_ })).error, 'not_ready');
 });
 

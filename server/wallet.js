@@ -24,7 +24,7 @@ export function startOf(show) {
 }
 
 // What both wallets say about the door.
-export const DOOR_NOTE = 'Open the gig page on the phone you bought with and press Show at the door. Its QR changes every 15 seconds, so a screenshot won\u2019t get in. If the venue may have no signal, open it before you go in and keep it open.';
+export const DOOR_NOTE = 'Open the gig page on the phone you bought with and press Show at the door. Its QR changes every 10 seconds, so a screenshot won\u2019t get in. If the venue may have no signal, open it before you go in and keep it open.';
 
 // `open`: the file for open-source wallets (session 78). Apple's card has no QR; some open wallets (Wallet on
 // GrapheneOS, say) then show the serial number as one, which would look like a ticket and isn't. So their card's QR is
@@ -42,7 +42,7 @@ export function passJson(show, code, site, open = false) {
     ...(when ? { relevantDate: when, expirationDate: nextMorning(show.date) } : {}),
     ...(open ? { barcodes: [{ format: 'PKBarcodeFormatQR', message: page, messageEncoding: 'iso-8859-1', altText: OPEN_ALT }] } : {}),
     // No QR (11 Nov): a card's QR can't change, so it could be copied. The card is the reminder; the way in is the
-    // ticket page's QR, new every 15 seconds.
+    // ticket page's QR, new every 10 seconds.
     eventTicket: {
       primaryFields: [field('artist', 'ARTIST', artist)],
       secondaryFields: [

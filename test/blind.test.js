@@ -98,23 +98,25 @@ test('buy, unblind, and the door’s three checks', async () => {
   assert.equal(readProof(''), null);
 });
 
-test('the door QR: 15-second steps, so a screenshot lasts 15 to 30 seconds; v1 steps never pass', async () => {
-  assert.equal(STEP, 15);
+test('the door QR: 10-second steps (tp04), so a screenshot lasts 10 to 20 seconds; v1 and v2 steps never pass', async () => {
+  assert.equal(STEP, 10);
   const gig = makeGigKey();
   const t = await ticketFrom(crypto.getRandomValues(new Uint8Array(32)));
   const C = unblind(t, signBlind(t.B_, gig), gig.pub);
-  // Made at any moment in its step: 14 seconds on it passes, 31 seconds on it doesn't.
-  for (const into of [0, 7_500, 14_999]) {
-    const made = 1_764_000_000_000 + into; // a step boundary (divisible by 15 s) plus `into`
+  // Made at any moment in its step: 9 seconds on it passes, 21 seconds on it doesn't.
+  for (const into of [0, 5_000, 9_999]) {
+    const made = 1_764_000_000_000 + into; // a step boundary (divisible by 10 s) plus `into`
     const p = readProof(doorProof(t, C, stepAt(made)));
-    assert.equal(checkProof(p, gig, stepAt(made + 14_000)).fresh, true, `${into} ms in, 14 s on`);
-    assert.equal(checkProof(p, gig, stepAt(made + 31_000)).fresh, false, `${into} ms in, 31 s on`);
+    assert.equal(checkProof(p, gig, stepAt(made + 9_000)).fresh, true, `${into} ms in, 9 s on`);
+    assert.equal(checkProof(p, gig, stepAt(made + 21_000)).fresh, false, `${into} ms in, 21 s on`);
   }
   // A QR signed under the old tag (door.v1) for the same step number: signed by the gig, never fresh.
   const step = stepAt(Date.now());
   const p = readProof(doorProof(t, C, step));
-  const v1 = schnorrSignMessage(`refueler.nutpub.door.v1:${step}`, t.key);
-  assert.deepEqual(checkProof({ ...p, sig: v1 }, gig, step), { signed: true, fresh: false, y: t.y });
+  for (const v of ['v1', 'v2']) {
+    const old = schnorrSignMessage(`refueler.nutpub.door.${v}:${step}`, t.key);
+    assert.deepEqual(checkProof({ ...p, sig: old }, gig, step), { signed: true, fresh: false, y: t.y }, v);
+  }
 });
 
 test('the door QR shows from the start time the day before (London clock)', () => {

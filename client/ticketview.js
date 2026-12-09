@@ -86,10 +86,15 @@ export function inTicket(show, kind) {
 // online from 8pm 🇬🇧 with this QR." where: 'qr' (a laptop, the page's QR beside the box), 'page' (a phone), or
 // 'bought' (a room ticket bought: "Can't come?"). A Watch online ticket is its own page (the page links "watch online").
 // soldOut (session 85b): no room left, so watching online isn't an "or", it's the way in: "Watch online from 8pm …".
+// tp04 (Rajesh 9 Dec): no "Or watch online" beside a room ticket that's still on sale: on a free-stream night it told a
+// fan about to buy that the gig was free to watch, and cost room sales. The ONLINE chip still says it streams.
 export function homeLine(show, kind, where = 'page', soldOut = false) {
   if (kind !== 'room' || !show?.stream || show.stream.mode === 'off') return '';
+  if (where !== 'bought' && !soldOut) return '';
   const from = show.streams ? ` from ${clock(show.streams)} ${UK}` : '';
-  const start = where === 'bought' ? 'Can’t come? Watch online' : soldOut ? 'Watch online' : 'Or watch online';
+  // Bought (Rajesh, tp04): on the ticket with its facts, as something it includes, not a parting "Can't come?".
+  if (where === 'bought') return 'Includes watching online, on this page.';
+  const start = soldOut ? 'Watch online' : 'Or watch online';
   if (show.stream.mode === 'ticket') return `${start}${from}.`;
   const how = show.stream.mode === 'pay' ? ' by the minute,' : '';
   return `${start}${from}${how} ${where === 'qr' ? 'with this QR' : 'on this page'}.`;
@@ -101,18 +106,18 @@ export function viewOf({ show, door = {}, kind, cardOk = false, preview = false 
   if (!kind) return 'none';
   if (!preview && door.ticket && (kind === 'home' ? door.ticketKind === 'home' : door.ticketKind === 'room')) return 'bought';
   const { pence, sats } = priceOf(show, kind);
-  const btc = show.bitcoin !== false && sats > 0;
+  const btc = sats > 0;
   const card = cardOk && pence > 0;
   if (!btc && !card) return 'notyet';
   if (kind === 'room' && door.soldOut && !preview) return 'soldout';
   return 'buy';
 }
 
-// The ways to pay this browser is offered: Bitcoin unless the artist turned it off; card where Stripe is connected
-// and the artist sells by card, and this browser's card ticket wasn't refunded (it couldn't be kept: cardticket.js).
+// The ways to pay this browser is offered: Bitcoin always (tp04); card where Stripe is connected in Cellar, and this
+// browser's card ticket wasn't refunded (it couldn't be kept: cardticket.js).
 export function waysOf({ show, kind, cardOk = false, door = {} }) {
   const { pence, sats } = priceOf(show, kind);
-  return { bitcoin: show.bitcoin !== false && sats > 0, card: cardOk && pence > 0 && !door.refunded };
+  return { bitcoin: sats > 0, card: cardOk && pence > 0 && !door.refunded };
 }
 
 // The passkey's name in the password manager: "Longy · The Fickle Pickle · ticket · 11 Dec" (as the player page's).
@@ -142,14 +147,16 @@ export function btcRefusal(e = {}, { kept = false } = {}) {
 }
 // The door QR's lines beside it (Rajesh, tp03 part 2): what it is, then why a screenshot won't do. The wallet cards
 // aren't named here: their QR opens this page, it isn't the door QR.
-export const doorQrLines = (bar = '') => [`This QR is your ticket. Show it at the door${bar}.`, 'It changes every 15 seconds, so screenshots won’t work.'];
+export const SAVE_IT = ['This is your ticket.', 'It changes every 10 seconds so nobody can copy it.']; // tp04: the movement reads as protection
+export const doorQrLines = (bar = '') => [`This QR is your ticket. Show it at the door${bar}.`, 'It changes every 10 seconds, so screenshots won’t work.'];
 
 // What a bought ticket says to do next (Rajesh, tp03 part 2). A room ticket with the door check: its door QR from the
 // moment of buying, with the QR's own lines (no QR read as "wait for an email"; it was the day before, session 75).
 // A Watch online ticket: when and where it plays; once it has started, Watch now. now: UK "YYYY-MM-DDTHH:MM".
 // sealed: a ticket saved with a passkey on another device, not opened in this browser yet.
 // saved: kept with a passkey. With no door check, nothing says bring the page (Rajesh 8 Dec: fans screenshot it).
-export function ticketSteps({ show = {}, kind = 'room', now = '', sealed = false, saved = false }) {
+// canSave: this browser can make a passkey. Until the ticket is saved, the QR's line says save it (Rajesh, tp04).
+export function ticketSteps({ show = {}, kind = 'room', now = '', sealed = false, saved = false, canSave = false }) {
   const today = now.slice(0, 10);
   if (kind !== 'room') {
     const when = show.streams ? ` ${clock(show.streams)} ${UK}` : '';
@@ -158,7 +165,8 @@ export function ticketSteps({ show = {}, kind = 'room', now = '', sealed = false
     return { lines: ['You’re in.', `The whole show plays on this page${when ? ` from${when}` : ''}${show.date ? ` on ${dayShort(show.date)}` : ''}.`] };
   }
   if (!show.door?.on) return { lines: [saved ? 'Your ticket is saved in your passkey.' : 'Save your ticket with a passkey.'] };
-  return { lines: sealed ? ['Open it with your passkey to show your door QR.'] : doorQrLines() };
+  if (sealed) return { lines: ['Open it with your passkey to show your door QR.'] };
+  return { lines: canSave && !saved ? SAVE_IT : doorQrLines() };
 }
 
 // ---- The night (session 85c, board dk01): one QR for the door and the bar. A Bar collab's drink is a surprise until
@@ -247,5 +255,6 @@ export function icsOf({ show = {}, kind = 'room', url = '', stamp = new Date() }
     from && show.lastOrders && show.lastOrders > from && `DTEND;TZID=Europe/London:${at(show.lastOrders)}`,
     `SUMMARY:${esc(`${show.artist || 'Gig'}${room ? (place.name ? ` at ${place.name}` : '') : ' · Watch online'}`)}`,
     `LOCATION:${esc(room ? [place.name, place.full].filter(Boolean).join(', ') : url)}`,
+    room && show.door?.on && url && `DESCRIPTION:${esc(`Your ticket: tap here at the door.\n${url}`)}`, // tp04: the event carries the ticket's page
     url && `URL:${url}`, 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
 }

@@ -1,6 +1,7 @@
 // A QR drawn in this browser, as SVG text: for links that carry a key or a time code (the door link, the ticket's door
 // QR), so nothing secret goes to the server. `icons`: one peanut, one mic and one beer in a small box in the middle,
-// with the highest error correction (H, up to 30% of the code can be covered; the box covers about 5%).
+// with error correction Q (up to 25% of the code can be covered; the box covers about 5%). H until tp04: Q makes the
+// door QR 65 squares a side, not 73, so each square is about 12% bigger and reads better in a dim room (Rajesh: smudgy).
 import QRCode from 'qrcode';
 
 const COLOR = { dark: '#050914', light: '#efe3c8' };
@@ -25,6 +26,6 @@ function withIcons(svg) {
 }
 
 export async function qrSvg(text, { icons = false } = {}) {
-  const svg = await QRCode.toString(text, { type: 'svg', margin: 1, color: COLOR, errorCorrectionLevel: icons ? 'H' : 'M' });
+  const svg = await QRCode.toString(text, { type: 'svg', margin: 1, color: COLOR, errorCorrectionLevel: icons ? 'Q' : 'M' });
   return icons ? withIcons(svg) : svg;
 }

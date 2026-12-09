@@ -3,7 +3,7 @@
 // Stripe account, the NutPub's 5% as Stripe's application fee; the NutPub never holds the money and asks no email.
 // The ticket is the same as a sats one: the venue ticket's blinded copy (blind.js) goes with the payment and tonight's
 // gig key signs it once Stripe says paid, so the door can't tell a card ticket from a sats one, nor which purchase it
-// came from. Off unless the artist switches it on in Plan gig (cardTickets) and Stripe is connected in Cellar.
+// came from. On for every gig once Stripe is connected in Cellar (tp04: How fans pay is set once, not per gig).
 // Session 83 (Rajesh 4 Dec), one price since 85c: a Bar collab's drink is the artist's offer, costed into the ticket,
 // nothing split out; the bar pours it once on the ticket's door QR (door.js), and the artist settles with the venue
 // before the night.
@@ -29,14 +29,13 @@ import { gigKey, keepSigned, signedFor, hasTicket } from './door.js';
 const okPence = (p) => (Number.isInteger(p) && p >= 100 && p <= 50000 ? p : null);
 const penceOf = (fiat) => (fiat ? Math.round(Number(fiat) * 100) : null);
 export function cardTicketPence(show, kind) {
-  if (!show?.cardTickets) return null;
   if (kind === 'room') return show.ticket?.on ? okPence(penceOf(show.ticket.fiat)) : null;
   if (kind === 'home') return show.stream?.mode === 'ticket' ? okPence(penceOf(show.online?.fiat)) : null;
   return null;
 }
 // For the fan's page (/api/show): the two prices.
 export async function cardTicketsInfo(show) {
-  if (!show?.cardTickets || !(await cardTipsOn())) return null;
+  if (!(await cardTipsOn())) return null;
   const room = cardTicketPence(show, 'room'), home = cardTicketPence(show, 'home');
   return room || home ? { room, home } : null;
 }

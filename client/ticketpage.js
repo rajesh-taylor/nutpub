@@ -155,9 +155,8 @@ function drawHome() {
   const where = view === 'bought' ? 'bought' : !PHONE.matches && !PREVIEW && (view === 'buy' || out) ? 'qr' : 'page';
   const home = homeLine(show, kind, where, out);
   const p = $('tp-home');
-  // Bought, on a laptop: in the free space under the passkey and wallets, apart from them (Rajesh, session 85: less
-  // scrolling). Otherwise under the box. (A phone's bought view has no such line: ticket.css.)
-  if (view === 'bought') $('tp-keep').append(p);
+  // Bought: on the ticket with its facts, laptop and phone (tp04). Otherwise under the box.
+  if (view === 'bought') { $('tk-online').textContent = home; $('tk-online').hidden = !home || kind !== 'room'; p.hidden = true; return; } // tp04: on the ticket
   else if (out) $('tp-buy').append(p);
   else if (p.parentElement !== $('tp-row').parentElement) $('tp-row').after(p);
   p.classList.toggle('tp-offer', out);
@@ -274,7 +273,11 @@ function bought() {
   const room = kind === 'room';
   $('tk-kind').textContent = room ? 'Your ticket · the room' : 'Your ticket · watch online';
   $('tk-artist').textContent = show.artist || '';
-  $('tk-when').textContent = dayLong(show.date);
+  // On the gig day the place leads (Rajesh, tp04: getting there is the job now): Tonight, then the venue big with its
+  // map link; before the day the date leads (the costly mistake is the wrong day).
+  const tonight = room && show.date === ukNow().slice(0, 10);
+  $('tp-ticket').classList.toggle('tonight', tonight);
+  $('tk-when').textContent = tonight ? 'Tonight' : dayLong(show.date);
   $('tk-times').textContent = timesLine(show);
   $('tk-place').textContent = room ? place.name : '';
   mapInto($('tk-address'), room ? place.full : '');
@@ -284,7 +287,7 @@ function bought() {
   // In at the door (session 85c): the QR stays only while a Bar collab's drink waits for the bar.
   const night = door.night || {};
   // The door QR from the moment of buying (Rajesh, tp03 part 2: no QR read as "wait for an email"; was the day before,
-  // session 75). It's a fresh signature every 15 seconds whenever it's drawn, and only the door phone scans it, on the night.
+  // session 75). It's a fresh signature every 10 seconds whenever it's drawn, and only the door phone scans it, on the night.
   const showQr = scan && !!door.mine && (!night.inAt || (!!night.drink && !night.drink.poured));
   $('tk-night').hidden = !night.inAt;
   $('tk-pint').toggleAttribute('hidden', !night.drink?.poured); // an svg: no .hidden of its own
@@ -293,16 +296,17 @@ function bought() {
   $('tk-qr').hidden = !showQr;
   $('tk-open-row').hidden = !(scan && !door.mine && door.sealed);
   // What to do next (tp03): the door QR's lines, or when and where a Watch online ticket plays.
-  const steps = ticketSteps({ show, kind, now: ukNow(), sealed: !door.mine && !!door.sealed, saved: !!door.passkey });
+  const can = passkeysWork() && !PREVIEW;
+  const steps = ticketSteps({ show, kind, now: ukNow(), sealed: !door.mine && !!door.sealed, saved: !!door.passkey, canSave: can });
   $('tk-watch-row').hidden = !steps.watch;
   $('tk-watch').href = `${path}?live`;
   watching = !!steps.watch;
   lines($('tk-note'), night.inAt ? nightLines() : steps.lines); // in at the door: the drink waiting, poured, or the night (85c)
   if (showQr) { qrDrawn = ''; doorQr(); }
   // Saved with a passkey: once, then a tick. Not in Plan gig's phone, nor where the browser can't.
-  const can = passkeysWork() && !PREVIEW;
+  // tp04 (Rajesh 9 Dec): words about the phone, not the code, so nobody thinks they saved a picture that's gone stale.
   $('keep').hidden = $('keep-note').hidden = !can || !!door.passkey;
-  $('keep-done').hidden = !door.passkey;
+  $('keep-done').hidden = $('saved-note').hidden = !door.passkey;
   // The phone's own wallet: Apple on an iPhone, Google on Android, both on a laptop. The card is the reminder (no QR:
   // a card's QR can't change); the way in stays this page's QR. Only for a venue ticket with the door check on.
   const local = /(^|\.)localhost$/.test(location.hostname);
@@ -321,7 +325,7 @@ function bought() {
   }
 }
 
-// The door QR, drawn here from the blind-signed ticket, new every 15 seconds on the server's clock (as the player
+// The door QR, drawn here from the blind-signed ticket, new every 10 seconds on the server's clock (as the player
 // page's): the ticket and a signature of the step by the ticket's own key. A screenshot goes stale.
 let qrDrawn = '';
 async function doorQr() {
@@ -336,8 +340,27 @@ async function doorQr() {
       if (qrDrawn === want) $('tk-qr-img').src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
     } catch { if (qrDrawn === want) qrDrawn = ''; }
   }
-  $('tk-bar-fill').style.width = `${Math.round((1 - (((Date.now() + skew) / 1000) % STEP) / STEP) * 100)}%`;
 }
+// Round the QR: a line that fills through each step, smoothly, every frame (Rajesh, tp04: steady movement reassures;
+// it jumped once a second and ran right to left).
+// Rajesh's pick in tp04 (b): the line runs round the QR's cream frame, clockwise from the top left. The ring is the
+// frame's own size in pixels, so its corners stay round; its length is measured, not set (browsers differ on that).
+$('qf-name').textContent = show.artist || '';
+const ring = $('qf-ring');
+const fitRing = () => {
+  const { width: w, height: h } = ring.getBoundingClientRect();
+  ring.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  for (const r of ring.querySelectorAll('rect')) Object.entries({ x: 3, y: 3, width: Math.max(0, w - 6), height: Math.max(0, h - 6), rx: 11 }).forEach(([k, v]) => r.setAttribute(k, v));
+};
+new ResizeObserver(fitRing).observe(ring);
+function barLoop() {
+  if (view === 'bought' && !$('tk-qr').hidden && !document.hidden) {
+    const L = $('qf-run').getTotalLength();
+    $('qf-run').style.strokeDasharray = `${((((Date.now() + skew) / 1000) % STEP) / STEP * L).toFixed(1)} ${L.toFixed(1)}`;
+  }
+  requestAnimationFrame(barLoop);
+}
+requestAnimationFrame(barLoop);
 // The night (session 85c): in at the door, then a Bar collab's drink on the same QR, then the pour. The lines beside
 // the QR; while the phone waits for the door or the bar on the gig day, it asks every 5 seconds (its own pour is found
 // in the night's list: the NutPub never says whose is whose).
@@ -393,15 +416,17 @@ const cardHeaders = () => ({ 'X-Pass': pass });
 const landed = async (line, small = '') => {
   door = await myDoor();
   render();
-  received({ line, small, stay: true, done: false }); // no Done (Rajesh 8 Dec): Save ticket with a passkey is the one press
+  // No Done (Rajesh 8 Dec): Save my ticket is the one press. On a laptop the ticket is beside it, not below (tp04).
+  received({ line: PHONE.matches ? line : line.replace(/ (Your ticket is|Both are) below\.$/, ''), small, stay: true, done: false });
   placeReceived();
 };
-// Payment received on a laptop (Rajesh, tp03): in the free space beside the ticket, under the keep tiles, not over the
-// photo; a phone keeps it pinned at the top.
+// Payment received on a laptop (Rajesh, tp03): in the free space beside the ticket, not over the photo; first in the
+// column since tp04 (Rajesh 8 Dec: ticked, then Save my ticket, then the wallets). A phone keeps it pinned at the top.
 function placeReceived() {
   const r = $('received');
   if (!r) return;
-  if (!PHONE.matches && view === 'bought') $('tp-wallets').after(r);
+  // tp04: on a phone it sits above the ticket and scrolls away with the page, never pinned over the QR.
+  if (view === 'bought') (PHONE.matches ? $('tp-bought') : $('tp-keep')).prepend(r);
   else if (r.parentElement !== body) body.append(r);
 }
 PHONE.addEventListener('change', placeReceived);

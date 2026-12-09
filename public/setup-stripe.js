@@ -50,9 +50,9 @@ if (document.body.dataset.room === 'cellar') {
         line.append(el('span', { className: 'stripe-err', textContent: d.error || 'Stripe didn’t answer. Try again in a minute.' }));
       };
       line.replaceChildren(el('span', {}, 'Wired for Stripe Connect. An artist connects their own Stripe once. To try card tips on this gig, use the NutPub’s demo account: nothing to fill in.'), demo, connect('Connect with Stripe', false));
-    } else if (r.state === 'none') line.replaceChildren(el('span', {}, 'Not connected. Fans tip with sats only.'), connect('Connect with Stripe', true));
-    else if (r.state === 'on' && r.demo) line.replaceChildren(el('span', {}, tick(), 'Connected to the NutPub’s demo Stripe account, test mode. Fans can tip by card: By card on the fan’s page.'), wallets(r.wallets));
-    else if (r.state === 'on') line.replaceChildren(el('span', {}, tick(), 'Connected. Fans can tip by card.'), wallets(r.wallets), open());
+    } else if (r.state === 'none') line.replaceChildren(el('span', {}, 'Not connected. Fans pay in Bitcoin only.'), connect('Connect with Stripe', true));
+    else if (r.state === 'on' && r.demo) line.replaceChildren(el('span', {}, tick(), 'Connected to the NutPub’s demo Stripe account, test mode. Fans can pay by card too.'), wallets(r.wallets));
+    else if (r.state === 'on') line.replaceChildren(el('span', {}, tick(), 'Connected. Fans can pay by card too.'), wallets(r.wallets), open());
     else if (r.state === 'checking' || (back && gaps++ < 5)) {
       line.replaceChildren(el('span', {}, 'Stripe is checking your details. This can take a minute or two…'));
       if (tries++ < 40) setTimeout(show, 3000); else line.replaceChildren(el('span', {}, 'Stripe is still checking your details. Look again in a few minutes.'), open());
@@ -61,12 +61,12 @@ if (document.body.dataset.room === 'cellar') {
   show();
 }
 
-// Plan gig's Sell Tickets by card (session 80) and Card tip buttons (session 82): shown only once cards are on (Stripe
-// connected in Cellar).
-const sell = document.getElementById('card-tickets-step');
-if (sell && document.body.dataset.room !== 'cellar') {
+// Plan gig's Card tip buttons (session 82): shown only once cards are on (Stripe connected in Cellar). Tickets by card
+// need no switch since tp04: on for every gig once Stripe is connected.
+const tipStep = document.getElementById('card-tip-step');
+if (tipStep && document.body.dataset.room !== 'cellar') {
   let key = null;
   try { key = localStorage.getItem('nutpub-admin'); } catch {}
   if (key) fetch('/api/admin/stripe', { headers: { 'X-Admin': key } }).then((r) => r.json())
-    .then((r) => { sell.hidden = r.state !== 'on'; const tips = document.getElementById('card-tip-step'); if (tips) tips.hidden = r.state !== 'on'; }).catch(() => {});
+    .then((r) => { tipStep.hidden = r.state !== 'on'; }).catch(() => {});
 }

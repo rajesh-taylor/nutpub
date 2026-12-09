@@ -6,7 +6,7 @@
 
 Every price is an HTTP 402: a ticket for the room, a ticket to watch online, each 10 seconds of a live stream, a tip, a replay. A fan's browser pays it in Bitcoin from the wallet in the page, or by card through Stripe; an AI agent pays the 402 itself, with no checkout page.
 
-In the room, the ticket is a QR that changes every 15 seconds, so a screenshot won't get in, and it can carry a drink, poured once at the bar from the same QR. Online, the same night streams live: one ticket for the whole show, or pay as you watch and stop when you like.
+In the room, the ticket is a QR that changes every 10 seconds, so a screenshot won't get in, and it can carry a drink, poured once at the bar from the same QR. Online, the same night streams live: one ticket for the whole show, or pay as you watch and stop when you like.
 
 - **No list of fans.** No name or email is asked for. A venue ticket is signed blind, so the door knows it's real and used once, never who bought it.
 - **The artist is paid directly.** Card money goes to the artist's own Stripe account; Bitcoin goes to the artist as ecash locked to their key. The NutPub never holds it.
@@ -61,7 +61,7 @@ Each night's details are deleted 7 days after it ends, except one line of totals
 
 - **Tickets:** a venue ticket and a Watch online ticket per gig; sold out said before anyone pays; no refunds unless the gig is cancelled or moved, or the artist refunds in Stripe.
 - **Paying:** Pay by Card (Stripe's card form, Apple Pay and Google Pay) and Pay in Bitcoin (any Cashu or Lightning wallet, or the wallet in the page). One payment, one ticket. A card payment from a closed tab still lands: Stripe tells the NutPub itself.
-- **The door:** the QR is signed again every 15 seconds; any phone with the door's link is the scanner; each ticket gets in once.
+- **The door:** the QR is signed again every 10 seconds; any phone with the door's link is the scanner; each ticket gets in once.
 - **The bar:** a drink on the artist in the ticket's price, a surprise until the door scan or the stage; the bar's phone scans the same QR and pours once.
 - **Keeping the ticket:** saved with a passkey it opens on the fan's other devices; a card for Apple Wallet and Google Wallet as a reminder; a card for open-source wallet apps.
 - **The artist:** Plan gig in five plain steps; Cellar for what's set once (photos, Stripe, the stream key); Show Time on the night; Takings after. Signed in with a passkey; the 12 words win the gig back after a lost device. Producers and moderators by invite, who never see the takings.
@@ -129,7 +129,7 @@ Every price is an HTTP 402 (NUT-24). The browser wallet pays with ecash locked t
 | NIP-61 | Nutzaps |
 | NIP-51 | The artist's Nostr mute list, kept out of the chat |
 | NIP-53 | The gig listed live on Nostr |
-| BIP-340 | The door QR, signed again every 15 seconds; Nostr events |
+| BIP-340 | The door QR, signed again every 10 seconds; Nostr events |
 | WebAuthn · Signal API | Passkeys: the artist, producers, moderators and a ticket |
 | WebAuthn PRF · HKDF-SHA256 · AES-GCM | A venue ticket sealed to its passkey; a spare of the takings key |
 | BIP-39 · BIP-32 | The artist's 12 words |

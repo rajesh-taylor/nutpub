@@ -139,9 +139,9 @@
             <p class="switch-note" id="refunds-note" role="status"></p>
           </section>
 
-          <!-- Plan gig in five steps (session 85, board tp01; drawn in session 84): what kind of night, when and where, the
-               ticket, how fans pay, the door; then Extras, folded. The steps number themselves (setup.css), so one that
-               isn't needed (How fans pay before Stripe is connected; the door on a stream-only night) leaves no gap. -->
+          <!-- Plan gig's steps (session 85, board tp01; drawn in session 84): what kind of night, when and where, the photo,
+               the ticket, the door (How fans pay is set once in Cellar since tp04); then Extras, folded. The steps number themselves
+               (setup.css), so one that isn't needed (the door on a stream-only night) leaves no gap. -->
           <section class="panel wide step" data-room="night">
             <h2>What kind of night?</h2>
             <div class="night-kinds" role="radiogroup" aria-label="What kind of night">
@@ -155,9 +155,9 @@
           <section class="panel wide step" data-room="night">
             <h2>When and where</h2>
             <div class="plan-where">
-              <label class="field venue" id="field-venue">Venue<input data-path="venue" maxlength="120" placeholder="e.g. The Fickle Pickle, 7 West Road" autocomplete="off"></label>
+              <label class="field venue" id="field-venue">Venue<input data-path="venue" maxlength="120" placeholder="e.g. The Fickle Pickle, 228 London Road" autocomplete="off"></label>
               <label class="field">Town<input data-path="town" maxlength="60" placeholder="e.g. Westcliff-on-Sea" autocomplete="off"></label>
-              <label class="field">Postcode<input data-path="postcode" maxlength="12" placeholder="e.g. SS0 7AA" autocomplete="off" autocapitalize="characters"></label>
+              <label class="field">Postcode<input data-path="postcode" maxlength="12" placeholder="e.g. SS0 7JG" autocomplete="off" autocapitalize="characters"></label>
               <label class="field" data-night="room both">How many fit<input type="number" min="1" max="100000" inputmode="numeric" data-path="capacity" placeholder="No limit"></label>
               <!-- tp07: an 18+ night (the ticket page's 18+ chip). -->
               <label class="choice inline plan-age"><input type="checkbox" data-path="age"> 18+ only</label>
@@ -254,13 +254,13 @@
               </div>
             </div>
             <p class="rate-line" id="rate-line"></p>
-            <!-- Comments per gig (Rajesh 21 Nov): Off, On, or a tip while no mod is on (session 55c). -->
+            <!-- Comments per gig (Rajesh 21 Nov): Off, On, or With a tip (session 55c; always, mods or not, since tp04). -->
             <div class="talk-line" id="comments-card">
               <span class="step-head">Comments</span>
               <div class="seg" role="radiogroup" aria-label="Comments">
                 <label><input type="radio" name="talk" value="off"><span>Off</span></label>
                 <label><input type="radio" name="talk" value="on"><span>On</span></label>
-                <label><input type="radio" name="talk" value="tip"><span>Tip while no mod</span></label>
+                <label><input type="radio" name="talk" value="tip"><span>With a tip</span></label>
               </div>
               <span hidden><input type="checkbox" data-path="comments"><input type="checkbox" data-path="tipWords"></span>
             </div>
@@ -278,17 +278,6 @@
             </div>
             <div class="free-pay" id="free-pay-row" hidden><button type="button" class="btn primary" id="free-pay">Pay</button><span class="switch-note" id="free-say"></span></div>
             <p class="switch-note" id="free-note"></p>
-          </section>
-
-          <!-- How fans pay (session 85): Bitcoin and card, both on once Stripe is connected in Cellar (setup-stripe.js
-               shows this step). At least one stays on. -->
-          <section class="panel wide step" id="card-tickets-step" data-room="night" hidden>
-            <h2>How fans pay</h2>
-            <div class="pay-ways">
-              <label class="pay-way"><input type="checkbox" data-path="bitcoin" id="pay-bitcoin"><span>Bitcoin</span></label>
-              <label class="pay-way"><input type="checkbox" data-path="cardTickets" id="card-tickets-on"><span>Card</span></label>
-            </div>
-            <p class="switch-note">Card goes to your Stripe.</p>
           </section>
 
           <section class="panel wide step" data-room="night" data-night="room both">

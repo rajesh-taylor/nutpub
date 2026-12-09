@@ -149,7 +149,7 @@ test('the night at the venue (gig 3): Longy’s price left for the judge to type
     const { show, problems } = await currentShow();
     assert.deepEqual(problems, ['ticket.price']); // the judge types £35, a pint on Longy in it (Bar collab, session 85c)
     assert.equal(show.artist, 'Longy');
-    assert.equal(show.venue, 'The Fickle Pickle, Westcliff-on-Sea');
+    assert.deepEqual([show.venue, show.town, show.postcode], ['The Fickle Pickle, 228 London Road', 'Westcliff-on-Sea', 'SS0 7JG']); // the real address (Rajesh 9 Dec)
     assert.deepEqual(show.drink, { mode: 'artist', reveal: 'door', until: '' });
     assert.ok(!show.ticket.price && !show.ticket.fiat);
     assert.match(show.lastOrders, /^\d\d:\d\d$/);

@@ -1087,7 +1087,7 @@ body .door-line .door-where { color: var(--smoke); font-size: 14px; }
 .door-screen #door-close { margin-top: auto; }
 .door-bar { display: block; width: min(80vw, 56vh, 380px); height: 4px; border-radius: 2px; background: #1c2740; overflow: hidden; }
 .door-bar[hidden], .door-note[hidden] { display: none; }
-.door-bar i { display: block; height: 100%; background: var(--amber); }
+.door-bar i { display: block; height: 100%; background: var(--amber); width: 100%; transform-origin: left; transform: scaleX(0); will-change: transform; }
 .door-note { max-width: 300px; font-size: 14px; line-height: 1.4; color: var(--smoke); }
 .door-line .st-head p { text-align: center; }
 .door-line .st-head .st-kicker { color: var(--cream); font-size: 15px; }

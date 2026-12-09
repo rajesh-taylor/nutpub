@@ -1,4 +1,4 @@
-// A safer chat for a solo artist (session 55c): comments need a tip while no mod is on (the default for a free stream),
+// A safer chat for a solo artist (session 55c): comments need a tip, mods or not since tp04 (the default for a free stream),
 // every message is checked for slurs and the artist's own words first, a busy chat slows itself, Quiet keeps a phone's
 // words to itself for the night, and the artist's Nostr mute list (NIP-51) is read with its signature checked (BIP-340).
 // Nothing new is signed or encrypted by the NutPub: these tests sign notes only as a fan's or artist's Nostr app would.
@@ -118,7 +118,7 @@ test('a slur isn’t sent: free, with a tip (before anything is paid), from a mo
   assert.match(me.name, /^npub1.{4}….{4}$/);
 });
 
-test('comments need a tip while no mod is on: on by default for a free stream; a mod on opens free comments', async () => {
+test('comments need a tip, mods on or not (tp04): on by default for a free stream; mods comment free', async () => {
   assert.equal(clean({ stream: { mode: 'free' } }).show.tipWords, true);
   assert.equal(clean({ stream: { mode: 'pay' } }).show.tipWords, false);
   assert.equal(clean({ stream: { mode: 'free' }, tipWords: false }).show.tipWords, false); // the artist's choice stays
@@ -128,14 +128,11 @@ test('comments need a tip while no mod is on: on by default for a free stream; a
   assert.deepEqual([no.status, no.error, no.detail], [403, 'tip_words', 'Add a tip to send it: 21 sats or more.']);
   assert.equal((await tick(pass)).tipOnly, true);
   assert.equal((await fan('GET', '/api/tip/21', null, { 'X-Pass': pass, 'X-Message': 'Great gig' })).error, 'not_ready'); // with a tip: on to the payment (no artist key in this test)
-  // A mod's page is open (its tick): free comments open, for everyone.
+  // A mod's page is open (its tick): fans still need a tip (Rajesh 9 Dec: fewer lines for mods, and slurs cost money).
   const mod = await linkMod();
   assert.equal((await tick(await newPass(), '&mod=1', { 'X-Mod': mod })).mod, true);
-  assert.equal((await tick(pass)).tipOnly, undefined);
-  assert.equal((await say(pass, 'Great gig')).status, 200);
-  // 90 seconds after the mod's page last asked, they're off again.
-  await db(() => kv.set('modSeen', Date.now() - 91_000));
-  assert.equal((await say(await newPass(), 'Hello?')).error, 'tip_words');
+  assert.equal((await tick(pass)).tipOnly, true);
+  assert.equal((await say(pass, 'Great gig')).error, 'tip_words');
   assert.equal((await say(await newPass(), 'Hello from Sam', { 'X-Mod': mod })).status, 200); // a mod never needs a tip
   await setShow({ tipWords: false });
   assert.equal((await say(await newPass(), 'Hello')).status, 200);

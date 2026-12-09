@@ -46,7 +46,7 @@ export const noGuestLinks = (text) => async (c) => (hasLink(await text(c)) && !(
 export const tipMessage = (c) => { try { return decodeURIComponent(c.req.headers.get('X-Message') || ''); } catch { return ''; } };
 
 // ---- The door check: blind-signed tickets (session 39, blind.js). The phone makes its ticket and sends only a blinded
-// copy with the 402; tonight's gig key signs it blind. At the door the QR (new every 15 seconds) carries the ticket and
+// copy with the 402; tonight's gig key signs it blind. At the door the QR (new every 10 seconds) carries the ticket and
 // a signature of the time step by the ticket's own key: the door checks the gig signed it, the QR is fresh and it's
 // the first time in, and keeps the ticket's fingerprint (Y) in a list wiped by New night. It can't tell which
 // purchase a ticket came from. The door link carries a key of its own: the server keeps only its SHA-256, and a new
@@ -207,7 +207,6 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   const home = (c) => c.url.searchParams.get('as') === 'home';
   const ticketOn = async (c) => {
     const show = await showOf(c);
-    if (show.bitcoin === false) return json({ error: 'not_ready', detail: 'This gig takes cards only.' }, 409); // session 85: How fans pay
     if (home(c)) return show.stream.mode === 'ticket' && show.online.price ? null : json({ error: 'not_ready', detail: 'No Watch online ticket on this show.' }, 409);
     return show.ticket.on && show.ticket.price ? null : json({ error: 'not_ready', detail: 'No ticket price set yet.' }, 409);
   };

@@ -363,7 +363,7 @@ function saved(res) {
   dirty = false;
   // The phone beside the form is the ticket page (session 85): it reloads when anything it shows changes.
   const s = res.show;
-  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.online, s.stream?.mode, s.drink?.mode, s.bitcoin, s.cardTickets, s.poster, s.door?.on]);
+  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.online, s.stream?.mode, s.drink?.mode, s.poster, s.door?.on]);
   if (phoneKind && kind !== phoneKind) $('preview-frame').contentWindow?.location.reload();
   phoneKind = kind;
   const at = res.updated ? new Date(res.updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';

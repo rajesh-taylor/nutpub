@@ -1,6 +1,7 @@
 // A safer chat for a solo artist (session 55c). The artist plays alone and can't watch the chat, so:
-// - Comments need a tip (21 sats or more) while no mod is on, if the artist says so on Plan gig (on by default for a
-//   free stream): abuse costs money, and the money is the artist's. A mod on (their gig page open) opens free comments.
+// - Comments need a tip (21 sats or more, or a card tip), if the artist says so on Plan gig (on by default for a free
+//   stream): abuse costs money, and the money is the artist's. Since tp04 (Rajesh 9 Dec) a mod on no longer opens free
+//   comments: mods still hide and quiet, with far fewer lines to read. Mods comment free.
 // - Every message is checked for slurs and the artist's own words first (wordlist.js); a busy chat slows itself (mods.js).
 // - Quiet: between songs, one tap on Show Time (or a mod's 🔇) takes a line off and keeps that phone's words out of the
 //   chat tonight. Its lines are kept with deleted = 2: shown to that phone only, so it sees nothing change, and to nobody
@@ -14,7 +15,7 @@ import { bech32 } from '@scure/base';
 import { one, all, run, sql, batch, kv } from './db.js';
 import { json, body, now, randomHex } from './http.js';
 import { verifyEvent, npub } from './nostr.js';
-import { modOf, modOnline, modSeen, slowMode, slowBusy, pinned } from './mods.js';
+import { modOf, modSeen, slowMode, slowBusy, pinned } from './mods.js';
 import { tidyWords } from './wordlist.js';
 import { currentShow, stageNow, opensAt } from './shows.js';
 import { liveNow } from './live.js';
@@ -23,8 +24,8 @@ export const MIN_TIP = 21; // mints keep a fee reserve when paying out over Ligh
 export const MUTE_KIND = 10000;
 const HEX64 = /^[0-9a-f]{64}$/;
 
-// Comments need a tip right now: the artist's switch, comments on, and no mod on.
-export const tipOnly = async (show) => show.comments !== false && !!show.tipWords && !(await modOnline());
+// Comments need a tip: the artist's switch (With a tip) and comments on. Async as before (callers await it).
+export const tipOnly = async (show) => show.comments !== false && !!show.tipWords;
 
 const quietList = () => kv.get('quiet', []);
 export const BACK_MS = 120_000; // how long a line brought back is sent again to chats that had moved past it

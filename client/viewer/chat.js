@@ -102,7 +102,7 @@ function pin(text = '') {
   $('pin-text').replaceChildren(...withLinks(text));
   $('pin').title = text;
 }
-// Session 55c: comments need a tip while none of the artist's mods is on (their switch on Plan gig; on for a free
+// Session 55c: comments need a tip (the artist's With a tip on Plan gig, mods or not since tp04; on for a free
 // stream). The note over the chat says so, and ➤ with words and no sats asks for the tip instead of sending.
 let TIP_ONLY = null;
 function tipWords(on) {

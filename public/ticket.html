@@ -104,11 +104,18 @@
           <div class="tk-top">
             <!-- Each fact once (Rajesh, session 85b): once bought, the date, the times, the venue and the address live here
                  only. On a laptop the header above has the photo and the name, so the ticket has neither. -->
-            <div><span class="bb tk-kind" id="tk-kind"></span><b class="bb tk-artist" id="tk-artist"></b><span class="bb tk-when" id="tk-when"></span><span class="tk-line" id="tk-times"></span><span class="tk-line tk-place" id="tk-place"></span><span class="tk-line tk-address" id="tk-address"></span></div>
+            <div><span class="bb tk-kind" id="tk-kind"></span><b class="bb tk-artist" id="tk-artist"></b><span class="bb tk-when" id="tk-when"></span><span class="tk-line" id="tk-times"></span><span class="tk-line tk-online" id="tk-online" hidden></span><span class="tk-line tk-place" id="tk-place"></span><span class="tk-line tk-address" id="tk-address"></span></div>
             <img class="tk-photo" id="tk-photo" alt="">
           </div>
           <div class="tk-bottom tp-stub">
-            <div class="tk-qr" id="tk-qr" hidden><img id="tk-qr-img" alt="Your door QR: show it at the door"><span class="tk-bar"><i id="tk-bar-fill"></i></span></div>
+            <!-- tp04 (Rajesh's pick, b): a cream frame round the code, the artist's name on top, THE NUTPU₿ small at the foot in
+                 the same Bebas, halfway between the code and the edge (it shines once as the ticket lands), and the 10 seconds running round the frame's edge. -->
+            <div class="tk-qr" id="tk-qr" hidden><div class="qf">
+              <b class="qf-name" id="qf-name"></b>
+              <div class="qf-code"><img id="tk-qr-img" alt="Your door QR: show it at the door"></div>
+              <span class="qf-foot">THE NUTPU<i>₿</i></span>
+              <svg class="qf-ring" id="qf-ring" aria-hidden="true"><rect class="qf-track"/><rect class="qf-run" id="qf-run"/></svg>
+            </div></div>
             <!-- The night (session 85c): the Cheers pint once the bar has poured. -->
             <svg class="tk-pint" id="tk-pint" viewBox="0 0 200 320" role="img" aria-label="A pint, poured" hidden>
               <path d="M27 42 L46 282 Q100 292 154 282 L173 42 Z" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/>
@@ -123,15 +130,19 @@
           </div>
           <p class="tk-open" id="tk-open-row" hidden><button type="button" class="tp-go" id="tk-open">Open your ticket</button></p>
         </article>
+        <!-- The right column, in Rajesh's order (tp04, 8 Dec): Payment received first (a laptop moves it here), then Save my
+             ticket (amber, the one press), then the wallet cards, quieter: reminders, not the ticket (their QR can't change). -->
         <div class="tp-keep" id="tp-keep">
-          <button type="button" class="tp-go" id="keep">Save ticket with a passkey</button>
-          <p class="tp-small" id="keep-note">So you can open it on any of your devices.</p>
-          <p class="tp-saved" id="keep-done" hidden><span aria-hidden="true">✓</span> Saved with a passkey</p>
+          <button type="button" class="tp-go" id="keep">Save my ticket</button>
+          <p class="tp-small" id="keep-note">Saving keeps it safe if you lose your phone.</p>
+          <p class="tp-saved" id="keep-done" hidden><span aria-hidden="true">✓</span> Ticket saved</p>
+          <p class="tp-small" id="saved-note" hidden>Open this page on any of your phones and your ticket is here.</p>
           <div class="tp-wallets" id="tp-wallets">
             <!-- Words in the NutPub's own quiet style, no logos (Rajesh, session 85: the official badges' colours clashed, and
                  they can't be recoloured). A phone shows its own one, "Add to your wallet"; a laptop both. -->
             <a class="tp-wallet" id="wallet-apple" hidden>Add to Apple Wallet</a>
             <a class="tp-wallet" id="wallet-google" hidden>Add to Google Wallet</a>
+            <p class="tp-small tp-remind" id="wallet-note">Keep a reminder for the night.</p>
           </div>
         </div>
       </section>

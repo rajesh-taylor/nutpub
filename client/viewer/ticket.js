@@ -36,8 +36,8 @@ let keepTried = false;
 // Wallet cards are held back from fans before 27 Nov (12 Nov): a card can't get anyone in (Apple won't let us change
 // its QR), but people take a Wallet card for the ticket. The code stays (server/pass.js, gwallet.js); the buttons go.
 const WALLET_CARDS = false;
-// The door's QR, drawn here from the blind-signed ticket: the ticket and a signature of the 15-second step by the
-// ticket's own key (blind.js), new every 15 seconds on the server's clock (skew), with no signal needed once the page
+// The door's QR, drawn here from the blind-signed ticket: the ticket and a signature of the 10-second step by the
+// ticket's own key (blind.js), new every 10 seconds on the server's clock (skew), with no signal needed once the page
 // has the ticket. A screenshot goes stale.
 let qrDrawn = '';
 async function doorQr() {
@@ -52,11 +52,13 @@ async function doorQr() {
     if (qrDrawn === want) $('door-qr').src = $('door-qr-tab').src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   } catch (e) { if (qrDrawn === want) qrDrawn = ''; throw e; } // try again next second, not next step
 }
-// Under the QR: a bar that empties as its step runs out, on the server's clock.
+// Under the QR: a line that fills left to right through each step, on the server's clock, smoothly every frame
+// (tp04: it jumped once a second and emptied right to left).
 function doorBar() {
-  const left = 1 - (((Date.now() + skew) / 1000) % STEP) / STEP;
-  $('door-bar-fill').style.width = $('door-bar-tab-fill').style.width = `${Math.round(left * 100)}%`;
+  const t = `scaleX(${(((Date.now() + skew) / 1000) % STEP) / STEP})`;
+  $('door-bar-fill').style.transform = $('door-bar-tab-fill').style.transform = t;
 }
+(function barLoop() { if (!document.hidden && (!$('door-screen').hidden || !$('door-pass').hidden)) doorBar(); requestAnimationFrame(barLoop); })();
 // The Ticket tab when watching online: how this page watches, and the venue ticket on the venue's page beside it.
 // (The venue's page shows its own ticket box, door QR and drink there, with "Watch online instead".)
 function ticketTab({ room, ticket, closed, s, confirmed }) {
@@ -191,7 +193,7 @@ export function ticketStart3() {
     // In already, with a Bar collab's drink (session 85c): the same QR, for the bar.
     const forBar = !!door.checkedAt && !!door.drink && !door.drink.poured;
     $('door-screen').classList.toggle('bar', forBar);
-    $('door-note').textContent = forBar ? `${nightWords(show, { drink: door.drink }).title} Show this QR at the bar. It updates every 15 seconds.` : 'This QR code for door entry updates every 15 seconds. Do not screenshot it.';
+    $('door-note').textContent = forBar ? `${nightWords(show, { drink: door.drink }).title} Show this QR at the bar. It updates every 10 seconds.` : 'This QR code for door entry updates every 10 seconds. Do not screenshot it.';
     $('door-screen').hidden = false;
     $('door-close').focus();
   };
