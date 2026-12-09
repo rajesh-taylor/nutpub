@@ -148,7 +148,7 @@ export function btcRefusal(e = {}, { kept = false } = {}) {
 // The door QR's lines beside it (Rajesh, tp03 part 2): what it is, then why a screenshot won't do. The wallet cards
 // aren't named here: their QR opens this page, it isn't the door QR.
 export const SAVE_IT = ['This is your ticket.', 'It changes every 10 seconds so nobody can copy it.']; // tp04: the movement reads as protection
-export const doorQrLines = (bar = '') => [`This QR is your ticket. Show it at the door${bar}.`, 'It changes every 10 seconds, so screenshots won’t work.'];
+export const doorQrLines = (bar = '') => [`This QR is your ticket. Show it at the door${bar}.`, SAVE_IT[1]]; // the same second line before and after saving (bt01)
 
 // What a bought ticket says to do next (Rajesh, tp03 part 2). A room ticket with the door check: its door QR from the
 // moment of buying, with the QR's own lines (no QR read as "wait for an email"; it was the day before, session 75).

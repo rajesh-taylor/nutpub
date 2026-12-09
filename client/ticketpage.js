@@ -47,6 +47,7 @@ const ukNow = () => {
 let first = null;
 try { first = JSON.parse($('tp-first')?.textContent || 'null'); } catch {}
 const healthP = ask('/api/health').then((r) => r.json());
+healthP.then((h) => { $('tp-demo').hidden = !h?.mint?.test; }).catch(() => {}); // bt01: a demo says nothing is charged
 const [info, firstStage] = first?.info ? [first.info, first.stage || {}] : await Promise.all([
   ask('/api/show').then((r) => r.json()),
   ask('/api/stage').then((r) => r.json()).catch(() => ({})),

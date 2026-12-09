@@ -242,9 +242,9 @@ test('Pay in Bitcoin and the bought ticket: the words', () => {
   assert.equal(homeLine(free, 'room', 'qr', true), 'Watch online from 8pm \u{1F1EC}\u{1F1E7} with this QR.');
   assert.equal(homeLine(free, 'room', 'page', true), 'Watch online from 8pm \u{1F1EC}\u{1F1E7} on this page.');
   // tp03 part 2 (Rajesh): what the QR is, then why a screenshot won't do; the wallet cards not named (their QR opens
-  // the page, it isn't the door QR). 19 words in all.
-  assert.deepEqual(doorQrLines(), ['This QR is your ticket. Show it at the door.', 'It changes every 10 seconds, so screenshots won’t work.']);
-  assert.equal(doorQrLines().join(' ').split(/\s+/).length, 19);
+  // the page, it isn't the door QR). 20 words in all (bt01: the same second line as before saving).
+  assert.deepEqual(doorQrLines(), ['This QR is your ticket. Show it at the door.', 'It changes every 10 seconds so nobody can copy it.']);
+  assert.equal(doorQrLines().join(' ').split(/\s+/).length, 20);
   assert.doesNotMatch(doorQrLines().join(' '), /wallet/i);
 });
 

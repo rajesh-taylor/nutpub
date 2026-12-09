@@ -332,3 +332,29 @@ test('the migration gives every passkey its own artist, and they keep their gigs
   stage.exec(readFileSync('schema.sql', 'utf8'));
   assert.equal(stage.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('artist_keys') WHERE name = 'artist'").get().n, 0);
 });
+
+// bt01 (Rajesh 9 Dec): gig 3's card buys a ticket as a fan: a fresh stage, straight on its ticket page, no sign-in
+// code in the link, joined to no passkey, no claim code; £35, no drink, no Judges' list.
+test('Buy a ticket: a fresh stage of its own, opened on /ticket as a fan', async () => {
+  const p = await phone();
+  const made = await make(p);
+  const g = await judge('buy', made.link);
+  assert.equal(g.status, 200);
+  assert.equal(g.url, `https://${g.stage}.thenutpub.com/ticket`);
+  assert.equal(g.claim, undefined);
+  assert.equal(g.linked, undefined);
+  assert.deepEqual(opens(p.id), []);
+  const again = await judge('buy');
+  assert.notEqual(again.stage, g.stage); // each press its own stage
+  const { GIGS_FOR_TEST } = await import('../server/setlist.js');
+  const buy = GIGS_FOR_TEST.buy.show;
+  assert.equal(buy.ticket.fiat, 35);
+  assert.equal(buy.drink.mode, 'off');
+  assert.equal(GIGS_FOR_TEST.buy.photos, GIGS_FOR_TEST.pickle.photos); // the card's gig, the same photos
+  const app = readFileSync('server/app.js', 'utf8');
+  assert.match(app, /const judge = !!list\?\.only && list\.at !== 'buy';/);
+  const home = readFileSync('public/judge.html', 'utf8');
+  assert.match(home, /textContent: 'Buy a ticket'/);
+  assert.match(home, /'A demo: nothing is charged\.'/);
+  assert.match(readFileSync('public/ticket.html', 'utf8'), /id="tp-demo" hidden>A demo: nothing is charged\.</);
+});

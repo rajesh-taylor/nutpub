@@ -12,7 +12,6 @@ import { intoView, nutzapButton, tip, tipsStart1, tipsStart2 } from './viewer/ti
 import { qrOpen, myDoor, split, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, ticketTab, withTicket, pint, tidyKeys, ticketStart1, ticketStart2, ticketStart3, ticketStart4 } from './viewer/ticket.js';
 import { sent, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
 import { el, waiting, nostrStart } from './viewer/nostr-sign-in.js';
-import { forgetOffer } from './viewer/forget.js';
 import { received, W, pounds } from './viewer/received.js';
 import { refundLine as refundWords } from '../server/refund-line.js';
 import { nightWords, gigPhoto, focusOf } from './ticketview.js';
@@ -880,13 +879,15 @@ async function tick() {
     let had = false;
     try { if (left) localStorage.setItem(HAD, '1'); had = !!localStorage.getItem(HAD); } catch {}
     if (!left && had) todoMark('home'); // gig 2's Show Time line moves on (judge-line.js)
-    $('change').textContent = left ? `You have ${sats(left)} left in your browser wallet. Move them into your own Cashu or Lightning wallet now: this browser forgets them after 7 days, for good.`
-      : had ? (TODO ? `All done. Close the Cashu.me tab now: ${show.artist || 'the artist'} needs it next.` // a judge (Rajesh 18 Nov): one Cashu.me at a time // a judge (Rajesh 18 Nov)
-        : 'All done: your sats are in your own wallet. You can close this tab.') : '';
+    // The goodbye (bt01, Rajesh 9 Dec): sats home first, then thanks, signed by the artist. No 7-day line, no "forget".
+    // Rajesh 9 Dec: the amount big (Bebas), as only the fan sees this screen, and large enough on a TV at home.
+    const amt = Object.assign(document.createElement('b'), { className: 'amt', textContent: sats(left) });
+    $('change').replaceChildren(...(left ? ['You have ', amt, ' left in this browser. Move them to your own wallet: this browser lets them go after 7 days.']
+      : had ? ['✓ Your sats are now in your own wallet.'] : []));
     $('change').classList.toggle('all-done', !left && had);
     $('take-home').hidden = !left;
-    $('forget').hidden = !!$('change').textContent; // a fan with sats reads only about their sats (Rajesh 18 Nov)
-    forgetOffer(stage === 'closed' && !CLOSING_VIEW, left);
+    $('goodbye').hidden = !!left; // a fan with sats reads only about their sats (Rajesh 18 Nov)
+    $('sign').textContent = show.artist || '';
   }
   render();
   chat(now);

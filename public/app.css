@@ -406,12 +406,22 @@ body.counting .big-play, body.counting .live-badge { display: none; }
 /* The words about the sats left, in a dark card of their own, so they read on any photo. Nothing left: no card. */
 .closing-card { max-width: 30em; padding: 16px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; border-radius: 10px;
   background: rgb(5 9 20 / .78); border: 1px solid rgb(239 227 200 / .14); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-.closing-card p { margin: 0; color: var(--cream); }
-.closing-card #change:empty { display: none; } /* the 7-day line always shows; the sats line only with sats left */
-/* Forget this night (session 78): quiet, below the rest; the tick sage, as a done thing is. */
-.forget-night { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid rgb(239 227 200 / .14); align-self: stretch; text-align: center; }
-.forget-night #forget-say:empty { display: none; }
-.closing-card .forgot { color: var(--ok); }
+.closing-card p { margin: 0; color: var(--cream); text-wrap: balance; }
+.closing-card #change:empty { display: none; }
+.closing-card #change { font-size: 17px; line-height: 1.4; }
+.closing-card #change .amt { font: 400 1.6em/1 var(--poster); letter-spacing: .03em; color: var(--cream); } /* a big amount: Bebas */
+.closing-card #change.all-done { color: var(--ok); }
+@media (min-width: 900px) { /* a laptop, or a TV at home: words to read from the sofa */
+  .closing-card { max-width: 34em; padding: 22px 28px; }
+  .closing-card #change { font-size: 21px; }
+  .closing-card .thanks { font-size: 22px; }
+  .closing-card .sign { font-size: 44px; }
+}
+/* The goodbye (bt01): thanks in Plex, the artist's name in Bebas as a signature. */
+.goodbye { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.closing-card .thanks { font-size: 18px; }
+.closing-card .sign { font: 400 34px/1 var(--poster); letter-spacing: .06em; color: var(--cream); }
+.closing-card .sign:empty { display: none; }
 .zero { font: 400 24px/1 var(--poster); letter-spacing: .12em; margin: 0; padding: 8px 14px 6px; border: 1px solid var(--cream); border-radius: 3px; background: rgb(5 9 20 / .6); }
 
 /* ---- The bar: its drinks, and the pint (from the hackathon's Pint Signal). */

@@ -19,7 +19,7 @@ export const maxStages = () => 50;
 const full = async () => (await one("SELECT COUNT(*) AS n FROM stages WHERE kind = 'demo'")).n >= maxStages();
 const FULL = () => json({ error: 'full', detail: 'Every stage is taken for now: try again tomorrow.' }, 409);
 // Judge for yourself (/judge): the three gig cards, each a stage of its own holding just that gig (setlist.js).
-export const JUDGE_GIGS = ['longy', 'frankie', 'pickle']; // three gigs (Rajesh 19 Nov): gig 4 folded into gig 3
+export const JUDGE_GIGS = ['longy', 'frankie', 'pickle', 'buy']; // three gigs (Rajesh 19 Nov): gig 4 folded into gig 3; bt01's Buy a ticket
 
 // <id>.thenutpub.com (or <id>.localhost, or <id>.nutpub.localhost, in development): a practice stage's id is a letter, then five letters or digits
 // with at least one digit. Since session 70 an invited artist's stage has the address they picked (reserved.js); the
@@ -332,6 +332,8 @@ export function mountStageDoor(route) {
     const id = await newStage();
     await run('INSERT INTO stages (id, created) VALUES (?, ?)', id, now());
     const code = await stageStub(c.env, id).setup(id, gig);
+    // bt01: Buy a ticket is the fan's side only: the ticket page, no sign-in code, not joined to a passkey.
+    if (gig === 'buy') { console.log(`buy stage made: ${id}`); return json({ stage: id, url: stageLink(c, id, '').replace(/\/#h=$/, '/ticket') }); }
     if (key) await linkStage(c.env, key, id);
     console.log(`judge stage made: ${id} (${gig})${key ? ', with its passkey' : ''}`);
     return json({ stage: id, url: stageLink(c, id, code), linked: !!key, ...(key ? {} : { claim: await newClaim(id) }), ...(sent && !key ? { link: 'unknown' } : {}) });

@@ -69,6 +69,7 @@
     .go.out { background: none; border: 1.5px solid #1a1408; color: #1a1408; font-size: 16px; padding: 11px 0; }
     .go:focus-visible { outline: 2px solid #c4521a; outline-offset: 3px; }
     .go:disabled { opacity: .5; cursor: default; }
+    .buy-note { margin: -2px 0 0; font-size: 14px; text-align: center; opacity: .8; } /* bt01 */
     .again { margin-bottom: -4px !important; font: 600 13px/1 var(--body); letter-spacing: .02em; color: #c4521a; }
     .said { font-size: 14px; color: #8a2a0a; }
     .small-print { margin-top: 2px !important; padding-top: 10px; border-top: 1px dashed rgb(26 20 8 / .4); font: 13px/1.5 var(--body); color: #4a3a1c; }
@@ -386,6 +387,32 @@
       }
     }
 
+    // bt01, Buy a ticket (Rajesh 9 Dec): a fresh stage of the visitor's own, straight on its ticket page, £35 on the
+    // demo card. Kept like the others: Open your ticket goes back to it.
+    function buyRow(id, card) {
+      const note = el('p', { className: 'buy-note', textContent: 'A demo: nothing is charged.' });
+      if (id && ID.test(id)) return [el('a', { className: 'go out', href: `${location.protocol}//${id}.${location.host}/ticket`, textContent: 'Open your ticket' }), note];
+      const b = el('button', { type: 'button', className: 'go out', textContent: 'Buy a ticket', onclick: () => buy(b, card) });
+      return [b, note];
+    }
+    async function buy(b, card) {
+      const all = [...card.querySelectorAll('button')];
+      for (const x of all) x.disabled = true;
+      b.textContent = 'Getting your ticket ready…';
+      card.querySelector('.said')?.remove();
+      try {
+        const r = await fetch('/api/stages/judge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gig: 'buy' }) });
+        const out = await r.json().catch(() => ({}));
+        if (!r.ok || !out.url) throw new Error(out.detail || 'That didn’t work: try again.');
+        keep('buy', out.stage);
+        location.href = out.url;
+      } catch (e) {
+        card.querySelector('.btns').after(el('p', { className: 'said', role: 'status', textContent: e.message }));
+        for (const x of all) x.disabled = false;
+        b.textContent = 'Buy a ticket';
+      }
+    }
+
     // ---- Step 0. Words: Rajesh edits them (the drawing "NutPub Passkey Plan").
     const box = document.getElementById('step0');
     const frag = (...kids) => { const f = document.createDocumentFragment(); f.append(...kids); return f; };
@@ -587,6 +614,7 @@
             el('a', { className: 'go', href: `${location.protocol}//${id}.${location.host}/`, textContent: 'Open again' }),
             el('button', { type: 'button', className: 'go out', textContent: 'Start fresh', onclick: () => start(gig, card) })]
           : [el('button', { type: 'button', className: 'go', textContent: START[gig], onclick: () => start(gig, card) })]));
+        if (gig === 'pickle') btns.append(...buyRow(stages.buy, card)); // bt01: the fan's side on its own
       }
     }
     drawCards();

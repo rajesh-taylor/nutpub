@@ -141,7 +141,7 @@ route('GET', '/api/show', async (c) => {
   const [{ photo, photos, shelf, roles }, artist] = await Promise.all([photoInfo(), artistKey()]);
   // judge: a stage made by a gig card on /judge, where nothing asks for a passkey (Rajesh 14 Nov).
   const list = stageDb().id ? await kv.get('setlist', null) : null;
-  const judge = !!list?.only;
+  const judge = !!list?.only && list.at !== 'buy'; // bt01's Buy a ticket is a fan's night, with no Judges' list
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
   return json({ ...now, show: shown, photo, photos, shelf, roles, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
 });

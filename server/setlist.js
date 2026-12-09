@@ -158,6 +158,12 @@ const GIGS = {
 };
 // The home page offers three gigs (Rajesh 19 Nov: gig 4 folded into gig 3; stages.js JUDGE_GIGS). `yours` stays last on
 // an artist's own setlist (Put on a gig, parked until after 27 Nov).
+// bt01, Buy a ticket (Rajesh 9 Dec): gig 3's card opens a fresh stage of its own straight on /ticket, so a visitor
+// buys as a fan does: £35, Pay by Card on the demo account, then the ticket and its door QR. Gig 3's night, without the
+// drink or the Judges' list: one story for a fan. Not on the setlist: only a card on the home page makes it.
+GIGS.buy = { ...GIGS.pickle, show: { ...GIGS.pickle.show, ticket: { on: true, price: null, fiat: 35, locked: false }, drink: { mode: 'off' } } };
+export const ONLY = ['longy', 'frankie', 'pickle', 'buy']; // a stage holding just one gig (stages.js)
+
 export const STEPS = ['longy', 'frankie', 'pickle', 'yours'];
 
 // Puts a gig on the stage as its current show: today's date, the stream open from now, its own photos.
@@ -216,7 +222,7 @@ export async function setlist(env, only = null) {
   if (!stageDb()?.id || stageDb().kept) return null; // an invited artist's stage (session 70) has no example gigs
   let list = await kv.get('setlist', null);
   if (!list) {
-    if (STEPS.includes(only)) await kv.set('setlist', { at: only, done: [], only: true });
+    if (ONLY.includes(only)) await kv.set('setlist', { at: only, done: [], only: true });
     await open(only || 'longy', env);
     return kv.get('setlist');
   }
@@ -253,3 +259,4 @@ export async function again(step, env) {
   await open(step, env);
   return kv.get('setlist');
 }
+export const GIGS_FOR_TEST = GIGS; // tests (bt01)
