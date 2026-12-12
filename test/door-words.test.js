@@ -1,0 +1,40 @@
+// The door phone's words (client/door-words.js, wn14a): short, for a door helper who isn't a bouncer and a fan
+// reading over their shoulder. Under 12 words an answer; never "we"; no clock time in the table (only {first}, filled
+// in); only Come in and Back in pour (go); Already in asks to look again (check), never no; 18+ adds CHECK ID on go.
+// Run: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ANSWERS, CHECK_ID, answerOf, STATE_WORDS, SAY } from '../client/door-words.js';
+
+const words = (t) => t.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length;
+const all = [...Object.values(ANSWERS).flatMap((a) => [a.word, a.line, a.next]), CHECK_ID, ...Object.values(SAY), ...Object.values(STATE_WORDS).map((f) => f('8pm'))];
+
+test('each answer is under 12 words, all told', () => {
+  for (const [k, a] of Object.entries(ANSWERS)) assert.ok(words(`${a.word} ${a.line} ${a.next}`) < 12, k);
+  for (const [k, t] of Object.entries(SAY)) assert.ok(words(t) <= 14, k);
+});
+
+test('no "we", no "you" tags, no clock time written in', () => {
+  for (const t of all) {
+    assert.doesNotMatch(t, /\bwe\b|\bwe’|\bour\b|\bus\b/i, t);
+    assert.doesNotMatch(t.replace('8pm', ''), /\d{1,2}[:.]\d{2}|\d\s?(am|pm)\b/i, t);
+  }
+});
+
+test('only Come in and Back in pour; Already in is check, not no; a stranger’s QR is no', () => {
+  assert.deepEqual(Object.entries(ANSWERS).filter(([, a]) => a.colour === 'go').map(([k]) => k).sort(), ['back', 'in']);
+  assert.equal(ANSWERS.already.colour, 'check');
+  assert.equal(ANSWERS.nope.colour, 'no');
+  for (const a of Object.values(ANSWERS)) assert.ok(['go', 'check', 'no'].includes(a.colour));
+  assert.equal(answerOf('in'), 'in');
+  assert.equal(answerOf('already'), 'already');
+  assert.equal(answerOf('who-knows'), 'nope');
+});
+
+test('18+ adds CHECK ID on Come in and Back in', () => {
+  assert.match(CHECK_ID, /CHECK ID/);
+  assert.match(CHECK_ID, /18\+/);
+  const page = readFileSync('client/door.js', 'utf8');
+  assert.match(page, /a\.colour === 'go' && adults\(\)\) body\.append\(el\('p', 'poster id', CHECK_ID\)\)/);
+});

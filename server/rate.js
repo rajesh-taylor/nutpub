@@ -33,6 +33,14 @@ async function ask() {
   throw new Error(errors.join(', '));
 }
 
+// wn14a: a new stage starts with the site's own rate (kept 30 min on thenutpub.com), so making a demo stage doesn't ask
+// CoinGecko again (half a second of every Buy a ticket). Only a fresh one is kept; else the stage asks as before.
+export async function seedRate(rate) {
+  if (!(Number(rate?.gbp) > 1000 && Number(rate?.usd) > 1000 && Date.now() - Number(rate.at) < FRESH_FOR) || rate.stale) return;
+  const { gbp, usd, eur, at, source } = rate;
+  await kv.set('rate', { gbp, usd, ...(eur > 1000 ? { eur } : {}), at, source });
+}
+
 export async function getRate() {
   const saved = await kv.get('rate');
   if (saved && Date.now() - saved.at < FRESH_FOR) return { ...saved, stale: false };

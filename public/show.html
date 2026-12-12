@@ -205,8 +205,11 @@
         <!-- The DOOR and BAR passes (session 85c; the DOOR pass was on Plan gig): laminates on lanyards, each naming the
              gig, so an old pass can't be mixed up. Their QRs carry the keys: shown on a press, never on load. -->
         <div class="passes" id="passes" hidden>
+          <!-- wn14a: on an artist's own stage the door phone opens with each door helper's passkey (Cellar's Door card); the
+               DOOR pass below opens it only on a practice stage. -->
+          <p class="pass-note" id="door-helpers" hidden>The door phone opens with each door helper’s own passkey. Invite them in Cellar, under Door.</p>
           <div class="pass-row">
-            <div class="door-pass"><svg class="door-strap" viewBox="0 0 120 44" aria-hidden="true"><path d="M14 0 L52 40 M106 0 L68 40" stroke="#c4521a" stroke-width="11"/><rect x="48" y="34" width="24" height="10" rx="2" fill="#9aa0ab"/></svg>
+            <div class="door-pass" id="door-pass"><svg class="door-strap" viewBox="0 0 120 44" aria-hidden="true"><path d="M14 0 L52 40 M106 0 L68 40" stroke="#c4521a" stroke-width="11"/><rect x="48" y="34" width="24" height="10" rx="2" fill="#9aa0ab"/></svg>
               <div class="door-lam"><span class="lam-hole" aria-hidden="true"></span><span class="lam-k">Staff · tonight only</span><span class="lam-role">Door</span>
                 <span class="lam-gig" data-gig></span>
                 <img id="door-pass-qr" class="pass-qr" alt="The DOOR pass: point the door phone's camera here" hidden><span class="pass-qr-wait" data-wait>QR hidden</span>

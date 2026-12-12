@@ -106,7 +106,7 @@ async function refresh() {
     tickets: all('ticket'), ticketsN: count('ticket'), tips: all('tip'), tipsN: count('tip'), zaps, home: all('piece'), replay: all('replay'), replayN: count('replay'), replayOn: takings.replay,
     bar: takings.bar || null, came, // a Bar collab: { poured, sold }
     late: lateWaiting(), // an old gig's unpoured drinks, still locked to the bar's key: Move takes them by the refund path
-    feePercent: takings.feePercent ?? 5,
+    feePercent: takings.feePercent ?? 10,
     waiting: locked.totals.here.sats, held: await artist.balance(), stream: show.stream?.mode,
     // Anything still to move, wherever it's locked (another browser too); drinks locked to the bar are the bar's.
     left: locked.waiting.filter((p) => p.kind !== 'drink' || p.pubkey === pubkey).reduce((t, p) => t + p.sats, 0),
@@ -121,7 +121,7 @@ async function refresh() {
   import('./artist-nostr.js').then(({ nutzapsOn }) => nutzapsOn(api, pubkey)).catch(() => {}); // Nutzaps always on
 }
 
-// The figures, in sats or the chosen money. The big number is what's the artist's: the 5% isn't taken yet (it needs
+// The figures, in sats or the chosen money. The big number is what's the artist's: the NutPub's fee isn't taken yet (it needs
 // each payment split as it's paid), so it's on the receipt and not taken off (Rajesh 25 Nov: no line on the card).
 function paint() {
   if (!sums) return;

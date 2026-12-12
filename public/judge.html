@@ -395,22 +395,28 @@
       const b = el('button', { type: 'button', className: 'go out', textContent: 'Buy a ticket', onclick: () => buy(b, card) });
       return [b, note];
     }
-    async function buy(b, card) {
+    async function buy(b, card, gig = 'buy', label = 'Buy a ticket', wait = 'Getting your ticket ready…') {
       const all = [...card.querySelectorAll('button')];
       for (const x of all) x.disabled = true;
-      b.textContent = 'Getting your ticket ready…';
+      b.textContent = wait;
       card.querySelector('.said')?.remove();
       try {
-        const r = await fetch('/api/stages/judge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gig: 'buy' }) });
+        const r = await fetch('/api/stages/judge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gig }) });
         const out = await r.json().catch(() => ({}));
         if (!r.ok || !out.url) throw new Error(out.detail || 'That didn’t work: try again.');
-        keep('buy', out.stage);
+        keep(gig, out.stage);
         location.href = out.url;
       } catch (e) {
         card.querySelector('.btns').after(el('p', { className: 'said', role: 'status', textContent: e.message }));
         for (const x of all) x.disabled = false;
-        b.textContent = 'Buy a ticket';
+        b.textContent = label;
       }
+    }
+    // bt02, Check tickets at the door (wn14a): a practice on the laptop, the visitor's phone made the door phone.
+    function doorRow(id, card) {
+      if (id && ID.test(id)) return [el('a', { className: 'go out', href: `${location.protocol}//${id}.${location.host}/practice`, textContent: 'Back to the door practice' })];
+      const b = el('button', { type: 'button', className: 'go out', textContent: 'Check tickets at the door', onclick: () => buy(b, card, 'door', 'Check tickets at the door', 'Setting up the door…') });
+      return [b];
     }
 
     // ---- Step 0. Words: Rajesh edits them (the drawing "NutPub Passkey Plan").
@@ -615,6 +621,7 @@
             el('button', { type: 'button', className: 'go out', textContent: 'Start fresh', onclick: () => start(gig, card) })]
           : [el('button', { type: 'button', className: 'go', textContent: START[gig], onclick: () => start(gig, card) })]));
         if (gig === 'pickle') btns.append(...buyRow(stages.buy, card)); // bt01: the fan's side on its own
+        if (gig === 'pickle') btns.append(...doorRow(stages.door, card)); // bt02: the door's side on its own
       }
     }
     drawCards();

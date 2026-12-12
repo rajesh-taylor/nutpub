@@ -105,3 +105,24 @@ test('a gig where nothing happened leaves no line', async () => {
   await nextGig();
   assert.equal(await kv.get('gigs'), null);
 });
+
+// wn14a: the NutPub's fee is 10% flat (Rajesh 7 Dec), from wrangler.jsonc, on Takings, the receipt and Plan gig's splits.
+test('the fee shown is 10%', async () => {
+  const conf = readFileSync('wrangler.jsonc', 'utf8');
+  assert.match(conf, /"FEE_PERCENT": "10"/);
+  configure({ MINT_URL: 'https://mint.test', MINT_TEST: '1', FEE_PERCENT: '10' });
+  const { FEE_PERCENT } = await import('../server/config.js');
+  assert.equal(FEE_PERCENT, 10);
+  configure({ MINT_URL: 'https://mint.test', MINT_TEST: '1' }); // and 10 when it isn't set
+  assert.equal((await import('../server/config.js')).FEE_PERCENT, 10);
+  const { clean, blank } = await import('../server/shows.js');
+  // Splits leave the artist at least 1% after the fee: 89% at most for everyone else.
+  const { show } = clean({ ...blank(), splits: [{ name: 'Drums', percent: 60 }, { name: 'Bass', percent: 60 }] });
+  assert.deepEqual(show.splits.map((s) => s.percent), [60, 29]);
+  const { fee } = await import('../server/stripe.js');
+  assert.equal(fee(3500), 350); // £35 → £3.50
+  // The words artists read: Cellar's card tips line and the receipt's fallback say 10, never 5.
+  assert.match(readFileSync('public/setup.html', 'utf8'), /the NutPub’s 10%, then pays you/);
+  assert.doesNotMatch(readFileSync('public/setup.html', 'utf8'), /NutPub’s 5%/);
+  assert.match(readFileSync('client/night/receipt.js', 'utf8'), /feePercent \?\? 10/);
+});

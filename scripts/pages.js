@@ -65,7 +65,9 @@ const PAGES = [
   { file: 'show.html', at: 'stage', path: '/show', key: true, phone: true },
   { file: 'night-takings.html', at: 'stage', path: '/takings', key: true, phone: true },
   { file: 'mod.html', at: 'stage', path: '/mod' },
-  { file: 'door.html', at: 'stage', path: '/door.html', key: true },
+  { file: 'door.html', at: 'stage', path: '/door.html', key: true, phone: true }, // wn14a: the door phone, the artist's own
+  { file: 'door.html', at: 'stage', path: '/door.html', phone: true, as: 'locked' }, // a door helper's before the passkey
+  { file: 'practice.html', at: 'stage', path: '/practice' }, // bt02: on a demo gig's stage it says start from the home page
   { file: 'bar.html', at: 'stage', path: '/bar.html', key: true },
 ];
 const GIGS = ['longy', 'frankie', 'pickle']; // the demo page's three gigs (server/stages.js JUDGE_GIGS)
@@ -76,7 +78,8 @@ const PHONE = { width: 390, height: 844 };
 const fine = (status, url, item) => status === 402 // a price
   || (status === 404 && url.pathname === '/api/admin/crew' && item.at === 'site') // Cellar asks: no crew off a stage
   || (status === 404 && url.pathname === '/api/admin/artists' && item.at === 'stage') // Cellar asks: the invites are Rajesh's only
-  || (status === 403 && url.pathname === '/api/mod/chat' && item.as === 'a fan'); // the Mod page asks: not a mod yet
+  || (status === 403 && url.pathname === '/api/mod/chat' && item.as === 'a fan') // the Mod page asks: not a mod yet
+  || (status === 404 && url.pathname === '/api/door/practice' && item.file === 'practice.html'); // bt02's practice: a door demo's stage only
 
 // ---- Read, not run: each page's scripts and everything they import, including what loads only on a press. The page
 // adds ?v=<deploy> to /x.js and /js/x.js inside its HTML (server/app.js, page()); a script's own imports have none.
@@ -149,9 +152,13 @@ async function check(ctx, engine, origin, item, size, label) {
     qs.add(u.search);
     frame.set(u.pathname, qs);
   });
-  page.on('response', (r) => {
+  page.on('response', async (r) => {
     const u = new URL(r.url());
-    if (r.status() >= 400 && !fine(r.status(), u, item)) errors.push(`${r.status()}: ${u.origin === origin ? u.pathname : u.href}`);
+    if (r.status() < 400 || fine(r.status(), u, item)) return;
+    // The test mint's "already paid or pending" (code 20006): two tabs of one browser finishing the same test top-up at
+    // once; the second is told so and the coins are the first's (wn14, reproduced: harmless). Only that code passes.
+    if (r.status() === 400 && /\/v1\/mint\/bolt11$/.test(u.pathname) && (await r.json().catch(() => null))?.code === 20006) return;
+    errors.push(`${r.status()}: ${u.origin === origin ? u.pathname : u.href}`);
   });
   // No signal (se24): every question to the NutPub refused for the first `cut` ms, as when the pub's Wi-Fi drops.
   let cutUntil = 0;

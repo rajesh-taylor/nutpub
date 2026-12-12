@@ -13,7 +13,7 @@ export let DLEQ_OFF = false;
 export let ADMIN_KEY = '';
 export let VERSION = '0';
 // The NutPub's share of what fans pay, in percent (wrangler.jsonc FEE_PERCENT). Shown on Takings; not taken yet.
-export let FEE_PERCENT = 5;
+export let FEE_PERCENT = 10; // 10% flat from 7 Dec (Rajesh), live from wn14a
 export let ASSETS;
 // What streaming costs, in pence: a Worker secret (npx wrangler secret put PRICING), never in the repo. JSON:
 // { replayHour, replayMin, viewerHour }: the replay's lowest price an hour of the show and its lowest price at all, and
@@ -57,7 +57,7 @@ export function configure(env) {
   DLEQ = !(MINT_TEST && DLEQ_OFF);
   ADMIN_KEY = env.ADMIN_KEY || '';
   VERSION = env.VERSION || '0';
-  FEE_PERCENT = Number.isFinite(Number(env.FEE_PERCENT)) && env.FEE_PERCENT !== '' ? Math.min(Math.max(Number(env.FEE_PERCENT), 0), 50) : 5;
+  FEE_PERCENT = Number.isFinite(Number(env.FEE_PERCENT)) && env.FEE_PERCENT !== '' ? Math.min(Math.max(Number(env.FEE_PERCENT), 0), 50) : 10;
   ASSETS = env.ASSETS;
   PRICING = (() => {
     let p = {};

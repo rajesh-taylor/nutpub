@@ -3,7 +3,7 @@
 // Static files (CSS, JS, fonts, photos) are served by Cloudflare straight from the assets; this answers the pages
 // (to add the TEST banner and fresh ?v= links), the show's own address (/longy) and /api/*.
 import QRCode from 'qrcode';
-import { configure, VERSION, ASSETS, PASS_KEY, PASS_CERT, GWALLET_KEY } from './config.js';
+import { configure, VERSION, ASSETS, PASS_KEY, PASS_CERT, GWALLET_KEY, FEE_PERCENT } from './config.js';
 import { speedTag, speedLog } from './speed.js';
 import { mintUrl, mintTest } from './mint.js';
 import { kv, stageDb, adminKey, siteUrl } from './db.js';
@@ -85,6 +85,7 @@ route('GET', '/board', page('agents.html')); // the Pub Board (Rajesh 24 Nov, se
 route('GET', '/noticeboard', page('agents.html')); // its name from session 45 to 59; kept, like /agents, for old links
 route('GET', '/doors', redirect('/show')); // its own page for a day, 9 Nov
 route('GET', '/show', page('show.html'));
+route('GET', '/practice', (c) => (stageDb().id ? page('practice.html')(c) : Response.redirect(new URL('/', c.url), 302))); // bt02: the door practice (a demo stage)
 route('GET', '/mod', page('mod.html')); // the Mod page (session 55e): a gig's moderators, signed in as now (passkey or Nostr)
 route('GET', '/takings', page('night-takings.html'));
 route('GET', '/ticket', (c) => ticketPage(c)); // session 85: the gig's ticket page, always here (the gig's link shows it until live)
@@ -141,9 +142,9 @@ route('GET', '/api/show', async (c) => {
   const [{ photo, photos, shelf, roles }, artist] = await Promise.all([photoInfo(), artistKey()]);
   // judge: a stage made by a gig card on /judge, where nothing asks for a passkey (Rajesh 14 Nov).
   const list = stageDb().id ? await kv.get('setlist', null) : null;
-  const judge = !!list?.only && list.at !== 'buy'; // bt01's Buy a ticket is a fan's night, with no Judges' list
+  const judge = !!list?.only && !['buy', 'door'].includes(list.at); // bt01's Buy a ticket and bt02's door practice: no Judges' list
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
-  return json({ ...now, show: shown, photo, photos, shelf, roles, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
+  return json({ ...now, show: shown, photo, photos, shelf, roles, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link. ?to=ticket: the ticket
 // page's own (its Or scan to buy on your phone, 8 Dec: after the start time the gig's link opens the night, not the

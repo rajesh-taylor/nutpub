@@ -38,7 +38,7 @@
     // The 402 checks that the mint signed every coin (NUT-12), about 3 ms of CPU a coin: on everywhere since session 72
     // (30 s of CPU a request). "DLEQ": "0" would turn it off on the test mint only.
     // The NutPub's share, in percent: one number to change when our costs (Cloudflare's prices) change.
-    "FEE_PERCENT": "5",
+    "FEE_PERCENT": "10",
     // Streaming's costs (the replay's lowest price, a free stream's up-front price) are the secret PRICING, never here;
     // what the artist pays up front is locked to the secret NUTPUB_KEY, the NutPub's own public key (session 35).
     // The wallet card (Apple Pass Type ID and team). Its key and certificate are secrets: PASS_KEY, PASS_CERT.

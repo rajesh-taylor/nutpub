@@ -352,7 +352,7 @@ test('Buy a ticket: a fresh stage of its own, opened on /ticket as a fan', async
   assert.equal(buy.drink.mode, 'off');
   assert.equal(GIGS_FOR_TEST.buy.photos, GIGS_FOR_TEST.pickle.photos); // the card's gig, the same photos
   const app = readFileSync('server/app.js', 'utf8');
-  assert.match(app, /const judge = !!list\?\.only && list\.at !== 'buy';/);
+  assert.match(app, /const judge = !!list\?\.only && !\['buy', 'door'\]\.includes\(list\.at\);/);
   const home = readFileSync('public/judge.html', 'utf8');
   assert.match(home, /textContent: 'Buy a ticket'/);
   assert.match(home, /'A demo: nothing is charged\.'/);

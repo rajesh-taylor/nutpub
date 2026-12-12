@@ -84,6 +84,8 @@
     const WORDS = {
       producer: { role: 'Show producer', head: (a) => `${a}’s gigs`, say: (a) => `You run the nights. ${a} keeps the takings.` },
       mod: { role: 'Moderator', head: (a) => `${a}’s chat`, say: () => 'You look after the chat at the gigs.' },
+      // wn14a: a door helper. Their passkey opens the door phone; nothing else of the artist's.
+      door: { role: 'Door', head: (a) => `${a}’s door`, say: () => 'You check tickets at the door with your phone.' },
     };
 
     function showBack(head, text) {

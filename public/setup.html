@@ -123,7 +123,7 @@
           <!-- Cellar: card payments (session 62). Shown only when this site has Stripe keys; filled by the script below. -->
           <section class="panel wide" id="stripe-card" data-room="cellar" data-artist hidden>
             <h2>Card payments</h2>
-            <p class="replay-sub">Fans can tip by card. The money goes straight to your own Stripe account; Stripe takes its fee and the NutPub’s 5%, then pays you. The NutPub never holds it.</p>
+            <p class="replay-sub">Fans can tip by card. The money goes straight to your own Stripe account; Stripe takes its fee and the NutPub’s 10%, then pays you. The NutPub never holds it.</p>
             <div class="words-line" id="stripe-line" role="status"><span>Asking Stripe…</span></div>
             <p class="stripe-badge"><img src="/badges/powered-by-stripe.svg" alt="Powered by Stripe" height="26"></p>
           </section>
@@ -385,6 +385,15 @@
             <p class="switch-note">Someone you trust to run your nights: Plan gig, Show Time, your stream and Pub TV. Never your 12 words, your takings, splits or invites. Up to two.</p>
             <div class="mod-rows" id="crew-rows"></div>
             <div class="mod-add"><label class="field">Name<input id="crew-name" maxlength="24" placeholder="e.g. Jo" autocomplete="off"></label><button type="button" class="btn quiet" id="crew-make">Invite a producer</button></div><p class="switch-note" id="crew-full" hidden>Two producers, the most a gig has. Cancel or remove one to invite someone else.</p>
+          </section>
+
+          <!-- Cellar: door helpers (wn14a): whoever checks tickets at the door, each with a passkey of their own that opens
+               the door phone, and nothing else of yours. Shown on an artist's stage, not Longy's own. -->
+          <section class="panel wide" id="door-card" data-room="cellar" data-artist hidden>
+            <h2>Door</h2>
+            <p class="switch-note">Whoever checks tickets at the door. Their own passkey opens the door phone, nothing else. Up to four.</p>
+            <div class="mod-rows" id="door-rows"></div>
+            <div class="mod-add"><label class="field">Name<input id="door-name" maxlength="24" placeholder="e.g. Sam" autocomplete="off"></label><button type="button" class="btn quiet" id="door-make">Invite to the door</button></div><p class="switch-note" id="door-full" hidden>Four door helpers, the most for now. Remove one to invite someone else.</p>
           </section>
 
           <section class="panel wide" id="mods-card" data-room="cellar" data-artist>

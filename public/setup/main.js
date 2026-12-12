@@ -99,8 +99,8 @@ $('add-split').onclick = () => {
   $('split-rows').querySelector(`[data-split="${show.splits.length - 1}"] .name`).focus();
 };
 
-// ---- The show's splits: the artist gets what's left of 95%, and The NutPub's 5% never changes.
-const NUTPUB = 5;
+// ---- The show's splits: the artist gets what's left after the NutPub's fee (10%, /api/show's fee), which never changes.
+let NUTPUB = 10;
 const artistShare = () => 100 - NUTPUB - (show.splits || []).reduce((sum, s) => sum + (s.percent || 0), 0);
 function drawSplits() {
   const box = $('split-rows');
@@ -131,7 +131,7 @@ function drawSplits() {
     drop.setAttribute('aria-label', 'Remove this split');
     drop.onclick = () => { show.splits.splice(i, 1); drawSplits(); refresh(); form.requestSubmit(); };
     const share = make('span', { className: 'share-box' });
-    share.append(make('input', { className: 'share', type: 'number', min: 1, max: 94, step: 1, inputMode: 'numeric', value: s.percent ?? '', ariaLabel: 'Their share, in percent' }), '%');
+    share.append(make('input', { className: 'share', type: 'number', min: 1, max: 99 - NUTPUB, step: 1, inputMode: 'numeric', value: s.percent ?? '', ariaLabel: 'Their share, in percent' }), '%');
     row.append(make('input', { className: 'name', value: s.name ?? '', placeholder: 'e.g. the drummer', maxLength: 40, ariaLabel: 'Who' }), share);
     const to = make('input', { className: 'to', type: 'email', value: s.lightning ?? '', placeholder: 'name@wallet.example', maxLength: 120, ariaLabel: 'Their Lightning address' });
     to.autocapitalize = 'off'; to.spellcheck = false;
@@ -141,13 +141,13 @@ function drawSplits() {
     toBox.append(to, drop);
     box.append(row, toBox);
   });
-  const ours = make('input', { placeholder: 'Fixed', readOnly: true, tabIndex: -1, ariaLabel: 'The NutPub\u2019s 5% is fixed' }); // a box like the Lightning address's, with nothing to type
+  const ours = make('input', { placeholder: 'Fixed', readOnly: true, tabIndex: -1, ariaLabel: `The NutPub\u2019s ${NUTPUB}% is fixed` }); // a box like the Lightning address's, with nothing to type
   ours.dataset.g = 'nutpub';
   box.append(line([make('b', { textContent: 'The NutPub' }), make('span', { className: 'pct', textContent: `${NUTPUB}%` })], 'nutpub'), ours);
   orderSplits();
 }
 
-// Most to least, The NutPub after anyone on the same 5%. Not while a share is being typed: the row moves when it's done.
+// Most to least, The NutPub after anyone on the same share. Not while a share is being typed: the row moves when it's done.
 function orderSplits(force) {
   if (!force && document.activeElement?.classList.contains('share')) return;
   const rank = [['artist', artistShare()], ...show.splits.map((s, i) => [String(i), s.percent || 0]), ['nutpub', NUTPUB]]
@@ -405,6 +405,7 @@ try {
   site = (await fetch('/api/health').then((r) => r.json())).site || location.origin;
   await templates();
   const first = await api('GET', '/api/show');
+  if (Number.isFinite(first.fee)) NUTPUB = first.fee;
   // A show producer (session 55): the artist's own parts aren't drawn (app.css, data-artist); the server keeps them as stored.
   const producer = first.role === 'producer';
   if (producer) {

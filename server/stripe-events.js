@@ -1,14 +1,14 @@
 // Stripe's notes, on the stage they're for (session 81; webhook.js checked the signature and picked the stage). The
 // note only says which payment: the stage asks Stripe itself what happened to it, on its own artist's account, and
 // does what the fan's page would have done (a card tip kept and in the chat, a ticket made), once. Refunds the artist
-// gives in Stripe: kept for Takings, the NutPub's 5% given back in the same share, a ticket refunded in full stopped.
+// gives in Stripe: kept for Takings, the NutPub's fee given back in the same share, a ticket refunded in full stopped.
 import { stripe, stripeAccount, stageTag, landTip } from './stripe.js';
 import { landTicket, ticketRefunded } from './cardticket.js';
 import { run, one } from './db.js';
 
-// The NutPub's 5% back, in the same share as the refund (all of it for a full refund). The application fee lives on the
+// The NutPub's fee back, in the same share as the refund (all of it for a full refund). The application fee lives on the
 // NutPub's own Stripe account; Stripe's figures say how much is back already, and the key makes a repeat a no-op.
-// Gives back the pence of the 5% now returned.
+// Gives back the pence of the fee now returned.
 export async function feeBackFor(charge, amount) {
   const feeId = typeof charge?.application_fee === 'string' ? charge.application_fee : charge?.application_fee?.id;
   if (!feeId || !amount) return 0;

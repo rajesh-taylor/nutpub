@@ -49,12 +49,17 @@ async function drawPasses(bar) {
   }
   $('bar-pass').hidden = !bar;
   $('copy-bar').hidden = !bar;
+  // wn14a: the DOOR pass opens the door on a practice stage only; elsewhere each door helper's passkey does.
+  $('door-pass').hidden = !practice;
+  $('copy-door').hidden = !practice;
+  $('door-helpers').hidden = practice;
+  $('passes-show').hidden = $('passes-new').hidden = $('passes-say').hidden = !practice && !bar;
   $('passes-show').textContent = passesOpen ? 'Hide passes' : 'Show passes';
   $('passes-show').setAttribute('aria-expanded', String(passesOpen));
 }
 $('passes-show').onclick = async () => {
   // None made in this browser yet: made now (a first press, or a judge's stage), so the QRs have something to show.
-  if (!passesOpen && !keyOf('door') && !made.door) await makePass('door').catch(() => {});
+  if (!passesOpen && practice && !keyOf('door') && !made.door) await makePass('door').catch(() => {});
   if (!passesOpen && !keyOf('bar') && !made.bar && night.collab) await makePass('bar').catch(() => {});
   passesOpen = !passesOpen;
   await drawPasses(night.collab);
@@ -124,7 +129,9 @@ async function pourBy(word) {
 }
 
 let night = { collab: false };
+let practice = true;
 async function refresh() {
+  practice = (await fetch('/api/door/front').then((r) => r.json()).catch(() => ({ practice: true }))).practice !== false;
   const show = await fetch('/api/show').then((r) => r.json()).then((s) => s.show);
   const doorOn = show.ticket.on && show.door.on;
   const collab = show.ticket.on && show.drink?.mode === 'artist';

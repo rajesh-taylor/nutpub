@@ -11,6 +11,7 @@ import { useStream, stopPractice, closeStream } from './live.js';
 import { makeHandoff } from './handoff.js';
 import { closeNights } from './closing.js';
 import { setlist } from './setlist.js';
+import { seedRate } from './rate.js';
 import { demoOn } from './stripe.js';
 import { onStripeEvent } from './stripe-events.js';
 import { currentShow, stageNow } from './shows.js';
@@ -53,13 +54,14 @@ export class Stage extends DurableObject {
   // kept (session 70): an invited artist's own stage (join.js): no example gigs, a blank gig to plan, never closed.
   // who: the name the invite was made for, the artist's name until their first gig has one (a producer's invite says it).
   // mint (session 72): a real mint the invite named (REAL_MINT_URL then), kept here for good; '' for the test mint.
-  async setup(id, only = null, kept = false, who = '', mint = '') {
+  async setup(id, only = null, kept = false, who = '', mint = '', rate = null) {
     configure(this.env);
     const { sql } = this.ctx.storage;
     sql.exec(schema);
     sql.exec('INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)', SELF, JSON.stringify({ id, adminKey: randomHex(32), made: new Date().toISOString(), ...(kept ? { kept: true, who: String(who || '').slice(0, 40) } : {}), ...(kept && /^https:\/\//.test(mint || '') ? { mint } : {}) }));
     this.db = null;
     const db = this.ready();
+    if (rate) await withStage(db, () => seedRate(rate)); // the site's rate, so the example gigs' prices need no fetch (wn14a)
     if (!db.kept) await withStage(db, () => setlist(this.env, only)); // the example gigs (or the one), this stage's own copies
     if (only) await withStage(db, () => demoOn()); // a judge's gig: card tips on, on the demo account (session 63b)
     return this.handoff();

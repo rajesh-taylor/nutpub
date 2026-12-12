@@ -5,11 +5,12 @@ import { startReplay, endReplay, replayNow, replayFor as replayOf } from './repl
 // The replay as the gig page needs it: and whether this pass watches it free (a ticket at End night) or has bought it.
 const replayFor = async (show, c) => replayOf(await replayNow(show), c.req.headers.get('X-Pass'));
 import QRCode from 'qrcode';
-import { one, all, run, sql, batch, kv, siteUrl } from './db.js';
+import { one, all, run, sql, batch, kv, siteUrl, stageDb } from './db.js';
 import { cashuGate } from './gate.js';
 import { stepAt } from './totp.js';
 import { makeGigKey, signBlind, isPoint, readProof, checkProof, shortY } from './blind.js';
-import { current, showOf, publicShow, ticketSplit, opensAt, stageNow, pollEvery, gigOver, freeStatus, barCollab, barHours } from './shows.js';
+import { current, showOf, publicShow, ticketSplit, opensAt, stageNow, pollEvery, gigOver, freeStatus, barCollab, barHours, doorState } from './shows.js';
+import { checkGet, challengeOk, spend, site, parentOf } from './passkey.js';
 import { liveNow, freeUntil } from './live.js';
 import { artistKey } from './takings.js';
 import { json, body, now, randomHex } from './http.js';
@@ -101,6 +102,39 @@ const WORD_MS = 10 * 60 * 1000;
 const WORDS = ['PUNTER', 'PINT', 'STOUT', 'LAGER', 'CIDER', 'ENCORE', 'CHORUS', 'RIFF', 'JUKEBOX', 'SNUG', 'ROUND', 'TAPROOM', 'BARREL', 'ANTHEM', 'GIG', 'AMP'];
 const pick = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 
+// ---- The door phone (wn14a): a door helper's own passkey opens it. The artist invites them in Cellar (crew.js, role
+// 'door'); their passkey (thenutpub.com's) is pressed on the door page and checked here against thenutpub.com's copy of
+// its public key, as the artist's is (takings-seal.js). Each press opens a door session: a key of its own in that
+// phone's browser (the server keeps its SHA-256, kv 'door:<hash>'), good while a ticket is scanned at least every
+// IDLE_MS; the phone locks itself sooner (10 minutes with no scan, 2 put away). A helper removed in Cellar is out at
+// once. The DOOR pass link (#k=) opens the door only on a practice stage (a demo's, where nobody makes a passkey).
+// Nothing here encrypts: the keys are random, the passkeys sign as everywhere else.
+export const IDLE_MS = 12 * 60_000; // the phone's own lock is at 10 minutes: two minutes' grace for a slow clock
+export const AGAIN_MS = 30_000; // a second scan of a ticket just let in shows Come in again (the doorman's double scan)
+export const MAX_DOOR = 4; // door helpers per stage
+const HEX64 = /^[0-9a-f]{64}$/;
+const CRED = /^[A-Za-z0-9_-]{16,256}$/;
+// A practice stage: a demo's (a gig card's on the home page), where the DOOR pass link still opens the door.
+export const practiceStage = async () => !!(stageDb()?.id && (await kv.get('setlist', null))?.only);
+async function newDoorSession(crewId) {
+  const key = randomHex(32);
+  const at = Date.now();
+  await run("DELETE FROM kv WHERE key LIKE 'door:%' AND CAST(json_extract(value, '$.at') AS INTEGER) < ?", at - IDLE_MS);
+  await kv.set(`door:${await sha(key)}`, { crew: crewId, at });
+  return key;
+}
+// The helper behind a door session, or null (locked, removed, or never). touch: a scan, so the session lives on.
+export async function doorSession(key, { touch = false } = {}) {
+  if (!HEX64.test(String(key || ''))) return null;
+  const k = `door:${await sha(key)}`;
+  const s = await kv.get(k, null);
+  if (!s) return null;
+  const r = await one("SELECT id, name FROM crew WHERE id = ? AND role = 'door' AND who IS NOT NULL", s.crew);
+  if (!r || Date.now() - s.at > IDLE_MS) { await run('DELETE FROM kv WHERE key = ?', k); return null; }
+  if (touch) await kv.set(k, { ...s, at: Date.now() });
+  return r;
+}
+
 export function mountDoor(route, admin, pass, crew = admin) { // crew: the artist or their producer (session 55)
   // The DOOR and BAR passes (session 85c: both on Show Time): each a link with a key of its own; the server keeps only
   // its SHA-256, and New passes cancels the old ones. The artist's own browser (or their producer's) opens both too.
@@ -111,7 +145,14 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     if (/^[0-9a-f]{32}$/.test(k) && (await sha(k)) === (await kv.get(kvKey))) return null;
     return (await crew(c)) && json({ error: `not_${which}`, detail: k ? `This ${name} has been replaced: ask the artist for the new pass.` : `This phone isn’t the ${name} yet: ask the artist for its pass.` }, 403);
   };
-  const doorman = holder('door');
+  // The door: a door helper's session, the artist's (or producer's) own browser, or on a practice stage the DOOR pass.
+  const doorman = async (c) => {
+    const k = c.req.headers.get('X-Door') || '';
+    if (HEX64.test(k) && (c.helper = await doorSession(k))) return null;
+    if (/^[0-9a-f]{32}$/.test(k) && (await practiceStage()) && (await sha(k)) === (await kv.get('doorKey'))) return null;
+    if (!(await crew(c))) return null;
+    return json({ error: 'locked', detail: k ? 'The door phone is locked: open it with your passkey.' : 'This phone isn’t a door phone yet: ask the artist for an invite.' }, 403);
+  };
   const barman = holder('bar');
   route('GET', '/api/admin/door-link', crew, async () => json({ made: !!(await kv.get('doorKey')), bar: !!(await kv.get('barPass')) }));
   const newPass = (which) => async () => {
@@ -126,7 +167,10 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // The scan: the ticket's QR opens /door.html#b=<proof> on the doorman's phone (blind.js has the proof's layout).
   route('POST', '/api/door/scan', doorman, async (c) => {
     if (!(await doorOn(c))) return json({ result: 'off' });
+    if (c.helper) await doorSession(c.req.headers.get('X-Door'), { touch: true });
     const { y, ...out } = await doorCheck(String((await body(c))?.proof || ''));
+    // The doorman's double scan: the same ticket again within 30 s of letting it in says Come in again (counted once).
+    if (out.result === 'already' && out.at && Date.now() - Date.parse(out.at) < AGAIN_MS) return json({ ...out, result: 'in', again: true });
     return json(out.result === 'ok' ? await markIn(y, out.checks) : out);
   });
   // No scanner? Show a door word: from the fan's own phone, with no pass (so the word isn't tied to the purchase).
@@ -160,7 +204,62 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     if (w.at < Date.now() - WORD_MS) return json({ result: 'old' });
     return json(await markIn(w.y, { signed: true, fresh: true, first: true }));
   });
-  route('GET', '/api/door/count', doorman, async (c) => json({ on: await doorOn(c), gig: await gigLine(c), ...(await counts()) }));
+  route('GET', '/api/door/count', doorman, async (c) => { const show = await showOf(c); return json({ on: await doorOn(c), gig: await gigLine(c), state: await doorState(show), ...(await counts()) }); });
+  // Screen 1 (wn14a), before the passkey: only what the gig's own ticket page shows anyone (the page reads /api/show for
+  // the rest), and the door's state. practice: a demo's door, opened without a passkey.
+  route('GET', '/api/door/front', async (c) => json({ state: await doorState(await showOf(c)), on: await doorOn(c), practice: await practiceStage() }));
+  // Open the door: one press of a door helper's passkey, checked against thenutpub.com's copy of its public key.
+  route('POST', '/api/door/open', async (c) => {
+    if (!stageDb()?.id || !c.env?.DB) return json({ error: 'not_found' }, 404);
+    const b = await body(c);
+    if (!(await challengeOk(b?.challenge))) return json({ error: 'old_challenge' }, 400);
+    const id = String(b?.id || '');
+    const NOT = () => json({ error: 'not_yours', detail: 'That passkey doesn’t open this door. Ask the artist for an invite.' }, 403);
+    if (!CRED.test(id)) return NOT();
+    const k = await c.env.DB.prepare('SELECT id, pubkey AS publicKey, alg, count, COALESCE(artist, id) AS artist FROM artist_keys WHERE id = ?').bind(id).first();
+    if (!k) return NOT();
+    const helper = await one("SELECT id, name FROM crew WHERE who = ? AND role = 'door'", k.artist);
+    if (!helper) return NOT();
+    let auth;
+    try { auth = await checkGet(b, k, { ...site(c), rpId: parentOf(c.url.hostname), parent: true, challenge: b.challenge }); } catch (e) { return json({ error: 'passkey', detail: String(e.message || e) }, 400); }
+    if (!(await spend(b.challenge))) return json({ error: 'old_challenge' }, 400);
+    await c.env.DB.prepare('UPDATE artist_keys SET count = ?, used = ? WHERE id = ?').bind(auth.count, now(), id).run();
+    console.log(`door opened by helper ${helper.id}`);
+    return json({ key: await newDoorSession(helper.id), name: helper.name });
+  });
+  // Straight from the invite (thenutpub.com/crew, the passkey just made): its one-time sign-in code, traded once.
+  route('POST', '/api/door/handoff', async (c) => {
+    const code = String((await body(c))?.code || '');
+    const gone = () => json({ error: 'handoff', detail: 'That sign-in has been used or has run out: open the door with your passkey.' }, 403);
+    if (!stageDb()?.id || !/^[0-9a-f]{32}$/.test(code)) return gone();
+    const r = await one("UPDATE crew SET code = NULL, code_until = NULL WHERE code = ? AND code_until >= ? AND who IS NOT NULL AND role = 'door' RETURNING id, name", await sha(code), Date.now());
+    if (!r) return gone();
+    return json({ key: await newDoorSession(r.id), name: r.name });
+  });
+  // ---- bt02, Check tickets at the door (a demo stage of gig 'door' only): the laptop's practice page asks for the DOOR
+  // pass (kept here as it is, a demo's: it opens nothing else) and a practice ticket, signed blind like a bought one,
+  // with no payment. Nothing is taken: no takings on this stage.
+  const doorPractice = async () => (await practiceStage()) && (await kv.get('setlist', null))?.at === 'door';
+  route('GET', '/api/door/practice', async () => {
+    if (!(await doorPractice())) return json({ error: 'not_found' }, 404);
+    let k = await kv.get('practicePass', null);
+    if (!k) { k = randomHex(16); await kv.set('practicePass', k); await kv.set('doorKey', await sha(k)); }
+    return json({ pass: k, pub: (await gigKey()).pub });
+  });
+  route('POST', '/api/door/practice', async (c) => {
+    if (!(await doorPractice())) return json({ error: 'not_found' }, 404);
+    const B_ = String((await body(c))?.B_ || '').toLowerCase();
+    if (!isPoint(B_)) return json({ error: 'bad_ticket' }, 400);
+    if ((await one("SELECT COUNT(*) AS n FROM tickets WHERE kind = 'room'")).n >= 20) return json({ error: 'full', detail: 'Twenty practice tickets on this stage: start a new one from the home page.' }, 409);
+    await run("INSERT INTO tickets (pass, sats, at, kind) VALUES (?, 0, ?, 'room')", `practice-${randomHex(8)}`, now());
+    return json({ sig: signBlind(B_, await gigKey()), pub: (await gigKey()).pub });
+  });
+  // Lock now, or the phone's own idle lock: the session ends here too.
+  route('POST', '/api/door/lock', async (c) => {
+    const k = c.req.headers.get('X-Door') || '';
+    if (HEX64.test(k)) await run('DELETE FROM kv WHERE key = ?', `door:${await sha(k)}`);
+    return json({ ok: true });
+  });
   // The ticket's door QR is drawn on the phone itself (viewer.js), from the ticket and its key.
 
   // ---- The stage (see stageNow): doors, open, on, closed. Show Time's three buttons move it on.

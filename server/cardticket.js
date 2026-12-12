@@ -1,6 +1,6 @@
 // Tickets by card (session 80): a fan with no sats buys the venue ticket or the Watch online ticket at its £ price, in
 // Stripe's own card box. As with card tips (stripe.js) the artist is the merchant: a direct charge on the artist's own
-// Stripe account, the NutPub's 5% as Stripe's application fee; the NutPub never holds the money and asks no email.
+// Stripe account, the NutPub's fee as Stripe's application fee; the NutPub never holds the money and asks no email.
 // The ticket is the same as a sats one: the venue ticket's blinded copy (blind.js) goes with the payment and tonight's
 // gig key signs it once Stripe says paid, so the door can't tell a card ticket from a sats one, nor which purchase it
 // came from. On for every gig once Stripe is connected in Cellar (tp04: How fans pay is set once, not per gig).
@@ -13,7 +13,7 @@
 // is given only after the server asks Stripe itself (never the page's word) and finds it paid, for that amount, on
 // this gig; the note is taken in one statement (DELETE … RETURNING), so two checks can't both make a ticket, and
 // card_tickets keys each ticket by Stripe's payment id. A payment the night can't honour (sold out meanwhile, a new
-// night, this browser already has a ticket) is refunded at once, the 5% with it.
+// night, this browser already has a ticket) is refunded at once, the fee with it.
 // Session 81: Stripe's own note (webhook.js, stripe-events.js) lands the ticket too, so a fan who closes the tab
 // straight after paying has it waiting on their next visit; whichever comes first takes the note, the other finds the
 // ticket made. A refund the artist gives in Stripe stops the ticket (refunded, below).
@@ -44,7 +44,7 @@ const KIND = (k) => (k === 'home' ? 'home' : 'room');
 export const roomFull = async (show) => !!show.capacity && (await one("SELECT COUNT(*) AS n FROM tickets WHERE kind = 'room'")).n >= show.capacity;
 const PI = /^pi_[A-Za-z0-9]{8,64}$/;
 
-// Back to the fan's card, the NutPub's 5% with it. Asked once more if a second check gets here too: Stripe refuses a
+// Back to the fan's card, the NutPub's fee with it. Asked once more if a second check gets here too: Stripe refuses a
 // second refund of the same payment, which is fine.
 export async function refund(id, account, why) {
   try { await stripe('POST', '/v1/refunds', { account, form: { payment_intent: id, refund_application_fee: 'true', 'metadata[nutpub]': why } }); return true; }
@@ -112,7 +112,7 @@ export async function landTicket(pi, account) {
 }
 
 // A refund the artist gave in Stripe (Stripe's note; pi asked again by the NutPub, with its charge): kept for Takings
-// (refunded, and the 5% given back, fee_back). In full, the ticket stops: Watch online won't play for it, and the fan's
+// (refunded, and the fee given back, fee_back). In full, the ticket stops: Watch online won't play for it, and the fan's
 // page says it was refunded and drops the door QR. The door itself can't tell (the ticket is blind, by design: held
 // for after the privacy page, session 85c's notes); pours never pass room tickets sold. A part refund is between the
 // artist and the fan.

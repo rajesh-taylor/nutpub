@@ -40,11 +40,11 @@ function slip(g, { folded = false } = {}) {
     out.push(el('div', 'rule'));
   }
   out.push(ln('YOURS', sats(g.sats), 'tot'));
-  // The 5% on every receipt, folded too (Rajesh 15 Nov: after Finish gig it was missing).
-  const pct = g.feePercent ?? 5;
+  // The NutPub's fee on every receipt, folded too (Rajesh 15 Nov: after Finish gig it was missing).
+  const pct = g.feePercent ?? 10;
   out.push(ln(`The NutPub's ${pct}%`, `(${n(Math.round(((g.sats || 0) * pct) / 100))})`));
   out.push(el('p', 'small', 'not taken on the test mint'));
-  // Card tips (session 62b): pounds, through the artist's own Stripe; the 5% there is Stripe's application fee.
+  // Card tips (session 62b): pounds, through the artist's own Stripe; the fee there is Stripe's application fee.
   const c = g.card;
   if (c?.count || c?.tickets) {
     out.push(el('div', 'rule'));
@@ -63,7 +63,7 @@ function slip(g, { folded = false } = {}) {
     }
     out.push(el('p', 'small', 'through your own Stripe, test mode'));
   }
-  // A free stream's cost, paid up front (session 35): the artist's own money, so not in YOURS or the 5%.
+  // A free stream's cost, paid up front (session 35): the artist's own money, so not in YOURS or the fee.
   if (g.upfront) {
     out.push(ln('Free stream, paid before the gig', `(${n(g.upfront)})`));
     if (!folded) out.push(el('p', 'small', 'from your own wallet, to the NutPub'));
@@ -183,7 +183,7 @@ function askDelete(g) {
   $('del-sheet').showModal();
 }
 // Card money (session 62): only once the artist has connected Stripe in Cellar; otherwise the box stays "Card · soon".
-// Stripe's own figures: what fans tipped, Stripe's fee, the NutPub's 5% and what Stripe pays the artist.
+// Stripe's own figures: what fans tipped, Stripe's fee, the NutPub's fee and what Stripe pays the artist.
 function drawCard(card) {
   if (!card) return;
   const box = document.querySelector('.card-box');
@@ -195,11 +195,11 @@ function drawCard(card) {
   else {
     const dl = make('dl', 'card-sums');
     const line = (k, v, cls) => dl.append(make('dt', cls, k), make('dd', cls, v));
-    // Session 63 (Rajesh 26 Nov): two lines, as the Bitcoin card; Stripe's fee and the NutPub's 5% are on the receipt.
+    // Session 63 (Rajesh 26 Nov): two lines, as the Bitcoin card; Stripe's fee and the NutPub's fee are on the receipt.
     // Session 80: tickets by card on a line of their own.
     if (card.count) line(`${card.count} card tip${card.count === 1 ? '' : 's'}`, gbp(card.tipPence ?? card.pence));
     if (card.tickets) line(`${card.tickets} ticket${card.tickets === 1 ? '' : 's'} by card${card.drinks === card.tickets ? `, a drink in ${card.tickets === 1 ? 'it' : 'each'}` : ''}`, gbp(card.ticketPence));
-    // Session 81: refunds the artist gave in Stripe, taken off (Stripe's fee stays Stripe's; the NutPub's 5% comes back).
+    // Session 81: refunds the artist gave in Stripe, taken off (Stripe's fee stays Stripe's; the NutPub's fee comes back).
     if (card.refunds) line(`${card.refunds} refund${card.refunds === 1 ? '' : 's'}`, `−${gbp(card.refundPence)}`);
     line('Stripe pays you', card.net == null ? 'Stripe is still working it out' : gbp(card.net), 'total');
     // Session 83: card drinks poured are the bar's; the artist pays the venue under their own deal.

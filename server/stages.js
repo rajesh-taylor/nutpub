@@ -9,6 +9,7 @@ import { one, all, run, sql, batch, stageDb } from './db.js';
 import { json, body, now, randomHex } from './http.js';
 import { checkCreate, checkGet, challengeOk, spend, site } from './passkey.js';
 import { ADDRESS, reservedWord } from './reserved.js';
+import { getRate } from './rate.js';
 
 // While the stages run on the test mint (and the free plan), at most this many practice stages (kind 'demo') at once: 50
 // (Rajesh 19 Nov: the drop to 15 on 22 Nov would have shut judges out; 1 Dec: the timed drop to 15 on 1 Dec came while
@@ -19,7 +20,7 @@ export const maxStages = () => 50;
 const full = async () => (await one("SELECT COUNT(*) AS n FROM stages WHERE kind = 'demo'")).n >= maxStages();
 const FULL = () => json({ error: 'full', detail: 'Every stage is taken for now: try again tomorrow.' }, 409);
 // Judge for yourself (/judge): the three gig cards, each a stage of its own holding just that gig (setlist.js).
-export const JUDGE_GIGS = ['longy', 'frankie', 'pickle', 'buy']; // three gigs (Rajesh 19 Nov): gig 4 folded into gig 3; bt01's Buy a ticket
+export const JUDGE_GIGS = ['longy', 'frankie', 'pickle', 'buy', 'door']; // three gigs (Rajesh 19 Nov): gig 4 folded into gig 3; bt01's Buy a ticket
 
 // <id>.thenutpub.com (or <id>.localhost, or <id>.nutpub.localhost, in development): a practice stage's id is a letter, then five letters or digits
 // with at least one digit. Since session 70 an invited artist's stage has the address they picked (reserved.js); the
@@ -85,11 +86,11 @@ export function newStageId() {
 
 // The stage's address, as the browser sees this site (the page's own Origin), and its sign-in link. A crew member's
 // (session 55) carries their own one-time code (#c=), which the gig trades for a key of their own, never the setup key.
-export function stageLink(c, id, code, hash = 'h') {
+export function stageLink(c, id, code, hash = 'h', path = '/') {
   // A browser may send Origin: null (some privacy settings): then the address the request came to (session 68).
   let from = c.url;
   try { const o = new URL(c.req.headers.get('Origin') || c.url.origin); if (/^https?:$/.test(o.protocol)) from = o; } catch {}
-  return `${from.protocol}//${id}.${from.host}/#${hash}=${code}`;
+  return `${from.protocol}//${id}.${from.host}${path}#${hash}=${code}`;
 }
 export const fail = (e) => json({ error: 'passkey', detail: String(e.message || e) }, 400);
 export const old = () => json({ error: 'old_challenge' }, 400);
@@ -188,7 +189,7 @@ async function gigsOf(c, artist) {
     const crew = role !== 'artist';
     const w = await stageStub(c.env, id).welcome(crew ? artist : null).catch(() => undefined);
     if (crew && w === null) { await run('DELETE FROM key_stages WHERE key = ? AND stage = ?', artist, id); continue; }
-    if (w?.code || w?.crew) stages.push({ stage: id, gig: w.gig, artist: w.artist, venue: w.venue, state: w.state, role, url: w.crew ? stageLink(c, id, w.crew, 'c') : stageLink(c, id, w.code) });
+    if (w?.code || w?.crew) stages.push({ stage: id, gig: w.gig, artist: w.artist, venue: w.venue, state: w.state, role, url: w.crew ? stageLink(c, id, w.crew, 'c', role === 'door' ? '/door.html' : '/') : stageLink(c, id, w.code) });
   }
   return stages;
 }
@@ -211,7 +212,7 @@ async function joinWith(c, artist, inv) {
   if (!joined) return { no: INVITE_GONE() };
   await run('INSERT OR IGNORE INTO key_stages (key, stage, role, created) VALUES (?, ?, ?, ?)', artist, inv.stage, joined.role, now());
   const w = await stageStub(c.env, inv.stage).welcome(artist).catch(() => null);
-  return { role: joined.role, url: w?.crew ? stageLink(c, inv.stage, w.crew, 'c') : null };
+  return { role: joined.role, url: w?.crew ? stageLink(c, inv.stage, w.crew, 'c', joined.role === 'door' ? '/door.html' : '/') : null }; // a door helper goes straight to the door phone
 }
 // The passkey check that Back to your gigs and Add a passkey on another device share: the passkey, as stored, or a reply.
 export async function checkArtist(c, b) {
@@ -326,16 +327,19 @@ export function mountStageDoor(route) {
   route('POST', '/api/stages/judge', front, async (c) => {
     const gig = String((await body(c))?.gig || '');
     if (!JUDGE_GIGS.includes(gig)) return json({ error: 'no_gig' }, 400);
+    const t0 = Date.now(); // wn14a: how long a demo stage takes to make, in the log (Buy a ticket's press to its page)
     const sent = c.req.headers.get('X-Artist-Link');
     const key = await keyOfLink(sent);
     if ((await full()) && !(await makeRoom(c.env))) return FULL();
     const id = await newStage();
     await run('INSERT INTO stages (id, created) VALUES (?, ?)', id, now());
-    const code = await stageStub(c.env, id).setup(id, gig);
+    const code = await stageStub(c.env, id).setup(id, gig, false, '', '', await getRate().catch(() => null));
     // bt01: Buy a ticket is the fan's side only: the ticket page, no sign-in code, not joined to a passkey.
-    if (gig === 'buy') { console.log(`buy stage made: ${id}`); return json({ stage: id, url: stageLink(c, id, '').replace(/\/#h=$/, '/ticket') }); }
+    if (gig === 'buy') { console.log(`buy stage made: ${id} in ${Date.now() - t0} ms`); return json({ stage: id, url: stageLink(c, id, '').replace(/\/#h=$/, '/ticket') }); }
+    // bt02: Check tickets at the door opens the laptop's practice page: no sign-in code, not joined to a passkey.
+    if (gig === 'door') { console.log(`door stage made: ${id} in ${Date.now() - t0} ms`); return json({ stage: id, url: stageLink(c, id, '').replace(/\/#h=$/, '/practice') }); }
     if (key) await linkStage(c.env, key, id);
-    console.log(`judge stage made: ${id} (${gig})${key ? ', with its passkey' : ''}`);
+    console.log(`judge stage made: ${id} (${gig})${key ? ', with its passkey' : ''} in ${Date.now() - t0} ms`);
     return json({ stage: id, url: stageLink(c, id, code), linked: !!key, ...(key ? {} : { claim: await newClaim(id) }), ...(sent && !key ? { link: 'unknown' } : {}) });
   });
 

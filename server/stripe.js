@@ -19,7 +19,7 @@ const V2_VERSION = '2026-11-18.endive'; // the version Stripe named when it refu
 export const stripeOn = () => !!(STRIPE_SECRET_KEY && STRIPE_PUBLISHABLE_KEY);
 
 // One call to Stripe. v2 takes JSON; v1 takes a form. `account`: on the artist's own account (a direct charge).
-// idem: Stripe's Idempotency-Key, so the same request sent twice is done once (session 81: the 5% given back).
+// idem: Stripe's Idempotency-Key, so the same request sent twice is done once (session 81: the fee given back).
 export async function stripe(method, path, { json, form, account, idem } = {}) {
   const v2 = path.startsWith('/v2/');
   const headers = { Authorization: `Bearer ${STRIPE_SECRET_KEY}` };
@@ -122,8 +122,8 @@ async function oldTips() {
 
 // Tonight's card money, for Takings: null when this gig has no card tips and card tips aren't on (Takings then looks
 // as it did). Payments whose fees Stripe hadn't settled at the time are asked about once more here.
-// Session 81: refunds the artist gave in Stripe come off. Stripe keeps its own fee on a refund; the NutPub gives its 5%
-// back (fee_back), so the artist's figure is Stripe's net, less the refunds, plus the 5% back.
+// Session 81: refunds the artist gave in Stripe come off. Stripe keeps its own fee on a refund; the NutPub gives its fee
+// back (fee_back), so the artist's figure is Stripe's net, less the refunds, plus the fee back.
 export async function cardMoney() {
   await oldTips();
   const on = await cardTipsOn();

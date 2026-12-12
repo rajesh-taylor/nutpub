@@ -31,6 +31,7 @@ const STATE = {
   'stream-card': () => (val('#live-server') && val('#live-key') ? KEPT : 'Not yet'),
   'artists-card': () => some(rows('artist-rows'), 'artist', 'artists'),
   'crew-card': () => some(rows('crew-rows'), 'producer', 'producers'),
+  'door-card': () => some(rows('door-rows'), 'door helper', 'door helpers'), // wn14a
   'mods-card': () => some(rows('mod-rows'), 'moderator', 'moderators'),
   'preroll-card': () => 'Not wired yet',
   'images-card': () => some(form.querySelectorAll('#ph-strip .ph-thumb').length, 'photo', 'photos', 'Not yet'), // tp03 part 3: the film strip

@@ -2,7 +2,7 @@
 // plus named templates to start the next one from. Both live in D1.
 import { one, all, run, sql, batch, kv, stageDb } from './db.js';
 import { keepGigLine } from './closing.js';
-import { PRICING, UPFRONT } from './config.js';
+import { PRICING, UPFRONT, FEE_PERCENT } from './config.js';
 import { getRate } from './rate.js';
 import { endReplay } from './replay.js';
 
@@ -106,12 +106,12 @@ export function clean(input = {}) {
     // Empty: taken from the artist's name, once. After that it stays put, so links and posters keep working.
     page: pageName(input.page) || pageName(input.artist),
     lightning: LN_ADDRESS.test(text(input.lightning, 120)) ? text(input.lightning, 120).toLowerCase() : '',
-    // The artist gets what's left of 95%, at least 1%; The NutPub's 5% is fixed, so it isn't stored.
+    // The artist gets what's left after the NutPub's fee (FEE_PERCENT, 10%), at least 1%; the fee is fixed, so it isn't stored.
     splits: (Array.isArray(input.splits) ? input.splits : []).slice(0, 8).reduce((list, s) => {
       const used = list.reduce((sum, x) => sum + (x.percent || 0), 0);
       const n = Math.floor(Number(s?.percent));
       const lightning = text(s?.lightning, 120).toLowerCase();
-      return [...list, { name: text(s?.name, 40), percent: n >= 1 && used < 94 ? Math.min(n, 94 - used) : null, lightning: LN_ADDRESS.test(lightning) ? lightning : '' }];
+      return [...list, { name: text(s?.name, 40), percent: n >= 1 && used < 99 - FEE_PERCENT ? Math.min(n, 99 - FEE_PERCENT - used) : null, lightning: LN_ADDRESS.test(lightning) ? lightning : '' }];
     }, []),
     comments: input.comments !== false,
     tipWords: typeof input.tipWords === 'boolean' ? input.tipWords : input.stream?.mode === 'free',
@@ -348,6 +348,21 @@ export function barHours(show) {
   let ends = ukAt(show.date, show.drink?.until || show.lastOrders);
   if (opens && ends && ends <= opens) ends += 24 * 3600;
   return { opens, ends, opensAt: show.doors || show.streams || '', endsAt: show.drink?.until || show.lastOrders || '' };
+}
+// The door's state, in words anyone at a venue gets (wn14b): 'before' (Doors 7:30pm), 'doors' (Doors open), 'live' (Stage
+// live), 'ended' (Show ended), 'closed' (Door closed: an hour after Ends, or after End night where no end is set).
+export const DOOR_CLOSES_MS = 3_600_000;
+export async function doorState(show, at = Date.now()) {
+  const stage = await stageNow(show);
+  if (stage === 'closed') {
+    const { opens, ends } = barHours({ ...show, drink: null });
+    const ended = Date.parse((await kv.get('stageTimes', {})).closed || (await kv.get('endedAt', '')) || '') || at;
+    const last = Math.max(ends && opens ? ends * 1000 : 0, ended);
+    return at >= last + DOOR_CLOSES_MS ? 'closed' : 'ended';
+  }
+  if (stage === 'on') return 'live';
+  const doors = ukAt(show.date, show.doors || show.streams);
+  return stage === 'open' || (doors && at / 1000 >= doors) ? 'doors' : 'before';
 }
 // Last orders: an unpoured drink's lock opens for the artist then.
 export const lastOrdersAt = (show) => ukAt(show.date, show.lastOrders);

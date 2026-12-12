@@ -162,7 +162,10 @@ const GIGS = {
 // buys as a fan does: £35, Pay by Card on the demo account, then the ticket and its door QR. Gig 3's night, without the
 // drink or the Judges' list: one story for a fan. Not on the setlist: only a card on the home page makes it.
 GIGS.buy = { ...GIGS.pickle, show: { ...GIGS.pickle.show, ticket: { on: true, price: null, fiat: 35, locked: false }, drink: { mode: 'off' } } };
-export const ONLY = ['longy', 'frankie', 'pickle', 'buy']; // a stage holding just one gig (stages.js)
+// bt02, Check tickets at the door (wn14a): gig 3's night with the door on, opened on the laptop's practice page
+// (/practice): a practice ticket there, and the visitor's phone made the door phone by the page's QR. No takings.
+GIGS.door = { ...GIGS.pickle, show: { ...GIGS.pickle.show, ticket: { on: true, price: null, fiat: 35, locked: false }, door: { ...GIGS.pickle.show.door, on: true }, drink: { mode: 'off' } } };
+export const ONLY = ['longy', 'frankie', 'pickle', 'buy', 'door']; // a stage holding just one gig (stages.js)
 
 export const STEPS = ['longy', 'frankie', 'pickle', 'yours'];
 

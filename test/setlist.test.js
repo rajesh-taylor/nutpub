@@ -24,13 +24,15 @@ function fakeStorage() {
 const schema = readFileSync('schema.sql', 'utf8');
 const makeStage = (id) => { const s = fakeStorage(); s.sql.exec(schema); return sqliteStage(s, { id, adminKey: 'k' }); };
 
-// The site's files (only the example photos, as JPEG bytes) and the photos' KV.
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+// The site's files (only the example photos, as JPEG bytes, each its own) and the photos' KV.
+const JPEG = (name) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new TextEncoder().encode(name)]);
 const photos = new Map();
 const env = {
-  ASSETS: { fetch: async (u) => (/\/img\/(longy|frankie|yours)-(tall|wide)\.jpg$/.test(String(u)) ? new Response(JPEG) : new Response('', { status: 404 })) },
-  PHOTOS: { put: async (k, v) => photos.set(k, v), delete: async (k) => photos.delete(k), get: async (k) => photos.get(k) ?? null },
+  ASSETS: { fetch: async (u) => { const m = String(u).match(/\/img\/((longy|frankie|yours)-(tall|wide))\.jpg$/); return m ? new Response(JPEG(m[1])) : new Response('', { status: 404 }); } },
+  PHOTOS: { put: async (k, v) => photos.set(k, v), delete: async (k) => photos.delete(k), get: async (k, t) => { const v = photos.get(k) ?? null; return v != null && t === 'json' ? JSON.parse(v) : v; } },
 };
+// wn14a: the example photos are shared by every stage (photo.js), so a stage keeps only their records.
+const placed = async () => (await Promise.all(['photo', 'photo-tall2', 'photo-wide1', 'photo-wide2'].map(async (k) => [k, await kv.get(k, null)]))).filter(([, v]) => v).map(([k]) => k);
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 const finish = async () => { await kv.set('stage', 'closed'); await nextGig(); return finished(env); };
 
@@ -55,7 +57,8 @@ test('a new stage opens on Longy’s gig, filled in, today', async () => {
     // Two stretch goals in sats (session 45): an encore, then his latest song.
     assert.deepEqual(show.goals.map((g) => [g.label, g.at]), [['Encore', 15000], ['Debut latest song', 35000]]);
     assert.equal(show.set, ''); // his clip, the default set
-    assert.deepEqual([...photos.keys()].sort(), ['k3f9x2:photo', 'k3f9x2:photo-wide2']);
+    assert.deepEqual(await placed(), ['photo', 'photo-wide2']);
+    assert.ok([...photos.keys()].every((k) => k.startsWith('shared/'))); // nothing kept under the stage's own name
   });
 });
 
@@ -71,12 +74,12 @@ test('Finish gig ticks a gig off and opens the next: Frankie Peroni, then the ve
     assert.equal(show.set, 'frankie-1');
     assert.equal(show.drink.mode, 'off'); // no drink, no door: those are gig 3's
     assert.equal(show.door.on, false);
-    assert.deepEqual([...photos.keys()].sort(), ['k3f9x2:photo', 'k3f9x2:photo-wide1']); // Longy's wide photo gone
+    assert.deepEqual(await placed(), ['photo', 'photo-wide1']); // Longy's wide photo gone
     assert.deepEqual(await finish(), { at: 'pickle', done: ['longy', 'frankie'] });
     assert.equal((await currentShow()).show.set, 'longy-2'); // gig 3: Longy at The Fickle Pickle
     assert.deepEqual(await finish(), { at: 'yours', done: ['longy', 'frankie', 'pickle'] });
     assert.equal((await currentShow()).show.stream.mode, 'free'); // at the venue: the stream free, with tips
-    assert.equal(photos.size, 2); // session 58: the test's assets serve yours-*.jpg too (Frankie's wide picture is yours-wide.jpg)
+    assert.deepEqual(await placed(), ['photo', 'photo-wide1']); // session 58: the test's assets serve yours-*.jpg too (Frankie's wide picture is yours-wide.jpg)
   });
 });
 

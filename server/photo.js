@@ -111,21 +111,44 @@ async function keep(store, images, id, buf, type) {
   return rec;
 }
 async function forget(store, id) {
-  for (const k of ['', '@big', '@small']) await store.delete(named(id) + k);
+  const p = await current(id);
+  if (!p?.shared) for (const k of ['', '@big', '@small']) await store.delete(named(id) + k); // a shared one isn't this stage's
   await kv.set(named(id), null);
 }
 
-// The setlist's example gigs (setlist.js): their photos are site files (/img/, never in git), copied into this stage's
-// four old places, with copies made as for an upload. Photos added the new way go, and the picks go back to the defaults.
+// The setlist's example gigs (setlist.js): their photos are site files (/img/, never in git). wn14a: each is copied and
+// sized once per site, not once per stage (Buy a ticket made 6 copies and 9 saves for every visitor): kept in the photos'
+// KV under shared/<the file's SHA-256>, with its record beside it, so a new file gets new copies and an unchanged one
+// is never made again. A stage keeps only the record, pointing at the shared copies; Remove never deletes those.
+// Photos added the new way go, and the picks go back to the defaults.
+const SHARED = 'shared/';
+const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+async function sharedPhoto(env, file) {
+  const res = await env.ASSETS.fetch(new URL(file, 'https://assets.invalid'));
+  const buf = res?.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+  const kind = buf && kinds.find((k) => k.is(buf));
+  if (!kind) return null;
+  const base = SHARED + hex(await crypto.subtle.digest('SHA-256', buf)).slice(0, 32);
+  const had = await env.PHOTOS.get(`${base}.json`, 'json').catch(() => null);
+  if (had) return had;
+  const made = await copies(env.IMAGES, buf);
+  await env.PHOTOS.put(base, buf);
+  if (made.big) await env.PHOTOS.put(`${base}@big`, made.big);
+  if (made.small) await env.PHOTOS.put(`${base}@small`, made.small);
+  const rec = { type: kind.type, w: made.w ?? null, h: made.h ?? null, big: !!made.big, small: !!made.small, shared: base };
+  await env.PHOTOS.put(`${base}.json`, JSON.stringify(rec));
+  return rec;
+}
 export async function usePhotos(env, files) {
   const store = { put: (k, v) => env.PHOTOS.put(stageDb().prefix + k, v), delete: (k) => env.PHOTOS.delete(stageDb().prefix + k) };
   for (const id of await ids()) if (!SLOTS.includes(id)) await forget(store, id);
   for (const slot of SLOTS) {
-    const res = files[slot] ? await env.ASSETS.fetch(new URL(files[slot], 'https://assets.invalid')) : null;
-    const buf = res?.ok ? new Uint8Array(await res.arrayBuffer()) : null;
-    const kind = buf && kinds.find((k) => k.is(buf));
-    if (kind) await keep(store, env.IMAGES, slot, buf, kind.type);
-    else if (await current(slot)) await forget(store, slot);
+    const rec = files[slot] ? await sharedPhoto(env, files[slot]) : null;
+    const was = await current(slot);
+    if (rec) {
+      if (was && !was.shared) await forget(store, slot); // the artist's own upload in that place goes
+      if (was?.shared !== rec.shared) await kv.set(named(slot), { ...rec, at: now() });
+    } else if (was) await forget(store, slot);
   }
   if (await kv.get('photo-ids', null)) await kv.set('photo-ids', null);
   if (await kv.get('photo-roles', null)) await kv.set('photo-roles', null);
@@ -137,7 +160,7 @@ export function mountPhoto(route, admin, photos, images = () => null) {
     const p = ID.test(id) && (await current(id));
     if (!p) return json({ error: 'no_photo' }, 404);
     const copy = small && p.small ? '@small' : p.big ? '@big' : '';
-    const bytes = await store().get(named(id) + copy, 'arrayBuffer');
+    const bytes = p.shared ? await photos().get(p.shared + copy, 'arrayBuffer') : await store().get(named(id) + copy, 'arrayBuffer');
     if (!bytes) return json({ error: 'no_photo' }, 404);
     // The URL changes with every upload.
     return new Response(bytes, { headers: { 'Content-Type': copy ? 'image/jpeg' : p.type, 'Cache-Control': 'public, max-age=31536000, immutable' } });

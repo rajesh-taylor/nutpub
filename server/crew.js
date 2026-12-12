@@ -15,6 +15,7 @@ import { currentShow } from './shows.js';
 import { MAX_MODS, iconOf, addInvitedMod, modCount, oneMain } from './mods.js';
 
 export const MAX_PRODUCERS = 2;
+export const MAX_DOOR = 4; // door helpers (wn14a): each opens the door phone with a passkey of their own (door.js)
 export const INVITE_MS = 7 * 86_400_000; // an invite works once, for 7 days
 export const CODE_MS = 5 * 60_000; // a sign-in code from Back to your gigs: 5 minutes, once
 export const KEYS_EACH = 3; // browsers signed in per crew member: the newest three
@@ -85,13 +86,13 @@ export function mountCrew(route, admin) {
     crew: (await all('SELECT id, role, name, icon, until, who, npub, (who IS NOT NULL OR npub IS NOT NULL) AS joined FROM crew ORDER BY id'))
       .filter((r) => r.joined || r.until >= Date.now()).map((r) => ({ id: r.id, role: r.role, name: r.name, until: r.joined ? null : r.until, joined: !!r.joined,
         ...(r.role === 'mod' ? { icon: r.icon || '', ...(r.joined ? { via: r.who ? 'passkey' : 'nostr' } : {}) } : {}) })),
-    max: { producer: MAX_PRODUCERS, mod: MAX_MODS },
+    max: { producer: MAX_PRODUCERS, mod: MAX_MODS, door: MAX_DOOR },
   }));
   // Invite a producer, or a moderator (with an icon): the code leaves the server this once. The page makes the link:
   // thenutpub.com/crew#i=<stage>.<code> for a producer, the gig page itself (…/longy?as=home#invite=<code>) for a mod.
   route('POST', '/api/admin/crew', onStage, admin, async (c) => {
     const b = await body(c);
-    const role = ['producer', 'mod'].includes(b?.role) ? b.role : null;
+    const role = ['producer', 'mod', 'door'].includes(b?.role) ? b.role : null;
     if (!role) return json({ error: 'bad_role' }, 400);
     const name = nameOf(b?.name);
     if (!name) return json({ error: 'no_name', detail: 'Give them a name first.' }, 400);
@@ -99,6 +100,7 @@ export function mountCrew(route, admin) {
     await run('DELETE FROM crew WHERE who IS NULL AND npub IS NULL AND until < ?', at); // invites that ran out
     if (role === 'producer' && (await one("SELECT COUNT(*) AS n FROM crew WHERE role = 'producer'")).n >= MAX_PRODUCERS) return json({ error: 'too_many', detail: `${MAX_PRODUCERS} producers at most.` }, 409);
     if (role === 'mod' && (await modCount(at)) >= MAX_MODS) return json({ error: 'too_many', detail: `${MAX_MODS} moderators at most.` }, 409);
+    if (role === 'door' && (await one("SELECT COUNT(*) AS n FROM crew WHERE role = 'door' AND (who IS NOT NULL OR until >= ?)", at)).n >= MAX_DOOR) return json({ error: 'too_many', detail: `${MAX_DOOR} door helpers at most.` }, 409);
     const icon = role === 'mod' ? iconOf(b?.icon) : null;
     const code = randomHex(16);
     const until = at + INVITE_MS;
@@ -106,6 +108,7 @@ export function mountCrew(route, admin) {
     return json({ id: Number(id), role, name, ...(icon ? { icon } : {}), stage: stageDb().id, code, until });
   });
   // Remove (or Cancel an invite): their browsers are out at once, and their passkey (or npub) stops opening this gig.
+  // A door helper's door sessions end with their row (door.js looks the row up on every scan).
   route('DELETE', /^\/api\/admin\/crew\/(?<id>\d+)$/, onStage, admin, async (c) => {
     const id = Number(c.params.id);
     const r = await one('SELECT who, mod FROM crew WHERE id = ?', id);
@@ -128,7 +131,7 @@ export function mountCrew(route, admin) {
     const code = String((await body(c))?.code || '');
     const gone = () => json({ error: 'handoff', detail: 'That sign-in has been used or has run out: try Go to your gigs again.' }, 403);
     if (!HEX32.test(code)) return gone();
-    const r = await one('UPDATE crew SET code = NULL, code_until = NULL WHERE code = ? AND code_until >= ? AND who IS NOT NULL RETURNING id, role, name', await sha(code), Date.now());
+    const r = await one("UPDATE crew SET code = NULL, code_until = NULL WHERE code = ? AND code_until >= ? AND who IS NOT NULL AND role != 'door' RETURNING id, role, name", await sha(code), Date.now()); // a door helper's code opens the door phone only (door.js)
     if (!r) return gone();
     const key = randomHex(r.role === 'mod' ? 16 : 32); // a mod's is sent as X-Mod, the same length as a link's
     await run('INSERT INTO crew_keys (hash, crew, created) VALUES (?, ?, ?)', await sha(key), r.id, now());

@@ -123,13 +123,21 @@ async function findMute(m) {
   muteLine(fresh || m);
   muteSay(fresh ? '' : m.found ? 'No newer list on Nostr.' : '');
 }
+// Producers and, since wn14a, door helpers: the same rows, each in its own card.
+const ROLES = {
+  producer: { rows: 'crew-rows', make: 'crew-make', full: 'crew-full', card: 'crew-card', max: 2, share: (a) => (a ? `Produce ${a}’s gigs on the NutPub` : 'Produce my gigs on the NutPub'), becomes: 'your producer', most: 'Two producers at most.' },
+  door: { rows: 'door-rows', make: 'door-make', full: 'door-full', card: 'door-card', max: 4, share: (a) => (a ? `Check tickets at ${a}’s door` : 'Check tickets at my door'), becomes: 'a door helper', most: 'Four door helpers at most.' },
+};
 async function drawCrew() {
   const { crew: list, max } = await api('GET', '/api/admin/crew');
   const links = crewLinks();
-  const producers = list.filter((m) => m.role === 'producer');
   for (const id of Object.keys(links)) if (!list.some((m) => String(m.id) === id && !m.joined)) keepCrewLink(id, null); // used or gone (a mod's invite too)
+  for (const role of Object.keys(ROLES)) drawRole(role, list.filter((m) => m.role === role), links, max);
+}
+function drawRole(role, people, links, max) {
+  const R = ROLES[role];
   const el = (tag, props) => Object.assign(document.createElement(tag), props);
-  $('crew-rows').replaceChildren(...producers.map((m) => {
+  $(R.rows).replaceChildren(...people.map((m) => {
     const row = el('div', { className: 'crew-row' });
     const link = links[m.id];
     const what = m.joined ? el('span', { className: 'said', textContent: '✓ Signs in with a passkey' })
@@ -138,10 +146,10 @@ async function drawCrew() {
     const copy = el('button', { type: 'button', className: 'btn quiet', textContent: 'Copy', hidden: m.joined || !link });
     copy.onclick = async () => { try { await navigator.clipboard.writeText(link); copied(copy); status(`${m.name}'s invite copied. Send it however you like: it works once, until ${untilDay(m.until)}.`, 'ok'); } catch { what.select?.(); } };
     const share = el('button', { type: 'button', className: 'btn quiet', textContent: 'Share…', hidden: m.joined || !link || !navigator.share });
-    share.onclick = () => navigator.share({ title: 'The NutPub', text: show?.artist ? `Produce ${show.artist}’s gigs on the NutPub` : 'Produce my gigs on the NutPub', url: link }).catch(() => {});
+    share.onclick = () => navigator.share({ title: 'The NutPub', text: R.share(show?.artist), url: link }).catch(() => {});
     const drop = el('button', { type: 'button', className: 'btn quiet', textContent: m.joined ? 'Remove' : 'Cancel' });
     drop.onclick = async () => {
-      if (!(await ask(m.joined ? { title: `Remove ${m.name}?`, text: 'They’re signed out at once and their passkey stops opening this gig.', yes: 'Remove', no: 'Keep them' } : { title: `Cancel ${m.name}’s invite?`, text: 'The link stops working at once.', yes: 'Cancel the invite', no: 'Keep it' }))) return;
+      if (!(await ask(m.joined ? { title: `Remove ${m.name}?`, text: role === 'door' ? 'Their passkey stops opening the door at once.' : 'They’re signed out at once and their passkey stops opening this gig.', yes: 'Remove', no: 'Keep them' } : { title: `Cancel ${m.name}’s invite?`, text: 'The link stops working at once.', yes: 'Cancel the invite', no: 'Keep it' }))) return;
       await api('DELETE', `/api/admin/crew/${m.id}`);
       keepCrewLink(m.id, null);
       status(m.joined ? `${m.name} is removed.` : `${m.name}'s invite is cancelled.`, 'ok');
@@ -150,11 +158,11 @@ async function drawCrew() {
     row.append(el('b', { textContent: m.name }), what, copy, share, drop);
     return row;
   }));
-  const crewFull = producers.length >= (max?.producer || 2); // at the cap: the add row gives way to a line (session 67)
-  $('crew-make').disabled = crewFull;
-  $('crew-make').parentElement.hidden = crewFull;
-  $('crew-full').hidden = !crewFull;
-  $('crew-card').hidden = false;
+  const full = people.length >= (max?.[role] || R.max); // at the cap: the add row gives way to a line (session 67)
+  $(R.make).disabled = full;
+  $(R.make).parentElement.hidden = full;
+  $(R.full).hidden = !full;
+  $(R.card).hidden = false;
 }
 // The door and bar passes moved to Show Time's Door and bar tab in session 85c (client/barstrip.js).
 // The pinned message: saved on its own as you type, like the rest of the page.
@@ -176,18 +184,21 @@ export function crewStart1() {
   };
   $('mute-refresh').onclick = async () => { try { await findMute(await api('GET', '/api/admin/mute-list')); } catch (e) { muteSay(e.detail || e.message); } };
   $('mute-stop').onclick = async () => { await api('DELETE', '/api/admin/mute-list').catch(() => {}); $('mute-npub').value = ''; muteLine({}); muteSay('Your Nostr mute list no longer applies here.'); };
-  $('crew-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('crew-make').click(); } });
-  $('crew-make').onclick = async () => {
-    const name = $('crew-name').value.trim();
-    if (!name) return $('crew-name').focus();
-    try {
-      const m = await api('POST', '/api/admin/crew', { role: 'producer', name });
-      keepCrewLink(m.id, `${frontDoor}/crew#i=${m.stage}.${m.code}`);
-      $('crew-name').value = '';
-      status(`${m.name}'s invite is ready: copy it and send it however you like. It works once, until ${untilDay(m.until)}. Whoever opens it first becomes your producer.`, 'ok');
-      drawCrew();
-    } catch (err) { status(err.message === 'too_many' ? 'Two producers at most.' : `Not made: ${err.message}`, 'bad'); }
-  };
+  for (const [role, nameId] of [['producer', 'crew-name'], ['door', 'door-name']]) {
+    const R = ROLES[role];
+    $(nameId).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $(R.make).click(); } });
+    $(R.make).onclick = async () => {
+      const name = $(nameId).value.trim();
+      if (!name) return $(nameId).focus();
+      try {
+        const m = await api('POST', '/api/admin/crew', { role, name });
+        keepCrewLink(m.id, `${frontDoor}/crew#i=${m.stage}.${m.code}`);
+        $(nameId).value = '';
+        status(`${m.name}'s invite is ready: copy it and send it however you like. It works once, until ${untilDay(m.until)}. Whoever opens it first becomes ${R.becomes}.`, 'ok');
+        drawCrew();
+      } catch (err) { status(err.message === 'too_many' ? R.most : `Not made: ${err.message}`, 'bad'); }
+    };
+  }
   // Scan at the door needs the venue's yes: turning it on asks first (a click that's cancelled leaves it off, unsaved).
   $('door-on').addEventListener('click', async (e) => {
     if (!$('door-on').checked || judgeStage) return;
