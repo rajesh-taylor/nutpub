@@ -208,7 +208,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // Screen 1 (wn14a), before the passkey: only what the gig's own ticket page shows anyone (the page reads /api/show for
   // the rest), and the door's state. practice: a demo's door, opened without a passkey.
   route('GET', '/api/door/front', async (c) => json({ state: await doorState(await showOf(c)), on: await doorOn(c), practice: await practiceStage() }));
-  // Open the door: one press of a door helper's passkey, checked against thenutpub.com's copy of its public key.
+  // Start scanning tickets: one press of a door helper's passkey, checked against thenutpub.com's copy of its public key.
   route('POST', '/api/door/open', async (c) => {
     if (!stageDb()?.id || !c.env?.DB) return json({ error: 'not_found' }, 404);
     const b = await body(c);
@@ -230,7 +230,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // Straight from the invite (thenutpub.com/crew, the passkey just made): its one-time sign-in code, traded once.
   route('POST', '/api/door/handoff', async (c) => {
     const code = String((await body(c))?.code || '');
-    const gone = () => json({ error: 'handoff', detail: 'That sign-in has been used or has run out: open the door with your passkey.' }, 403);
+    const gone = () => json({ error: 'handoff', detail: 'That sign-in has been used or has run out: press Start scanning tickets.' }, 403);
     if (!stageDb()?.id || !/^[0-9a-f]{32}$/.test(code)) return gone();
     const r = await one("UPDATE crew SET code = NULL, code_until = NULL WHERE code = ? AND code_until >= ? AND who IS NOT NULL AND role = 'door' RETURNING id, name", await sha(code), Date.now());
     if (!r) return gone();

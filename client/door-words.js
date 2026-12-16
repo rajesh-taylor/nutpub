@@ -19,10 +19,10 @@ export const CHECK_ID = 'CHECK ID · 18+'; // on Come in at an 18+ gig
 // The server's answer (POST /api/door/scan) → the table's.
 export const answerOf = (result) => ({ in: 'in', already: 'already', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off' })[result] || 'nope';
 // The show's state in words anyone at a venue gets (Rajesh, wn14); before doors, the doors time.
-export const STATE_WORDS = { before: (doors) => (doors ? `Doors ${doors}` : 'Doors soon'), doors: () => 'Doors open', live: () => 'Stage live', ended: () => 'Show ended', closed: () => 'Door closed' };
+export const STATE_WORDS = { before: (doors) => (doors ? `Doors ${doors}` : 'Doors soon'), doors: () => 'Doors open', live: () => 'Stage is live', ended: () => 'Show ended', closed: () => 'Door closed' };
 // Each screen's other words, counted in the test too.
 export const SAY = {
-  open: 'Open the door',
+  open: 'Start scanning tickets',
   closed: 'The door’s closed for tonight.',
   aim: 'Point at the ticket',
   inside: 'inside',
@@ -32,7 +32,7 @@ export const SAY = {
   noCamera: 'No camera here. Use the phone’s camera app: the answer shows here.',
   cameraOff: 'Allow the camera, then press Start the camera.',
   startCamera: 'Start the camera',
-  locked: 'Locked. Open the door with your passkey.',
+  locked: 'Locked. Press Start scanning tickets.',
   lockNow: 'Lock now',
   cameraApp: 'Camera not working?',
   cameraAppSay: 'Use the phone’s camera app on the ticket. The answer shows here.',

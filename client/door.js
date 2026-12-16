@@ -1,5 +1,5 @@
 // The door phone (wn14a, look f from wn14b; /door.html). Screen 1 is the gig's own ticket page (the photo, the artist,
-// the day, the venue, the show's state) with one button, Open the door: a door helper presses their own passkey (they
+// the day and times, the show's state) with one button, Start scanning tickets: a door helper presses their own passkey (they
 // were invited in Cellar, crew role 'door', server/door.js); the artist's or producer's own browser, or a demo's DOOR
 // pass (#k=), opens it without one. Then Ready: the camera in the page reads each ticket's QR (client/scan.js) and the
 // answer fills the screen: Come in pours teal; Already in, Try again and the rest are a slate ring on navy; Sorry an
@@ -8,7 +8,7 @@
 // it's the first time in; never which purchase it came from. The phone's own camera app still works: a ticket's QR is
 // a link to /door.html#b=<proof>, which this page scans once it's open.
 import { ANSWERS, CHECK_ID, answerOf, STATE_WORDS, SAY } from './door-words.js';
-import { clock, dayLong, placeOf, gigPhoto, focusOf, UK } from './ticketview.js';
+import { clock, dayShort, gigPhoto, focusOf } from './ticketview.js';
 
 const root = document.getElementById('door');
 // wn14's looks on localhost or the home Wi-Fi only (?look=a…f&say=…): drawn with made-up numbers, no server.
@@ -86,14 +86,9 @@ function screenOne(said = '') {
   const name = el('div', 'name');
   name.append(el('h1', `poster${artistName().length > 7 ? ' long' : ''}`, artistName()));
   if (adults()) name.append(el('span', 'chip', '18+'));
-  const when = el('div', 'gigwhen');
-  const dayrow = el('div', 'dayrow');
-  dayrow.append(el('p', 'day', dayLong(show.date).toUpperCase()), stateEl());
-  const times = [show.streams && `Stage ${clock(show.streams)}`, show.lastOrders && `Ends ${clock(show.lastOrders)}`].filter(Boolean).join(' · ');
-  when.append(dayrow);
-  if (times) when.append(el('p', 'small', `${times} ${UK}`));
-  const venue = placeOf(show).name;
-  if (venue) when.append(el('p', 'venue', venue.toUpperCase()));
+  // No venue: the door staff are standing in it (Rajesh, 16 Dec). The date and times on one small line, then the
+  // state: who, when, what's happening; the button on its own below.
+  const when = el('p', 'small', [dayShort(show.date).replace(/Sep$/, 'Sept'), show.streams && `Stage ${clock(show.streams)}`, show.lastOrders && `Ends ${clock(show.lastOrders)}`].filter(Boolean).join(' · '));
   const bottom = el('div', 'bottom');
   if (front.state === 'closed') bottom.append(el('p', 'shut', SAY.closed));
   else {
@@ -106,11 +101,11 @@ function screenOne(said = '') {
   say.id = 'said';
   say.setAttribute('role', 'status');
   bottom.append(say, sign());
-  main.append(name, when, bottom);
+  main.append(name, when, stateEl(), bottom);
   root.replaceChildren(hero, main);
 }
 
-// ---- Open the door: the passkey (a door helper), or straight in (the artist's browser, a demo's pass).
+// ---- Start scanning tickets: the passkey (a door helper), or straight in (the artist's browser, a demo's pass).
 const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const dec = (t) => { const s = String(t).replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s + '='.repeat((4 - (s.length % 4)) % 4)), (ch) => ch.charCodeAt(0)); };
 const parentSite = () => location.hostname.split('.').slice(1).join('.') || location.hostname; // thenutpub.com, whose passkey it is
@@ -191,6 +186,7 @@ function drawReady() {
   };
   paint();
   startCamera(video, aim);
+  import('./pour.js').then(({ warmPour }) => warmPour()).catch(() => {}); // so the first scan's pour rises at once
 }
 async function startCamera(video, aim) {
   const { cameraWorks, startScanner, readDoorQr } = await import('./scan.js');

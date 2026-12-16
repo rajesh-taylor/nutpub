@@ -1,6 +1,6 @@
 /* The door phone (wn14a, look f from wn14b): palette C. Screen 1 on the ticket page's brown; Ready and the answers on
    navy. Colours by what the door helper does next: teal let them in (the only one that pours), slate check, ember no.
-   Bebas for the big words, Plex for the rest; amber only on Open the door. Laid out for a 412 × 915 phone. */
+   Bebas for the big words, Plex for the rest; amber only on Start scanning tickets. Laid out for a 412 × 915 phone. */
 body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf { --go: #3cc2aa; --check: #9db4e8; --no: #d65230; position: fixed; inset: 0; display: flex; flex-direction: column;
   background: var(--deep); color: var(--cream); font: 17px/1.4 var(--body); text-align: center; overflow: hidden; isolation: isolate;
@@ -24,24 +24,26 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 @keyframes dkf-beat { 50% { opacity: .35; } }
 .dkf .chip { padding: 6px 9px 3px; border: 2px solid var(--cream); border-radius: 8px; font: 400 22px/1 var(--poster); letter-spacing: .06em; }
 
-/* Screen 1: the gig's ticket page, Open the door the only button. */
+/* Screen 1: the artist, the date and times, the show's state, one button (Start scanning tickets). */
 .dkf.tk { background: #1c1611; text-align: left; }
-.dkf.tk .hero { position: relative; height: min(430px, 44svh); flex: none; overflow: hidden; background: #000; }
+.dkf.tk .hero { position: relative; flex: 0 1 min(470px, 48svh); min-height: 90px; overflow: hidden; background: #000; }
 .dkf.tk .hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dkf.tk .hero i { position: absolute; inset: 0; background: linear-gradient(rgb(28 22 17 / 0) 55%, rgb(28 22 17 / .55) 78%, #1c1611), radial-gradient(90% 40% at 0% 100%, rgb(28 22 17 / .8), rgb(28 22 17 / 0) 70%); }
-.dkf.tk .main { position: relative; margin: 44px 0 0; padding: 0 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; flex: 1; }
+.dkf.tk .main { position: relative; margin: 44px 0 0; padding: 0 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; flex: 1 0 auto; } /* a short phone: the photo gives way, never the button */
 .dkf.tk .name { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .dkf.tk .name .chip { margin-top: -4px; }
 .dkf.tk h1 { font-size: 100px; letter-spacing: .06em; line-height: .85; overflow-wrap: anywhere; }
 .dkf.tk h1.long { font-size: 72px; }
-.dkf.tk .gigwhen { align-self: stretch; }
-.dkf.tk .dayrow { display: flex; align-items: center; gap: 12px; }
-.dkf.tk .day { white-space: nowrap; font: 400 28px/1.1 var(--poster); letter-spacing: .06em; margin-top: 6px; }
-.dkf.tk .dayrow .st { margin-left: auto; white-space: nowrap; font-size: 17px; gap: 8px; }
-.dkf.tk .dayrow .st i { width: 14px; height: 14px; }
-.dkf.tk .dayrow .st.doors i { animation: dkf-beat 2.4s ease-in-out infinite; }
-.dkf.tk .small { color: var(--cream); font-size: 14px; margin-top: 4px; }
-.dkf.tk .venue { font: 400 30px/1.1 var(--poster); letter-spacing: .06em; margin-top: 10px; }
+.dkf.tk .small { color: var(--cream); font-size: 17px; line-height: 1.35; }
+/* The show's state, on the left under the date, away from the button: a dial (a dot in a ring) and the words. The ring spreads slowly while the doors are
+   open or the stage is live, and stays still before and after. Less bright and smaller than the button: a sign, not a press. */
+.dkf.tk .st { --dial: 22px; display: flex; align-items: center; gap: 16px; margin: 16px 0 0 8px; font-size: 24px; }
+.dkf.tk .st i { position: relative; width: var(--dial); height: var(--dial); animation: none; }
+.dkf.tk .st i::after { content: ""; position: absolute; inset: calc(var(--dial) * -.3); border-radius: 50%; border: 2px solid var(--ok); opacity: .5; }
+.dkf.tk .st.live i::after { border-color: var(--live); }
+.dkf.tk .st.before i::after, .dkf.tk .st.ended i::after, .dkf.tk .st.closed i::after { display: none; }
+.dkf.tk .st.doors i::after, .dkf.tk .st.live i::after { animation: dkf-dial 2.8s ease-out infinite; }
+@keyframes dkf-dial { from { transform: scale(.75); opacity: .75; } 70%, to { transform: scale(1.25); opacity: 0; } }
 .dkf.tk .bottom { align-self: stretch; margin-top: auto; text-align: center; padding-top: 18px; }
 .dkf.tk .shut { font: 600 20px/1.3 var(--body); margin: 8px 0 18px; }
 
@@ -94,5 +96,5 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf .sheet button { display: block; width: 100%; padding: 17px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--cream); font: 600 18px/1.2 var(--body); text-align: left; cursor: pointer; }
 .dkf .sheet button:last-child { border: 0; color: var(--smoke); font-weight: 400; }
 .dkf .sheet small { display: block; margin-top: 4px; font: 400 14px/1.3 var(--body); color: var(--smoke); }
-@media (prefers-reduced-motion: reduce) { .dkf *, .dkf.ans::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .dkf *, .dkf *::after, .dkf.ans::after { animation: none !important; } }
 .dkf.ans { z-index: 10; }

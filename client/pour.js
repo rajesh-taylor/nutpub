@@ -54,32 +54,55 @@ export const NEUTRAL = '#8a8578';
 const FULL = 0.34; // seconds to the top
 const TINT_FROM = 0.18; // the colour comes no sooner than this, over 0.12 s
 
-// Starts the pour behind everything in `root`, neutral grey. .colour(hex) when the answer comes; .stop() to take it away.
-export function startPour(root, { bg = '#050914' } = {}) {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The canvas and its program, made once and kept for the night: compiling them took the first 0.13 s of every pour on an
+// iPhone, so the liquid was already at the top when it showed (the dark-room test, wn14c). warmPour() does it on Ready,
+// with one hidden draw, so the first scan rises too. null: no WebGL here (the CSS fill instead).
+let kit;
+function makeKit() {
   const cv = Object.assign(document.createElement('canvas'), { className: 'pour' });
   cv.setAttribute('aria-hidden', 'true');
-  root.prepend(cv);
-  let raf = 0;
-  let tintAt = null;
-  let tint = NEUTRAL;
-  const stop = () => { cancelAnimationFrame(raf); removeEventListener('resize', size); cv.remove(); };
   const gl = cv.getContext('webgl', { antialias: false, alpha: false });
-  function size() { if (!gl) return; const dpr = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; gl.viewport(0, 0, cv.width, cv.height); }
-  const css = () => { cv.className = 'pour css'; cv.style.setProperty('--tint', tint); return { colour: (c) => { tint = c; cv.style.setProperty('--tint', c); }, stop, css: true }; };
-  if (!gl) return css();
-  size();
+  if (!gl) return null;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
   const pr = gl.createProgram();
   gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }'));
   gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG));
   gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return css();
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
   gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-  const u = (n) => gl.getUniformLocation(pr, n);
+  const at = {};
+  const u = (n) => (at[n] ??= gl.getUniformLocation(pr, n));
+  const size = () => { const dpr = Math.min(2, devicePixelRatio || 1); const w = Math.round(innerWidth * dpr); const h = Math.round(innerHeight * dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } gl.viewport(0, 0, w, h); };
+  return { cv, gl, u, size };
+}
+const theKit = () => { if (kit === undefined || kit?.gl.isContextLost()) kit = makeKit(); return kit; };
+export function warmPour() {
+  const k = theKit();
+  if (!k) return;
+  k.size();
+  k.gl.uniform2f(k.u('r'), k.cv.width, k.cv.height);
+  k.gl.drawArrays(k.gl.TRIANGLES, 0, 3);
+  k.gl.finish();
+}
+
+// Starts the pour behind everything in `root`, neutral grey. .colour(hex) when the answer comes; .stop() to take it away.
+export function startPour(root, { bg = '#050914' } = {}) {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const k = theKit();
+  if (!k) {
+    const el = Object.assign(document.createElement('canvas'), { className: 'pour css' });
+    el.setAttribute('aria-hidden', 'true');
+    el.style.setProperty('--tint', NEUTRAL);
+    root.prepend(el);
+    return { colour: (c) => el.style.setProperty('--tint', c), stop: () => el.remove(), css: true };
+  }
+  const { cv, gl, u, size } = k;
+  let raf = 0;
+  let tintAt = null;
+  size();
   gl.uniform3fv(u('c0'), rgb(NEUTRAL)); gl.uniform3fv(u('c1'), rgb(NEUTRAL)); gl.uniform3fv(u('bg'), rgb(bg));
   const ease = (x) => 1 - (1 - x) ** 3;
   const draw = (s) => {
@@ -93,19 +116,20 @@ export function startPour(root, { bg = '#050914' } = {}) {
     gl.uniform1f(u('wob'), reduce ? 0 : s < FULL ? 1 : Math.exp(-(s - FULL) * 2.5));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  const t0 = performance.now();
-  const secs = () => (performance.now() - t0) / 1000;
-  const frame = () => { draw(secs()); if (!reduce && secs() < Math.max(4, (tintAt ?? 0) + 1)) raf = requestAnimationFrame(frame); }; // still once settled: no battery spent
+  draw(0); // never the last pour's picture
+  root.prepend(cv);
+  let t0 = null; // the rise starts with the first frame on screen, not with the read
+  const secs = () => (t0 == null ? 0 : (performance.now() - t0) / 1000);
+  const frame = () => { t0 ??= performance.now(); draw(secs()); if (!reduce && secs() < Math.max(4, (tintAt ?? 0) + 1)) raf = requestAnimationFrame(frame); }; // still once settled: no battery spent
   addEventListener('resize', size);
   raf = requestAnimationFrame(frame);
   return {
     colour(hex) {
-      tint = hex;
       gl.uniform3fv(u('c1'), rgb(hex));
       tintAt = Math.max(TINT_FROM, secs());
       if (reduce) draw(9);
       else { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
     },
-    stop,
+    stop() { cancelAnimationFrame(raf); removeEventListener('resize', size); cv.remove(); },
   };
 }
