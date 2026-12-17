@@ -68,8 +68,12 @@ export function sqliteStage(storage, { id, adminKey: key = '', made = null, kept
 // Session 72: the real mint an invite gives its stage (join.js), '' or null for the test mint.
 export const ADDED_COLUMNS = [['messages', 'pence', 'INTEGER NOT NULL DEFAULT 0'], ['stages', 'kind', "TEXT NOT NULL DEFAULT 'demo'"], ['artist_invites', 'mint', 'TEXT'],
   ['card_tickets', 'refunded', 'INTEGER NOT NULL DEFAULT 0'], ['card_tickets', 'fee_back', 'INTEGER NOT NULL DEFAULT 0'], // session 81
-  ['drinks', 'pence', 'INTEGER NOT NULL DEFAULT 0'], ['drinks', 'poured_at', 'TEXT']]; // session 83: card drinks
+  ['drinks', 'pence', 'INTEGER NOT NULL DEFAULT 0'], ['drinks', 'poured_at', 'TEXT'], // session 83: card drinks
+  ['door_in', 'scan', 'TEXT']]; // wn14 Part B: a scan's own id
+// And a table Longy's D1 lacks (a stage runs schema.sql when it wakes): made here, so a deploy needs no step by hand.
+const ADDED_TABLES = ['CREATE TABLE IF NOT EXISTS door_log (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL, who TEXT, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID'];
 export async function addColumns(st) {
+  for (const t of ADDED_TABLES) await st.prepare(t).run();
   for (const [table, column, type] of ADDED_COLUMNS) {
     const { results } = await st.prepare(`PRAGMA table_info(${table})`).all(); // none: a database without that table
     if (results.length && !results.some((r) => r.name === column)) await st.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`).run();

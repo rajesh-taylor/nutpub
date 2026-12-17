@@ -57,7 +57,13 @@ CREATE TABLE IF NOT EXISTS card_tips (pi TEXT PRIMARY KEY, pence INTEGER NOT NUL
 -- words a ticket showed instead of its QR (No scanner?), ten minutes each. All three go at New night, with the gig key.
 -- Added 20 Nov: blind-migration.sql
 CREATE TABLE IF NOT EXISTS blinded (pass TEXT PRIMARY KEY, blind TEXT NOT NULL, signed TEXT NOT NULL) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS door_in (y TEXT PRIMARY KEY, at TEXT NOT NULL) WITHOUT ROWID;
+-- wn14 Part B: scan, the door phone's own id for the scan, so one sent twice (no signal) counts once.
+CREATE TABLE IF NOT EXISTS door_in (y TEXT PRIMARY KEY, at TEXT NOT NULL, scan TEXT) WITHOUT ROWID;
+-- wn14 Part B: the door's log. kind: 'out' (one out, a count only: never whose ticket), 'back' (one back in), 'forged' and
+-- 'twice' (a scan sent late that didn't check out), 'msg-full' | 'msg-help' | 'msg-doors' (to Show Time). id: the door
+-- phone's own, so each counts once; who: the door helper's name; seen: the artist pressed Got it. Goes with the night.
+-- Longy's D1 gets it from addColumns (server/db.js).
+CREATE TABLE IF NOT EXISTS door_log (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL, who TEXT, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS door_words (word TEXT PRIMARY KEY, y TEXT NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID;
 -- A Bar collab's drink poured (session 85c): the ticket's fingerprint (Y, as door_in), once each; goes at New night.
 -- Longy's D1 needs this file run once at the merge (stages get it when they wake).

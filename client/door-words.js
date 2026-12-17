@@ -5,19 +5,21 @@
 // Tested: test/door-words.test.js (under 12 words, no "we", no clock time, only go pours, 18+ adds CHECK ID).
 export const ANSWERS = {
   in: { colour: 'go', mark: '✓', word: 'Come in', line: '', next: '' },
-  back: { colour: 'go', mark: '↺', word: 'Back in', line: 'First in {first}.', next: '' }, // Part B: after Step outside
-  already: { colour: 'check', mark: '?', word: 'Already in', line: 'First in {first}.', next: 'Check their stamp.' },
-  night: { colour: 'check', mark: '?', word: 'Not tonight', line: 'This ticket is for {day}.', next: '' }, // Part B: another night
+  back: { colour: 'go', mark: '↺', word: 'Back in', line: 'First in {first}.', next: '' }, // by their stamp or wristband
+  already: { colour: 'check', mark: '?', word: 'Already in', line: 'First in {first}.', next: '{reentry}' },
+  night: { colour: 'check', mark: '?', word: 'Not tonight', line: 'This ticket is for {day}.', next: '' }, // another night on this stage
   retry: { colour: 'check', mark: '↻', word: 'Try again', line: 'Open your ticket again, please.', next: '' },
-  full: { colour: 'check', mark: '⏸', word: 'Full', line: 'The room’s full.', next: 'In when someone leaves.' }, // Part B
+  full: { colour: 'check', mark: '⏸', word: 'Full', line: 'The room’s full.', next: 'In when someone leaves.' }, // the ticket isn't used up
   buycode: { colour: 'check', mark: '↻', word: 'Buy code', line: 'Buy on your phone, then show your ticket.', next: '' },
   off: { colour: 'check', mark: '⏸', word: 'Door off', line: 'The artist hasn’t turned the door on.', next: '' },
   wait: { colour: 'check', mark: '↻', word: 'Try again', line: 'No answer just now.', next: 'Scan again.' },
   nope: { colour: 'no', mark: '✕', word: 'Sorry', line: 'Not a ticket for this gig.', next: 'The artist can help.' },
 };
+// Already in, by how this venue does re-entry (Plan gig); stamp and wristband also get the Back in button.
+export const REENTRY = { stamp: 'Check their stamp.', wrist: 'Check their wristband.', none: 'No re-entry tonight.' };
 export const CHECK_ID = 'CHECK ID · 18+'; // on Come in at an 18+ gig
 // The server's answer (POST /api/door/scan) → the table's.
-export const answerOf = (result) => ({ in: 'in', already: 'already', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off' })[result] || 'nope';
+export const answerOf = (result) => ({ in: 'in', back: 'back', already: 'already', night: 'night', full: 'full', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off' })[result] || 'nope';
 // The show's state in words anyone at a venue gets (Rajesh, wn14); before doors, the doors time.
 export const STATE_WORDS = { before: (doors) => (doors ? `Doors ${doors}` : 'Doors soon'), doors: () => 'Doors open', live: () => 'Stage is live', ended: () => 'Show ended', closed: () => 'Door closed' };
 // Each screen's other words, counted in the test too.
@@ -37,4 +39,33 @@ export const SAY = {
   cameraApp: 'Camera not working?',
   cameraAppSay: 'Use the phone’s camera app on the ticket. The answer shows here.',
   close: 'Close',
+  // Part B
+  out: 'Out',
+  oneOut: 'One out.',
+  undo: 'Undo',
+  backIn: 'Back in',
+  room: 'room',
+  full: 'Full',
+  limit: 'limit {n}',
+  noSignal: 'No signal',
+  toSend: '{n} to send',
+  drink: 'Drink on {artist} at the bar',
+  drinkUntil: 'Until {until}',
+  drinkIn: 'A drink on {artist} at the bar.',
+  sell: 'Sell a ticket',
+  left: '{n} left',
+  scanToBuy: 'Scan to buy',
+  soldOut: 'Sold out',
+  backToDoor: 'Back to the door',
+  message: 'Message the artist',
+  messageSay: 'Only the artist sees it.',
+  sent: 'Sent to {artist}.',
+  notSent: 'No signal. Try again in a moment.',
+  roomLimit: 'Room limit: {n}',
+  roomLimitSay: 'Set by the artist.',
+  practice: 'Practice scan',
+  practiceSay: 'See each answer. Nothing is counted.',
+  practiceTag: 'Practice',
 };
+// The three set lines to the artist's Show Time (never on the door's own screen).
+export const MESSAGES = { full: 'Nearly full', help: 'Need help at the door', doors: 'Doors open' };

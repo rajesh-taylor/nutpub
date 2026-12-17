@@ -645,12 +645,12 @@ function render() {
     const forBar = inRoom && !!door.drink && !door.drink.poured;
     $('door-show').hidden = inRoom && !forBar;
     $('door-show').textContent = forBar ? 'Show at the bar' : 'Show at the door';
-    $('door-pass').classList.toggle('bar', forBar);
+    $('door-pass').classList.toggle('for-bar', forBar);
     $('door-pass-title').textContent = night ? night.title : inRoom ? 'You’re in' : 'Your ticket';
     $('door-pass-note').textContent = night ? night.line : inRoom ? '· enjoy the night' : userIdOf(pass, KEEP) && !seedText(pass, KEEP) ? '· sealed to your passkey' : '';
     doorQr();
     // Scanned while the QR is open: it says so, then closes by itself (with the drink's line, if it's said at the door).
-    if (inRoom && !$('door-screen').hidden && $('door-in').hidden && !$('door-screen').classList.contains('bar')) {
+    if (inRoom && !$('door-screen').hidden && $('door-in').hidden && !$('door-screen').classList.contains('for-bar')) {
       $('door-in').hidden = false; $('door-qf').hidden = $('door-note').hidden = true;
       $('door-small').textContent = night && !door.drink.poured ? `${night.title} ${night.line}` : 'Enjoy the night.'; $('door-small').classList.remove('door-url');
       setTimeout(() => { $('door-screen').hidden = true; }, night ? 6000 : 3000);

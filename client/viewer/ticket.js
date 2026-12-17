@@ -193,7 +193,7 @@ export function ticketStart3() {
     $('door-in').hidden = true; $('door-qf').hidden = $('door-note').hidden = false; frameName($('door-qf'), show.artist); doorBar(); $('door-small').textContent = `${location.host}${location.pathname}`; $('door-small').classList.add('door-url'); // the artist's own address
     // In already, with a Bar collab's drink (session 85c): the same QR, for the bar.
     const forBar = !!door.checkedAt && !!door.drink && !door.drink.poured;
-    $('door-screen').classList.toggle('bar', forBar);
+    $('door-screen').classList.toggle('for-bar', forBar);
     $('door-note').textContent = forBar ? `${nightWords(show, { drink: door.drink }).title} Show this QR at the bar. It changes every 10 seconds.` : 'It changes every 10 seconds so nobody can copy it.';
     $('door-screen').hidden = false;
     $('door-close').focus();

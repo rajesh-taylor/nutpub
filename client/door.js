@@ -7,8 +7,8 @@
 // Blind-signed tickets (session 39): the door sees that tonight's gig signed the ticket, that its QR is fresh and that
 // it's the first time in; never which purchase it came from. The phone's own camera app still works: a ticket's QR is
 // a link to /door.html#b=<proof>, which this page scans once it's open.
-import { ANSWERS, CHECK_ID, answerOf, STATE_WORDS, SAY } from './door-words.js';
-import { clock, dayShort, gigPhoto, focusOf } from './ticketview.js';
+import { ANSWERS, CHECK_ID, REENTRY, MESSAGES, answerOf, STATE_WORDS, SAY } from './door-words.js';
+import { clock, dayShort, gigPhoto, focusOf, priceOf, pounds, satsText } from './ticketview.js';
 
 const root = document.getElementById('door');
 // wn14's looks on localhost or the home Wi-Fi only (?look=a…f&say=…): drawn with made-up numbers, no server.
@@ -45,8 +45,13 @@ const oldPage = !!hash.get('t');
 const code = hash.get('c'); // straight from the invite: a one-time sign-in code
 if (location.hash) history.replaceState(null, '', location.pathname + location.search); // nothing stays in the address bar
 
+let signal = true; // false: the last thing sent didn't get through (no answer within 4 s counts; then 2 s, so a queue isn't held up)
 async function api(method, path, body) {
-  const r = await fetch(path, { method, headers: { 'X-Door': session || pass() || '', 'X-Admin': artist || '', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  let r;
+  try {
+    r = await fetch(path, { method, headers: { 'X-Door': session || pass() || '', 'X-Admin': artist || '', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(signal ? 4000 : 2000) });
+  } catch (e) { if (signal) { signal = false; paint(); } throw e; }
+  if (!signal) { signal = true; paint(); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(data.detail || data.error || r.statusText), { status: r.status, error: data.error });
   return data;
@@ -58,6 +63,8 @@ const sign = () => { const s = el('p', 'sign'); s.innerHTML = 'THE NUTPU<span cl
 let gig = { show: {}, info: {} };
 let front = { state: 'before', on: true, practice: false };
 const adults = () => gig.show.age === 18;
+const artistPlain = () => gig.show.artist || 'the artist';
+const shortDay = (date) => dayShort(date).replace(/Sep$/, 'Sept');
 const artistName = () => String(gig.show.artist || 'Tonight').toUpperCase();
 const stateEl = () => {
   const s = el('span', `st ${front.state}`);
@@ -71,7 +78,7 @@ async function loadGig() {
 }
 
 // ---- Screen 1.
-let screen = 'one'; // 'one' | 'ready'
+let screen = 'one'; // 'one' | 'ready' | 'sell'
 function screenOne(said = '') {
   stopCamera();
   closeAnswer();
@@ -88,7 +95,7 @@ function screenOne(said = '') {
   if (adults()) name.append(el('span', 'chip', '18+'));
   // No venue: the door staff are standing in it (Rajesh, 16 Dec). The date and times on one small line, then the
   // state: who, when, what's happening; the button on its own below.
-  const when = el('p', 'small', [dayShort(show.date).replace(/Sep$/, 'Sept'), show.streams && `Stage ${clock(show.streams)}`, show.lastOrders && `Ends ${clock(show.lastOrders)}`].filter(Boolean).join(' · '));
+  const when = el('p', 'small', [shortDay(show.date), show.streams && `Stage ${clock(show.streams)}`, show.lastOrders && `Ends ${clock(show.lastOrders)}`].filter(Boolean).join(' · '));
   const bottom = el('div', 'bottom');
   if (front.state === 'closed') bottom.append(el('p', 'shut', SAY.closed));
   else {
@@ -136,21 +143,54 @@ async function openDoor(btn) {
 
 // ---- Ready: the camera and the count.
 let scanner = null;
-let counted = { inside: 0, sold: 0 };
+let counted = { inside: 0, came: 0, sold: 0, limit: null };
 let paint = () => {};
+let skew = 0; // the server's clock less this phone's
+const nowMs = () => Date.now() + skew;
 async function count() {
   const c = await api('GET', '/api/door/count');
   counted = c;
+  if (c.now) skew = c.now - Date.now();
   if (c.state && c.state !== front.state) { front.state = c.state; }
   paint();
   return c;
 }
+// ---- No signal (wn14 Part B): what this phone let in or counted out while nothing got through, each with its own id,
+// kept in this browser through a reload, sent once when the signal's back. And this phone's own list of tickets let in
+// tonight, so it can say Already in by itself.
+const QUEUE = 'nutpub-door-queue';
+const MINE = 'nutpub-door-in';
+const load = (k, d) => { try { return JSON.parse(store.get(k)) ?? d; } catch { return d; } };
+let queue = load(QUEUE, []);
+const keepQueue = () => store.set(QUEUE, queue.length ? JSON.stringify(queue) : null);
+const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const tonight = () => `${location.host} ${gig.show.date || ''}`;
+const mine = () => { const m = load(MINE, null); return m?.gig === tonight() ? m.in : {}; };
+const noteIn = (proof, at) => store.set(MINE, JSON.stringify({ gig: tonight(), in: { ...mine(), [ticketId(proof)]: at } }));
+const later = (item) => { queue.push({ id: newId(), at: nowMs(), ...item }); keepQueue(); paint(); };
+let sending = null;
+const flush = () => (sending ??= (async () => {
+  while (queue.length) {
+    const out = await api('POST', '/api/door/late', { items: queue.slice(0, 50) });
+    const done = new Set(out.done);
+    if (!done.size) break;
+    queue = queue.filter((i) => !done.has(i.id));
+    keepQueue();
+    counted = { ...counted, inside: out.inside, came: out.came, sold: out.sold };
+    paint();
+  }
+})().catch((e) => { if (e.status === 403) lock(SAY.locked); }).finally(() => { sending = null; }));
+const refresh = async () => { await flush(); if (screen !== 'one' && !queue.length) await count().catch(() => {}); };
+addEventListener('online', () => refresh());
+
 function stopCamera() { scanner?.stop(); scanner = null; }
 async function ready() {
   touch();
   const c = await count(); // also the check that this phone may open the door
   front.on = c.on;
   drawReady();
+  import('./door-offline.js').catch(() => {}); // here before the signal goes
+  flush();
   if (pending) { const p = pending; pending = null; await scan(p); return; }
   if (oldPage) answer('retry');
 }
@@ -165,6 +205,8 @@ function drawReady() {
   r1.append(m);
   const st = stateEl();
   top.append(r1, st);
+  const band = el('p', 'band cream'); // No signal · 3 to send
+  const drink = el('p', 'band'); // the artist announced the drink: until it ends
   const cam = el('div', 'cam');
   const video = el('video');
   const frame = el('div', 'frame'); frame.append(el('i'), el('i'), el('i'), el('i'));
@@ -173,20 +215,94 @@ function drawReady() {
   const foot = el('div');
   const cnt = el('div', 'cnt');
   const a = el('div'); const bIn = el('b'); a.append(bIn, el('small', '', SAY.inside));
-  const z = el('div'); const bTo = el('b'); z.append(bTo, el('small', '', SAY.toCome));
-  cnt.append(a, z);
-  foot.append(cnt, sign());
-  root.replaceChildren(top, cam, foot);
+  const out = el('button', 'out', SAY.out.toUpperCase()); out.type = 'button'; out.onclick = () => oneOut(cam);
+  const z = el('div'); const bTo = el('b'); const sTo = el('small'); z.append(bTo, sTo);
+  cnt.append(a, out, z);
+  foot.append(cnt);
+  if (gig.show.ticket?.on && gig.show.ticket.price) {
+    const tools = el('div', 'tools');
+    const s = el('button', 'btn-quiet', SAY.sell); s.type = 'button'; s.onclick = () => sell();
+    tools.append(s);
+    foot.append(tools);
+  }
+  foot.append(sign());
+  root.replaceChildren(band, top, drink, cam, foot);
   paint = () => {
     const was = [bIn.textContent, bTo.textContent];
     bIn.textContent = String(counted.inside ?? 0);
-    bTo.textContent = String(Math.max(0, (counted.sold ?? 0) - (counted.inside ?? 0)));
+    const { limit } = counted;
+    const room = limit ? Math.max(0, limit - (counted.inside ?? 0)) : null;
+    bTo.textContent = room === null ? String(Math.max(0, (counted.sold ?? 0) - (counted.came ?? 0))) : room ? String(room) : SAY.full.toUpperCase();
+    sTo.textContent = room === null ? SAY.toCome : room ? SAY.room : SAY.limit.replace('{n}', limit);
+    z.classList.toggle('full', room === 0);
+    band.hidden = signal;
+    band.textContent = [SAY.noSignal, queue.length && SAY.toSend.replace('{n}', queue.length)].filter(Boolean).join(' · ');
+    drink.hidden = !counted.drink;
+    if (counted.drink) drink.replaceChildren(SAY.drink.replace('{artist}', artistPlain()), el('small', '', counted.drink.until ? SAY.drinkUntil.replace('{until}', clock(counted.drink.until)) : ''));
     for (const [n, w] of [[bIn, was[0]], [bTo, was[1]]]) if (w && w !== n.textContent) { n.classList.remove('tick'); void n.offsetWidth; n.classList.add('tick'); }
     st.className = `st ${front.state}`; st.lastChild.textContent = STATE_WORDS[front.state]?.(clock(gig.show.doors || gig.show.streams)) || '';
   };
   paint();
   startCamera(video, aim);
   import('./pour.js').then(({ warmPour }) => warmPour()).catch(() => {}); // so the first scan's pour rises at once
+}
+// One out: a press, counted at once here and sent with its own id; Undo for five seconds, for a thumb that slipped.
+let slip = 0;
+function oneOut(cam) {
+  if (!(counted.inside > 0)) return;
+  touch();
+  later({ kind: 'out' });
+  const { id } = queue.at(-1);
+  counted = { ...counted, inside: counted.inside - 1 };
+  paint();
+  flush();
+  cam.querySelector('.slip')?.remove();
+  const line = el('p', 'slip', `${SAY.oneOut} `);
+  const undo = el('button', '', SAY.undo); undo.type = 'button';
+  undo.onclick = async () => {
+    line.remove();
+    await sending;
+    counted = { ...counted, inside: counted.inside + 1 };
+    if (queue.some((i) => i.id === id)) { queue = queue.filter((i) => i.id !== id); keepQueue(); paint(); return; }
+    paint();
+    await api('POST', '/api/door/out', { id, undo: true }).then((c) => { counted = { ...counted, ...c }; paint(); }).catch(() => {});
+  };
+  line.append(undo);
+  cam.append(line);
+  clearTimeout(slip);
+  slip = setTimeout(() => line.remove(), 5000);
+}
+// Sell a ticket (wn14b): the gig's own ticket page as a QR, in the ticket's frame. The fan pays on their own phone; no
+// money and no card on this one. No 10-second ring: a buy code doesn't change.
+async function sell() {
+  touch();
+  stopCamera();
+  screen = 'sell';
+  await loadGig().catch(() => {}); // the price as it is now
+  const { show } = gig;
+  const { pence, sats } = priceOf(show, 'room');
+  root.className = 'dkf sell';
+  const strip = el('div', 'strip');
+  const img = el('img'); img.src = gigPhoto(show, gig.info).url; img.alt = ''; img.style.objectPosition = focusOf(show);
+  strip.append(img, el('i'));
+  const main = el('div', 'main');
+  const h = el('h1', 'poster', SAY.sell.toUpperCase());
+  const price = el('p', 'price');
+  const qf = el('div', 'qf');
+  const code = el('div', 'qf-code');
+  const foot = el('span', 'qf-foot'); foot.innerHTML = 'THE NUTPU<i>₿</i>';
+  qf.append(el('b', 'qf-name', artistName()), code, foot);
+  const back = el('button', 'btn-quiet', SAY.backToDoor); back.type = 'button'; back.onclick = () => drawReady();
+  main.append(h, price, qf, back);
+  root.replaceChildren(strip, main);
+  paint = () => {
+    const left = show.capacity ? Math.max(0, show.capacity - (counted.sold ?? 0)) : null;
+    qf.hidden = left === 0;
+    price.textContent = (left === 0 ? SAY.soldOut : [pence ? pounds(pence) : satsText(sats), left === null ? '' : SAY.left.replace('{n}', left), SAY.scanToBuy].filter(Boolean).join(' · ')).toUpperCase();
+  };
+  paint();
+  const { qrSvg } = await import('./qr.js');
+  code.innerHTML = await qrSvg(`${location.origin}/ticket`);
 }
 async function startCamera(video, aim) {
   const { cameraWorks, startScanner, readDoorQr } = await import('./scan.js');
@@ -241,20 +357,57 @@ async function scan(proof) {
   const { startPour } = await import('./pour.js');
   pour = startPour(o);
   let key = 'wait';
-  let at = null;
+  let more = {};
+  const id = newId();
   try {
-    const out = await api('POST', '/api/door/scan', { proof });
+    const out = await api('POST', '/api/door/scan', { proof, id });
     key = answerOf(out.result);
-    at = out.at;
-    if ('inside' in out) counted = { ...counted, inside: out.inside, sold: out.sold };
+    more = { first: out.at, date: out.date };
+    if ('inside' in out) counted = { ...counted, inside: out.inside, came: out.came, sold: out.sold };
+    if (key === 'in') noteIn(proof, Date.now());
   } catch (e) {
     if (e.status === 403) { lock(SAY.locked); return; }
+    if (!e.status) [key, more] = await alone(proof, id).catch(() => ['wait', {}]);
   }
   lastTicket = { id: ticketId(proof), until: Infinity };
-  answer(key, { first: at });
-  count().catch(() => {});
+  answer(key, more);
+  refresh();
 }
-function answer(key, { first = null } = {}) {
+// No signal: this phone's own answer (client/door-offline.js). The scan keeps its id, so if the first try did get
+// through and only the answer was lost, it still counts once.
+async function alone(proof, id) {
+  const { checkAlone } = await import('./door-offline.js');
+  const no = checkAlone(proof, nowMs());
+  if (no) return [no, {}];
+  const was = mine()[ticketId(proof)];
+  if (was) return [Date.now() - was < 30_000 ? 'in' : 'already', { first: was }];
+  if (counted.limit && counted.inside >= counted.limit) return ['full', {}];
+  later({ id, kind: 'scan', proof });
+  noteIn(proof, Date.now());
+  counted = { ...counted, inside: (counted.inside ?? 0) + 1, came: (counted.came ?? 0) + 1 };
+  paint();
+  return ['in', {}];
+}
+// Back in, by their stamp or wristband: the helper looked, then pressed it on Already in.
+async function backByStamp(first) {
+  touch();
+  const id = newId();
+  let key = 'back';
+  try {
+    const out = await api('POST', '/api/door/back', { id });
+    key = answerOf(out.result);
+    counted = { ...counted, inside: out.inside, came: out.came, sold: out.sold };
+  } catch (e) {
+    if (e.status === 403) { lock(SAY.locked); return; }
+    if (e.status) key = 'wait';
+    else { later({ id, kind: 'back' }); counted = { ...counted, inside: Math.min(counted.came ?? 0, (counted.inside ?? 0) + 1) }; }
+  }
+  paint();
+  answer(key, { first });
+}
+// practice: the menu's Practice scan, each answer in turn, nothing asked of the server.
+const PRACTICE = ['in', 'already', 'retry', 'nope'];
+function answer(key, { first = null, date = '', practice = -1 } = {}) {
   busy = true;
   scanner?.pause();
   clearTimeout(back);
@@ -267,31 +420,57 @@ function answer(key, { first = null } = {}) {
   const who = el('p', 'gigtop');
   who.append(document.createTextNode(artistName()));
   if (adults()) who.append(el('span', 'chip', '18+'));
+  if (practice >= 0) who.append(el('span', 'chip', SAY.practiceTag));
+  const reentry = counted.reentry || gig.show.door?.reentry || 'stamp';
   const body = el('div', 'body');
   body.append(el('div', 'ring', a.mark), el('p', `poster word${a.word.length > 7 ? ' long' : ''}`, a.word.toUpperCase()));
-  const fill = (t) => t.replace('{first}', first ? clock(new Date(first).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })) : 'earlier');
+  const fill = (t) => t.replace('{first}', first ? clock(new Date(first).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })) : 'earlier').replace('{day}', date ? shortDay(date) : 'another night').replace('{reentry}', REENTRY[reentry]);
   if (a.line) body.append(el('p', 'why', fill(a.line)));
   if (a.next) body.append(el('p', 'next', fill(a.next)));
   if (a.colour === 'go' && adults()) body.append(el('p', 'poster id', CHECK_ID)); // Come in and Back in at an 18+ gig
+  if (a.colour === 'go' && counted.drink && practice < 0) body.append(el('p', 'next', SAY.drinkIn.replace('{artist}', artistPlain())));
+  const stamped = key === 'already' && practice < 0 && ['stamp', 'wrist'].includes(reentry);
+  if (stamped) {
+    const b = el('button', 'btn-quiet', SAY.backIn); b.type = 'button';
+    b.onclick = (e) => { e.stopPropagation(); b.disabled = true; clearTimeout(back); backByStamp(first); };
+    body.append(b);
+  }
   o.replaceChildren(...[...o.querySelectorAll('canvas.pour')], who, body);
   if ('vibrate' in navigator) try { navigator.vibrate(a.colour === 'no' ? [120, 80, 120, 80, 120] : a.colour === 'check' ? [120, 80, 120] : 150); } catch {}
   const done = () => {
     closeAnswer();
+    if (practice >= 0 && practice < PRACTICE.length - 1) { answer(PRACTICE[practice + 1], { practice: practice + 1 }); return; }
     lastTicket.until = Date.now() + SAME_MS;
     if (screen === 'ready') scanner?.resume();
   };
   o.onclick = done;
-  back = setTimeout(done, HOLD[a.colour] || 5000);
+  back = setTimeout(done, stamped ? 12_000 : HOLD[a.colour] || 5000);
 }
 
-// ---- The menu: Lock now, and the camera app's way.
+// ---- The menu: a line to the artist, the room's limit, practice, the camera app's way, Lock now.
 function menu() {
   const dim = el('div', 'dim');
   const sheet = el('div', 'sheet');
   const item = (w, small, fn) => { const b = el('button', '', w); b.type = 'button'; if (small) b.append(el('small', '', small)); b.onclick = (e) => { e.stopPropagation(); fn(); }; return b; };
   const close = () => { dim.remove(); sheet.remove(); };
   dim.onclick = close;
-  sheet.append(item(SAY.cameraApp, SAY.cameraAppSay, close), item(SAY.lockNow, '', () => lock()), item(SAY.close, '', close));
+  const lines = () => {
+    const say = el('p', 'sheet-say', SAY.messageSay);
+    say.setAttribute('role', 'status');
+    const send = async (which) => {
+      for (const b of sheet.querySelectorAll('button')) b.disabled = true;
+      try { await api('POST', '/api/door/message', { which, id: newId() }); say.textContent = SAY.sent.replace('{artist}', artistPlain()); setTimeout(close, 1500); } catch (e) {
+        if (e.status === 403) { lock(SAY.locked); return; }
+        say.textContent = SAY.notSent;
+        for (const b of sheet.querySelectorAll('button')) b.disabled = false;
+      }
+    };
+    sheet.replaceChildren(say, ...Object.entries(MESSAGES).map(([k, w]) => item(w, '', () => send(k))), item(SAY.close, '', close));
+  };
+  sheet.append(item(SAY.message, Object.values(MESSAGES).join(' · '), lines));
+  if (counted.limit) { const p = el('p', 'sheet-row', SAY.roomLimit.replace('{n}', counted.limit)); p.append(el('small', '', SAY.roomLimitSay)); sheet.append(p); }
+  sheet.append(item(SAY.practice, SAY.practiceSay, () => { close(); answer(PRACTICE[0], { practice: 0 }); }),
+    item(SAY.cameraApp, SAY.cameraAppSay, close), item(SAY.lockNow, '', () => lock()), item(SAY.close, '', close));
   root.append(dim, sheet);
 }
 
@@ -305,9 +484,10 @@ function lock(said = '') {
 }
 const locks = () => !artist && !pass(); // the artist's own browser and a demo's pass don't lock
 setInterval(() => {
-  if (locks() && session && screen === 'ready' && Date.now() - lastAt() > IDLE_MS) lock();
-  if (!document.hidden && screen === 'ready') count().catch(() => {});
-}, 30_000);
+  if (screen === 'one') return;
+  if (locks() && session && Date.now() - lastAt() > IDLE_MS) { lock(); return; }
+  if (!document.hidden) refresh(); // the count (another door's scans too), the state, the drink line; what's still to send
+}, 10_000);
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); stopCamera(); return; }

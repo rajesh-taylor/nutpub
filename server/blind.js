@@ -105,9 +105,10 @@ export function readProof(text) {
 
 // The door's first two checks: signed by tonight's gig (kY = C), and fresh (the ticket's key signed this step or the
 // last, 15 to 30 seconds, or the next one for a phone a little fast). The third, first time in, is the server's list.
+export const freshProof = (p, nowStep) => Math.abs(p.step - nowStep) <= 1 && schnorrVerifyMessage(p.sig, doorMessage(p.step), p.pub);
 export function checkProof(p, gig, nowStep) {
   let signed = false;
   try { signed = verifyUnblindedSignature({ C: pointFromHex(p.C), secret: utf8.encode(p.secret), id: gig.id }, unhex(gig.priv)); } catch {}
-  const fresh = signed && Math.abs(p.step - nowStep) <= 1 && schnorrVerifyMessage(p.sig, doorMessage(p.step), p.pub);
+  const fresh = signed && freshProof(p, nowStep);
   return { signed, fresh, y: signed ? fingerprint(p.secret) : null };
 }

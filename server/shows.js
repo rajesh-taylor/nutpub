@@ -38,6 +38,9 @@ export const publicShow = (show) => {
 };
 
 export const NUTZAP_EMOJI = ['⚡', '🥜', '🍺', '🎸', '🎤', '🔥', '❤️', '🙌'];
+// Going out and back in (wn14 Part B), set once in Plan gig, as the venue already does it: a hand stamp, a wristband or
+// no re-entry. Always the door helper's call, never a press on the fan's phone (Rajesh, 17 Dec).
+export const REENTRY = ['stamp', 'wrist', 'none'];
 export const blank = () => ({
   title: '',                            // optional: the artist may leave it blank
   description: '',                      // optional: a line or two under the title
@@ -71,7 +74,7 @@ export const blank = () => ({
   // How fans pay (tp04, Rajesh 9 Dec): set once, not per gig: Bitcoin always, card once Stripe is connected in Cellar.
   // Gigs saved with cardTickets or bitcoin off (sessions 80-85) take both now; the old fields are ignored.
   poster: { photo: '', x: 50, y: 24 },  // tp03 part 3: the gig's one photo (an id on Cellar's strip; '' is the first wide one) and its focus point, % across and down
-  door: { on: false },                  // door check: the ticket page's QR (new every 10 s) is scanned once at the door (off by default)
+  door: { on: false, reentry: 'stamp' }, // door check: the ticket page's QR (new every 10 s) is scanned once at the door (off by default); reentry: what the venue does for people going out and back (REENTRY)
   drink: { mode: 'off', reveal: 'door', until: '' }, // Bar collab (session 85c): 'artist' puts a drink at the bar in the ticket; its phone line shows at the door or when the artist says, until a time or Ends
   goals: [{ label: '', at: null }, { label: '', at: null }], // up to 2 stretch goals, fed by tips (Rajesh 13 Nov: two at most)
   nutzaps: [{ sats: 21, emoji: '⚡' }, { sats: 210, emoji: '⚡' }, { sats: 2100, emoji: '⚡' }], // up to 3 one-tap Nutzaps under the comment box; no amount: no button
@@ -153,7 +156,7 @@ export function clean(input = {}) {
     lastOrders: TIME.test(input.lastOrders) ? input.lastOrders : '',
     ticket: { on: on(input.ticket?.on), price: sats(input.ticket?.price), fiat: pounds(input.ticket?.fiat), locked: on(input.ticket?.locked) },
     // Bar collab pours on the door QR, so a ticket with it always scans at the door (8 Dec: the switch could be left off).
-    door: { on: on(input.door?.on) || (['artist', 'venue'].includes(input.drink?.mode) && on(input.ticket?.on)) },
+    door: { on: on(input.door?.on) || (['artist', 'venue'].includes(input.drink?.mode) && on(input.ticket?.on)), reentry: REENTRY.includes(input.door?.reentry) ? input.door.reentry : 'stamp' },
     poster: posterOf(input.poster),
     // Bar collab (session 85c, board dk01): a drink at the bar in the ticket's one price, agreed with the venue. No drink
     // price and no coin: the bar scans the ticket's own door QR and pours once (door.js). reveal: when the fan's phone
@@ -208,11 +211,29 @@ export async function currentShow() {
 // The gig has been: the host ended the night, or its date has gone.
 export const gigOver = async (settled) => (await kv.get('stage')) === 'closed' || settled.problems.includes('date.past');
 
+// Past gigs' keys (wn14, item 5), 31 days: a ticket from another night then says which night it's for, not just Sorry. The
+// key signs nothing any more (gigKey() makes the next gig its own): it only checks, and only the server's half of a
+// blind-signed ticket can (blind.js checkProof), so the private half is what's kept, here, and never leaves the server.
+export const OLD_KEY_DAYS = 31;
+const recent = (list, at = Date.now()) => list.filter((g) => Date.parse(`${g.date}T12:00:00Z`) > at - OLD_KEY_DAYS * 86_400_000);
+async function keepOldKey() {
+  const [key, { show }] = [await kv.get('gigKey'), await currentShow()];
+  const old = recent(await kv.get('oldGigs', []));
+  if (key?.priv && show.date) old.push({ priv: key.priv, id: key.id, date: show.date });
+  await kv.set('oldGigs', old);
+}
+export const oldGigs = async () => recent(await kv.get('oldGigs', []));
+export async function dropOldKeys(at) { // the nightly clean-up (closing.js)
+  const had = await kv.get('oldGigs', []);
+  if (had.length && recent(had, at).length < had.length) await kv.set('oldGigs', recent(had, at));
+}
+
 // A finished gig clears itself when the artist gives the next one a date, or presses Finish gig on Takings: tickets,
 // chat and stage. Its one-line totals are kept first (Past gigs). Payments stay to collect.
 export async function clearGig() {
   await keepGigLine((await kv.get('endedAt')) || undefined);
-  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1')]);
+  await keepOldKey();
+  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1')]);
   const at = now();
   await kv.set('nightStart', at); // Takings counts this gig from here
   await kv.set('stage', 'doors');

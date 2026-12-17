@@ -243,8 +243,8 @@ export async function judgeLine(r, page) {
       if (!door.sold) return say(3, 'On the fan’s phone, on the right: scroll down and buy the venue ticket.', '', '', { story: STORY[3] });
       // The fan's phone offers the one optional step first: Save your ticket as a passkey.
       const keep = document.getElementById('phone')?.contentDocument?.getElementById('keep');
-      if (!door.inside && keep && !keep.hidden) return say(4, 'On the fan’s phone: save the ticket as a passkey if you like (Find my ticket brings it back on another phone), or press Not now.', '', '', { story: STORY[4] });
-      if (!door.inside) {
+      if (!door.came && keep && !keep.hidden) return say(4, 'On the fan’s phone: save the ticket as a passkey if you like (Find my ticket brings it back on another phone), or press Not now.', '', '', { story: STORY[4] });
+      if (!door.came) {
         const waiting = door.words.some((w) => !w.in_at);
         const both = Object.assign(document.createElement('span'), { className: 'jl-btns' });
         if (!waiting) both.append(fanBtn('Show a door word', '#door-word-btn', 'Asking…'));

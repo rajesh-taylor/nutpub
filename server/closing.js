@@ -3,7 +3,7 @@
 // 30, so the recordings are deleted here. Sats the artist hasn't collected (`locked`, collected_at null) stay: they're
 // the artist's money, sealed to their key, until they take them.
 import { one, run, sql, batch, kv } from './db.js';
-import { currentShow, gigOver } from './shows.js';
+import { currentShow, gigOver, dropOldKeys } from './shows.js';
 import { recordings, deleteRecording } from './live.js';
 import { FEE_PERCENT } from './config.js';
 import { closeReplay } from './replay.js';
@@ -15,7 +15,7 @@ const PASS_TABLES = ['paid', 'live_paid', 'replay_free', 'replay_bought', 'repla
 const DAY = 86_400_000;
 
 // The night's records, all at once (the gig ended 7 days ago).
-const NIGHT = ['tickets', 'card_tickets', 'card_tips', 'blinded', 'door_in', 'door_words', 'pours', 'passkeys', 'nostr', 'nutzaps', 'drinks', 'live_paid', 'watchers', 'paid', 'tips', 'messages'];
+const NIGHT = ['tickets', 'card_tickets', 'card_tips', 'blinded', 'door_in', 'door_words', 'door_log', 'pours', 'passkeys', 'nostr', 'nutzaps', 'drinks', 'live_paid', 'watchers', 'paid', 'tips', 'messages'];
 
 // One line per gig kept for good (Takings' Past gigs, and its receipt): the date, the venue and the totals, nothing
 // about anyone. Written by Finish gig (or a new date) before the gig is cleared, or here 7 days on, once per gig: the
@@ -70,6 +70,7 @@ export async function closeNights(at = Date.now()) {
   const done = [];
   // When the gig ended: stamped by End night (door.js), or here the first day its date has gone. A gig opened again,
   // or a next gig, takes the stamp away.
+  await dropOldKeys(at);
   const over = await gigOver(await currentShow());
   let ended = await kv.get('endedAt');
   if (!over && ended) { await run("DELETE FROM kv WHERE key = 'endedAt'"); ended = null; }

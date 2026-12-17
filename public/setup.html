@@ -285,6 +285,13 @@
             <div class="door-step">
               <label class="choice room-switch"><b>Scan tickets at the door</b><input type="checkbox" role="switch" data-path="door.on" id="door-on" aria-label="Scan tickets at the door"></label>
               <p class="switch-note">On with a Bar collab. Door and bar passes are on Show Time.</p>
+              <!-- wn14 Part B: what the venue does already for people going out and back; the door phone's words follow it. -->
+              <div class="drink-more" data-when="door.on">
+                <p class="step-head">Going out and back in</p>
+                <label class="choice"><input type="radio" name="reentry" data-path="door.reentry" value="stamp"> <span><b>Hand stamp</b></span></label>
+                <label class="choice"><input type="radio" name="reentry" data-path="door.reentry" value="wrist"> <span><b>Wristband</b></span></label>
+                <label class="choice"><input type="radio" name="reentry" data-path="door.reentry" value="none"> <span><b>No re-entry</b></span></label>
+              </div>
             </div>
           </section>
 

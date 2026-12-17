@@ -1299,10 +1299,10 @@ body.one .door-line.in { flex-direction: row; justify-content: flex-start; paddi
 body.one .door-line.in .door-qf-tab, body.one .door-line.in .door-tab-note, body.one .door-line.in .door-btns { display: none; }
 body.one .door-line.in #door-pass-title { color: #5fd38a; }
 /* In, with a Bar collab's drink to come (session 85c): the same QR stays, for the bar; the drink's line over it. */
-body.one .door-line.in.bar { flex-direction: column; justify-content: center; }
-body.one .door-line.in.bar .door-qf-tab { display: flex; }
-body.one .door-line.in.bar .door-btns { display: revert; }
-body.one .door-line.in.bar #door-pass-title { color: var(--cream); }
+body.one .door-line.in.for-bar { flex-direction: column; justify-content: center; }
+body.one .door-line.in.for-bar .door-qf-tab { display: flex; }
+body.one .door-line.in.for-bar .door-btns { display: revert; }
+body.one .door-line.in.for-bar #door-pass-title { color: var(--cream); }
 body:not(.one) .door-qf-tab, body:not(.one) .door-tab-note { display: none; }
 body.one .drink { margin: 0; background: var(--midnight); }
 body.one .drink.waiting { flex-direction: row; text-align: left; opacity: .6; }

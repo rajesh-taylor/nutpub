@@ -4,6 +4,8 @@
 // (blind-signed), so nothing here lists tickets by buyer.
 import { unlockAudio, trombone, clink } from './sound.js';
 import { ask } from './ask.js';
+import { MESSAGES } from './door-words.js';
+import { atClock } from './ticketview.js';
 
 const $ = (id) => document.getElementById(id);
 let key = null;
@@ -82,20 +84,21 @@ for (const which of ['door', 'bar']) {
   };
 }
 
-// ---- Tell fans now: a Bar collab said on stage.
+// ---- Announce the drink (wn14 Part B; was Tell fans now): the door phone's line from now, and the fans' phones too if
+// it was to be said on stage. Never on by itself.
 $('say-drink-btn').onclick = async () => {
   $('say-drink-btn').disabled = true;
-  $('say-drink-btn').textContent = 'Telling…';
+  $('say-drink-btn').textContent = 'Announcing…';
   try { await api('POST', '/api/admin/bar/say'); night.said = true; } catch (e) { $('say-drink-line').textContent = e.message; }
   drawSay();
 };
 function drawSay() {
-  $('say-drink').hidden = !(night.collab && night.reveal === 'stage');
+  $('say-drink').hidden = !night.collab;
   $('say-drink-btn').hidden = !!night.said;
   $('say-drink-btn').disabled = false;
-  $('say-drink-btn').textContent = 'Tell fans now';
-  $('say-drink-line').textContent = night.said ? `Told. Fans’ phones show the drink until ${clock(night.ends) || 'the end'}.`
-    : `Say it on stage, then press. Fans’ phones then show “A drink on ${night.artist || 'you'}.”`;
+  $('say-drink-btn').textContent = 'Announce the drink';
+  $('say-drink-line').textContent = night.said ? `Announced. The door and fans’ phones show it until ${clock(night.ends) || 'the end'}.`
+    : night.reveal === 'stage' ? 'Say it on stage, then press. Fans’ phones and the door show it.' : 'Fans see it when they’re let in. Press, and the door phone says it too.';
 }
 
 // ---- The door: a fan with no scanner shows a door word on their phone (PUNTER-47); Let in marks that ticket in.
@@ -104,7 +107,7 @@ async function letIn(word) {
   doorSaid = Date.now();
   try {
     const { result } = await api('POST', '/api/admin/door/let-in', { word });
-    $('door-say').textContent = result === 'in' ? `${word} let in. Watch the phone.` : result === 'already' ? `${word} is already in.`
+    $('door-say').textContent = result === 'in' ? `${word} let in. Watch the phone.` : result === 'already' ? `${word} is already in.` : result === 'full' ? `The room’s full: ${word} can come in when someone leaves.`
       : result === 'old' ? `${word} is more than 10 minutes old: ask for a new one.` : `No door word ${word}.`;
   } catch (e) { $('door-say').textContent = e.message; }
   refresh().catch(() => {});
@@ -126,6 +129,29 @@ async function pourBy(word) {
     }
   } catch (e) { $('bar-say').textContent = e.message; }
   refresh().catch(() => {});
+}
+
+// ---- What the door sent: one of its three lines, or scans made with no signal that didn't check out (wn14 Part B).
+const gotIt = (ids) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn quiet', textContent: 'Got it' });
+  b.onclick = async () => { b.disabled = true; await api('POST', '/api/admin/door/seen', { ids }).catch(() => {}); refresh().catch(() => {}); };
+  return b;
+};
+let newsDrawn = '';
+function drawNews({ messages = [], flags = [] }) {
+  const is = JSON.stringify([messages, flags]);
+  if (is === newsDrawn) return; // said once, not every 4 seconds
+  newsDrawn = is;
+  const row = (title, say, ids) => {
+    const d = Object.assign(document.createElement('div'), { className: 'host door-news' });
+    d.append(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('span'), { className: 'count', textContent: say }), gotIt(ids));
+    return d;
+  };
+  const n = (kind) => flags.filter((f) => f.kind === kind).length;
+  const bad = [n('forged') && `${n('forged')} not a ticket for this gig`, n('twice') && `${n('twice')} let in twice`].filter(Boolean).join(', ');
+  $('door-news').replaceChildren(
+    ...messages.map((m) => row(MESSAGES[m.kind] || m.kind, `${m.who || 'The door'}, ${atClock(m.at)}`, [m.id])),
+    ...(flags.length ? [row('Let in while the door had no signal', `${bad}. The count leaves ${flags.length === 1 ? 'this one' : 'them'} out.`, flags.map((f) => f.id))] : []));
 }
 
 let night = { collab: false };
@@ -154,7 +180,8 @@ async function refresh() {
     btn.onclick = () => letIn(w.word);
     return btn;
   }));
-  if (Date.now() - doorSaid > 15_000) $('door-say').textContent = `${d.inside ?? 0} in of ${d.sold} sold. The doormen’s phone scans each ticket’s QR. No phone? The fan shows a door word: Let in.`;
+  if (Date.now() - doorSaid > 15_000) $('door-say').textContent = `${d.inside ?? 0} inside now${d.limit ? `, room for ${Math.max(0, d.limit - d.inside)}` : ''}. ${d.came ?? 0} came in, of ${d.sold} sold. The doormen’s phone scans each ticket’s QR. No phone? The fan shows a door word: Let in.`;
+  drawNews(d);
   $('door-strip').hidden = !doorOn || !d.sold;
   // Pour by hand: each door word let in, with its pour.
   const words = b?.words || [];

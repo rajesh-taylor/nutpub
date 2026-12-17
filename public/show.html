@@ -26,6 +26,10 @@
     .host .btn.on { background: var(--cream); border-color: var(--cream); color: var(--deep); }
     .host .count { margin-left: auto; font-size: 14px; color: var(--smoke); }
     .bar-strip { margin-top: -8px; }
+    .door-news { border-color: var(--cream); }
+    .door-news b { font: 600 18px/1.3 var(--body); color: var(--cream); }
+    .door-news .count { margin-left: 0; }
+    .door-news .btn { margin-left: auto; }
     .bar-drinks { display: flex; flex-wrap: wrap; gap: 8px; }
     .bar-drinks .btn { font-size: 15px; padding: 8px 12px; }
     .bar-strip .count { flex: 1 1 240px; text-align: right; }
@@ -183,6 +187,9 @@
       </div>
       <p class="after" id="after" hidden><span data-artist>The night is over. Stop your stream, then go to <a href="/takings">Your takings</a> for your money.</span><span data-producer>The gig is over. Stop the stream when you’re ready.</span><br>
         Tonight’s recording, tickets, passkeys, chat and tips are deleted after 7 days. Sats you haven’t collected stay until you take them.</p>
+      <!-- wn14 Part B: what the door sent (a set line, or late scans that didn't check out). Above the tabs, so it shows
+           whichever one is open; never on the door's own phone. -->
+      <div id="door-news" role="alert"></div>
       <!-- Session 70b: three tabs in the night's order (showtabs.js). -->
       <div class="st-tabs" id="st-tabs" role="tablist" aria-label="Tonight">
         <button type="button" role="tab" id="tab-fans" aria-controls="pane-fans" aria-selected="false">What fans see</button>
@@ -230,7 +237,7 @@
         <!-- A Bar collab said on stage (session 85c): the fans' phones show the drink once the artist presses this. -->
         <div class="host say-drink" id="say-drink" hidden>
           <span class="label">The drink</span>
-          <button type="button" class="btn primary" id="say-drink-btn">Tell fans now</button>
+          <button type="button" class="btn primary" id="say-drink-btn">Announce the drink</button>
           <span class="count" id="say-drink-line">Say it on stage, then press. Fans’ phones show “A drink on you.”</span>
         </div>
         <!-- No camera on the door or the bar (Rajesh 14 Nov): Let in by hand, Pour by hand, with the fan's door word. -->

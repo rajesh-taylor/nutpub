@@ -9,7 +9,7 @@ import { one, all, run, sql, batch, kv, siteUrl, stageDb } from './db.js';
 import { cashuGate } from './gate.js';
 import { stepAt } from './totp.js';
 import { makeGigKey, signBlind, isPoint, readProof, checkProof, shortY } from './blind.js';
-import { current, showOf, publicShow, ticketSplit, opensAt, stageNow, pollEvery, gigOver, freeStatus, barCollab, barHours, doorState } from './shows.js';
+import { current, showOf, publicShow, ticketSplit, opensAt, stageNow, pollEvery, gigOver, freeStatus, barCollab, barHours, doorState, oldGigs } from './shows.js';
 import { checkGet, challengeOk, spend, site, parentOf } from './passkey.js';
 import { liveNow, freeUntil } from './live.js';
 import { artistKey } from './takings.js';
@@ -75,26 +75,47 @@ export const signedFor = async (pass, B_) => {
 };
 export const keepSigned = async (pass, B_) => run('INSERT OR IGNORE INTO blinded (pass, blind, signed) VALUES (?, ?, ?)', pass, B_, JSON.stringify(signBlind(B_, await gigKey())));
 
-const counts = () => one("SELECT (SELECT COUNT(*) FROM door_in) AS inside, (SELECT COUNT(*) FROM tickets WHERE kind = 'room') AS sold");
+// Inside now (wn14 Part B): everyone let in, less one for each Out the door pressed, and one more for each back in. A count
+// only: an Out never says whose ticket. An Out below nobody inside, or a back in beyond everyone let in, adds no row.
+const CAME = '(SELECT COUNT(*) FROM door_in)';
+const INSIDE = `(${CAME} - MAX(0, (SELECT COALESCE(SUM(CASE kind WHEN 'out' THEN 1 WHEN 'back' THEN -1 ELSE 0 END), 0) FROM door_log)))`;
+const counts = () => one(`SELECT ${INSIDE} AS inside, ${CAME} AS came, (SELECT COUNT(*) FROM tickets WHERE kind = 'room') AS sold`);
+const SCAN_ID = /^[0-9a-f]{32}$/; // a door phone's own id for a scan, an Out or a message: sent twice, it counts once
+const list = (v) => (Array.isArray(v) ? v : []);
+const scanId = (b) => (SCAN_ID.test(String(b?.id || '')) ? b.id : randomHex(16));
+const logOut = (id, who, at = now()) => run(`INSERT OR IGNORE INTO door_log (id, kind, at, who) SELECT ?, 'out', ?, ? WHERE ${INSIDE} > 0`, id, at, who);
+const logBack = (id, who, at = now()) => run(`INSERT OR IGNORE INTO door_log (id, kind, at, who) SELECT ?, 'back', ?, ? WHERE ${INSIDE} < ${CAME}`, id, at, who);
 const barCounts = () => one("SELECT (SELECT COUNT(*) FROM pours) AS poured, (SELECT COUNT(*) FROM tickets WHERE kind = 'room') AS sold");
 // The door's three checks on a QR (or a door word's proof). result 'ok': let in once marked (markIn).
 async function doorCheck(text) {
   const p = readProof(text);
   if (!p) return { result: 'unknown', checks: { signed: false } };
   const { signed, fresh, y } = checkProof(p, await gigKey(), stepAt(Date.now()));
-  if (!signed) return { result: 'unknown', checks: { signed } };
+  if (!signed) {
+    // This stage's own ticket, for another night (its last 31 days of gigs): the night it's for. Anyone else's: not this gig.
+    const other = (await oldGigs()).find((g) => checkProof(p, g, stepAt(Date.now())).signed);
+    return other ? { result: 'night', date: other.date, checks: { signed } } : { result: 'unknown', checks: { signed } };
+  }
   const was = await one('SELECT at FROM door_in WHERE y = ?', y);
   const checks = { signed, fresh, first: !was };
   if (was) return { result: 'already', at: was.at, checks, y, ...(await counts()) };
   if (!fresh) return { result: 'stale', checks };
   return { result: 'ok', y, checks };
 }
-// Marked once, in one statement, so two scans of one ticket (or a QR and a door word) can't both pass.
-async function markIn(y, checks) {
-  if ((await run('INSERT OR IGNORE INTO door_in (y, at) VALUES (?, ?)', y, now())).meta.changes === 1) return { result: 'in', checks, ...(await counts()) };
-  const was = await one('SELECT at FROM door_in WHERE y = ?', y);
-  return { result: 'already', at: was?.at, checks: { ...checks, first: false }, ...(await counts()) };
+// Marked once, in one statement, so two scans of one ticket (or a QR and a door word) can't both pass; and never past the
+// venue's limit (Plan gig's How many fit): a ticket held up at a full room isn't used up.
+async function markIn(y, checks, { limit = null, scan = null } = {}) {
+  const done = limit ? await run(`INSERT OR IGNORE INTO door_in (y, at, scan) SELECT ?, ?, ? WHERE ${INSIDE} < ?`, y, now(), scan, limit)
+    : await run('INSERT OR IGNORE INTO door_in (y, at, scan) VALUES (?, ?, ?)', y, now(), scan);
+  if (done.meta.changes === 1) return { result: 'in', checks, ...(await counts()) };
+  const was = await one('SELECT at, scan FROM door_in WHERE y = ?', y);
+  if (!was) return { result: 'full', limit, ...(await counts()) };
+  if (scan && was.scan === scan) return { result: 'in', checks, ...(await counts()) }; // this very scan, sent twice
+  return { result: 'already', at: was.at, checks: { ...checks, first: false }, ...(await counts()) };
 }
+// Full for someone coming back: only when more were let in than fit. Otherwise they're one of the people counted already
+// (the door may not have pressed Out for them), and there's room.
+const noWayBack = async (limit) => { const c = await counts(); return limit && c.inside >= limit && c.came > limit ? { result: 'full', limit, ...c } : null; };
 
 // Door words (No scanner? Show a door word): the fan's phone sends the same proof and gets a word like PUNTER-47; the
 // artist lets that word in on Show Time. Good for ten minutes. The word says nothing about the purchase either.
@@ -164,23 +185,85 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   route('POST', '/api/admin/bar-link', crew, newPass('bar'));
   // Tonight's gig key, its public half: the same for everyone, so the phone checks its ticket's DLEQ proof against it.
   route('GET', '/api/door/gig', async () => json({ pub: (await gigKey()).pub }));
+  const who = (c) => c.helper?.name || '';
+  const touched = async (c) => { if (c.helper) await doorSession(c.req.headers.get('X-Door'), { touch: true }); };
   // The scan: the ticket's QR opens /door.html#b=<proof> on the doorman's phone (blind.js has the proof's layout).
   route('POST', '/api/door/scan', doorman, async (c) => {
     if (!(await doorOn(c))) return json({ result: 'off' });
-    if (c.helper) await doorSession(c.req.headers.get('X-Door'), { touch: true });
-    const { y, ...out } = await doorCheck(String((await body(c))?.proof || ''));
-    // The doorman's double scan: the same ticket again within 30 s of letting it in says Come in again (counted once).
+    await touched(c);
+    const b = await body(c);
+    const { capacity: limit } = await showOf(c);
+    const { y, ...out } = await doorCheck(String(b?.proof || ''));
+    if (out.result === 'ok') return json(await markIn(y, out.checks, { limit, scan: scanId(b) }));
+    // The doorman's double scan: the same ticket again within 30 s of letting it in says Come in again, counted once.
     if (out.result === 'already' && out.at && Date.now() - Date.parse(out.at) < AGAIN_MS) return json({ ...out, result: 'in', again: true });
-    return json(out.result === 'ok' ? await markIn(y, out.checks) : out);
+    return json(out);
+  });
+  // ---- Inside now (wn14 Part B). One out: a press, a count. Undo takes a press back within a minute (a thumb slips).
+  route('POST', '/api/door/out', doorman, async (c) => {
+    await touched(c);
+    const b = await body(c);
+    if (b?.undo) await run("DELETE FROM door_log WHERE id = ? AND kind = 'out' AND at > ?", String(b.id || ''), new Date(Date.now() - 60_000).toISOString());
+    else await logOut(scanId(b), who(c));
+    return json(await counts());
+  });
+  // Back in by their stamp or wristband: the helper looked, and pressed Back in on Already in.
+  route('POST', '/api/door/back', doorman, async (c) => {
+    await touched(c);
+    const { door, capacity: limit } = await showOf(c);
+    if (!['stamp', 'wrist'].includes(door.reentry)) return json({ error: 'no_reentry' }, 409);
+    const full = await noWayBack(limit);
+    if (full) return json(full);
+    await logBack(scanId(await body(c)), who(c));
+    return json({ result: 'back', ...(await counts()) });
+  });
+  // ---- No signal (wn14 Part B): the door phone let people in by its own checks (the QR fresh, not on its own list) and
+  // kept each scan and Out with its own id; here they come, once each, when the signal's back. What it couldn't check
+  // alone is checked now: signed by tonight's gig. One that isn't, or a ticket another door let in too, adds nobody to the
+  // count and is flagged to the artist. Freshness was the phone's to check, at the time. Anything from before this gig: dropped.
+  route('POST', '/api/door/late', doorman, async (c) => {
+    await touched(c);
+    const items = list((await body(c))?.items).slice(0, 50);
+    const start = Date.parse(await kv.get('nightStart', '')) || 0;
+    const key = await gigKey();
+    const done = [];
+    let flagged = 0;
+    const flag = async (id, kind, at) => { flagged += (await run('INSERT OR IGNORE INTO door_log (id, kind, at, who) VALUES (?, ?, ?, ?)', id, kind, at, who(c))).meta.changes; };
+    for (const i of items) {
+      const id = String(i?.id || '');
+      if (!SCAN_ID.test(id)) continue;
+      done.push(id);
+      const ms = Math.min(Number(i.at) || 0, Date.now());
+      if (ms < Math.max(start, Date.now() - 86_400_000)) continue;
+      const at = new Date(ms).toISOString();
+      if (i.kind === 'out') { await logOut(id, who(c), at); continue; }
+      if (i.kind === 'back') { await logBack(id, who(c), at); continue; }
+      const p = readProof(String(i.proof || ''));
+      const { signed, y } = p ? checkProof(p, key, p.step) : {};
+      if (!signed) { await flag(id, 'forged', at); continue; }
+      if ((await run('INSERT OR IGNORE INTO door_in (y, at, scan) VALUES (?, ?, ?)', y, at, id)).meta.changes === 1) continue;
+      if ((await one('SELECT scan FROM door_in WHERE y = ?', y))?.scan !== id) await flag(id, 'twice', at);
+    }
+    return json({ done, flagged, ...(await counts()) });
+  });
+  // ---- A message to the artist (wn14 Part B): one of three set lines, to Show Time only. Nothing the door asks for
+  // (/api/door/*) ever carries one back, so the queue can't read it. The same line again replaces the one waiting.
+  route('POST', '/api/door/message', doorman, async (c) => {
+    await touched(c);
+    const b = await body(c);
+    if (!['full', 'help', 'doors'].includes(b?.which)) return json({ error: 'bad_message' }, 400);
+    await batch([sql('DELETE FROM door_log WHERE kind = ?', `msg-${b.which}`),
+      sql('INSERT OR IGNORE INTO door_log (id, kind, at, who) VALUES (?, ?, ?, ?)', scanId(b), `msg-${b.which}`, now(), who(c))]);
+    return json({ ok: true });
   });
   // No scanner? Show a door word: from the fan's own phone, with no pass (so the word isn't tied to the purchase).
   route('POST', '/api/door/word', async (c) => {
     if (!(await doorOn(c))) return json({ result: 'off' });
-    const { y: was, ...said } = await doorCheck(String((await body(c))?.proof || ''));
+    const { y, ...said } = await doorCheck(String((await body(c))?.proof || ''));
     // In already, with a Bar collab's drink (session 85c): the same word pours it by hand at a bar with no camera.
     const forBar = said.result === 'already' && said.checks?.fresh && barCollab(await showOf(c));
     if (said.result !== 'ok' && !forBar) return json(said);
-    const out = { ...said, y: was };
+    const out = { ...said, y };
     const since = Date.now() - WORD_MS;
     await run('DELETE FROM door_words WHERE at < ? AND y NOT IN (SELECT y FROM door_in)', since);
     const had = await one('SELECT word, at FROM door_words WHERE y = ? AND (at >= ? OR y IN (SELECT y FROM door_in))', out.y, since);
@@ -194,17 +277,24 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   });
   // Let in by hand (Rajesh 14 Nov: "I don't have my phone on me"): Show Time lists the door words waiting, and lets one
   // in; the same once-only mark as a scan. It can't list tickets by buyer any more: the NutPub doesn't know whose is whose.
-  route('GET', '/api/admin/door', crew, async () => json({ ...(await counts()),
+  route('GET', '/api/admin/door', crew, async (c) => json({ ...(await counts()), limit: (await showOf(c)).capacity,
+    messages: (await all("SELECT id, kind, at, who FROM door_log WHERE kind LIKE 'msg-%' AND seen = 0 ORDER BY at DESC")).map((m) => ({ ...m, kind: m.kind.slice(4) })),
+    flags: await all("SELECT id, kind, at, who FROM door_log WHERE kind IN ('forged', 'twice') AND seen = 0 ORDER BY at"),
     words: await all('SELECT w.word, w.at, i.at AS in_at FROM door_words w LEFT JOIN door_in i ON i.y = w.y WHERE w.at >= ? OR i.y IS NOT NULL ORDER BY w.at', Date.now() - WORD_MS) }));
+  // Got it, on Show Time: a message, or the late scans that didn't check out.
+  route('POST', '/api/admin/door/seen', crew, async (c) => {
+    await run('UPDATE door_log SET seen = 1 WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(list((await body(c))?.ids).map(String).slice(0, 200)));
+    return json({ ok: true });
+  });
   route('POST', '/api/admin/door/let-in', crew, async (c) => {
     const word = String((await body(c))?.word || '').toUpperCase();
     const w = await one('SELECT y, at FROM door_words WHERE word = ?', word);
     if (!w) return json({ result: 'unknown' });
     if (await one('SELECT 1 AS x FROM door_in WHERE y = ?', w.y)) return json({ result: 'already' });
     if (w.at < Date.now() - WORD_MS) return json({ result: 'old' });
-    return json(await markIn(w.y, { signed: true, fresh: true, first: true }));
+    return json(await markIn(w.y, { signed: true, fresh: true, first: true }, { limit: (await showOf(c)).capacity }));
   });
-  route('GET', '/api/door/count', doorman, async (c) => { const show = await showOf(c); return json({ on: await doorOn(c), gig: await gigLine(c), state: await doorState(show), ...(await counts()) }); });
+  route('GET', '/api/door/count', doorman, async (c) => { const show = await showOf(c); return json({ on: await doorOn(c), gig: await gigLine(c), state: await doorState(show), limit: show.capacity, reentry: show.door.reentry, drink: await drinkLine(show), now: Date.now(), ...(await counts()) }); });
   // Screen 1 (wn14a), before the passkey: only what the gig's own ticket page shows anyone (the page reads /api/show for
   // the rest), and the door's state. practice: a demo's door, opened without a passkey.
   route('GET', '/api/door/front', async (c) => json({ state: await doorState(await showOf(c)), on: await doorOn(c), practice: await practiceStage() }));
@@ -434,7 +524,13 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     const out = await barCheck(c, w?.y ?? null);
     return json(out.result === 'ok' ? await pourOnce(out.y) : out);
   });
-  // Told the room (Show Time, when the drink is said on stage): the fans' phones show it from now.
+  // The door phone's drink line (wn14b): only once the artist has pressed Announce the drink, and only until it ends.
+  const drinkLine = async (show) => {
+    if (!(show.ticket.on && barCollab(show)) || !(await kv.get('drinkSaid', null))) return null;
+    const h = barHours(show);
+    return h.ends && sec() >= h.ends ? null : { until: h.endsAt };
+  };
+  // Announce the drink (Show Time): the door phone's line, and the fans' phones if it was to be said on stage.
   route('POST', '/api/admin/bar/say', crew, async () => json({ said: (await kv.get('drinkSaid', null)) ?? (await kv.set('drinkSaid', now())) }));
   route('GET', '/api/admin/bar', crew, async (c) => json({ gig: await gigLine(c), shut: await barShut(c), said: await kv.get('drinkSaid', null), ...(await barCounts()),
     words: await all('SELECT w.word, i.at AS in_at, p.at AS poured_at FROM door_words w JOIN door_in i ON i.y = w.y LEFT JOIN pours p ON p.y = w.y ORDER BY i.at') }));
