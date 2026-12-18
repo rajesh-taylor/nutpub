@@ -1,6 +1,6 @@
 // The gig page's ticket: the door, the drink, the Ticket tab, passkeys, the Pint Signal, saving the ticket and the receipt.
 import { stepAt, STEP, qrFrom } from '../../server/totp.js';
-import { seedFor, keepSeed, seedText, userIdOf, keepSealed, toOpen, signedTicket, proofAt, inAt } from '../ticket.js';
+import { seedFor, keepSeed, seedText, userIdOf, keepSealed, toOpen, signedTicket, proofAt, doorLink, inAt } from '../ticket.js';
 import { passkeysWork, makePasskey, checkPasskey, tidyPasskeys, handleOf, keepHandle } from '../passkey.js';
 import { nightOf, nightWords } from '../ticketview.js';
 import { shortY } from '../../server/blind.js';
@@ -50,7 +50,7 @@ async function doorQr() {
   qrDrawn = want;
   try {
     const { qrSvg } = await import('../qr.js');
-    const svg = await qrSvg(`${location.origin}/door.html#b=${proofAt(door.mine, step)}`, { icons: true }); // a peanut, a mic and a beer
+    const svg = await qrSvg(doorLink(door.mine, step), { icons: true, level: 'M' }); // a peanut, a mic and a beer
     if (qrDrawn === want) $('door-qr').src = $('door-qr-tab').src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   } catch (e) { if (qrDrawn === want) qrDrawn = ''; throw e; } // try again next second, not next step
 }

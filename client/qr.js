@@ -2,6 +2,8 @@
 // QR), so nothing secret goes to the server. `icons`: one peanut, one mic and one beer in a small box in the middle,
 // with error correction Q (up to 25% of the code can be covered; the box covers about 5%). H until tp04: Q makes the
 // door QR 65 squares a side, not 73, so each square is about 12% bigger and reads better in a dim room (Rajesh: smudgy).
+// `level`: a ticket's door QR is M since wn14c-test, its proof as digits (server/doorqr.js): 57 squares a side, where the
+// older one was 77 and an iPhone read it only from about 26 cm.
 import QRCode from 'qrcode';
 
 const COLOR = { dark: '#050914', light: '#efe3c8' };
@@ -25,7 +27,7 @@ function withIcons(svg) {
   return svg.replace('</svg>', `<rect x="${x0.toFixed(2)}" y="${y0.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(g * 0.8).toFixed(2)}" fill="${COLOR.light}"/>${icons}</svg>`);
 }
 
-export async function qrSvg(text, { icons = false } = {}) {
-  const svg = await QRCode.toString(text, { type: 'svg', margin: 1, color: COLOR, errorCorrectionLevel: icons ? 'Q' : 'M' });
+export async function qrSvg(text, { icons = false, level = icons ? 'Q' : 'M' } = {}) {
+  const svg = await QRCode.toString(text, { type: 'svg', margin: 1, color: COLOR, errorCorrectionLevel: level });
   return icons ? withIcons(svg) : svg;
 }

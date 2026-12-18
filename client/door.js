@@ -6,8 +6,9 @@
 // ember one. Words: client/door-words.js. The phone locks itself after 10 minutes with no scan, or 2 minutes put away.
 // Blind-signed tickets (session 39): the door sees that tonight's gig signed the ticket, that its QR is fresh and that
 // it's the first time in; never which purchase it came from. The phone's own camera app still works: a ticket's QR is
-// a link to /door.html#b=<proof>, which this page scans once it's open.
+// a link to /door.html#d=<proof>, which this page scans once it's open.
 import { ANSWERS, CHECK_ID, REENTRY, MESSAGES, answerOf, STATE_WORDS, SAY } from './door-words.js';
+import { proofIn } from '../server/doorqr.js';
 import { clock, dayShort, gigPhoto, focusOf, priceOf, pounds, satsText } from './ticketview.js';
 
 const root = document.getElementById('door');
@@ -40,7 +41,7 @@ const pass = () => store.get('nutpub-door');
 let session = store.get(KEY);
 const lastAt = () => Number(store.get(AT) || 0);
 if (session && Date.now() - lastAt() > IDLE_MS) { session = null; store.set(KEY, null); }
-let pending = hash.get('b') || null; // a ticket's QR opened by the camera app
+let pending = proofIn(hash); // a ticket's QR opened by the camera app
 const oldPage = !!hash.get('t');
 const code = hash.get('c'); // straight from the invite: a one-time sign-in code
 if (location.hash) history.replaceState(null, '', location.pathname + location.search); // nothing stays in the address bar
@@ -355,7 +356,7 @@ async function scan(proof) {
   const o = layer('wait');
   o.replaceChildren();
   const { startPour } = await import('./pour.js');
-  pour = startPour(o);
+  pour = startPour({ drink: !!counted.drink });
   let key = 'wait';
   let more = {};
   const id = newId();
@@ -415,7 +416,7 @@ function answer(key, { first = null, date = '', practice = -1 } = {}) {
   const o = layer(a.colour);
   if (a.colour === 'go') {
     if (pour) pour.colour(GO);
-    else import('./pour.js').then(({ startPour }) => { if (ov !== o) return; pour = startPour(o); pour.colour(GO); });
+    else import('./pour.js').then(({ startPour }) => { if (ov !== o) return; pour = startPour({ drink: !!counted.drink }); pour.colour(GO); });
   } else { pour?.stop(); pour = null; }
   const who = el('p', 'gigtop');
   who.append(document.createTextNode(artistName()));
@@ -435,7 +436,7 @@ function answer(key, { first = null, date = '', practice = -1 } = {}) {
     b.onclick = (e) => { e.stopPropagation(); b.disabled = true; clearTimeout(back); backByStamp(first); };
     body.append(b);
   }
-  o.replaceChildren(...[...o.querySelectorAll('canvas.pour')], who, body);
+  o.replaceChildren(who, body);
   if ('vibrate' in navigator) try { navigator.vibrate(a.colour === 'no' ? [120, 80, 120, 80, 120] : a.colour === 'check' ? [120, 80, 120] : 150); } catch {}
   const done = () => {
     closeAnswer();
@@ -497,7 +498,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // A ticket's QR opened by the camera app while this page is open in the same tab.
 addEventListener('hashchange', () => {
-  const b = new URLSearchParams(location.hash.slice(1)).get('b');
+  const b = proofIn(new URLSearchParams(location.hash.slice(1)));
   history.replaceState(null, '', location.pathname + location.search);
   if (!b) return;
   if (screen === 'one') pending = b; else if (!busy) scan(b);

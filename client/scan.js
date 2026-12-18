@@ -2,10 +2,13 @@
 // its home-screen icon scans without a trip to the camera app and back (an iPhone's camera app opens links in Safari,
 // not in the home-screen app). The browser's own reader (BarcodeDetector: Android's Chrome and its kin) where it has
 // one; else jsQR (Apache-2.0, the NutPub's own licence; about 47 KB gzipped), loaded on this page only. The middle of
-// the picture is read, scaled down, about eight times a second; nothing leaves the phone but the QR's text.
-// The phone's camera app stays the fallback: a ticket's QR is a link to /door.html#b=…, which this page answers too.
+// the picture is read about eight times a second, by turns close up (the very middle, every pixel: a ticket at arm's
+// length) and wide (scaled down: a ticket near the phone); nothing leaves the phone but the QR's text.
+// The phone's camera app stays the fallback: a ticket's QR is a link to /door.html#d=…, which this page answers too.
+import { proofIn } from '../server/doorqr.js';
+
 const EVERY = 120; // ms between reads
-const SIDE = 480; // px: the square read from the middle of the picture
+const SIDE = 540; // px: the square handed to jsQR
 
 // Reads one text out of a QR in `canvas`'s picture (ImageData) with whichever reader this browser has.
 async function reader() {
@@ -24,7 +27,7 @@ export const cameraWorks = () => !!navigator.mediaDevices?.getUserMedia && windo
 // Starts the camera in `video` and calls onText(text) for each QR read. Returns { stop(), pause(), resume(), native }.
 // Throws the browser's own error when the camera is refused or missing (NotAllowedError, NotFoundError).
 export async function startScanner(video, onText) {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
   video.setAttribute('playsinline', '');
   video.muted = true;
   video.srcObject = stream;
@@ -35,13 +38,16 @@ export async function startScanner(video, onText) {
   let paused = false;
   let stopped = false;
   let timer = 0;
+  let close = false;
   const tick = async () => {
     if (stopped) return;
     if (!paused && video.readyState >= 2 && video.videoWidth) {
       const w = video.videoWidth;
       const h = video.videoHeight;
-      const s = Math.min(w, h) * 0.8; // the middle, where the frame on screen is
-      const side = Math.min(SIDE, Math.round(s));
+      const wide = Math.min(w, h) * 0.8; // the middle, where the frame on screen is
+      close = !close && wide > SIDE;
+      const s = close && !r.native ? SIDE : wide;
+      const side = r.native ? Math.round(s) : Math.min(SIDE, Math.round(s)); // the browser's own reader takes every pixel
       canvas.width = side; canvas.height = side;
       ctx.drawImage(video, (w - s) / 2, (h - s) / 2, s, s, 0, 0, side, side);
       try {
@@ -65,7 +71,7 @@ export function readDoorQr(text) {
   let u;
   try { u = new URL(String(text)); } catch { return { kind: 'other' }; }
   const hash = new URLSearchParams(u.hash.slice(1));
-  if (/\/door\.html$/.test(u.pathname) && hash.get('b')) return { kind: 'ticket', proof: hash.get('b') };
+  if (/\/door\.html$/.test(u.pathname) && proofIn(hash)) return { kind: 'ticket', proof: proofIn(hash) };
   if (/\/door\.html$/.test(u.pathname) && hash.get('t')) return { kind: 'old' };
   if (/^\/ticket\/?$/.test(u.pathname)) return { kind: 'buy' };
   return { kind: 'other' };

@@ -2,9 +2,10 @@
 // a moving surface, bubbles in streams and a creamy head of soft cells that settles. It starts neutral grey the moment
 // a code is read and takes the answer's colour when the server answers, so the wait reads as the pour. Kept dim for a
 // dark room (never brighter than about 0.3 of the colour, as beepos's background); still when the phone asks for less
-// motion; a plain CSS fill where WebGL isn't there. One small WebGL program, one full-screen triangle.
+// motion; a plain CSS fill where WebGL isn't there. The head and the bubbles only once the artist has announced a drink
+// (Rajesh, wn14c-test: a fan who sees a pour thinks there's one for them): any other gig gets a plain rise of colour. One small WebGL program, one full-screen triangle.
 const FRAG = `precision mediump float;
-uniform vec2 r; uniform float t, lvl, foam, mixc, wob; uniform vec3 c0, c1, bg;
+uniform vec2 r; uniform float t, lvl, foam, mixc, wob, beer; uniform vec3 c0, c1, bg;
 float h(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 vec2 h2(vec2 q) { return fract(sin(vec2(dot(q, vec2(127.1, 311.7)), dot(q, vec2(269.5, 183.3)))) * 43758.5453); }
 float cells(vec2 q) {
@@ -37,9 +38,9 @@ void main() {
       float d = length(vec2((p.x - x) * r.x / r.y, p.y - y));
       b += smoothstep(rad + 1.2 / r.y, rad, d) * (0.5 + 0.5 * smoothstep(rad * 0.2, rad, d));
     }
-    col = liq + vec3(0.95, 0.9, 0.8) * min(b, 1.0) * 0.16;
+    col = liq + vec3(0.95, 0.9, 0.8) * min(b, 1.0) * 0.16 * beer;
   }
-  float inFoam = smoothstep(surf - 0.004, surf + 0.003, p.y) * (1.0 - smoothstep(top - 0.003, top, p.y));
+  float inFoam = smoothstep(surf - 0.004, surf + 0.003, p.y) * (1.0 - smoothstep(top - 0.003, top, p.y)) * beer;
   if (inFoam > 0.0) {
     float c = cells(px / (7.0 * r.y / 915.0)) * 0.6 + cells(px / (3.5 * r.y / 915.0)) * 0.4;
     float shade = 0.84 + 0.16 * smoothstep(0.15, 0.75, c);
@@ -54,9 +55,10 @@ export const NEUTRAL = '#8a8578';
 const FULL = 0.34; // seconds to the top
 const TINT_FROM = 0.18; // the colour comes no sooner than this, over 0.12 s
 
-// The canvas and its program, made once and kept for the night: compiling them took the first 0.13 s of every pour on an
-// iPhone, so the liquid was already at the top when it showed (the dark-room test, wn14c). warmPour() does it on Ready,
-// with one hidden draw, so the first scan rises too. null: no WebGL here (the CSS fill instead).
+// The canvas, its program and its place on the page (the bed), made once on Ready and kept for the night, drawn full
+// behind the camera. The rise is the bed's CSS (door.css, dkf-up): the phone's compositor moves a finished picture.
+// Until wn14c-test the shader did the rise, and a real iPhone showed nothing for its 0.34 s, then a full glass: Safari
+// seems to hold back a canvas's first frames on the page. null: no WebGL here (a plain colour rises instead).
 let kit;
 function makeKit() {
   const cv = Object.assign(document.createElement('canvas'), { className: 'pour' });
@@ -78,58 +80,74 @@ function makeKit() {
   const size = () => { const dpr = Math.min(2, devicePixelRatio || 1); const w = Math.round(innerWidth * dpr); const h = Math.round(innerHeight * dpr); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } gl.viewport(0, 0, w, h); };
   return { cv, gl, u, size };
 }
-const theKit = () => { if (kit === undefined || kit?.gl.isContextLost()) kit = makeKit(); return kit; };
-export function warmPour() {
+const theKit = () => { if (kit === undefined || kit?.gl.isContextLost()) { kit?.cv.remove(); kit = makeKit(); bed?.remove(); bed = null; } return kit; };
+let bed = null;
+function theBed() {
   const k = theKit();
-  if (!k) return;
+  if (!bed) {
+    bed = Object.assign(document.createElement('div'), { className: 'pour-bed' });
+    bed.setAttribute('aria-hidden', 'true');
+    bed.append(k ? k.cv : Object.assign(document.createElement('i'), { className: 'pour css' }));
+    document.body.append(bed);
+  }
+  return bed;
+}
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// One full glass at `s` seconds; `mix` 0 to 1, neutral to the answer's colour.
+let beer = false; // a drink announced
+function draw({ cv, gl, u }, s, mix) {
+  const settle = still() ? 1 : Math.min(1, Math.max(0, (s - FULL) / 1.2));
+  const foam = 0.03 - 0.016 * settle;
+  gl.uniform2f(u('r'), cv.width, cv.height);
+  gl.uniform1f(u('t'), still() ? 2 : s);
+  gl.uniform1f(u('foam'), foam);
+  gl.uniform1f(u('lvl'), beer ? 0.93 - foam : 1.1); // plain: to the top, no surface showing
+  gl.uniform1f(u('beer'), beer ? 1 : 0);
+  gl.uniform1f(u('mixc'), mix);
+  gl.uniform1f(u('wob'), still() ? 0 : s < FULL ? 1 : Math.exp(-(s - FULL) * 2.5));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+function neutral(k, bg = '#050914') {
   k.size();
-  k.gl.uniform2f(k.u('r'), k.cv.width, k.cv.height);
-  k.gl.drawArrays(k.gl.TRIANGLES, 0, 3);
-  k.gl.finish();
+  k.gl.uniform3fv(k.u('c0'), rgb(NEUTRAL)); k.gl.uniform3fv(k.u('c1'), rgb(NEUTRAL)); k.gl.uniform3fv(k.u('bg'), rgb(bg));
+  draw(k, 0, 0);
+}
+export function warmPour() {
+  theBed();
+  if (kit) neutral(kit);
 }
 
-// Starts the pour behind everything in `root`, neutral grey. .colour(hex) when the answer comes; .stop() to take it away.
-export function startPour(root, { bg = '#050914' } = {}) {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const k = theKit();
+// Starts the pour, neutral grey, under the answer (door.css: body.pouring). .colour(hex) when the answer comes; .stop()
+// takes it away and leaves a fresh grey one ready behind the camera for the next ticket. `drink`: one is announced.
+export function startPour({ drink = false } = {}) {
+  beer = drink;
+  const b = theBed();
+  const k = kit;
+  const begin = () => { b.classList.remove('up'); void b.offsetWidth; b.classList.add('up'); document.body.classList.add('pouring'); };
+  const end = () => { b.classList.remove('up'); document.body.classList.remove('pouring'); };
   if (!k) {
-    const el = Object.assign(document.createElement('canvas'), { className: 'pour css' });
-    el.setAttribute('aria-hidden', 'true');
-    el.style.setProperty('--tint', NEUTRAL);
-    root.prepend(el);
-    return { colour: (c) => el.style.setProperty('--tint', c), stop: () => el.remove(), css: true };
+    b.style.setProperty('--tint', NEUTRAL);
+    begin();
+    return { colour: (c) => b.style.setProperty('--tint', c), stop: end, css: true };
   }
-  const { cv, gl, u, size } = k;
   let raf = 0;
   let tintAt = null;
-  size();
-  gl.uniform3fv(u('c0'), rgb(NEUTRAL)); gl.uniform3fv(u('c1'), rgb(NEUTRAL)); gl.uniform3fv(u('bg'), rgb(bg));
-  const ease = (x) => 1 - (1 - x) ** 3;
-  const draw = (s) => {
-    const fill = reduce ? 1 : ease(Math.min(1, s / FULL));
-    const settle = reduce ? 1 : Math.min(1, Math.max(0, (s - FULL) / 1.2));
-    gl.uniform2f(u('r'), cv.width, cv.height);
-    gl.uniform1f(u('t'), reduce ? 2 : s);
-    gl.uniform1f(u('foam'), 0.03 - 0.016 * settle);
-    gl.uniform1f(u('lvl'), fill * (0.93 - (0.03 - 0.016 * settle)) - (1 - fill) * 0.05);
-    gl.uniform1f(u('mixc'), tintAt == null ? 0 : reduce ? 1 : Math.min(1, Math.max(0, (s - tintAt) / 0.12)));
-    gl.uniform1f(u('wob'), reduce ? 0 : s < FULL ? 1 : Math.exp(-(s - FULL) * 2.5));
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  };
-  draw(0); // never the last pour's picture
-  root.prepend(cv);
-  let t0 = null; // the rise starts with the first frame on screen, not with the read
+  let t0 = null;
+  neutral(k);
+  begin();
   const secs = () => (t0 == null ? 0 : (performance.now() - t0) / 1000);
-  const frame = () => { t0 ??= performance.now(); draw(secs()); if (!reduce && secs() < Math.max(4, (tintAt ?? 0) + 1)) raf = requestAnimationFrame(frame); }; // still once settled: no battery spent
-  addEventListener('resize', size);
+  const mix = (s) => (tintAt == null ? 0 : still() ? 1 : Math.min(1, Math.max(0, (s - tintAt) / 0.12)));
+  const frame = () => { t0 ??= performance.now(); const s = secs(); draw(k, s, mix(s)); if (!still() && s < Math.max(4, (tintAt ?? 0) + 1)) raf = requestAnimationFrame(frame); }; // still once settled: no battery spent
+  const resize = () => { k.size(); draw(k, secs(), mix(secs())); };
+  addEventListener('resize', resize);
   raf = requestAnimationFrame(frame);
   return {
     colour(hex) {
-      gl.uniform3fv(u('c1'), rgb(hex));
+      k.gl.uniform3fv(k.u('c1'), rgb(hex));
       tintAt = Math.max(TINT_FROM, secs());
-      if (reduce) draw(9);
+      if (still()) draw(k, 9, 1);
       else { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
     },
-    stop() { cancelAnimationFrame(raf); removeEventListener('resize', size); cv.remove(); },
+    stop() { cancelAnimationFrame(raf); removeEventListener('resize', resize); end(); neutral(k); },
   };
 }

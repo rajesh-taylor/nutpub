@@ -8,7 +8,7 @@
 import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, gigPhoto, focusOf, btcLine, ticketSteps, bothKinds, chipsOf, icsOf } from './ticketview.js';
 import { shortY } from '../server/blind.js';
 import { received, W } from './viewer/received.js';
-import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, proofAt } from './ticket.js';
+import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, doorLink } from './ticket.js';
 import { passkeysWork, makePasskey, checkPasskey, openSealed, keepHandle, warm } from './passkey.js';
 import { stepAt, STEP } from '../server/totp.js';
 import { refundLine } from '../server/refund-line.js';
@@ -338,7 +338,7 @@ async function doorQr() {
     qrDrawn = want;
     try {
       const { qrSvg } = await import('./qr.js');
-      const svg = await qrSvg(`${location.origin}/door.html#b=${proofAt(door.mine, step)}`, { icons: true });
+      const svg = await qrSvg(doorLink(door.mine, step), { icons: true, level: 'M' });
       if (qrDrawn === want) $('tk-qr-img').src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
     } catch { if (qrDrawn === want) qrDrawn = ''; }
   }

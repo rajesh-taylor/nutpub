@@ -98,9 +98,15 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 /* The answer: the pour behind (teal only), the gig line small, the mark, the word, a line or two. */
 .dkf.ans { --c: var(--go); cursor: pointer; }
 .dkf.ans.check { --c: var(--check); } .dkf.ans.no { --c: var(--no); } .dkf.ans.wait { --c: #8a8578; }
-.dkf .pour { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; display: block; }
-.dkf .pour.css { background: color-mix(in srgb, var(--tint, #8a8578) 30%, var(--deep)); animation: dkf-pour .34s cubic-bezier(.25,.75,.35,1) both; transition: background .12s; }
-@keyframes dkf-pour { from { transform: translateY(100%); } }
+/* The glass (client/pour.js): always on the page, behind everything; for an answer it comes up from the foot of the screen,
+   over the camera and under the words. The navy behind it is the bed's own. */
+.pour-bed { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--deep); pointer-events: none; }
+.pour-bed .pour { position: absolute; inset: 0; width: 100%; height: 100%; display: block; will-change: transform; }
+.pour-bed .pour.css { background: color-mix(in srgb, var(--tint, #8a8578) 30%, var(--deep)); transition: background .12s; }
+.pour-bed.up { z-index: 9; }
+.pour-bed.up .pour { animation: dkf-up .34s cubic-bezier(.25,.75,.35,1) both; }
+body.pouring .dkf.ans { background: none; }
+@keyframes dkf-up { from { transform: translateY(100%); } }
 .dkf.ans:not(.wait)::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; box-shadow: inset 0 0 0 12px var(--c); animation: dkf-edge .18s ease-out; }
 .dkf.ans.check::after, .dkf.ans.no::after { box-shadow: inset 0 0 0 6px var(--c); }
 @keyframes dkf-edge { from { opacity: .4; } }
@@ -124,7 +130,7 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf .sheet-row, .dkf .sheet-say { padding: 17px 4px; border-bottom: 1px solid var(--line); font: 600 18px/1.2 var(--body); }
 .dkf .sheet-say { color: var(--smoke); font-weight: 400; font-size: 16px; }
 .dkf .sheet button:disabled { opacity: .5; }
-@media (prefers-reduced-motion: reduce) { .dkf *, .dkf *::after, .dkf.ans::after { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .dkf *, .dkf *::after, .dkf.ans::after, .pour-bed .pour { animation: none !important; } }
 .dkf.ans { z-index: 10; }
 /* The smallest phones (an iPhone SE in Safari): the camera's own button and Back in always on the screen. */
 .dkf .cam { container-type: size; }

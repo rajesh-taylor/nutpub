@@ -1,8 +1,10 @@
 // The bar scanner (session 85c, board dk01; it was the Bar wallet): a Bar collab's drink, poured once, on the ticket's
 // own door QR. /bar.html#k=<the BAR pass's key> makes this phone the bar's; then its camera opens each ticket's QR
-// (/door.html#b=<proof>, which comes here on a bar phone). The server checks the ticket was signed by tonight's gig,
+// (/door.html#d=<proof>, which comes here on a bar phone). The server checks the ticket was signed by tonight's gig,
 // let in at this gig's door, fresh, not poured, and that the bar is open (server/door.js); a yes holds it for two
 // minutes for Pour one, which pours it once, whoever else scans it. The artist's own browser opens it too.
+import { proofIn } from '../server/doorqr.js';
+
 const $ = (id) => document.getElementById(id);
 const first = new URLSearchParams(location.hash.slice(1));
 let key = null;
@@ -88,7 +90,7 @@ $('pour').onclick = async () => {
   } catch (e) { $('pour').disabled = false; $('pour').textContent = 'Pour one'; $('small').textContent = e.message; }
 };
 function fromHash() {
-  const b = new URLSearchParams(location.hash.slice(1)).get('b');
+  const b = proofIn(new URLSearchParams(location.hash.slice(1)));
   if (b) { history.replaceState(null, '', location.pathname); scan(b); }
 }
 async function awake() {

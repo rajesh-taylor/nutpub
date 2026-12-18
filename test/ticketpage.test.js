@@ -404,9 +404,6 @@ test('the door QR’s frame (tp04, Rajesh’s pick b): the artist on top, THE NU
   assert.doesNotMatch(css, /\.tk-say \{[^}]*text-align: center/);
 });
 
-test('the door QR is level Q, so its squares are bigger (tp04: 65 a side, not 73)', async () => {
-  assert.match(readFileSync('client/qr.js', 'utf8'), /errorCorrectionLevel: icons \? 'Q' : 'M'/);
-  const { default: QRCode } = await import('qrcode');
-  const url = `https://longy.thenutpub.com/door.html#b=${'A'.repeat(222)}`;
-  assert.ok(QRCode.create(url, { errorCorrectionLevel: 'Q' }).modules.size <= 69);
+test('the door QR is digits at level M on both ticket pages, so its squares are bigger (wn14c-test: 57 a side, not 77)', () => {
+  for (const f of ['client/ticketpage.js', 'client/viewer/ticket.js']) assert.match(readFileSync(f, 'utf8'), /qrSvg\(doorLink\(door\.mine, step\), \{ icons: true, level: 'M' \}\)/);
 });

@@ -4,7 +4,7 @@
 // demo's DOOR pass, which opens this stage's door only). Show a screenshot freezes a QR from two minutes ago: Try again.
 import { ticketFrom, unblind } from '../server/blind.js';
 import { stepAt, STEP } from '../server/totp.js';
-import { proofAt } from './ticket.js';
+import { doorLink } from './ticket.js';
 import { qrSvg } from './qr.js';
 import { frameName, frameRun } from './qframe.js';
 
@@ -12,7 +12,7 @@ const $ = (id) => document.getElementById(id);
 const KEEP = `nutpub-practice-${location.hostname.split('.')[0]}`;
 const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const unhex = (s) => Uint8Array.from(String(s).match(/../g) || [], (h) => parseInt(h, 16));
-const svgSrc = async (text) => `data:image/svg+xml,${encodeURIComponent(await qrSvg(text, { icons: true }))}`;
+const svgSrc = async (text, level) => `data:image/svg+xml,${encodeURIComponent(await qrSvg(text, { icons: true, level }))}`;
 
 const show = (await fetch('/api/show').then((r) => r.json())).show || {};
 frameName($('qf'), String(show.artist || '').toUpperCase());
@@ -24,9 +24,11 @@ if (!pass) { // not a door demo's stage: nothing to practise on here
 }
 $('phone-qr').src = await svgSrc(`${location.origin}/door.html#k=${pass}`);
 
-// The practice ticket: kept in this browser, so a reload shows the same one (and the door remembers it's in).
+// The practice ticket: kept in this browser for an hour, so a reload shows the same one (and the door remembers it's
+// in); after that a fresh one, so a practice opened again another day starts with Come in, not Already in.
 let kept = null;
 try { kept = JSON.parse(localStorage.getItem(KEEP) || 'null'); } catch {}
+if (!(Date.now() - kept?.at < 3600_000)) kept = null;
 const seed = kept?.seed ? unhex(kept.seed) : crypto.getRandomValues(new Uint8Array(32));
 const t = await ticketFrom(seed);
 let C = kept?.C;
@@ -34,7 +36,7 @@ if (!C || kept.pub !== pub) {
   const out = await fetch('/api/door/practice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ B_: t.B_ }) }).then((r) => r.json());
   if (!out.sig) { $('ticket-say').textContent = out.detail || 'No practice ticket: start again from the home page.'; throw new Error('no ticket'); }
   C = unblind(t, out.sig, out.pub);
-  try { localStorage.setItem(KEEP, JSON.stringify({ seed: hex(seed), C, pub: out.pub })); } catch {}
+  try { localStorage.setItem(KEEP, JSON.stringify({ seed: hex(seed), C, pub: out.pub, at: Date.now() })); } catch {}
 }
 const mine = { t, C };
 
@@ -42,7 +44,7 @@ let frozen = null; // Show a screenshot: a step from two minutes ago, held
 let drawn = -1;
 async function draw() {
   const step = frozen ?? stepAt(Date.now());
-  if (step !== drawn) { drawn = step; $('ticket-qr').src = await svgSrc(`${location.origin}/door.html#b=${proofAt(mine, step)}`); }
+  if (step !== drawn) { drawn = step; $('ticket-qr').src = await svgSrc(doorLink(mine, step), 'M'); }
   frameRun($('qf'), frozen != null ? 1 : ((Date.now() / 1000) % STEP) / STEP);
   requestAnimationFrame(draw);
 }

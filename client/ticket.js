@@ -4,6 +4,7 @@
 // goes with the 402. The gig's signature comes back with a DLEQ proof, checked against tonight's public gig key, and is
 // unblinded here; the unblinded ticket stays in this browser, so the door QR works with no signal.
 import { ticketFrom, unblind, doorProof, shortY, b64u, unb64u } from '../server/blind.js';
+import { proofDigits } from '../server/doorqr.js';
 
 const KEY = (keep) => `nutpub-ticket${keep}`;
 const read = (keep) => { try { return JSON.parse(localStorage.getItem(KEY(keep)) || 'null'); } catch { return null; } };
@@ -67,5 +68,7 @@ export async function signedTicket(pass, door, keep = '') {
 }
 // The door QR's proof for one 10-second step: the ticket and the step, signed by the ticket's own key.
 export const proofAt = (mine, step) => doorProof(mine.t, mine.C, step);
+// What the door QR holds: a link this stage's door phone reads (client/scan.js), or the phone's own camera app opens.
+export const doorLink = (mine, step) => `${location.origin}/door.html#d=${proofDigits(proofAt(mine, step))}`;
 // Let in? The phone finds its own fingerprint in the door's list (short form): when, or null.
 export const inAt = (mine, inside) => (inside || []).find(([y]) => y === shortY(mine.t.y))?.[1] ?? null;
