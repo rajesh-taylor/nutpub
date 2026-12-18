@@ -57,8 +57,8 @@ const TINT_FROM = 0.18; // the colour comes no sooner than this, over 0.12 s
 
 // The canvas, its program and its place on the page (the bed), made once on Ready and kept for the night, drawn full
 // behind the camera. The rise is the bed's CSS (door.css, dkf-up): the phone's compositor moves a finished picture.
-// Until wn14c-test the shader did the rise, and a real iPhone showed nothing for its 0.34 s, then a full glass: Safari
-// seems to hold back a canvas's first frames on the page. null: no WebGL here (a plain colour rises instead).
+// A phone with Reduce Motion on gets the full colour at once, as asked: Rajesh's iPhone does (wn14c-test). null: no WebGL
+// here (a plain colour rises instead).
 let kit;
 function makeKit() {
   const cv = Object.assign(document.createElement('canvas'), { className: 'pour' });

@@ -321,7 +321,7 @@ async function startCamera(video, aim) {
 let lastTicket = { id: '', until: 0 };
 const ticketId = (proof) => String(proof).slice(0, 43); // the ticket's own bytes come first; the time and signature after
 function onQr(q) {
-  if (busy) return;
+  if (busy || q.kind === 'join') return; // the practice page shows both codes side by side
   if (q.kind === 'ticket') {
     if (ticketId(q.proof) === lastTicket.id && Date.now() < lastTicket.until) return;
     scan(q.proof);

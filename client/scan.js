@@ -73,6 +73,7 @@ export function readDoorQr(text) {
   const hash = new URLSearchParams(u.hash.slice(1));
   if (/\/door\.html$/.test(u.pathname) && proofIn(hash)) return { kind: 'ticket', proof: proofIn(hash) };
   if (/\/door\.html$/.test(u.pathname) && hash.get('t')) return { kind: 'old' };
+  if (/\/door\.html$/.test(u.pathname) && hash.get('k')) return { kind: 'join' }; // the code that made this the door phone: not a ticket, not a no
   if (/^\/ticket\/?$/.test(u.pathname)) return { kind: 'buy' };
   return { kind: 'other' };
 }

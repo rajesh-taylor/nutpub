@@ -40,7 +40,8 @@ test('jsQR reads a ticket’s door QR, bright and dim, and the door finds its pr
   }
 });
 
-test('the door tells a ticket from an old ticket page, the buy code and anything else', () => {
+test('the door tells a ticket from an old ticket page, the buy code, its own joining code and anything else', () => {
+  assert.equal(readDoorQr(`https://k3f9x2.thenutpub.com/door.html#k=${'a'.repeat(32)}`).kind, 'join');
   assert.equal(readDoorQr('https://k3f9x2.thenutpub.com/door.html#t=abc').kind, 'old');
   assert.equal(readDoorQr('https://k3f9x2.thenutpub.com/ticket').kind, 'buy');
   assert.equal(readDoorQr('https://example.com/').kind, 'other');
