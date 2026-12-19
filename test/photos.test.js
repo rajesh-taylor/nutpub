@@ -142,7 +142,7 @@ test('every page crops the same shot round the same point', () => {
   const read = (f) => readFileSync(f, 'utf8');
   assert.match(read('client/ticketpage.js'), /gigPhoto\(show, info\)[\s\S]*focusOf\(show\)[\s\S]*\['tp-photo', SHOT\.url\], \['tp-mini-photo', SHOT\.small\], \['tk-photo', SHOT\.small\]/);
   assert.match(read('client/viewer.js'), /gigPhoto\(show,[\s\S]*\$\{focusOf\(show\)\} \/ cover/);
-  assert.match(read('public/poster.html'), /show\.poster\?\.photo[\s\S]*backgroundPosition/);
+  assert.match(read('client/poster.js'), /show\.poster\?\.photo[\s\S]*backgroundPosition/);
   assert.match(read('server/nostrlive.js'), /gigPhoto\(show, info\)/);
   assert.match(read('server/app.js'), /gigPhoto\(info\.show, info\)\.url/);
 });
