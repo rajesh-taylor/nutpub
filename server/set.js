@@ -147,7 +147,9 @@ export function mountSet(route) {
 
   // A Nutzap (NIP-61, server/nutzap.js): a tip of n sats with the fan's signed public note. First POST, no payment: the
   // 402. Then the payment (X-Cashu) with the note (the body): the note checked against the payment, then the gate.
-  route('POST', /^\/api\/nutzap\/(?<sats>[^/]+)$/, pass,
+  // The words come with the first POST too (X-Message, as a tip's) and are checked before the 402: the payment locks the
+  // sats to the artist, so words refused only after it would cost the fan their sats (19 Dec).
+  route('POST', /^\/api\/nutzap\/(?<sats>[^/]+)$/, pass, noGuestLinks(tipMessage), noBadWords(tipMessage),
     async (c) => {
       const n = Number(c.params.sats);
       if (!Number.isInteger(n) || n > 1_000_000) return json({ error: 'bad_amount' }, 400);

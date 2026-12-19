@@ -15,6 +15,7 @@ const W = {
   tip: (amount, artist, words = false) => `${amount} sent${words ? ' with your words' : ''}. Thanks for supporting ${whose(artist || 'the artist')} gig.`,
   nutzap: (amount, emoji = '⚡') => `${emoji} ${amount} sent, in the chat with your name.`,
   plainZap: (amount) => `${amount} sent as a plain tip: not signed, so without your name.`,
+  zapRefused: (amount) => `${amount} sent as a plain tip, without your name. The Nutzap failed.`,
   // Session 83 (Rajesh 4 Dec): the drink is the artist's offer in the one price, never a split.
   venue: (amount, drink = false, artist = '') => drink ? `Venue ticket, ${amount}, with a drink on ${artist || 'the artist'}. Both are below.` : `Venue ticket, ${amount}. Your ticket is below.`,
   drink: (amount) => `Your drink, ${amount}. It’s on your ticket below.`,

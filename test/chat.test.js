@@ -106,6 +106,11 @@ test('a slur isn’t sent: free, with a tip (before anything is paid), from a mo
   assert.equal((await say(pass, bad, { 'X-Mod': await linkMod() })).status, 400);
   assert.equal((await fan('GET', '/api/tip/100', null, { 'X-Pass': pass, 'X-Message': encodeURIComponent(bad) })).status, 400);
   assert.notEqual((await fan('GET', '/api/tip/100', null, { 'X-Pass': pass, 'X-Message': 'Lovely' })).status, 400); // clean words go on to the payment
+  // A Nutzap the same (19 Dec): its words are checked on the first ask, before the 402 locks the sats to the artist.
+  const zap = (text, headers = {}) => fan('POST', '/api/nutzap/21', null, { 'X-Pass': pass, 'X-Message': encodeURIComponent(text), ...headers });
+  assert.equal((await zap(bad)).error, 'not_welcome');
+  assert.equal((await zap('see https://example.com')).error, 'no_links');
+  assert.equal((await zap('Lovely')).error, 'not_signed_in'); // clean words go on: this fan isn't signed in with Nostr
   assert.equal((await say(pass, 'Lovely set')).status, 200);
   // The artist's own words, from Cellar.
   assert.deepEqual((await call('PUT', '/api/admin/chat-words', { words: 'Bob Smith\nwhatsit' })).words, ['bob smith', 'whatsit']);

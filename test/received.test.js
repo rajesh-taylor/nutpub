@@ -14,6 +14,7 @@ test('each payment says what, how much and to whom, in 15 words or fewer', () =>
     tipWords: W.tip('£5', 'Frankie Peroni', true),
     nutzap: W.nutzap('210 sats', '⚡'),
     plainZap: W.plainZap('210 sats'),
+    zapRefused: W.zapRefused('2,100 sats'),
     venue: W.venue('£30'),
     venueDrink: W.venue('35,000 sats', true, 'Frankie Peroni'),
     venueDrinkCard: W.venue('£35', true, 'Longy'),

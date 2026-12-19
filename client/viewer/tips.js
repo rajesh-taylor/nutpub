@@ -47,10 +47,16 @@ async function nutzap(b, n) {
   for (const x of $('nutzap-btns').children) x.disabled = true;
   const url = `/api/nutzap/${n}`;
   const text = $('say-text').value.trim();
+  const words = said(); // read once: what's checked before paying is what's sent, whatever's typed while the fan signs
+  // Once paid, the sats are locked to the artist: with no note, or a note refused, they go as a plain tip (never lost).
+  const plainTip = async (token, why) => {
+    const res = await fetch(`/api/tip/${n}`, { headers: { 'X-Pass': pass, 'X-Cashu': token, ...words, ...modH() } });
+    if (res.ok) { sent(); tipped(res); received({ line: why(sats(n)), small: fees() }); } else say(await refusal(res));
+  };
   try {
     const s = await signer();
     if (!s) throw new Error('Sign in with Nostr again first.');
-    const ask = await fetch(url, { method: 'POST', headers: { 'X-Pass': pass } });
+    const ask = await fetch(url, { method: 'POST', headers: { 'X-Pass': pass, ...words, ...modH() } });
     if (ask.status !== 402) { say(await refusal(ask)); return; }
     const token = await wallet.pay(ask.headers.get('X-Cashu'));
     const proofs = wallet.lastProofs.map(({ amount, id, secret, C, dleq }) => ({ amount: Number(amount), id, secret, C, ...(dleq ? { dleq } : {}) }));
@@ -60,17 +66,14 @@ async function nutzap(b, n) {
       event = await sign(s, { kind: 9321, created_at: Math.floor(Date.now() / 1000), content: text,
         tags: [...proofs.map((p) => ['proof', JSON.stringify(p)]), ['u', health.mint.url], ['p', zapTo.pubkey], ['alt', `A Nutzap for ${show.artist || 'the artist'} at The NutPub`]] });
     } catch {}
-    if (!event) { // not signed: the sats are locked to the artist already, so they go as a plain tip
-      const res = await fetch(`/api/tip/${n}`, { headers: { 'X-Pass': pass, 'X-Cashu': token, ...said(), ...modH() } });
-      if (res.ok) { sent(); tipped(res); received({ line: W.plainZap(sats(n)), small: fees() }); } else say(await refusal(res));
-      return;
-    }
+    if (!event) { await plainTip(token, W.plainZap); return; } // not signed
     const res = await fetch(url, { method: 'POST', headers: { 'X-Pass': pass, 'X-Cashu': token, 'Content-Type': 'application/json', ...modH() }, body: JSON.stringify({ event }) });
     if (res.ok) {
       sent(); tipped(res);
       publish(event, zapTo.relays).catch(() => {}); // in public, where any Nostr app can see it
       received({ line: W.nutzap(sats(n), NUTZAPS().find((z) => z.sats === n)?.emoji), small: fees() });
-    } else say(await refusal(res));
+    } else if (res.status === 400) await plainTip(token, W.zapRefused); // the note didn't pass (signed too late, say)
+    else say(await refusal(res));
   } catch (e) {
     say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
   } finally { for (const x of $('nutzap-btns').children) x.disabled = false; balance(); }
