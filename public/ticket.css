@@ -314,7 +314,7 @@ body.tp {
   .tk-line { font-size: 15px; }
   .tk-place { font-size: 15px; margin-top: var(--s2); }
   .tk-bottom { flex-direction: column; gap: 14px; padding: 20px 18px; }
-  .tk-qr { margin: 0 auto; }
+  .tk-qr { margin: 0; align-self: center; } /* wn15: middle of the ticket on a small iPhone too, where it's wider than the padding allows (auto margins pushed it right) */
   .tk-qr img { width: min(300px, 78vw); height: min(300px, 78vw); }
   .tk-say { width: calc(min(300px, 78vw) + 28px); margin: 0 auto; }
   .tk-say p { font-size: min(14px, 3.6vw); } /* two lines on the frame's width, down to 375 */
