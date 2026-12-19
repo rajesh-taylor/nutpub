@@ -4,10 +4,11 @@
 //   await ask({ title, text, yes, no })              → true / false
 //   await ask({ title, text, yes, no, field: {…} })  → the field's text / null
 //   await ask({ title, text, link })                 → a link to copy, with Copy; resolves when closed
+//   await ask({ title, text, yes, no, both: true })  → true / false for the two buttons, null when closed with neither
 //   await tell(title, text)                          → one button, OK
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-export function ask({ title, text = '', yes = 'OK', no = 'Not now', field = null, link = '' }) {
+export function ask({ title, text = '', yes = 'OK', no = 'Not now', field = null, link = '', both = false }) {
   return new Promise((done) => {
     const sheet = el('dialog', { className: 'ask' });
     sheet.setAttribute('aria-labelledby', 'ask-title');
@@ -26,7 +27,7 @@ export function ask({ title, text = '', yes = 'OK', no = 'Not now', field = null
     let noBtn = null;
     if (no || link) { noBtn = el('button', { type: 'button', className: 'btn quiet', textContent: link ? 'Close' : no }); row.append(noBtn); }
     card.append(row);
-    let answer = field ? null : false;
+    let answer = field || both ? null : false;
     const close = () => sheet.close();
     yesBtn.onclick = async () => {
       if (link) {
@@ -36,13 +37,13 @@ export function ask({ title, text = '', yes = 'OK', no = 'Not now', field = null
       answer = field ? input.value : true;
       close();
     };
-    if (noBtn) noBtn.onclick = close;
+    if (noBtn) noBtn.onclick = () => { if (both) answer = false; close(); };
     if (field) input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); yesBtn.click(); } });
     sheet.addEventListener('click', (e) => { if (e.target === sheet) close(); }); // a tap outside the card: as Not now
     sheet.addEventListener('close', () => { sheet.remove(); done(answer); }); // Esc too
     document.body.append(sheet);
     sheet.showModal();
-    if (input) { input.focus(); input.select(); } else (noBtn || yesBtn).focus(); // Enter never says yes by accident
+    if (input) { input.focus(); input.select(); } else (both ? yesBtn : noBtn || yesBtn).focus(); // Enter never says yes by accident; with both, yes is the one that loses nothing
   });
 }
 

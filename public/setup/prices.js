@@ -40,6 +40,20 @@ function dateWarning() {
   $('date-warn').hidden = !moved;
   $('date-warn').textContent = moved ? `${soldCount} ticket${soldCount === 1 ? '' : 's'} sold. Buyers see the new date when they open their link, but nobody is told: announce it yourself too.` : '';
 }
+// A new date once the old one has gone, with tickets sold and End night never pressed: moved, or the next gig? Only the
+// artist knows, so nothing is saved until they say. Closed with neither: the old date goes back.
+const dayOf = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+async function didItHappen({ was, sold }) {
+  const moved = await ask({ both: true, title: `Did ${dayOf(was)} go ahead?`, yes: 'No, it moved', no: 'Yes, it went ahead',
+    text: `${sold} ticket${sold === 1 ? '' : 's'} sold.\n\nMoved: ${sold === 1 ? 'it works' : 'they all work'} on ${dayOf(show.date)}.\n\nWent ahead: this is your next gig, and the old tickets stop working.` });
+  if (moved === null) {
+    form.querySelector('[data-path="date"]').value = was;
+    read(); dateWarning(); refresh();
+    status('Nothing changed: the date is as it was.', 'todo');
+    return null;
+  }
+  return api('PUT', '/api/admin/show', { ...show, happened: moved ? 'no' : 'yes' });
+}
 let autosave;
 // Next gig moved to Takings as Finish gig (13 Nov): the money first, then the next gig.
 
@@ -82,7 +96,13 @@ export function pricesStart() {
     e.preventDefault();
     read();
     try {
-      saved(await api('PUT', '/api/admin/show', show));
+      let res;
+      try { res = await api('PUT', '/api/admin/show', show); } catch (err) {
+        if (!err.happened) throw err;
+        res = await didItHappen(err.happened);
+        if (!res) return;
+      }
+      saved(res);
       // A new date after the gig has just cleared it: the page starts again for the next one.
       if (!$('next-gig').hidden && !(await api('GET', '/api/admin/sold')).over) location.reload();
     } catch (err) { status(`Not saved: ${err.message}`, 'bad'); }

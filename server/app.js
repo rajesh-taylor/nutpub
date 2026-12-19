@@ -129,7 +129,7 @@ const unsplit = (show) => ({ ...show, lightning: '', splits: [] }); // empty, so
 // What a save sends back: a producer's copy has no splits or Lightning address in it.
 const forRole = async (c, out) => ((await roleOf(c)) === 'producer' ? { ...out, show: unsplit(out.show) } : out);
 const attempt = (fn) => async (c) => {
-  try { return json(await fn(c)); } catch (e) { return json({ error: String(e.message || e) }, 400); }
+  try { return json(await fn(c)); } catch (e) { return json({ error: String(e.message || e), ...e.extra }, 400); }
 };
 
 // What every viewer page reads: the show's settings, the photo and the owners' public keys (every payment is locked

@@ -240,6 +240,14 @@ export async function clearGig() {
   await kv.set('stageAt', at);
 }
 
+// A gig called off on its night and moved: its tickets stand (the same gig key signed them). Whoever was scanned in before
+// it was called off comes in again on the new night.
+async function moveGig() {
+  await batch([sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql("DELETE FROM kv WHERE key = 'endedAt'")]);
+  await kv.set('stage', 'doors');
+  await kv.set('stageAt', now());
+}
+
 // Finish gig (Takings, once a gig is over; it was Next gig on Plan gig): one tap clears it, as a new date would, and keeps every setting. A date
 // that has gone becomes today, so the page is ready to use at once. Refused while a gig is still on: it would cancel
 // tickets people hold.
@@ -260,8 +268,21 @@ export async function saveShow(input, { keep = false } = {}) {
   const was = await currentShow();
   if (keep) input = { ...input, artist: was.show.artist, page: was.show.page, lightning: was.show.lightning, splits: was.show.splits };
   const { show, problems } = clean(input);
-  // A new date on a gig that hasn't happened is a postponement: its tickets stand.
-  if (show.date && show.date !== was.show.date && !problems.includes('date.past') && (await gigOver(was))) await clearGig();
+  // A new date on a gig that hasn't happened is a postponement: its tickets stand. Its date gone with tickets sold and
+  // End night never pressed, only the artist knows (called off on the night, or done and forgotten): Plan gig asks, and
+  // nothing is saved until they say (happened: 'yes' clears it for the next gig, 'no' moves it, tickets and all).
+  if (show.date && show.date !== was.show.date) {
+    const past = problems.includes('date.past');
+    const sold = (await one('SELECT COUNT(*) AS n FROM tickets')).n;
+    const closed = (await kv.get('stage')) === 'closed';
+    // Plan gig saves while a date is typed: a year half typed (0002) would make the gig look over.
+    if (past && sold && !closed) throw new Error('That date has passed.');
+    if (!past && (await gigOver(was))) {
+      if (closed || !sold || input.happened === 'yes') await clearGig();
+      else if (input.happened === 'no') await moveGig();
+      else throw Object.assign(new Error('Not saved yet: did the last gig happen? Change the date on Plan gig to say.'), { extra: { happened: { was: was.show.date, sold } } });
+    }
+  }
   // A new date ends the last gig's replay: the page is the next gig's now (Finish gig alone keeps it, session 34).
   if (show.date && show.date !== was.show.date && (await kv.get('replay', null))) await endReplay();
   // Once a ticket has sold the name and the address are fixed until New night: posters and saved links depend on them.
@@ -290,7 +311,9 @@ export async function saveTemplate(name, input) {
 export async function loadTemplate(name, opts = {}) {
   const row = await one('SELECT settings FROM templates WHERE name = ?', String(name ?? ''));
   if (!row) throw new Error('No template by that name.');
-  return saveShow(JSON.parse(row.settings), opts);
+  const show = JSON.parse(row.settings);
+  if (await one('SELECT 1 AS x FROM tickets LIMIT 1')) show.date = (await currentShow()).show.date; // tickets sold: their date stays
+  return saveShow(show, opts);
 }
 
 export async function deleteTemplate(name) {
