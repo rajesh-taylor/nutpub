@@ -158,7 +158,7 @@
               <label class="field venue" id="field-venue">Venue<input data-path="venue" maxlength="120" placeholder="e.g. The Fickle Pickle, 228 London Road" autocomplete="off"></label>
               <label class="field">Town<input data-path="town" maxlength="60" placeholder="e.g. Westcliff-on-Sea" autocomplete="off"></label>
               <label class="field">Postcode<input data-path="postcode" maxlength="12" placeholder="e.g. SS0 7JG" autocomplete="off" autocapitalize="characters"></label>
-              <label class="field" data-night="room both">How many fit<input type="number" min="1" max="100000" inputmode="numeric" data-path="capacity" placeholder="No limit"></label>
+              <label class="field" data-night="room both">Max. capacity<input type="number" min="1" max="100000" inputmode="numeric" data-path="capacity" id="capacity" placeholder="No limit"></label>
               <!-- tp07: an 18+ night (the ticket page's 18+ chip). -->
               <label class="choice inline plan-age"><input type="checkbox" data-path="age"> 18+ only</label>
             </div>
@@ -196,6 +196,11 @@
             <div class="ticket-split">
               <div class="half" data-night="room both">
                 <h3 class="step-head">In the room</h3>
+                <!-- wn15: a free ticket, by this switch only (an empty price is never free). Room only nights. -->
+                <div class="free-step" data-night="room">
+                  <label class="choice room-switch"><b>Free ticket</b><input type="checkbox" role="switch" data-path="ticket.free" id="free-on" aria-label="Free ticket"></label>
+                  <p class="switch-note" id="free-ticket-note"></p>
+                </div>
                 <div class="price-row" data-price="ticket" data-when="ticket.on">
               <label class="field fiat">Price<span class="gbp"><span aria-hidden="true">£</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-path="ticket.fiat" aria-label="Ticket price in pounds"></span></label>
               <span class="about" aria-hidden="true">≈</span>
@@ -284,7 +289,7 @@
             <h2>The door</h2>
             <div class="door-step">
               <label class="choice room-switch"><b>Scan tickets at the door</b><input type="checkbox" role="switch" data-path="door.on" id="door-on" aria-label="Scan tickets at the door"></label>
-              <p class="switch-note">On with a Bar collab. Door and bar passes are on Show Time.</p>
+              <p class="switch-note">On with a Bar collab or a free ticket. Door and bar passes are on Show Time.</p>
               <!-- wn14 Part B: what the venue does already for people going out and back; the door phone's words follow it. -->
               <div class="drink-more" data-when="door.on">
                 <p class="step-head">Going out and back in</p>

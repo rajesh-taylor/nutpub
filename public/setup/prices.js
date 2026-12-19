@@ -24,6 +24,8 @@ function priceRow(e) {
 // After a sale: the name and address are fixed (the server holds to this too); a date can still move, with a warning.
 let soldCount = 0;
 let soldWhen = '';
+const soldWord = () => (show.ticket?.free ? 'out' : 'sold'); // a free ticket (wn15) isn't sold
+const ticketsOut = () => soldCount; // main.js: free or paid is fixed from the first ticket
 const whenNow = () => [show.date, show.streams].join(' ');
 function fixAfterSale(n) {
   soldCount = n;
@@ -31,21 +33,21 @@ function fixAfterSale(n) {
   for (const id of ['field-artist', 'field-page']) {
     const box = $(id);
     box.classList.toggle('fixed', n > 0);
-    box.title = n > 0 ? 'Locked: tickets have sold. A new date after the gig unlocks it.' : '';
+    box.title = n > 0 ? 'Locked: tickets are out. A new date after the gig unlocks it.' : '';
     box.querySelector('input').readOnly = n > 0;
   }
 }
 function dateWarning() {
   const moved = soldCount > 0 && whenNow() !== soldWhen;
   $('date-warn').hidden = !moved;
-  $('date-warn').textContent = moved ? `${soldCount} ticket${soldCount === 1 ? '' : 's'} sold. Buyers see the new date when they open their link, but nobody is told: announce it yourself too.` : '';
+  $('date-warn').textContent = moved ? `${soldCount} ticket${soldCount === 1 ? '' : 's'} ${soldWord()}. Fans see the new date when they open their link, but nobody is told: announce it yourself too.` : '';
 }
 // A new date once the old one has gone, with tickets sold and End night never pressed: moved, or the next gig? Only the
 // artist knows, so nothing is saved until they say. Closed with neither: the old date goes back.
 const dayOf = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 async function didItHappen({ was, sold }) {
   const moved = await ask({ both: true, title: `Did ${dayOf(was)} go ahead?`, yes: 'No, it moved', no: 'Yes, it went ahead',
-    text: `${sold} ticket${sold === 1 ? '' : 's'} sold.\n\nMoved: ${sold === 1 ? 'it works' : 'they all work'} on ${dayOf(show.date)}.\n\nWent ahead: this is your next gig, and the old tickets stop working.` });
+    text: `${sold} ticket${sold === 1 ? '' : 's'} ${soldWord()}.\n\nMoved: ${sold === 1 ? 'it works' : 'they all work'} on ${dayOf(show.date)}.\n\nWent ahead: this is your next gig, and the old tickets stop working.` });
   if (moved === null) {
     form.querySelector('[data-path="date"]').value = was;
     read(); dateWarning(); refresh();
@@ -82,6 +84,7 @@ export function pricesStart() {
     if (e.target.id === 'drink-on' && e.target.checked) $('door-on').checked = true; // Bar collab: the bar scans the door QR
     if (e.target.id === 'replay-on') for (const r of form.querySelectorAll('[name="replay"]')) r.checked = r.value === (e.target.checked ? 'on' : 'off');
     if (e.target.name === 'talk') { form.querySelector('[data-path="comments"]').checked = e.target.value !== 'off'; form.querySelector('[data-path="tipWords"]').checked = e.target.value === 'tip'; }
+    if (e.target.id === 'free-on' && e.target.checked) $('door-on').checked = true; // a free ticket is always scanned (wn15)
     priceRow(e);
     read();
     dateWarning();
@@ -134,4 +137,4 @@ export function pricesStart() {
   });
 }
 
-export { templates, fixAfterSale };
+export { templates, fixAfterSale, ticketsOut };

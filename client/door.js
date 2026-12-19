@@ -7,9 +7,9 @@
 // Blind-signed tickets (session 39): the door sees that tonight's gig signed the ticket, that its QR is fresh and that
 // it's the first time in; never which purchase it came from. The phone's own camera app still works: a ticket's QR is
 // a link to /door.html#d=<proof>, which this page scans once it's open.
-import { ANSWERS, CHECK_ID, REENTRY, MESSAGES, answerOf, STATE_WORDS, SAY } from './door-words.js';
+import { CHECK_ID, REENTRY, MESSAGES, answerOf, answersFor, sayFor, STATE_WORDS, SAY } from './door-words.js';
 import { proofIn } from '../server/doorqr.js';
-import { clock, dayShort, gigPhoto, focusOf, priceOf, pounds, satsText } from './ticketview.js';
+import { clock, dayShort, gigPhoto, focusOf, priceOf, pounds, satsText, isFree } from './ticketview.js';
 
 const root = document.getElementById('door');
 // wn14's looks on localhost or the home Wi-Fi only (?look=a…f&say=…): drawn with made-up numbers, no server.
@@ -64,6 +64,7 @@ const sign = () => { const s = el('p', 'sign'); s.innerHTML = 'THE NUTPU<span cl
 let gig = { show: {}, info: {} };
 let front = { state: 'before', on: true, practice: false };
 const adults = () => gig.show.age === 18;
+const free = () => isFree(gig.show); // a free ticket (wn15): the same door, no money words
 const artistPlain = () => gig.show.artist || 'the artist';
 const shortDay = (date) => dayShort(date).replace(/Sep$/, 'Sept');
 const artistName = () => String(gig.show.artist || 'Tonight').toUpperCase();
@@ -220,9 +221,9 @@ function drawReady() {
   const z = el('div'); const bTo = el('b'); const sTo = el('small'); z.append(bTo, sTo);
   cnt.append(a, out, z);
   foot.append(cnt);
-  if (gig.show.ticket?.on && gig.show.ticket.price) {
+  if (gig.show.ticket?.on && (gig.show.ticket.price || free())) {
     const tools = el('div', 'tools');
-    const s = el('button', 'btn-quiet', SAY.sell); s.type = 'button'; s.onclick = () => sell();
+    const s = el('button', 'btn-quiet', sayFor(free()).sell); s.type = 'button'; s.onclick = () => sell();
     tools.append(s);
     foot.append(tools);
   }
@@ -287,7 +288,7 @@ async function sell() {
   const img = el('img'); img.src = gigPhoto(show, gig.info).url; img.alt = ''; img.style.objectPosition = focusOf(show);
   strip.append(img, el('i'));
   const main = el('div', 'main');
-  const h = el('h1', 'poster', SAY.sell.toUpperCase());
+  const h = el('h1', 'poster', sayFor(free()).sell.toUpperCase());
   const price = el('p', 'price');
   const qf = el('div', 'qf');
   const code = el('div', 'qf-code');
@@ -299,7 +300,7 @@ async function sell() {
   paint = () => {
     const left = show.capacity ? Math.max(0, show.capacity - (counted.sold ?? 0)) : null;
     qf.hidden = left === 0;
-    price.textContent = (left === 0 ? SAY.soldOut : [pence ? pounds(pence) : satsText(sats), left === null ? '' : SAY.left.replace('{n}', left), SAY.scanToBuy].filter(Boolean).join(' · ')).toUpperCase();
+    price.textContent = (left === 0 ? sayFor(free()).soldOut : [free() ? '' : pence ? pounds(pence) : satsText(sats), left === null ? '' : SAY.left.replace('{n}', left), sayFor(free()).scanToBuy].filter(Boolean).join(' · ')).toUpperCase();
   };
   paint();
   const { qrSvg } = await import('./qr.js');
@@ -412,7 +413,7 @@ function answer(key, { first = null, date = '', practice = -1 } = {}) {
   busy = true;
   scanner?.pause();
   clearTimeout(back);
-  const a = ANSWERS[key];
+  const a = answersFor(free())[key];
   const o = layer(a.colour);
   if (a.colour === 'go') {
     if (pour) pour.colour(GO);

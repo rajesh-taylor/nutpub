@@ -6,7 +6,7 @@
 import { siteUrl } from './db.js';
 import { GWALLET_ISSUER, GWALLET_EMAIL, GWALLET_KEY } from './config.js';
 import { json } from './http.js';
-import { roomTicket, startOf, nextMorning, DOOR_NOTE } from './wallet.js';
+import { roomTicket, startOf, nextMorning, noteFor } from './wallet.js';
 
 const text = (value) => ({ defaultValue: { language: 'en-GB', value } });
 const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -35,7 +35,7 @@ export async function gwalletCard(show, code, site, issuer) {
     textModulesData: [
       { id: 'ticket', header: 'Ticket', body: 'Room · one entry' },
       ...(show.description ? [{ id: 'notes', header: `From ${artist}`, body: show.description }] : []),
-      { id: 'door', header: 'At the door', body: DOOR_NOTE },
+      { id: 'door', header: 'At the door', body: noteFor(show) },
     ],
     linksModuleData: { uris: [{ id: 'page', uri: page, description: 'The gig page' }] },
   };

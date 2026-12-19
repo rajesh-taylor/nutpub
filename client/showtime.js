@@ -39,6 +39,7 @@ $('screen-copy').addEventListener('click', async () => {
   setTimeout(() => { b.innerHTML = icon; b.style.color = ''; }, 2000);
 });
 const streamed = info.show.stream.mode !== 'off';
+if (info.show.ticket?.on && info.show.ticket.free) $('phone-note').textContent = 'Fans keep their ticket on this page all night.'; // wn15
 // An example gig (a stage's setlist): its set plays from a recording, so no Larix. The stream button becomes a status
 // light, ● On air, and the signal box says so (Rajesh 14 Nov).
 const LIST = await api('GET', '/api/admin/setlist').then((r) => r.setlist).catch(() => null);

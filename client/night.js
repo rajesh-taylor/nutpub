@@ -4,6 +4,7 @@
 // counted only: the drinks poured against the room tickets sold, settled with the venue before the night.
 import { openWallet } from './wallet.js';
 import { money } from '../server/money.js';
+import { isFree } from './ticketview.js';
 import { artistKeyHere, settleWords, drawLock, keyAway, keysStart } from './night/keys.js';
 import { kept, lastMoved, MOVED, moveStart } from './night/move.js';
 import { day, drawCard, drawWrap, pastGigs, pastList, printSlip, liveLine, receiptStart1, receiptStart2 } from './night/receipt.js';
@@ -111,6 +112,7 @@ async function refresh() {
     // Anything still to move, wherever it's locked (another browser too); drinks locked to the bar are the bar's.
     left: locked.waiting.filter((p) => p.kind !== 'drink' || p.pubkey === pubkey).reduce((t, p) => t + p.sats, 0),
     upfront: takings.upfront?.sats || 0, // a free stream, paid before the gig from the artist's own wallet (session 35)
+    free: isFree(show), // wn15
     over: !!takings.over, homeN: count('piece'), sold: takings.sold || {},
     card: takings.card?.count || takings.card?.tickets ? takings.card : null, // card tips tonight, in pence (session 62b): in the top figure, not the Bitcoin card
     lightning: takings.lightning || '', // the artist's Lightning address, on real sats only (session 72): Send to my Lightning wallet
@@ -136,6 +138,9 @@ function paint() {
   // Session 81: a card ticket refunded in full no longer counts (it stopped working).
   const byCardN = (s.card?.tickets || 0) - (s.card?.ticketsBack || 0);
   $('s-tickets').textContent = `${n(s.ticketsN + byCardN)} sold${byCardN ? ` · ${n(byCardN)} by card` : ''}${s.card?.ticketsBack ? ` · ${n(s.card.ticketsBack)} refunded` : ''}`;
+  // A free gig (wn15): the tickets out and who came, no £0 and no sats, unless some money did come in.
+  const freeNight = s.free && !s.came && !card;
+  if (s.free) { const r = s.sold.room || {}; $('v-tickets').textContent = n(r.count); $('s-tickets').textContent = `free ticket${r.count === 1 ? '' : 's'} · ${n(r.inside)} came in`; }
   $('v-tips').textContent = fig(s.tips);
   $('s-tips').textContent = `${n(s.tipsN)} tip${s.tipsN === 1 ? '' : 's'}${s.zaps ? ` · ${n(s.zaps)} Nutzap${s.zaps === 1 ? '' : 's'}` : ''}`;
   $('v-home').textContent = fig(s.home);
@@ -163,11 +168,13 @@ function paint() {
   for (const id of ['big', 'unit', 'in-wallet']) if (view) $(id).hidden = true;
   if (!view) { $('big').hidden = false; $('unit').hidden = false; }
   if (view) drawWrap(view, s);
+  document.body.classList.toggle('free-night', freeNight && !view); // night-takings.html hides the money parts
   $('in-wallet').hidden = !allMoved || !!view;
   if (done) $('key-warn').hidden = true; // nothing left behind in another browser: no warning
   $('btc-done').hidden = !done;
   $('btc-done-word').textContent = allMoved ? 'In your wallet' : 'Nothing came in';
-  $('tiles').hidden = done;
+  $('tiles').hidden = done && !freeNight;
+  $('btc-h').hidden = freeNight; // its one tile says Tickets
   $('move-row').hidden = done;
   $('done-counts').hidden = !allMoved;
   $('done-counts').textContent = [s.ticketsN && `${n(s.ticketsN)} ticket${s.ticketsN === 1 ? '' : 's'}`, s.tipsN && `${n(s.tipsN)} tip${s.tipsN === 1 ? '' : 's'}`,

@@ -5,7 +5,7 @@
 import { unlockAudio, trombone, clink } from './sound.js';
 import { ask } from './ask.js';
 import { MESSAGES } from './door-words.js';
-import { atClock } from './ticketview.js';
+import { atClock, isFree } from './ticketview.js';
 
 const $ = (id) => document.getElementById(id);
 let key = null;
@@ -180,7 +180,7 @@ async function refresh() {
     btn.onclick = () => letIn(w.word);
     return btn;
   }));
-  if (Date.now() - doorSaid > 15_000) $('door-say').textContent = `${d.inside ?? 0} inside now${d.limit ? `, room for ${Math.max(0, d.limit - d.inside)}` : ''}. ${d.came ?? 0} came in, of ${d.sold} sold. The doormen’s phone scans each ticket’s QR. No phone? The fan shows a door word: Let in.`;
+  if (Date.now() - doorSaid > 15_000) $('door-say').textContent = `${d.inside ?? 0} inside now${d.limit ? `, room for ${Math.max(0, d.limit - d.inside)}` : ''}. ${d.came ?? 0} came in, of ${d.sold} ${isFree(show) ? `ticket${d.sold === 1 ? '' : 's'} out` : 'sold'}. The doormen’s phone scans each ticket’s QR. No phone? The fan shows a door word: Let in.`;
   drawNews(d);
   $('door-strip').hidden = !doorOn || !d.sold;
   // Pour by hand: each door word let in, with its pour.

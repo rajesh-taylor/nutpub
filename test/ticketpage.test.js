@@ -220,7 +220,7 @@ test('the ticket page arrives filled in, sold out said before anyone pays', asyn
   ({ first } = await firstOf('/ticket'));
   assert.equal(first.soldOut, true);
   assert.equal(viewOf({ show: first.info.show, door: { soldOut: first.soldOut }, kind: 'room', cardOk: true }), 'soldout'); // no pass yet
-  // The artist adds tickets (How many fit, in Plan gig): an open sold-out page hears it, yes or no only (no counts).
+  // The artist adds tickets (Max. capacity, in Plan gig): an open sold-out page hears it, yes or no only (no counts).
   const ask = async () => (await serve(new Request('http://stage.test/api/show/sold-out'), env())).json();
   assert.deepEqual(await ask(), { soldOut: true });
   await saveGig(gig({ capacity: 2 }));

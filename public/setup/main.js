@@ -1,6 +1,6 @@
 // The setup page: read the show, edit it, save it to the server. Templates save and load whole shows.
 import { tell } from '/js/ask.js';
-import { templates, fixAfterSale, pricesStart } from './prices.js';
+import { templates, fixAfterSale, ticketsOut, pricesStart } from './prices.js';
 import { larix, goalPreview, mediaStart } from './media.js';
 import { photosFrom, photosShow, photosStart, posterNow } from './photos.js';
 import { drawMods, drawCrew, keepOut, crewStart1, crewStart2 } from './crew.js';
@@ -8,7 +8,7 @@ import { drawArtists, artistsStart } from './artists.js';
 
 const LANGS = { en: 'English', de: 'Deutsch', es: 'Español*', fr: 'Français*', pt: 'Português*' };
 const PROBLEMS = {
-  artist: 'artist (in Cellar)', venue: 'venue', 'stream.perMinute': 'price a minute', 'goal.amount': 'goal', 'ticket.price': 'ticket price', 'online.price': 'Watch online price', streamEnds: 'Ends', 'free.viewers': 'the most viewers at once (Free to watch)', unpaid: 'pay for the free stream (Free to watch)',
+  capacity: 'Max. capacity (a free ticket needs it)', artist: 'artist (in Cellar)', venue: 'venue', 'stream.perMinute': 'price a minute', 'goal.amount': 'goal', 'ticket.price': 'ticket price', 'online.price': 'Watch online price', streamEnds: 'Ends', 'free.viewers': 'the most viewers at once (Free to watch)', unpaid: 'pay for the free stream (Free to watch)',
   date: 'date', 'date.past': 'a date that hasn\u2019t passed', 'drink.times': 'a date, Doors and Ends (Bar collab)', lastOrders: 'Ends', 'doors.late': 'Doors before Starts',
 };
 
@@ -205,6 +205,17 @@ function refresh() {
     const v = get(show, path);
     el.hidden = want ? String(v) !== want : !v;
   }
+  // A free ticket (wn15): no price, no rate, no Bar collab, no chat page to comment on; a max. capacity instead. Free or
+  // paid is fixed once the first ticket is out (the server holds to it too).
+  const free = night === 'room' && !!show.ticket?.free;
+  const out = ticketsOut() > 0;
+  if (free) form.querySelector('[data-price="ticket"]').hidden = true;
+  form.querySelector('.drink-step').hidden = $('rate-line').hidden = $('comments-card').hidden = free;
+  $('free-on').disabled = out;
+  for (const el of form.querySelectorAll('[name="night"]')) el.disabled = out && free;
+  $('free-ticket-note').textContent = out ? 'Fixed: tickets are out.' : free ? (show.capacity ? 'One each. Scanned at the door.' : 'Fill in Max. capacity above.') : '';
+  $('free-ticket-note').hidden = !$('free-ticket-note').textContent;
+  $('capacity').placeholder = free ? 'Needed' : 'No limit';
   // 1 BTC = £… right under the price boxes (Rajesh's note from 81, session 82): the venue's when it shows, else Watch
   // online's; with neither, it waits at the foot of the card.
   const priced = ['ticket', 'online'].map((k) => form.querySelector(`[data-price="${k}"]`)).find((r) => r && !r.closest('[hidden]:not(#form)')); // the form itself waits hidden until the gig loads
@@ -222,7 +233,7 @@ function refresh() {
   $('tip-preview').textContent = `Tip ${show.artist || 'the artist'} · ${n(show.tip.price)} sats`;
   $('drink-on').checked = show.drink?.mode === 'artist';
   // Bar collab needs the door on: the bar scans the door QR.
-  $('door-on').disabled = show.drink?.mode === 'artist' && !!show.ticket?.on;
+  $('door-on').disabled = (show.drink?.mode === 'artist' && !!show.ticket?.on) || (!!show.ticket?.free && show.stream.mode === 'off'); // a free ticket is always scanned (wn15)
   if ($('door-on').disabled) $('door-on').checked = true; // never shown off while it can't be turned on (8 Dec)
   $('replay-on').checked = show.replay?.mode === 'on';
   const talk = !show.comments ? 'off' : show.tipWords ? 'tip' : 'on';
@@ -363,18 +374,18 @@ function saved(res) {
   dirty = false;
   // The phone beside the form is the ticket page (session 85): it reloads when anything it shows changes.
   const s = res.show;
-  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.online, s.stream?.mode, s.drink?.mode, s.poster, s.door?.on]);
+  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.ticket?.free && s.capacity, s.online, s.stream?.mode, s.drink?.mode, s.poster, s.door?.on]);
   if (phoneKind && kind !== phoneKind) $('preview-frame').contentWindow?.location.reload();
   phoneKind = kind;
   const at = res.updated ? new Date(res.updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   const todo = [...res.problems, ...(res.free && !res.free.covered && res.free.pence ? ['unpaid'] : [])].map((p) => PROBLEMS[p] || p);
   const head = res.updated ? `Saved ${at}.` : 'A new show.';
   if ('artistKey' in res) artistReady = !!res.artistKey;
-  if (!artistReady) todo.push('open Cellar once (it makes the key payments lock to; nothing can be sold until then)');
+  if (!artistReady && !show.ticket?.free) todo.push('open Cellar once (it makes the key payments lock to; nothing can be sold until then)');
   // One status line at the top (session 84): "Ready to sell · Saved 17:02", or what's still to fill in.
   status(todo.length && res.updated ? head : '', todo.length ? 'todo' : 'ok');
   $('ready-box').classList.toggle('ok', !todo.length);
-  $('ready-head').textContent = todo.length ? 'Still to fill in' : ['Ready to sell', res.updated && `Saved ${at}`].filter(Boolean).join(' · ');
+  $('ready-head').textContent = todo.length ? 'Still to fill in' : [show.ticket?.free ? 'Ready' : 'Ready to sell', res.updated && `Saved ${at}`].filter(Boolean).join(' · ');
   const list = todo.join(', ');
   $('ready-text').textContent = todo.length ? `${list[0].toUpperCase()}${list.slice(1)}.` : '';
 }
@@ -420,6 +431,7 @@ try {
   photosFrom(first);
   const sold = await api('GET', '/api/admin/sold');
   fixAfterSale((sold.room || 0) + (sold.home || 0));
+  refresh();
   $('next-gig').hidden = !sold.over;
   $('mini-photo').style.backgroundImage = `url("${first.photo || '/img/fp-32.jpg'}")`;
   $('takings-link').href = '/takings'; // 3 · Takings (the old artist-only page forwards there)

@@ -8,6 +8,7 @@ import { json } from './http.js';
 import { showOf, opensAt, gigOver, current } from './shows.js';
 import { makePkpass } from './pass.js';
 import { PASS_IMAGES } from './pass-images.js';
+import { isFree } from '../client/ticketview.js';
 
 const CODE = /^[0-9a-f]{24}$/;
 const b64 = (s) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
@@ -24,7 +25,9 @@ export function startOf(show) {
 }
 
 // What both wallets say about the door.
-export const DOOR_NOTE = 'Open the gig page on the phone you bought with and press Show at the door. Its QR changes every 10 seconds, so a screenshot won\u2019t get in. If the venue may have no signal, open it before you go in and keep it open.';
+const doorNote = (phone) => `Open the gig page on the phone ${phone} and press Show at the door. Its QR changes every 10 seconds, so a screenshot won\u2019t get in. If the venue may have no signal, open it before you go in and keep it open.`;
+export const DOOR_NOTE = doorNote('you bought with');
+export const noteFor = (show) => (isFree(show) ? doorNote('your ticket is on') : DOOR_NOTE); // wn15
 
 // `open`: the file for open-source wallets (session 78). Apple's card has no QR; some open wallets (Wallet on
 // GrapheneOS, say) then show the serial number as one, which would look like a ticket and isn't. So their card's QR is
@@ -56,7 +59,7 @@ export function passJson(show, code, site, open = false) {
         ...(show.description ? [field('b-notes', `From ${artist}`, show.description)] : []),
         field('b-ticket', 'Ticket', 'Room · one entry'),
         field('b-page', 'The gig page', page),
-        field('b-door', 'At the door', DOOR_NOTE),
+        field('b-door', 'At the door', noteFor(show)),
       ],
     },
   };

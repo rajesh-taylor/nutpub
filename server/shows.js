@@ -49,7 +49,7 @@ export const blank = () => ({
   venue: '',
   town: '',                             // session 85: the venue's town, its own line on the ticket page (the venue's name once only)
   postcode: '',                         // session 85 (Rajesh): the full address for fans going, as the ticket page may be all they get
-  capacity: null,                       // how many venue tickets can be sold; blank: no limit
+  capacity: null,                       // Max. capacity: how many venue tickets there are; blank: no limit
   age: null,                            // tp07 (Rajesh 8 Dec): 18 for an 18+ night, the ticket page's 18+ chip; null: all ages
   date: '',                             // YYYY-MM-DD, UK time
   doors: '',                            // HH:MM, session 85: doors open (the door and the bar); before Starts
@@ -70,7 +70,9 @@ export const blank = () => ({
   tip: { label: '', price: null },      // always on
   cardTip: [null, null],                // the two one-tap card tip amounts, whole pounds, £2 to £100 (session 82); empty: £5 and £10
   goal: { on: false, amount: null, minutes: 30 }, // all or nothing; refunds itself if missed
-  ticket: { on: false, price: null, fiat: null, locked: false }, // the venue ticket in sats; fiat: £, the card price, which fills the sats unless locked
+  // free (wn15): a room ticket at no price, by the artist's switch only (an empty price is never free), on a room only night
+  // with a max. capacity. The same blind-signed ticket and door; no mint, no card, no Stripe.
+  ticket: { on: false, free: false, price: null, fiat: null, locked: false }, // the venue ticket in sats; fiat: £, the card price, which fills the sats unless locked
   // How fans pay (tp04, Rajesh 9 Dec): set once, not per gig: Bitcoin always, card once Stripe is connected in Cellar.
   // Gigs saved with cardTickets or bitcoin off (sessions 80-85) take both now; the old fields are ignored.
   poster: { photo: '', x: 50, y: 24 },  // tp03 part 3: the gig's one photo (an id on Cellar's strip; '' is the first wide one) and its focus point, % across and down
@@ -100,6 +102,9 @@ export function clean(input = {}) {
     const p = Math.round(Number(v) * 100);
     return v !== null && v !== '' && Number.isFinite(p) && p >= 1 && p <= 10_000_000 ? p / 100 : null;
   };
+
+  // A free ticket (wn15): room only, so it never opens a paid stream; no price left behind, the door on, no Bar collab.
+  const free = on(input.ticket?.on) && on(input.ticket?.free) && input.stream?.mode === 'off';
 
   const show = {
     title: text(input.title, 80),
@@ -154,15 +159,15 @@ export function clean(input = {}) {
     streams: TIME.test(input.streams) ? input.streams : '',
     starts: TIME.test(input.starts) ? input.starts : '',
     lastOrders: TIME.test(input.lastOrders) ? input.lastOrders : '',
-    ticket: { on: on(input.ticket?.on), price: sats(input.ticket?.price), fiat: pounds(input.ticket?.fiat), locked: on(input.ticket?.locked) },
+    ticket: { on: on(input.ticket?.on), free, price: free ? null : sats(input.ticket?.price), fiat: free ? null : pounds(input.ticket?.fiat), locked: !free && on(input.ticket?.locked) },
     // Bar collab pours on the door QR, so a ticket with it always scans at the door (8 Dec: the switch could be left off).
-    door: { on: on(input.door?.on) || (['artist', 'venue'].includes(input.drink?.mode) && on(input.ticket?.on)), reentry: REENTRY.includes(input.door?.reentry) ? input.door.reentry : 'stamp' },
+    door: { on: free || on(input.door?.on) || (['artist', 'venue'].includes(input.drink?.mode) && on(input.ticket?.on)), reentry: REENTRY.includes(input.door?.reentry) ? input.door.reentry : 'stamp' },
     poster: posterOf(input.poster),
     // Bar collab (session 85c, board dk01): a drink at the bar in the ticket's one price, agreed with the venue. No drink
     // price and no coin: the bar scans the ticket's own door QR and pours once (door.js). reveal: when the fan's phone
     // says so, 'door' (as soon as the door lets them in) or 'stage' (when the artist tells the room, from Show Time).
     // until: the time the drink runs out (the last song, say); '' is Ends. Older shows' drink price and QR time go.
-    drink: { mode: ['artist', 'venue'].includes(input.drink?.mode) ? 'artist' : 'off', reveal: input.drink?.reveal === 'stage' ? 'stage' : 'door', until: TIME.test(input.drink?.until) ? input.drink.until : '' }, // 'venue': before 29 Oct
+    drink: { mode: !free && ['artist', 'venue'].includes(input.drink?.mode) ? 'artist' : 'off', reveal: input.drink?.reveal === 'stage' ? 'stage' : 'door', until: TIME.test(input.drink?.until) ? input.drink.until : '' }, // 'venue': before 29 Oct
     goalsThanks: text(input.goalsThanks, 140),
     goals: [0, 1].map((i) => ({ label: text(input.goals?.[i]?.label, 60), at: sats(input.goals?.[i]?.at) })),
     // Shows saved before 13 Nov have none: the three defaults. 21 sats or more each (as a tip), an emoji from the list.
@@ -190,7 +195,8 @@ export function clean(input = {}) {
   if (show.stream.mode !== 'off' && !(show.streams && show.lastOrders && showMinutes(show))) problems.push('streamEnds');
   if (UPFRONT && show.stream.mode === 'free' && !show.free.viewers) problems.push('free.viewers');
   if (show.goal.on && !show.goal.amount) problems.push('goal.amount');
-  if (show.ticket.on && !show.ticket.price) problems.push('ticket.price');
+  if (show.ticket.on && !show.ticket.free && !show.ticket.price) problems.push('ticket.price');
+  if (show.ticket.free && !show.capacity) problems.push('capacity');
   if (show.stream.mode === 'ticket' && !show.online.price) problems.push('online.price');
   // A Bar collab's drink is good from Doors (or the start) until its own time or Ends: the bar needs both (85c).
   if (show.drink.mode === 'artist' && show.ticket.on && !(show.date && (show.doors || show.streams) && (show.drink.until || show.lastOrders))) problems.push('drink.times');
@@ -267,7 +273,7 @@ export async function nextGig() {
 export async function saveShow(input, { keep = false } = {}) {
   const was = await currentShow();
   if (keep) input = { ...input, artist: was.show.artist, page: was.show.page, lightning: was.show.lightning, splits: was.show.splits };
-  const { show, problems } = clean(input);
+  let { show, problems } = clean(input);
   // A new date on a gig that hasn't happened is a postponement: its tickets stand. Its date gone with tickets sold and
   // End night never pressed, only the artist knows (called off on the night, or done and forgotten): Plan gig asks, and
   // nothing is saved until they say (happened: 'yes' clears it for the next gig, 'no' moves it, tickets and all).
@@ -288,6 +294,8 @@ export async function saveShow(input, { keep = false } = {}) {
   // Once a ticket has sold the name and the address are fixed until New night: posters and saved links depend on them.
   if ((await one('SELECT 1 AS x FROM tickets LIMIT 1'))) {
     const before = (await currentShow()).show;
+    // Free or paid is fixed too (wn15): nobody who paid sees it turn free, and a free ticket never turns into a paid night's.
+    if (show.ticket.free !== before.ticket.free) ({ show, problems } = clean({ ...input, ticket: before.ticket, ...(before.ticket.free ? { stream: before.stream } : {}) }));
     show.artist = before.artist;
     show.page = before.page;
   }

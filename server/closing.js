@@ -49,7 +49,7 @@ export async function keepGigLine(ended = new Date().toISOString()) {
   const recorded = await recordings().then((vs) => vs.filter((v) => !start || v.created >= start)
     .reduce((m, v) => m + Math.max(0, v.duration || 0) / 60, 0)).catch(() => null);
   const line = { start, ended, date: show.date, page: show.page, artist: show.artist, venue: (show.venue || '').split(',')[0].trim(),
-    tickets: { room: t.room, home: t.home, inside: t.inside, sats: t.ticketSats, roomSats: t.roomSats }, tips: t.tips, tipsN: t.tipsN, home: t.homeSats, replay: t.replaySats,
+    tickets: { room: t.room, home: t.home, inside: t.inside, sats: t.ticketSats, roomSats: t.roomSats, ...(show.ticket.free ? { free: true } : {}) }, tips: t.tips, tipsN: t.tipsN, home: t.homeSats, replay: t.replaySats,
     drinks: t.drinks, drinksN: t.drinksN, poured: t.poured, ...(show.drink?.mode === 'artist' ? { drinksAll: t.room } : {}), sats, feePercent: FEE_PERCENT, ...(card ? { card } : {}),
     upfront: (await kv.get('freePaid', null))?.sats || 0, // a free stream, paid before the gig (session 35)
     moved: await kv.get('moved', null), recordedMinutes: recorded === null ? null : Math.round(recorded) };

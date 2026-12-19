@@ -14,7 +14,7 @@ import { sent, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
 import { el, waiting, nostrStart } from './viewer/nostr-sign-in.js';
 import { received, W, pounds } from './viewer/received.js';
 import { refundLine as refundWords } from '../server/refund-line.js';
-import { nightWords, gigPhoto, focusOf } from './ticketview.js';
+import { nightWords, gigPhoto, focusOf, isFree } from './ticketview.js';
 
 // ---- Settings, words and formats (viewer/base.js)
 
@@ -64,6 +64,8 @@ const homeOnly = !show.ticket.on && show.stream.mode !== 'off';
 // Session 74: once the page moves on, nothing more runs here (it had made a fan pass for nothing, then thrown as it went).
 const moveTo = (to) => { location.replace(to); return new Promise(() => {}); };
 if (AS === 'room' && homeOnly) await moveTo(`${location.pathname}?as=home${TICKET_VIEW ? '&view=ticket' : PLAYER ? '&view=player' : ''}`);
+// A free room only night (wn15) has nothing to play or tip: fans belong on the ticket page, all night (a mod stays, for the chat).
+if (isFree(show) && !MOD && !PLAYER) await moveTo('/ticket');
 if (AS === 'home' && TICKET_VIEW && !homeOnly) await moveTo(`${location.pathname}?view=ticket`);
 // Free shows: no price and no "This set" (there's nothing to count).
 // Free, then paid: the price says how long is left free; it's redrawn on every tick.
@@ -573,6 +575,7 @@ function render() {
     $('door-title').textContent = room ? 'Venue ticket' : 'Watch online';
     $('ticket-note').textContent = room ? '' : free ? 'Or watch free, with tips.' : 'Or press play and pay as you watch.'; // the ticket page has only its buttons
     $('buy').textContent = room ? `Venue ticket · ${sats(s.total)}` : `Pay ${sats(show.online?.price || 0)}`;
+    if (isFree(show)) { $('door').hidden = true; $('buy').textContent = ''; } // a mod's page: no ticket to pay for (wn15)
     if (room && door.soldOut) { $('buy').textContent = 'Sold out'; $('buy').disabled = true; }
     $('door-home').hidden = !room || show.stream.mode === 'off';
     $('door-home').href = `${location.pathname}?as=home`;

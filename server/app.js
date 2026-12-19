@@ -14,7 +14,7 @@ import { mountTakings, artistKey } from './takings.js';
 import { mountRecover } from './recover.js';
 import { mountTakingsSeal } from './takings-seal.js';
 import { mountPhoto, photoInfo } from './photo.js';
-import { gigPhoto } from '../client/ticketview.js';
+import { gigPhoto, isFree } from '../client/ticketview.js';
 import { mountLive, useStream } from './live.js';
 import { mountReplay } from './replay.js';
 import { mountUpfront } from './upfront.js';
@@ -54,7 +54,9 @@ const page = (file) => async (c) => {
   html = html.replace(/<head[^>]*>/, (m) => m + speedTag(c.url)); // session 73: localhost only, with ?speed
   // Stripe is test mode only (config.js takes sk_test_ keys alone): said too where it's on (Rajesh, tp03).
   const strip = `Test mint · Test sats${stripeOn() ? ' · Test Stripe' : ''}`;
-  if (mintTest()) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`
+  // Not on a free ticket's own pages (wn15): the ticket and its door are real, with no money in them to be a test.
+  const free = ['ticket.html', 'door.html', 'poster.html'].includes(file) && isFree((await current(c)).show);
+  if (mintTest() && !free) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`
     // Inside the setup page's frames the page already says so: only the phone keeps its own.
     + '<script>if (top !== self && !/^\\/[a-z0-9-]+$/.test(location.pathname)) document.currentScript.previousElementSibling.remove();</script>');
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });
@@ -228,11 +230,12 @@ mountRefunds(route, admin); // the artist's refund policy, set once in Cellar, s
 export async function ticketFirst(c) {
   if (['view', 'live'].some((k) => c.url.searchParams.has(k))) return false;
   const now = await current(c);
+  if (isFree(now.show)) return true; // a free room only night (wn15): nothing to play or tip, so the ticket all night
   return (await stageNow(now.show)) === 'doors' && !now.problems.includes('date.past');
 }
 
-// Tickets back on sale (session 85b): a sold-out ticket page asks every 30 seconds, so when the artist raises How many
-// fit in Plan gig, Pay comes back without a reload. Only yes or no: no counts.
+// Tickets back on sale (session 85b): a sold-out ticket page asks every 30 seconds, so when the artist raises Max.
+// capacity in Plan gig, Pay comes back without a reload. Only yes or no: no counts.
 route('GET', '/api/show/sold-out', async (c) => json({ soldOut: await roomFull((await current(c)).show) }));
 // The ticket page arrives filled in (session 85b, Rajesh: no brown wait before the poster): the same public answers
 // /api/show and /api/stage give anyone, inside the page, and the photo asked for at once. Sold out is said before a

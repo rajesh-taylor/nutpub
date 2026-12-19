@@ -44,6 +44,7 @@ body.tp {
 .tp-day, .tp-town { font-size: 28px; line-height: 1.1; }
 .tp-phone-day, .tp-phone-when, .tp-phone-where, .tp-price-top { display: none; }
 .tp-row { display: flex; gap: var(--s6); align-items: center; }
+.tp-row:has(#get-free:not([hidden])) { align-items: flex-start; } /* wn15: the free box is shorter than the QR; tops in line */
 
 /* ---- The box before paying: a warm panel on the brown. */
 .tp-box { flex: 1; min-width: 0; background: var(--panel); color: var(--paper); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s5) var(--s6); display: flex; flex-direction: column; gap: var(--s4); }
@@ -221,13 +222,13 @@ body.tp {
 .tp:not([data-view="buy"]):not([data-view="wait"]):not([data-view="soldout"]) .tp-open, .tp-open.none { display: none; }
 /* Sold out (Rajesh, 85b): no card, the poster's own look on the brown: SOLD OUT big, then the way in now (watching
    online), the page's QR beside it on a laptop. */
-.tp[data-view="soldout"] .tp-box { background: none; border: 0; padding: 0; gap: 10px; }
-.tp[data-view="soldout"] .tp-box-top { display: block; }
-.tp[data-view="soldout"] .tp-gets, .tp[data-view="soldout"] .tp-sats { display: none; }
-.tp[data-view="soldout"] .tp-price { text-align: left; }
-.tp[data-view="soldout"] .tp-price .bb { font-size: clamp(88px, 9vw, 132px); line-height: .9; color: var(--paper); }
-.tp[data-view="soldout"] .tp-row { align-items: center; }
-.tp[data-view="soldout"] .tp-open { width: clamp(180px, 18vw, 240px); }
+.tp:is([data-view="soldout"], [data-view="over"]) .tp-box { background: none; border: 0; padding: 0; gap: 10px; }
+.tp:is([data-view="soldout"], [data-view="over"]) .tp-box-top { display: block; }
+.tp:is([data-view="soldout"], [data-view="over"]) .tp-gets, .tp:is([data-view="soldout"], [data-view="over"]) .tp-sats { display: none; }
+.tp:is([data-view="soldout"], [data-view="over"]) .tp-price { text-align: left; }
+.tp:is([data-view="soldout"], [data-view="over"]) .tp-price .bb { font-size: clamp(88px, 9vw, 132px); line-height: .9; color: var(--paper); }
+.tp:is([data-view="soldout"], [data-view="over"]) .tp-row { align-items: center; }
+.tp:is([data-view="soldout"], [data-view="over"]) .tp-open { width: clamp(180px, 18vw, 240px); }
 .tp-home.tp-offer { font-size: 24px; color: var(--paper); line-height: 1.35; }
 .tp-home.tp-offer a { color: var(--paper); }
 
@@ -247,14 +248,17 @@ body.tp {
   .tp-main { width: auto; margin: -96px 0 0; padding: 0 18px; gap: var(--s3); }
   .tp-name { display: block; }
   .tp-name h1 { font-size: 84px; }
-  .tp-facts { border: 0; padding: 0; flex-wrap: nowrap; justify-content: space-between; align-items: flex-end; gap: var(--s3); }
+  /* wn15 (Rajesh, 19 Dec, A of two): the date and the price on one line, as one headline; the address full width below. */
+  .tp-facts { border: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--s3); }
+  .tp-facts .tp-when { display: contents; }
+  .tp-phone-day { grid-area: 1 / 1; } .tp-phone-when { grid-area: 2 / 1; } .tp-phone-where { grid-area: 3 / 1 / 4 / 3; }
   .tp-day, .tp-times, .tp-where { display: none; }
   .tp-phone-day { display: block; font-size: 22px; line-height: 1.1; }
   .tp-phone-when { display: block; font-size: 14px; }
   .tp-phone-where { display: block; font-size: 14px; color: var(--smoke); }
   .tp-phone-where:empty { display: none; }
-  .tp-price-top { display: flex; flex-direction: column; align-items: flex-end; gap: var(--s1); flex: none; }
-  .tp-price-top .bb { font-size: 34px; line-height: 1; }
+  .tp-price-top { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; align-items: flex-end; gap: var(--s1); flex: none; }
+  .tp-price-top .bb { font-size: 30px; line-height: 1; white-space: nowrap; }
   .tp-price-top small { font-size: 12px; color: var(--smoke); white-space: nowrap; }
   .tp-row { display: block; margin-top: 6px; }
   .tp-open { display: none !important; }
@@ -264,11 +268,11 @@ body.tp {
   .tp-gets { font-size: 15px; }
   .tp-price .bb { display: none; }
   .tp-home.tp-offer { font-size: 19px; }
-  .tp[data-view="soldout"] .tp-price-top { display: none; } /* the big SOLD OUT below says it */
-  .tp[data-view="soldout"] .tp-box .tp-box-top { display: block; }
-  .tp[data-view="soldout"] .tp-price .bb { display: block; font-size: 64px; }
-  .tp[data-view="soldout"] .tp-row { margin-top: 14px; }
-  .tp[data-view="soldout"] .tp-price-top .bb { color: var(--smoke); font-size: 24px; white-space: nowrap; }
+  .tp:is([data-view="soldout"], [data-view="over"]) .tp-price-top { display: none; } /* the big SOLD OUT below says it */
+  .tp:is([data-view="soldout"], [data-view="over"]) .tp-box .tp-box-top { display: block; }
+  .tp:is([data-view="soldout"], [data-view="over"]) .tp-price .bb { display: block; font-size: 64px; }
+  .tp:is([data-view="soldout"], [data-view="over"]) .tp-row { margin-top: 14px; }
+  .tp:is([data-view="soldout"], [data-view="over"]) .tp-price-top .bb { color: var(--smoke); font-size: 24px; white-space: nowrap; }
   .tp-sats { display: none; }
   .tp-box-top:not(:has(.tp-gets li:not(.tp-kind))) { display: none; } /* a room ticket: straight to the ways to pay */
   /* Side by side on a phone too (Rajesh, session 85): two equal ways to pay, neither first. */
@@ -382,9 +386,7 @@ body.tp {
 .tp-both .tp-home { display: none; }
 
 @media (max-width: 760px) {
-  .tp-facts { flex-wrap: wrap; }
-  .tp-facts .tp-when { flex: 1 1 0; min-width: 0; } /* the date and the price still share a line */
-  .tp-tags { width: 100%; margin: var(--s1) 0 0; }
+  .tp-tags { grid-area: 4 / 1 / 5 / 3; width: auto; margin: 14px 0 0; }
   .tp-chips { flex-wrap: nowrap; gap: 6px; }
   .tp-chips li { font-size: 11px; padding: 5px 5px 4px; letter-spacing: .08em; }
   .tp-round { gap: 6px; }

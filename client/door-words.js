@@ -18,6 +18,9 @@ export const ANSWERS = {
 // Already in, by how this venue does re-entry (Plan gig); stamp and wristband also get the Back in button.
 export const REENTRY = { stamp: 'Check their stamp.', wrist: 'Check their wristband.', none: 'No re-entry tonight.' };
 export const CHECK_ID = 'CHECK ID · 18+'; // on Come in at an 18+ gig
+// A free ticket's door (session wn15): the same screens, with no word of money. The rest of the table stands as it is.
+const FREE_ANSWERS = { ...ANSWERS, buycode: { colour: 'check', mark: '↻', word: 'Ticket code', line: 'Get it on your phone, then show your ticket.', next: '' } };
+export const answersFor = (free) => (free ? FREE_ANSWERS : ANSWERS);
 // The server's answer (POST /api/door/scan) → the table's.
 export const answerOf = (result) => ({ in: 'in', back: 'back', already: 'already', night: 'night', full: 'full', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off' })[result] || 'nope';
 // The show's state in words anyone at a venue gets (Rajesh, wn14); before doors, the doors time.
@@ -67,5 +70,7 @@ export const SAY = {
   practiceSay: 'See each answer. Nothing is counted.',
   practiceTag: 'Practice',
 };
+export const sayFor = (free) => (free ? FREE_SAY : SAY);
+const FREE_SAY = { ...SAY, sell: 'Give a ticket', scanToBuy: 'Scan for a ticket', soldOut: 'All tickets taken' };
 // The three set lines to the artist's Show Time (never on the door's own screen).
 export const MESSAGES = { full: 'Nearly full', help: 'Need help at the door', doors: 'Doors open' };

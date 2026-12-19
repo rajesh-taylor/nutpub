@@ -406,8 +406,10 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
 .board .pick:active { transform: scale(.97); }
 /* Step 3: the ticket. Bar collab under the room's price; Replay on one line under the home choices. */
 .board .ticket-split .drink-step { margin-top: 4px; }
-.board .drink-step .room-switch, .board .replay-line .room-switch, .board .door-step .room-switch { justify-content: space-between; max-width: 26em; }
-.board .drink-step .switch-note { margin-top: -6px; }
+.board .drink-step .room-switch, .board .free-step .room-switch, .board .replay-line .room-switch, .board .door-step .room-switch { justify-content: space-between; max-width: 26em; }
+.board .drink-step .switch-note, .board .free-step .switch-note { margin-top: -6px; }
+.board .ticket-split .free-step { margin-bottom: 14px; } /* wn15 */
+.board .ticket-split .free-step[hidden] { display: none; }
 .board .drink-more { display: grid; gap: 8px; max-width: 26em; margin-top: 14px; } /* 85c: when fans find out, and until when */
 .board .drink-more[hidden] { display: none; }
 .board .drink-more .step-head { margin: 0; }
@@ -463,7 +465,7 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
   body.board aside .phone-frame { display: none; } /* a phone: no preview, a link to the page itself */
   .board aside #open-show { display: inline-block; }
   .board aside #poster-link { display: none; }
-  .board .drink-step .room-switch, .board .replay-line .room-switch, .board .door-step .room-switch { max-width: none; }
+  .board .drink-step .room-switch, .board .free-step .room-switch, .board .replay-line .room-switch, .board .door-step .room-switch { max-width: none; }
 }
 .board .panel.step .door-phone { padding-left: 0; }
 .board .seg label { display: block; margin: 0; }

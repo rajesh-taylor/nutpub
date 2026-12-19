@@ -67,6 +67,32 @@ export function kindOf(show, asked = 'room') {
   return home ? 'home' : null;
 }
 
+// A free ticket (session wn15): the artist's switch (server/shows.js clean), never an empty price. Its words are its own:
+// nothing about money anywhere a fan or the door sees (test/free-ticket.test.js).
+export const isFree = (show) => !!show?.ticket?.on && show.ticket.free === true;
+export const FREE_WORDS = {
+  price: 'Free',
+  get: 'Get my ticket',
+  after: 'Your ticket shows here. No email, no account.',
+  find: 'Got one already? Find my ticket',
+  scan: 'Or scan to get it on your phone',
+  full: 'All tickets taken',
+  more: 'More tickets are out.',
+  notyet: 'Tickets aren\u2019t out yet.',
+  over: 'Ended', // one word, no sentence (Rajesh, 19 Dec): it keeps the page's shape
+  cheers: 'Thanks for coming', // whoever the door let in
+  noSignal: 'No signal. Press again.',
+  changed: 'This gig has changed. Reload the page.',
+};
+// The night is over for a free ticket: End night pressed, or 6am the morning after (a late night runs past midnight).
+// now: UK "YYYY-MM-DDTHH:MM".
+export const nightIsOver = (show, stage, now) => stage === 'closed' || (!!show?.date && now >= `${nextDay(show.date)}T06:00`);
+export const ukTime = (ms = Date.now()) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+};
+
 // The ticket's price: pence (the £ the artist set, for the card and the words) and sats.
 export function priceOf(show, kind) {
   const p = kind === 'home' ? show?.online : show?.ticket;
@@ -102,13 +128,15 @@ export function homeLine(show, kind, where = 'page', soldOut = false) {
 
 // What this browser sees. door: /api/door/me's answer (or {} with no pass yet); preview: Plan gig's phone, which
 // always shows what a new fan sees.
-export function viewOf({ show, door = {}, kind, cardOk = false, preview = false }) {
+export function viewOf({ show, door = {}, kind, cardOk = false, preview = false, over = false }) {
   if (!kind) return 'none';
+  const free = kind === 'room' && isFree(show);
+  if (free && over && !preview) return 'over'; // the gig's link stays here all night and after (wn15)
   if (!preview && door.ticket && (kind === 'home' ? door.ticketKind === 'home' : door.ticketKind === 'room')) return 'bought';
   const { pence, sats } = priceOf(show, kind);
   const btc = sats > 0;
   const card = cardOk && pence > 0;
-  if (!btc && !card) return 'notyet';
+  if (free ? !show.capacity : !btc && !card) return 'notyet';
   if (kind === 'room' && door.soldOut && !preview) return 'soldout';
   return 'buy';
 }

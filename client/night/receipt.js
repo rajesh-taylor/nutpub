@@ -16,7 +16,7 @@ function liveLine() {
   const { show } = info;
   return { artist: show.artist, date: show.date, venue: (show.venue || '').split(',')[0].trim(),
     // Tickets by card (session 80) go on the card lines, so these count the sats ones.
-    tickets: { room: (s.sold.room?.count || 0) - (s.sold.room?.card || 0), home: (s.sold.home?.count || 0) - (s.sold.home?.card || 0), inside: s.sold.room?.inside || 0, sats: s.tickets, roomSats: s.sold.room?.sats ?? null },
+    tickets: { room: (s.sold.room?.count || 0) - (s.sold.room?.card || 0), home: (s.sold.home?.count || 0) - (s.sold.home?.card || 0), inside: s.sold.room?.inside || 0, sats: s.tickets, roomSats: s.sold.room?.sats ?? null, ...(s.free ? { free: true } : {}) },
     tips: s.tips, tipsN: s.tipsN, home: s.home, replay: s.replay, drinks: s.drinks, drinksN: s.drinksN, poured: s.poured, drinksAll: s.drinksAll,
     sats: s.came, feePercent: s.feePercent, upfront: s.upfront, moved: lastMoved() || true, ...(s.card ? { card: s.card } : {}) };
 }
@@ -26,6 +26,11 @@ function slip(g, { folded = false } = {}) {
   if (!folded) out.push(el('p', '', [shortDay(g.date), g.venue || g.page].filter(Boolean).join(' · ')));
   out.push(el('div', 'rule'));
   const t = g.tickets || {};
+  // A free gig (wn15): who took a ticket and who came, and no money lines where there was no money.
+  if (t.free && !g.sats && !g.card) {
+    out.push(ln(`${n(t.room)} × free ticket`, ''), ln('Came in', `${n(t.inside || 0)} of ${n(t.room)}`, '', true), el('div', 'rule'), el('p', '', 'Thank you for sharing the night with us.'));
+    return out;
+  }
   if (!folded) {
     const room = t.room || 0, home = t.home || 0;
     if (room) out.push(ln(`${n(room)} × venue ticket`, t.roomSats == null ? (home ? '' : n(t.sats)) : n(t.roomSats)));
@@ -96,7 +101,7 @@ function drawWrap(view, s) {
   const fin = view === 'finished';
   $('wrap-tag').textContent = fin ? 'Finished' : 'In your wallet';
   $('slip').replaceChildren(...slip(fin ? finishedLine : liveLine(), { folded: fin }));
-  $('stamp').hidden = !fin;
+  $('stamp').hidden = !fin || !!(finishedLine.tickets?.free && !finishedLine.sats && !finishedLine.card); // a free gig: nothing to pay out
   $('slip').classList.toggle('folded', fin);
   $('wrap-acts').hidden = fin;
   $('wrap-after').hidden = !fin;
@@ -115,6 +120,7 @@ function drawWrap(view, s) {
 }
 // ---- Past gigs: one line each, with Receipt (printed: the phone's own Save as PDF) and Delete (asks first).
 const gigWhen = (g) => [shortDay(g.date), g.venue || g.page].filter(Boolean).join(' · ');
+const gigSum = (g) => (g.tickets?.free && !g.sats && !g.card ? `${n(g.tickets.room)} free ticket${g.tickets.room === 1 ? '' : 's'} · ${n(g.tickets.inside || 0)} came in` : sats(g.sats) + byCard(g)); // wn15
 let pastList = [];
 // ---- Your recordings: Stream's copy of each broadcast. Download asks Stream for an MP4 (made once, a few minutes for
 // a long set: the button counts the percent), then opens the signed link; Delete asks first.
@@ -162,7 +168,7 @@ async function pastGigs() {
     const row = document.createElement('div');
     row.className = 'past-row';
     const p = document.createElement('p');
-    p.append(gigWhen(g), document.createElement('br'), Object.assign(document.createElement('span'), { textContent: sats(g.sats) + byCard(g) }));
+    p.append(gigWhen(g), document.createElement('br'), Object.assign(document.createElement('span'), { textContent: gigSum(g) }));
     const acts = document.createElement('span');
     acts.className = 'acts';
     const rec = Object.assign(document.createElement('button'), { type: 'button', className: 'btn quiet', textContent: 'Receipt' });
@@ -179,7 +185,7 @@ let deleting = null;
 function askDelete(g) {
   deleting = g;
   $('del-h').textContent = `Delete ${shortDay(g.date) || 'this gig'}?`;
-  $('del-what').textContent = [g.venue || g.page, sats(g.sats) + byCard(g)].filter(Boolean).join(' · ');
+  $('del-what').textContent = [g.venue || g.page, gigSum(g)].filter(Boolean).join(' · ');
   $('del-sheet').showModal();
 }
 // Card money (session 62): only once the artist has connected Stripe in Cellar; otherwise the box stays "Card · soon".

@@ -18,6 +18,7 @@ import { modOf, hasLink, slowMode, slowBusy, noteBusy, modSeen, pinned, SLOW, NO
 import { nostrOf, handle } from './nostr.js';
 import { tipOnly, hiddenFrom, MIN_TIP, backSince } from './chat.js';
 import { noBadWords } from './wordlist.js';
+import { isFree, FREE_WORDS, nightIsOver, ukTime } from '../client/ticketview.js';
 
 // A Bar collab's drink (session 85c): poured once per ticket, by the ticket's fingerprint (Y, as the door's list), so
 // the bar can't tell whose drink it pours either. The fan's phone finds its own in the list, as it does at the door.
@@ -103,7 +104,7 @@ async function doorCheck(text) {
   return { result: 'ok', y, checks };
 }
 // Marked once, in one statement, so two scans of one ticket (or a QR and a door word) can't both pass; and never past the
-// venue's limit (Plan gig's How many fit): a ticket held up at a full room isn't used up.
+// venue's limit (Plan gig's Max. capacity): a ticket held up at a full room isn't used up.
 async function markIn(y, checks, { limit = null, scan = null } = {}) {
   const done = limit ? await run(`INSERT OR IGNORE INTO door_in (y, at, scan) SELECT ?, ?, ? WHERE ${INSIDE} < ?`, y, now(), scan, limit)
     : await run('INSERT OR IGNORE INTO door_in (y, at, scan) VALUES (?, ?, ?)', y, now(), scan);
@@ -397,6 +398,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   const ticketOn = async (c) => {
     const show = await showOf(c);
     if (home(c)) return show.stream.mode === 'ticket' && show.online.price ? null : json({ error: 'not_ready', detail: 'No Watch online ticket on this show.' }, 409);
+    if (isFree(show)) return json({ error: 'free', detail: 'This ticket is free: get it on the gig page.' }, 409);
     return show.ticket.on && show.ticket.price ? null : json({ error: 'not_ready', detail: 'No ticket price set yet.' }, 409);
   };
   // The room's limit: venue tickets only, checked before any payment. Blank capacity: no limit.
@@ -419,6 +421,24 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
       await keepSigned(c.pass, blindOf(c)); // a Bar collab's drink rides on this ticket's door QR (session 85c)
       return json({ in: true, ...(await signedFor(c.pass, blindOf(c))) });
     });
+
+  // A free ticket (session wn15): the same blind-signed ticket with nothing to pay, so no mint, no card and no Stripe. One
+  // per pass, and a pass is one browser: a speed bump, not a lock (a private window or another phone gets another). The
+  // count and the ticket are one statement, so two people can't both get the last place.
+  route('POST', '/api/door/free', pass, async (c) => {
+    const show = await showOf(c);
+    const blind = String((await body(c))?.blind || '').toLowerCase();
+    if (!isPoint(blind)) return json({ error: 'no_blind', detail: FREE_WORDS.changed }, 400);
+    if (!isFree(show) || !show.capacity) return json({ error: 'not_ready', detail: FREE_WORDS.changed }, 409);
+    if (!(await hasTicket(c.pass))) {
+      if (nightIsOver(show, await stageNow(show), ukTime())) return json({ error: 'over', detail: FREE_WORDS.over }, 409);
+      const made = await run(`INSERT OR IGNORE INTO tickets (pass, sats, at, kind, code) SELECT ?, 0, ?, 'room', ?
+        WHERE (SELECT COUNT(*) FROM tickets WHERE kind = 'room') < ?`, c.pass, now(), randomHex(12), show.capacity);
+      if (made.meta.changes !== 1 && !(await hasTicket(c.pass))) return json({ error: 'full', detail: FREE_WORDS.full }, 409);
+    }
+    await keepSigned(c.pass, blind);
+    return json({ in: true, ...(await signedFor(c.pass, blind)) });
+  });
 
   // What this phone holds: its ticket, and its drink (poured once the bar has collected it). For a venue ticket: the
   // blinded ticket and the gig's signature on it (useless without the 32 bytes on the phone, so a copied ticket link
