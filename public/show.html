@@ -26,7 +26,11 @@
     .host .btn.on { background: var(--cream); border-color: var(--cream); color: var(--deep); }
     .host .count { margin-left: auto; font-size: 14px; color: var(--smoke); }
     .bar-strip { margin-top: -8px; }
-    .door-news { border-color: var(--cream); }
+    /* What the door sent stays in view however far down the page is, until Got it (Rajesh, 20 Dec): it rises once, then still. */
+    #door-news { position: sticky; top: 8px; z-index: 20; }
+    .door-news { border-color: var(--cream); background: var(--raised); box-shadow: 0 8px 24px rgb(5 9 20 / .6); animation: news-in .4s ease-out; }
+    @keyframes news-in { from { transform: translateY(-10px); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .door-news { animation: none; } }
     .door-news b { font: 600 18px/1.3 var(--body); color: var(--cream); }
     .door-news .count { margin-left: 0; }
     .door-news .btn { margin-left: auto; }

@@ -8,6 +8,7 @@
 // it's the first time in; never which purchase it came from. The phone's own camera app still works: a ticket's QR is
 // a link to /door.html#d=<proof>, which this page scans once it's open.
 import { plain } from './passkey-plain.js';
+import { fitLine } from './qframe.js';
 import { CHECK_ID, REENTRY, MESSAGES, answerOf, scanAnswer, answersFor, sayFor, STATE_WORDS, SAY } from './door-words.js';
 import { proofIn } from '../server/doorqr.js';
 import { clock, dayShort, gigPhoto, focusOf, priceOf, pounds, satsText, isFree } from './ticketview.js';
@@ -218,7 +219,8 @@ function drawReady() {
   const top = el('div', 'top');
   const r1 = el('div', 'r1');
   if (adults()) r1.append(el('span', 'chip', '18+'));
-  r1.append(el('b', '', artistName()));
+  const who = el('b', '', artistName());
+  r1.append(who);
   const m = el('button', 'menu', '☰'); m.type = 'button'; m.setAttribute('aria-label', 'Menu'); m.onclick = menu;
   r1.append(m);
   const st = stateEl();
@@ -250,6 +252,7 @@ function drawReady() {
     tools.append(s);
   }
   root.replaceChildren(band, top, drink, cam, foot);
+  fitLine(who);
   paint = () => {
     const was = [bIn.textContent, bTo.textContent];
     bIn.textContent = String(counted.inside ?? 0);
@@ -301,10 +304,12 @@ async function sell() {
   const qf = el('div', 'qf');
   const code = el('div', 'qf-code');
   const foot = el('span', 'qf-foot'); foot.innerHTML = 'THE NUTPU<i>₿</i>';
-  qf.append(el('b', 'qf-name', artistName()), code, foot);
+  const named = el('b', 'qf-name', artistName());
+  qf.append(named, code, foot);
   const back = el('button', 'btn-quiet', SAY.backToDoor); back.type = 'button'; back.onclick = () => drawReady();
   main.append(h, price, qf, back);
   root.replaceChildren(strip, main);
+  fitLine(named);
   paint = () => {
     const left = show.capacity ? Math.max(0, show.capacity - (counted.sold ?? 0)) : null;
     qf.hidden = left === 0;

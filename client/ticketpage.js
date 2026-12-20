@@ -9,6 +9,7 @@ import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, ki
 import { shortY } from '../server/blind.js';
 import { received, W } from './viewer/received.js';
 import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, doorLink } from './ticket.js';
+import { NO_KEEPER } from './passkey-plain.js';
 import { passkeysWork, makePasskey, checkPasskey, openSealed, keepHandle, warm } from './passkey.js';
 import { stepAt, STEP } from '../server/totp.js';
 import { refundLine } from '../server/refund-line.js';
@@ -314,19 +315,24 @@ function bought() {
   if (showQr) { qrDrawn = ''; doorQr(); }
   // Saved with a passkey: once, then a tick. Not in Plan gig's phone, nor where the browser can't.
   // tp04 (Rajesh 9 Dec): words about the phone, not the code, so nobody thinks they saved a picture that's gone stale.
-  $('keep').hidden = $('keep-note').hidden = !can || !!door.passkey;
+  // A free ticket that's been let in has nothing left to save or be reminded of.
+  const done = FREE && !!night.inAt;
+  $('keep').hidden = $('keep-note').hidden = !can || !!door.passkey || done;
   $('keep-done').hidden = $('saved-note').hidden = !door.passkey;
   // The phone's own wallet: Apple on an iPhone, Google on Android, both on a laptop. The card is the reminder (no QR:
   // a card's QR can't change); the way in stays this page's QR. Only for a venue ticket with the door check on.
   const local = /(^|\.)localhost$/.test(location.hostname);
-  const wallets = room && show.door?.on && door.code ? walletsFor(navigator.userAgent) : [];
+  const wallets = room && show.door?.on && door.code && !done ? walletsFor(navigator.userAgent) : [];
   $('wallet-apple').hidden = !(wallets.includes('apple') && (walletCards.apple || local));
   $('wallet-google').hidden = !(wallets.includes('google') && (walletCards.google || local));
-  // A phone shows only its own wallet: plain words then.
-  if (wallets.length === 1) $(`wallet-${wallets[0]}`).textContent = 'Add to your wallet';
+  // A phone shows only its own wallet: plain words then. Android has two ways, so each says which.
+  const file = wallets.length === 1 && wallets[0] === 'google' && (walletCards.apple || local);
+  $('wallet-file').hidden = !file;
+  if (wallets.length === 1 && !file) $(`wallet-${wallets[0]}`).textContent = 'Add to your wallet';
   if (door.code) {
     $('wallet-apple').href = `/api/door/ticket.pkpass?code=${door.code}`;
     $('wallet-google').href = `/api/door/ticket.gwallet?code=${door.code}`;
+    $('wallet-file').href = `/api/door/ticket.pkpass?code=${door.code}&open=1`; // a QR to the gig page, not the serial (server/wallet.js)
   }
   // On localhost the buttons show for their look; without the wallet keys they say so here, not as a bare error page.
   for (const w of ['apple', 'google']) {
@@ -652,7 +658,10 @@ $('keep').onclick = async () => {
     if (made.sealed) keepSealed(pass, made, seed, KEEP);
     door.passkey = true;
     bought();
-  } catch (e) { say(e.message); }
+  } catch (e) {
+    if (e.message === NO_KEEPER) $('keep-note').textContent = 'This phone has no password manager to save it in. Your ticket stays in this browser.';
+    else say(e.message);
+  }
 };
 // Find my ticket: a passkey made on another device brings its ticket here.
 $('tp-find').onclick = async () => {
