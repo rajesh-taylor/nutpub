@@ -7,7 +7,8 @@ import { existsSync } from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ticketFrom, unblind, doorProof } from '../server/blind.js';
+import { ticketFrom, unblind, doorProof, readProof } from '../server/blind.js';
+import { proofIn } from '../server/doorqr.js';
 import { stepAt } from '../server/totp.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -95,15 +96,19 @@ async function engineRun(engine) {
 
   await is('a fan’s ticket page closed, then opened again with no signal, shows the door QR', async () => {
     const { host } = await freeStage();
-    const ctx = await browser.newContext(PHONE);
+    const ctx = await browser.newContext({ ...PHONE, deviceScaleFactor: 3 }); // a phone's sharp screen: the QR read from a picture of it
     const page = await ctx.newPage();
     await page.goto(`http://${host}/ticket`, { waitUntil: 'load' });
     await page.locator('#get-free').click();
     await page.locator('#tk-qr-img[src^="data:"]').waitFor({ timeout: 10_000 });
     await kept(page, 'ticket');
+    await ctx.addInitScript(() => { const was = Date.now; Date.now = () => was() + 4 * 60_000; }); // opened again 4 minutes later
     const again = await reopen(ctx, page, `http://${host}/ticket`);
     await again.locator('#tk-qr-img[src^="data:"]').waitFor({ timeout: 10_000 });
-    const says = await again.locator('#no-signal').textContent();
+    await again.waitForTimeout(1500);
+    const step = await qrStep(again);
+    const says = await again.locator('#tk-note').textContent();
+    const top = await again.locator('#no-signal').isVisible();
     // After the night: the page opens once more, then nothing of it is kept.
     await ctx.setOffline(false);
     await again.evaluate(() => { const was = Date.now; Date.now = () => was() + 3 * 86_400_000; });
@@ -113,7 +118,8 @@ async function engineRun(engine) {
     await later.goto(`http://${host}/ticket`, { waitUntil: 'load' });
     await until(later, async () => !(await caches.keys()).length && !(await navigator.serviceWorker.getRegistrations()).length && localStorage.getItem('nutpub-ticket-me') === null);
     await ctx.close();
-    return /your ticket still works/.test(says) ? '' : `it says “${says}”`;
+    const want = stepAt(Date.now() + 4 * 60_000);
+    return Math.abs(step - want) > 1 ? `its QR is for ${(want - step) * 10} seconds ago: the door says Try again` : !/your ticket still works/.test(says) ? `under the QR it says “${says}”` : top ? 'the line is at the top too' : '';
   });
 
   // ---- A real helper: their own passkey, made by the artist's invite (Chrome's engine has a pretend password manager; Safari's has none).
@@ -249,6 +255,20 @@ async function engineRun(engine) {
     return left.length ? `left: ${left.join(', ')}` : '';
   });
   await browser.close();
+}
+// The ticket's door QR read as the door reads it: its 10-second step.
+const { PNG } = createRequire(import.meta.url)('pngjs');
+const jsQR = createRequire(import.meta.url)('jsqr');
+async function qrStep(page) {
+  const shot = await page.locator('#tk-qr-img').screenshot();
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, shot);
+  const png = PNG.sync.read(shot);
+  const m = 24; // a clear edge round it, as the page's cream frame gives a camera
+  const w = png.width + 2 * m, h = png.height + 2 * m, px = new Uint8ClampedArray(w * h * 4).fill(255);
+  for (let y = 0; y < png.height; y++) px.set(png.data.subarray(y * png.width * 4, (y + 1) * png.width * 4), ((y + m) * w + m) * 4);
+  const link = jsQR(px, w, h)?.data;
+  if (!link) throw new Error('no QR read');
+  return readProof(proofIn(new URLSearchParams(new URL(link).hash.slice(1)))).step;
 }
 // A free room only gig on a stage of its own, tonight.
 const DEV = `nutpub.${SITE.host}`; // development's thenutpub.com: a passkey made there opens <id>.nutpub.localhost

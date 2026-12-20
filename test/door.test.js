@@ -724,3 +724,23 @@ test('Got it on Show Time: the door phone that sent the message hears it was see
   assert.doesNotMatch(JSON.stringify(said), /queue|msg/);
   for (const i of [id(8), '', 'x', '%27']) assert.equal((await ask(i)).seen, undefined);
 });
+
+// wn14e: the site made to fail on purpose, for the phone checks: on a practice stage only, by its own setup key, for at
+// most 30 minutes. Everything but the artist's own questions answers 503, as a site that's down.
+test('a practice stage can be made to fail for a few minutes, by its artist only, and never a kept one', async () => {
+  await gigOn();
+  const down = (minutes, who) => call('POST', '/api/admin/test-down', { minutes }, who ? { admin: who } : undefined);
+  assert.equal((await down(5, 'x'.repeat(64))).status, 403);
+  assert.equal((await down(5)).status, 200);
+  const page = async (path) => (await withStage(stage, () => serve(new Request(`https://${STAGE}.thenutpub.com${path}`), env))).status;
+  for (const path of ['/api/door/count', '/api/show', '/api/door/me', '/door.html', '/ticket', '/']) assert.equal(await page(path), 503, path);
+  assert.equal((await call('GET', '/api/admin/door')).status, 200); // the artist's own questions still answer
+  Date.now = () => realNow() + 5 * 60_000 + 1;
+  assert.equal(await page('/api/show'), 200);
+  assert.equal((await down(31)).status, 200); // at most 30
+  Date.now = () => realNow() + 36 * 60_000;
+  assert.equal(await page('/api/show'), 200);
+  assert.equal((await down(0)).status, 200);
+  const kept = sqliteStage(fakeStorage(), { id: STAGE, adminKey: SETUP, kept: true });
+  assert.equal((await withStage(kept, () => serve(new Request(`https://${STAGE}.thenutpub.com/api/admin/test-down`, { method: 'POST', headers: { 'X-Admin': SETUP, 'Content-Type': 'application/json' }, body: '{"minutes":5}' }), env))).status, 403);
+});

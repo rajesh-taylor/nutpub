@@ -5,7 +5,7 @@
 // Paying in Bitcoin fills this browser's own wallet from any Lightning or Cashu wallet with the price, then pays the
 // ticket's 402 from it at once; nothing waits on the fan but their own wallet. Paying by card is session 80's: Stripe's
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
-import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, gigPhoto, focusOf, btcLine, ticketSteps, bothKinds, chipsOf, icsOf, isFree, FREE_WORDS, NO_SIGNAL_TICKET, nightIsOver, ukTime } from './ticketview.js';
+import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, gigPhoto, focusOf, btcLine, ticketSteps, bothKinds, chipsOf, icsOf, isFree, FREE_WORDS, NO_SIGNAL_TICKET, SAVE_IT, nightIsOver, ukTime } from './ticketview.js';
 import { shortY } from '../server/blind.js';
 import { received, W } from './viewer/received.js';
 import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, doorLink } from './ticket.js';
@@ -14,7 +14,7 @@ import { passkeysWork, makePasskey, checkPasskey, openSealed, keepHandle, warm }
 import { stepAt, STEP } from '../server/totp.js';
 import { refundLine } from '../server/refund-line.js';
 import { frameName, frameRun } from './qframe.js';
-import { keepMe, keptMe, dropMe } from './kept-ticket.js';
+import { keepMe, keptMe, keptSkew, dropMe } from './kept-ticket.js';
 import { keepPage, dropPage, freshen, wasKept } from './keep-page.js';
 
 const $ = (id) => document.getElementById(id);
@@ -27,11 +27,8 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 // The first questions, asked again until answered (se24, as the player page's): pub Wi-Fi drops.
 let missing = 0;
 let offline = false; // this ticket is the kept one: the site hasn't answered
-const NO_SIGNAL = $('no-signal').textContent;
 function showSignal() {
-  $('no-signal').hidden = !(missing || offline);
-  $('no-signal').textContent = offline ? NO_SIGNAL_TICKET : NO_SIGNAL;
-  $('no-signal').classList.toggle('kept', !!offline);
+  $('no-signal').hidden = !missing || offline; // a ticket that works says so under its QR, where the fan looks (Rajesh, 20 Dec)
 }
 async function ask(url, opts) {
   let missed = false;
@@ -80,7 +77,7 @@ const cardOk = !!(stripeInfo && cardInfo && cardInfo[kind]);
 // (session 85c, nightOf): then, as the artist chose, at once or when they tell the room.
 const place = placeOf(show);
 const artist = show.artist || 'The artist';
-let skew = firstStage.now ? firstStage.now - Date.now() : 0;
+let skew = wasKept() ? keptSkew() : firstStage.now ? firstStage.now - Date.now() : 0; // kept: the page's own clock is from then
 document.title = `${show.artist || 'The gig'} · Tickets · The NutPub`;
 
 // ---- This browser's pass: the same one the player page uses (nutpub-pass, or nutpub-pass-home for Watch online).
@@ -123,7 +120,7 @@ async function myDoor() {
     d.sealed = d.mine ? null : toOpen(pass, KEEP);
     d.night = nightOf({ show, door: d, short: d.mine ? shortY(d.mine.t.y) : null, now: ukNow() });
   }
-  if (!offline && kind === 'room' && !PREVIEW) { if (d.ticketKind === 'room') keepMe(pass, d, d.mine ? shortY(d.mine.t.y) : null); else dropMe(); }
+  if (!offline && kind === 'room' && !PREVIEW) { if (d.ticketKind === 'room') keepMe(pass, d, d.mine ? shortY(d.mine.t.y) : null, skew); else dropMe(); }
   return d;
 }
 let door = await myDoor();
@@ -331,7 +328,7 @@ function bought() {
   $('tk-watch-row').hidden = !steps.watch;
   $('tk-watch').href = `${path}?live`;
   watching = !!steps.watch;
-  lines($('tk-note'), night.inAt ? nightLines() : steps.lines); // in at the door: the drink waiting, poured, or the night (85c)
+  lines($('tk-note'), night.inAt ? nightLines() : offline ? [NO_SIGNAL_TICKET, SAVE_IT[1]] : steps.lines); // in at the door: the drink waiting, poured, or the night (85c)
   if (showQr) { qrDrawn = ''; doorQr(); }
   // Saved with a passkey: once, then a tick. Not in Plan gig's phone, nor where the browser can't.
   // tp04 (Rajesh 9 Dec): words about the phone, not the code, so nobody thinks they saved a picture that's gone stale.

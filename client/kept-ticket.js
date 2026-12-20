@@ -16,8 +16,11 @@ export function readMe(text, pass) {
     inside: Array.isArray(d.inside) ? d.inside.filter((r) => Array.isArray(r) && typeof r[0] === 'string' && typeof r[1] === 'string' && Number.isFinite(Date.parse(r[1]))).slice(0, 1) : [] };
 }
 export const keptMe = (pass) => { try { return readMe(localStorage.getItem(KEY), pass); } catch { return null; } };
-export function keepMe(pass, d, short) {
+// The site's clock less this phone's, when it last answered: a page opened from its kept copy carries the clock of the
+// moment it was kept, so its door QR would be minutes old (Rajesh's iPhone, 20 Dec).
+export const keptSkew = () => { try { const s = JSON.parse(localStorage.getItem(KEY))?.skew; return Number.isFinite(s) && Math.abs(s) < 86_400_000 ? s : 0; } catch { return 0; } };
+export function keepMe(pass, d, short, skew = 0) {
   const { ticket, ticketKind, ticketSats, passkey, soldOut, blind, sig, code = null } = d;
-  try { localStorage.setItem(KEY, JSON.stringify({ pass, d: { ticket, ticketKind, ticketSats, passkey, soldOut, blind, sig, code, inside: (d.inside || []).filter(([y]) => y === short) } })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ pass, skew, d: { ticket, ticketKind, ticketSats, passkey, soldOut, blind, sig, code, inside: (d.inside || []).filter(([y]) => y === short) } })); } catch {}
 }
 export const dropMe = () => { try { localStorage.removeItem(KEY); } catch {} };

@@ -122,6 +122,16 @@ route('GET', '/api/health', async (c) => {
 // ---- The host's pages (/setup.html#k=<admin key>): the account holder's settings for the show.
 const isAdmin = (c) => same(c.req.headers.get('X-Admin'), adminKey()); // in the same time, right or wrong (session 68)
 const admin = async (c) => ((await isAdmin(c)) ? null : json({ error: 'forbidden' }, 403));
+// The site made to fail on purpose (wn14e), to try the door and a ticket on real phones: a practice stage only (never an
+// invited artist's), by its own setup key, for at most 30 minutes. All but the artist's own questions answer 503.
+const practice = () => !!(stageDb()?.id && !stageDb().kept && !stageDb().mint);
+const testDown = async (url) => practice() && !url.pathname.startsWith('/api/admin/') && Number(await kv.get('testDown', 0)) > Date.now();
+route('POST', '/api/admin/test-down', admin, async (c) => {
+  if (!practice()) return json({ error: 'forbidden' }, 403);
+  const minutes = Math.min(30, Math.max(0, Number((await body(c))?.minutes) || 0));
+  await kv.set('testDown', Date.now() + minutes * 60_000);
+  return json({ until: Date.now() + minutes * 60_000 });
+});
 // Session 55: the artist (the setup key) or their show producer (a key of their own, crew.js). Only the routes on the
 // producer's list take `crew`; every other admin route stays the artist's alone.
 const roleOf = async (c) => ((await isAdmin(c)) ? 'artist' : (await producerOf(c)) ? 'producer' : null);
@@ -278,6 +288,7 @@ export async function serve(req, env) {
     url.protocol = 'https:'; return Response.redirect(url.toString(), 301); }
   const c = { req, url, params: {}, env };
   try {
+    if (await testDown(url)) return new Response('<!DOCTYPE html><p>Down for a test.</p>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
     const method = req.method === 'HEAD' ? 'GET' : req.method;
     for (const r of routes) {
       if (r.method !== method) continue;
