@@ -7,7 +7,7 @@ export const ANSWERS = {
   in: { colour: 'go', mark: '✓', word: 'Come in', line: '', next: '' },
   back: { colour: 'go', mark: '↺', word: 'Back in', line: 'First in {first}.', next: '' }, // by their stamp or wristband
   already: { colour: 'check', mark: '?', word: 'Already in', line: 'First in {first}.', next: '{reentry}' },
-  other: { colour: 'check', mark: '?', word: 'Already in', line: 'Just let in on another phone.', next: '{reentry}' }, // within 30 s, at the other door phone (Rajesh, 20 Dec)
+  other: { colour: 'check', mark: '?', word: 'Already in', line: 'Just scanned in on another door phone.', next: '{reentry}' }, // within 30 s, at the other door phone (Rajesh, 20 Dec)
   night: { colour: 'check', mark: '?', word: 'Not tonight', line: 'This ticket is for {day}.', next: '' }, // another night on this stage
   retry: { colour: 'check', mark: '↻', word: 'Try again', line: 'Open your ticket again, please.', next: '' },
   full: { colour: 'check', mark: '⏸', word: 'Full', line: 'The room’s full.', next: 'In when someone leaves.' }, // the ticket isn't used up
