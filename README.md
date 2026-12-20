@@ -8,7 +8,7 @@ Every price is an HTTP 402: a ticket for the room, a ticket to watch online, eac
 
 In the room, the ticket is a QR that changes every 10 seconds, so a screenshot won't get in, and it can carry a drink, poured once at the bar from the same QR. Online, the same night streams live: one ticket for the whole show, or pay as you watch and stop when you like.
 
-- **No list of fans.** No name or email is asked for. A venue ticket is signed blind, so the door knows it's real and used once, never who bought it.
+- **No list of fans.** At the NutPub, nobody has to say who they are to come in. A venue ticket is signed blind, so the door knows it's real and used once. Never asked for: a name, email, phone number, address or card number. Nothing is sold, and nothing is shared for adverts.
 - **The artist is paid directly.** Card money goes to the artist's own Stripe account; Bitcoin goes to the artist as ecash locked to their key. The NutPub never holds it.
 - **Nothing to install.** It runs in the browser. Keep the ticket with a passkey; add a reminder to Apple Wallet or Google Wallet.
 - **Not tied to a room's size.** Testing starts with pub nights. Each artist's stage runs on its own, and the door and the bar are any phones with a link.
