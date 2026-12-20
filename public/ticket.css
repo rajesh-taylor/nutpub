@@ -103,7 +103,6 @@ body.tp {
 .tp-wallet-local { display: grid; place-items: center; min-height: var(--btn); border: 1px dashed var(--line2); border-radius: var(--r); padding: 0 var(--s3); font-size: 14px; color: var(--smoke); text-align: center; }
 #tp-card.opening .tp-express, #tp-card.opening .tp-card-spot { visibility: hidden; }
 /* Stripe made ahead, off screen, before Pay by Card (8 Dec): laid out at the box's width, unseen and out of reach. */
-#tp-card.warming { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
 /* Stripe's form grows as it loads: its place is kept at its full height, so Pay doesn't jump (session 85b). A phone's
    form is 384px in one column (300 kept); a laptop's measures 151px (call 10: 152, no gap under it). */
 .tp-card-spot { min-height: 300px; }
@@ -399,3 +398,15 @@ body.tp {
   .tp[data-view="bought"] .tp-tags { display: none; }
 }
 /* The door QR's frame (tp04): in app.css, shared with the gig page. */
+/* The Privacy page (wn14e-b): a readable column, short headings, one table. */
+.tp-doc { max-width: 680px; line-height: 1.55; }
+.tp-doc .lede { font-size: 22px; font-weight: 600; margin: var(--s4) 0 0; }
+.tp-doc h2 { font: 400 30px/1 var(--poster); letter-spacing: .02em; margin: var(--s6) 0 var(--s2); color: var(--paper); }
+.tp-doc p, .tp-doc ul { margin: 0 0 var(--s3); }
+.tp-doc ul { padding-left: 1.1em; }
+.tp-doc li { margin: 0 0 var(--s2); }
+.tp-doc a { color: var(--paper); text-underline-offset: 3px; }
+.tp-doc table { width: 100%; border-collapse: collapse; margin: var(--s2) 0 var(--s4); font-size: 15px; }
+.tp-doc td { padding: var(--s3) var(--s3) var(--s3) 0; border-top: 1px solid var(--line); vertical-align: top; }
+.tp-doc td:last-child { white-space: nowrap; color: var(--smoke); padding-right: 0; }
+.tp-doc .when { color: var(--smoke); font-size: 14px; margin-top: var(--s6); }

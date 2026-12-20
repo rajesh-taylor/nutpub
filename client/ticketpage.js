@@ -202,8 +202,7 @@ function setView(v) {
   view = v;
   body.dataset.view = v;
   $('tp-buy').hidden = !['buy', 'soldout', 'notyet', 'none', 'over'].includes(v);
-  $('tp-card').hidden = v !== 'card' && !$('tp-card').classList.contains('warming');
-  if (v === 'card' && $('tp-card').classList.contains('warming')) { $('tp-card').classList.remove('warming'); $('tp-card').style.width = ''; }
+  $('tp-card').hidden = v !== 'card';
   $('tp-btc').hidden = v !== 'btc';
   $('tp-bought').hidden = v !== 'bought';
   drawHome();
@@ -471,10 +470,10 @@ function placeReceived() {
 PHONE.addEventListener('change', placeReceived);
 const ticketWords = (amount, later = false) => (later ? W.laterTicket(amount, kind, false) : kind === 'home' ? W.online(amount) : W.venue(amount, false, show.artist));
 $('pay-card').addEventListener('pointerdown', () => { import('./cardtip.js').then((m) => m.warmStripe()).catch(() => {}); }, { once: true });
-// Stripe's form and the wallet made once, ahead (Rajesh 8 Dec: Pay by Card took 3 to 5 seconds): on a gig that takes
-// cards, as soon as the page is idle, in #tp-card laid out off screen (.warming), so the wallet's buttons can measure
-// and Stripe says whether this browser has Apple Pay or Google Pay before the fan presses Pay by Card. The iframes never
-// move in the page (moving one reloads it): only the class comes off.
+// Stripe's form and the wallet, made once, only when the fan presses Pay by Card (wn14e-b, Rajesh 20 Dec, for the
+// Privacy page: Stripe's script brings its own tracking, and a fan paying in Bitcoin never meets it). From 8 Dec until
+// then it was made as the page opened, so Pay by Card opened at once. Its script starts loading on the press itself
+// (pointerdown, above).
 let cardOpen = null, cardShown = false;
 const openCard = () => cardOpen || (cardOpen = (async () => {
   $('card-wallets').hidden = false; // laid out (unseen) while Stripe looks for a wallet, so its buttons can measure
@@ -492,13 +491,6 @@ const openCard = () => cardOpen || (cardOpen = (async () => {
   if (!has && local) $('card-wallet-spot').replaceChildren(Object.assign(document.createElement('p'), { className: 'tp-wallet-local', textContent: 'Apple Pay or Google Pay shows here on the stage’s own address.' }));
   $('card-wallets').hidden = !has && !local;
 })().catch((e) => { card = null; cardOpen = null; throw e; }));
-function warmCard() {
-  if (!cardOk || PREVIEW || cardOpen || view !== 'buy') return;
-  $('tp-card').style.width = `${$('tp-buy').getBoundingClientRect().width}px`;
-  $('tp-card').classList.add('warming');
-  $('tp-card').hidden = false;
-  openCard().catch(() => { $('tp-card').classList.remove('warming'); $('tp-card').style.width = ''; $('tp-card').hidden = view !== 'card'; });
-}
 $('pay-card').onclick = async () => {
   $('pay-card').setAttribute('aria-pressed', 'true');
   setView('card');
@@ -728,8 +720,6 @@ if (passkeysWork() && !PREVIEW) warm();
 
 render();
 if (!PREVIEW) resumeCard();
-// Stripe ahead, once the page has drawn (8 Dec).
-(window.requestIdleCallback || ((f) => setTimeout(f, 300)))(warmCard);
 
 // ---- Live: once the show opens, the gig's link is the player page. Asked every 30 seconds (10 on the gig day); a
 // fan in the middle of paying is left alone until the ticket lands. /ticket itself stays the ticket page.

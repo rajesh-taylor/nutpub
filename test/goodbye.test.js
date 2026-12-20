@@ -17,6 +17,6 @@ test('the fan’s goodbye: thanks and a signature, nothing to forget', () => {
   assert.match(js, /'✓ Your sats are now in your own wallet\.'/);
   assert.match(js, /\$\('sign'\)\.textContent = show\.artist/);
   const closing = page.slice(page.indexOf('id="closing"'), page.indexOf('id="door-screen"'));
-  assert.doesNotMatch(closing + js, /Forget this night|deleted after 7 days|All done[:.] (your sats|Close)/);
+  assert.doesNotMatch(closing + js, /Forget this night|Clear this night|deleted after 7 days|All done[:.] (your sats|Close)/);
   assert.doesNotMatch(read('public/app.css'), /\.sign \{[^}]*amber/); // amber only on the next press
 });

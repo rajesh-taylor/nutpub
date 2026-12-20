@@ -533,6 +533,27 @@ test('last month’s door never opens with no signal: what’s kept of a gig is 
   for (const t of ['2026-12-21T06:00:00Z', '2027-01-20T20:00:00Z']) assert.equal(at(t), null, t);
 });
 
+test('the morning after, the door phone clears the night itself once everything’s sent (the Privacy page says so)', () => {
+  const phone = (t, unsent = false) => {
+    const kept = new Map();
+    const store = { get: (k) => kept.get(k) ?? null, set: (k, v) => (v == null ? kept.delete(k) : kept.set(k, v)), keys: () => [...kept.keys()] };
+    let p = doorPhone({ store, fetch, host: 'h', now: () => Date.parse('2026-12-20T21:00:00Z') });
+    p.setGig('h 2026-12-20');
+    p.keepGig({ show: { date: '2026-12-20', artist: 'Longy' }, info: {}, front: {} });
+    p.setOpen('a'.repeat(64));
+    p.counted = { inside: 1, came: 1, sold: 1, limit: null };
+    if (unsent) p.out();
+    p = doorPhone({ store, fetch, host: 'h', now: () => Date.parse(t) });
+    if (p.nightOver()) p.forget();
+    return [...kept.keys()];
+  };
+  assert.ok(phone('2026-12-21T05:59:00Z').length, 'still the night: kept');
+  assert.deepEqual(phone('2026-12-21T06:00:00Z'), [], 'the morning after: nothing of it left');
+  assert.ok(phone('2026-12-21T09:00:00Z', true).some((k) => k.startsWith('nutpub-door-q:')), 'a scan still to send keeps the night');
+  const bare = doorPhone({ store: { get: () => '{not json', set: () => {}, keys: () => [] }, fetch, host: 'h' });
+  assert.equal(bare.nightOver(), false, 'nothing kept, or nothing readable: nothing to clear');
+});
+
 test('a page from its kept copy is loaded again once in 5 minutes at most: a slow site never has it reloading for ever', () => {
   const kept = new Map();
   const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };

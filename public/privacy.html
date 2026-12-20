@@ -9,11 +9,60 @@
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/ticket.css">
 </head>
-<!-- Privacy (session 85b, Rajesh): the page is here so the footer's link goes somewhere; its words come later. -->
+<!-- Privacy (wn14e-b, words agreed by Rajesh 20 Dec; draft and checks: refueler-share-private/nutpub/design/privacy-page-draft.md).
+     Every line was checked against the code and the live site that day: change a line here only with the code that makes it
+     true. The 7 days change with mo36a (7 happened, 90 postponed, 30 cancelled), in the same deploy. -->
 <body class="tp tp-plain">
-  <main class="tp-main">
+  <main class="tp-main tp-doc">
     <h1 class="bb">Privacy</h1>
-    <p>This page is coming soon.</p>
+    <p class="lede">Nobody has to say who they are to come in.</p>
+    <p>No name. No email. No account. No adverts and no trackers.</p>
+
+    <h2>Your ticket</h2>
+    <p>It lives on your phone. At the door it shows two things: it’s real, and it hasn’t been used.</p>
+    <p>A free ticket asks for nothing at all.</p>
+
+    <h2>If you pay by card</h2>
+    <p>Stripe takes the payment and it goes straight to the artist or organiser’s own account. Stripe and the artist or organiser can see your payment there. The NutPub keeps the amount and Stripe’s payment number, never your name or card. Stripe’s form loads only when you press Pay by Card.</p>
+
+    <h2>If you pay in Bitcoin</h2>
+    <p>It goes to the artist or organiser. The NutPub never holds it. The mint that handles it sees the amount, not your name.</p>
+
+    <h2>If you chat or tip</h2>
+    <p>Fans can see what you write. Slurs are stopped before they’re sent, and a moderator can take a comment down. If you sign in with Nostr, fans see your Nostr name too. A Nutzap is a public Nostr post.</p>
+
+    <h2>What’s kept, and for how long</h2>
+    <table>
+      <tr><td>Your ticket and the time it was scanned: a random number, no name</td><td>7 days after the gig</td></tr>
+      <tr><td>A ticket saved with a passkey: its public key, and a locked copy only your passkey opens</td><td>7 days after the gig</td></tr>
+      <tr><td>Chat, tips and card amounts</td><td>7 days after the gig</td></tr>
+      <tr><td>The video, if the gig was filmed</td><td>7 days after it was made</td></tr>
+      <tr><td>How many tickets sold and what the gig took, as totals</td><td>Kept</td></tr>
+    </table>
+    <p>If a gig moves to a new date, your ticket is kept for it. Bitcoin the artist or organiser hasn’t collected stays until they do, with no name on it.</p>
+
+    <h2>On your phone</h2>
+    <p>Your ticket is kept in your browser. Clear the browser and the ticket goes too, unless you saved it with a passkey. A ticket for the room also keeps a copy of its page, so it opens at the door with no signal. That copy goes the first time you open it after the night.</p>
+    <p>Door phones keep only fingerprints of tickets let in, no names, until Clear this night or the next morning.</p>
+
+    <h2>Who else is involved</h2>
+    <ul>
+      <li>Cloudflare hosts the website and the video, so it sees your internet address. Use a VPN if that matters to you. The NutPub keeps no record of it.</li>
+      <li>Stripe, only if you press Pay by Card.</li>
+      <li>The mint, only if you pay in Bitcoin.</li>
+      <li>Nostr relays, only if you sign in with Nostr or send a Nutzap.</li>
+      <li>Apple or Google, only if you add the ticket to your Wallet.</li>
+    </ul>
+
+    <h2>Artists and helpers</h2>
+    <p>What an artist or organiser puts on a gig page is public. Their sign-in and their gigs are kept until they ask me to delete them. A helper’s name is seen by whoever invited them.</p>
+
+    <h2>Your rights</h2>
+    <p>You can ask to see, correct or delete anything kept about you, object to it, or complain: <a href="mailto:support@refueler.io">support@refueler.io</a>. With no name kept, I may need your ticket to find it. I’ll reply within 30 days, and sooner if I can. You can also complain to the Information Commissioner’s Office: <a href="https://ico.org.uk/make-a-complaint/" target="_blank" rel="noreferrer noopener">ico.org.uk/make-a-complaint</a>.</p>
+
+    <p>The NutPub is a Refueler Labs project. Your details are used only to give you your ticket, let you in, and run the gig’s chat and the site. The law calls this a contract and a legitimate interest.</p>
+
+    <p class="when">Last changed 21 December 2026</p>
     <p><a class="tp-map" href="javascript:history.back()">← Back</a></p>
   </main>
   <footer class="tp-foot"><a href="https://refueler.io/labs/" target="_blank" rel="noreferrer noopener">A Refueler Labs Project</a><a href="/support">Support</a><a href="/privacy">Privacy</a></footer>

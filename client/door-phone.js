@@ -265,6 +265,12 @@ export function doorPhone({ store, fetch, host, now = Date.now, changed = () => 
     return obj(g?.show) && obj(g.info) && obj(g.front) && is(/^\d{4}-\d{2}-\d{2}$/, g.show.date) && typeof g.show.artist === 'string'
       && now() < Date.parse(`${g.show.date}T12:00:00Z`) + 18 * 3_600_000 ? g : null;
   };
+  // The morning after (6am) with nothing left to send: the door phone clears the night itself the next time the page
+  // opens (wn14e-b, for the Privacy page), as Clear this night would. Scans still unsent keep it until they've gone.
+  p.nightOver = () => {
+    const g = obj(parse(store.get(GIG)));
+    return !!g && is(/^\d{4}-\d{2}-\d{2}$/, g.show?.date) && now() >= Date.parse(`${g.show.date}T12:00:00Z`) + 18 * 3_600_000 && !readQueue().length;
+  };
   p.gigId = (show) => `${host} ${typeof show?.date === 'string' ? show.date : ''}`;
   return p;
 }

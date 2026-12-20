@@ -27,6 +27,8 @@ Test mode throughout: test sats from a public test mint, and Stripe in test mode
 | 2 | **Frankie Peroni, pay as you watch** | 60 sats a minute, each 10 seconds a separate payment; stop and the paying stops; the fan's leftover sats go home |
 | 3 | **Longy at The Fickle Pickle** | A venue ticket with a drink in it, by card, Apple Pay or Bitcoin; the door QR; a phone as the door scanner and another as the bar's |
 
+**Check tickets at the door** (on the same page) opens a practice door: your phone scans tickets made on the laptop, nothing charged.
+
 Every gig ends on **Your takings**: the night's money moves out in one press, then **Finish gig**.
 
 **Gig 1:** the fan's page after a 50,000-sat tip, both goals met.
@@ -59,25 +61,23 @@ Each night's details are deleted 7 days after it ends, except one line of totals
 
 ## What's built
 
-- **Tickets:** a venue ticket and a Watch online ticket per gig; sold out said before anyone pays; no refunds unless the gig is cancelled or moved, or the artist refunds in Stripe.
+- **Tickets:** a venue ticket and a Watch online ticket per gig; free tickets for meetups (one press, nothing asked, the room's limit kept); sold out said before anyone pays; no refunds unless the gig is cancelled or moved, or the artist refunds in Stripe.
 - **Paying:** Pay by Card (Stripe's card form, Apple Pay and Google Pay) and Pay in Bitcoin (any Cashu or Lightning wallet, or the wallet in the page). One payment, one ticket. A card payment from a closed tab still lands: Stripe tells the NutPub itself.
-- **The door:** the QR is signed again every 10 seconds; any phone with the door's link is the scanner; each ticket gets in once.
+- **The door:** the QR is signed again every 10 seconds; each ticket gets in once. Door helpers are invited by the artist and open the door phone with their own passkey, or a Door pass for tonight by QR. The camera reads tickets in the page; a count of who's inside, with Out and In for smokers. With no signal or the site down, the phone checks each ticket itself and sends it once it can; the door page and a fan's room ticket open with no signal. A printable card for whoever runs the door.
 - **The bar:** a drink on the artist in the ticket's price, a surprise until the door scan or the stage; the bar's phone scans the same QR and pours once.
 - **Keeping the ticket:** saved with a passkey it opens on the fan's other devices; a card for Apple Wallet and Google Wallet as a reminder; a card for open-source wallet apps.
 - **The artist:** Plan gig in five plain steps; Cellar for what's set once (photos, Stripe, the stream key); Show Time on the night; Takings after. Signed in with a passkey; the 12 words win the gig back after a lost device. Producers and moderators by invite, who never see the takings.
 - **The stream:** live from OBS; a Watch online ticket, or pay as you watch, 10 seconds at a time; a replay; a chat with tips and stretch goals beside it, kept safer (slurs and the artist's own list kept out; comments need a tip while no moderator is on); listed live on Nostr.
 - **Agents:** an AI agent can buy a ticket with no checkout page (below).
 - **A real mint per stage**, by invite, and Send to my Lightning wallet from Takings.
+- **A moved gig keeps its tickets.** A [Privacy page](https://thenutpub.com/privacy) in plain words.
 
-### Next, by the end of January 2027
+### Next, before the first free meetup
 
-- A first real night at a venue: a real mint and live card payments
-- The door QR's new frame, and the poster
-- A simpler front page with a one-press demo
-- What's On: finding gigs
-- Gig search for agents
-- The chat and the fan's page, redesigned
-- A load test: hundreds of fans buying and getting in at once
+- Postpone and Cancel, with a real Support page
+- Plan gig, tidied up
+- A rehearsal at home, someone else on the door with the card alone
+- An Online Safety Act risk assessment for the chat (Thu 21 Jan)
 
 ---
 
@@ -177,6 +177,7 @@ The btc++ Berlin hackathon build (October 2026): [rajesh-taylor/nutpub-btcppberl
 - make a card payment on the artist's own Stripe account, and ask Stripe whether it was paid before giving the ticket
 - sign a venue ticket blind, and tell at the door that it's tonight's, fresh and used once
 - delete everything from a night 7 days after it ends, except one line of totals
+- let a door phone check tickets with no signal, and count each one once when its scans arrive
 - keep slurs and words the artist lists out of the chat before anyone sees them
 - change a gig's settings, as its artist can: it keeps each stage's setup key, which a passkey or the 12 words hand to the artist's browser
 
@@ -189,7 +190,7 @@ The btc++ Berlin hackathon build (October 2026): [rajesh-taylor/nutpub-btcppberl
 
 ---
 
-## The honest list (as of 8 Dec 2026)
+## The honest list (as of 20 Dec 2026)
 
 The NutPub is a working concept in test mode, not a production service yet.
 
@@ -208,6 +209,8 @@ The NutPub is a working concept in test mode, not a production service yet.
 - **Cellar sent an artist through Stripe's pages twice** (26 Nov): it read Stripe's minute of checking as unfinished. It now waits.
 - **The door switch could sit off under a drink on the artist** (8 Dec), so the bar had no QR to scan. A ticket with a drink now always has the door on.
 - **A £1 test ticket's Apple Pay sheet said £5** (8 Dec): the sheet only took tip amounts. It now shows the ticket's own price.
+- **A gig moved after its date had passed lost its tickets** (found 19 Dec, before any real night). Plan gig now asks whether it went ahead; *No, it moved* keeps every ticket.
+- **Stripe's script loaded as a paid ticket page opened** (8 to 20 Dec), so Stripe saw fans who then paid in Bitcoin. It was there to make Pay by Card open at once. It now loads only when Pay by Card is pressed.
 
 ---
 

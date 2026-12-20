@@ -532,7 +532,8 @@ async function awake() {
 }
 addEventListener('click', awake, true);
 
-// ---- Start.
+// ---- Start. The morning after a night, with everything sent: nothing of it stays on this phone (as Clear this night).
+if (p.nightOver()) { p.forget(); await dropPage('door'); }
 await loadGig().catch(() => {});
 if (gig.show.date) p.setGig(p.gigId(gig.show));
 if (code) try { const out = await p.api('POST', '/api/door/handoff', { code }); p.setOpen(out.key, out); } catch {}

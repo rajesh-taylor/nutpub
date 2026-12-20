@@ -218,7 +218,7 @@ async function engineRun(engine) {
     return errors.length ? errors.slice(0, 3).join(' | ') : '';
   });
 
-  await is('an old kept page gives way to the new one once there’s a signal; Forget this night leaves nothing', async () => {
+  await is('an old kept page gives way to the new one once there’s a signal; Clear this night leaves nothing', async () => {
     const { host, admin } = await freeStage();
     const ctx = await browser.newContext(PHONE);
     const page = await ctx.newPage();
@@ -247,8 +247,8 @@ async function engineRun(engine) {
     await again.waitForFunction(() => !/v=100$/.test(document.querySelector('script[type=module]')?.getAttribute('src') || 'v=100'), null, { timeout: 25_000 });
     await again.locator('.cnt').waitFor({ timeout: 10_000 });
     await again.locator('button[aria-label="Menu"]').click();
-    await again.locator('.sheet button', { hasText: 'Forget this night' }).click();
-    await again.locator('.sheet button', { hasText: 'Yes, forget it' }).click();
+    await again.locator('.sheet button', { hasText: 'Clear this night' }).click();
+    await again.locator('.sheet button', { hasText: 'Yes, clear it' }).click();
     await again.getByText('Nothing of tonight is left').waitFor({ timeout: 8000 });
     const left = await again.evaluate(async () => [...Object.keys(localStorage), ...Object.keys(sessionStorage), ...(await caches.keys()), ...(await navigator.serviceWorker.getRegistrations()).map((r) => r.scope)].filter((k) => !/gig/.test(k)));
     await ctx.close();
