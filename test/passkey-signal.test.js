@@ -3,6 +3,7 @@
 // 26.0–26.1 never answered signalAllAcceptedCredentials.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { NO_KEEPER, plain } from '../client/passkey-plain.js';
 import { signal, forgetPasskey, tidyPasskeys, handleOf, keepHandle } from '../client/passkey.js';
 
 const RP = 'k7q2zp.thenutpub.com';
@@ -72,4 +73,12 @@ test('a Watch online ticket\'s user ID: kept on Find my ticket, read back for it
   store['nutpub-handle'] = 'not json';
   assert.equal(handleOf('p1'), null);
   delete globalThis.localStorage;
+});
+
+test('a phone with no password manager for passkeys is told so plainly; any other error is left as it is', () => {
+  const raw = 'An unknown error occurred while talking to the credential manager.';
+  assert.equal(plain(new DOMException(raw, 'NotReadableError')).message, NO_KEEPER);
+  assert.equal(plain(new DOMException(raw, 'SomethingElse')).message, NO_KEEPER);
+  const other = new Error('That didn’t work: try again.');
+  assert.equal(plain(other), other);
 });

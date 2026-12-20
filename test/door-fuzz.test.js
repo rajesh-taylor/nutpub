@@ -202,14 +202,15 @@ async function night(seed) {
   const press = {
     out: (x) => { if (sum.seen.has(x.id)) return; const did = sum.inside > 0; if (did) sum.inside -= 1; sum.seen.set(x.id, { did }); },
     undo: (of) => { const o = sum.seen.get(of); if (!o?.did || o.undone) return; o.undone = true; if (sum.inside < sum.inn.size) sum.inside += 1; },
-    back: (x) => { if (sum.seen.has(x.id)) return; sum.seen.set(x.id, {}); if (sum.inside < sum.inn.size) sum.inside += 1; },
+    back: (x) => { if (sum.seen.has(x.id)) return; sum.seen.set(x.id, {}); if (x.held) return; if (sum.inside < sum.inn.size) sum.inside += 1; },
     scan: (x) => { if (!x.t.real) { sum.flagged.add(x.id); return; } if (!sum.inn.has(x.t.n)) { sum.inn.set(x.t.n, x.id); sum.inside += 1; } else if (sum.inn.get(x.t.n) !== x.id) sum.flagged.add(x.id); },
   };
   const wire = (x) => (x.kind === 'scan' ? { id: x.id, kind: 'scan', at: x.at, proof: x.proof } : { id: x.id, kind: x.kind, at: x.at, ...(x.of ? { of: x.of } : {}) });
   const deliver = async (p, list) => {
     const was = sum.flagged.size;
     const items = list.map(wire);
-    for (const x of list) { if (x.kind === 'undo') { if (!sum.seen.has(x.id)) { sum.seen.set(x.id, {}); press.undo(x.of); } } else press[x.kind](x); }
+    // A Back in pressed under 10 s ago is held at a full room, as a live one is; an older one was let in with no signal.
+    for (const x of list) { if (x.kind === 'back' && !sum.seen.has(x.id)) x.held = capacity && clock - x.at < 10_000 && sum.inside >= capacity && sum.inn.size > capacity; if (x.kind === 'undo') { if (!sum.seen.has(x.id)) { sum.seen.set(x.id, {}); press.undo(x.of); } } else press[x.kind](x); }
     const out = await door(p.i, '/api/door/late', { items });
     assert.deepEqual([out.done.length, out.flagged], [list.length, sum.flagged.size - was], story.slice(-12).join('\n'));
     p.sent.push(items);

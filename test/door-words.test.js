@@ -46,4 +46,5 @@ test('a ticket just let in: Come in again on the same phone, Already in on anoth
   assert.equal(scanAnswer({ result: 'in', again: true }, undefined, now), 'other'); // let in on another phone
   assert.equal(scanAnswer({ result: 'already' }, undefined, now), 'already'); // later on: as before
   assert.equal(ANSWERS.other.colour, 'check');
+  assert.equal(ANSWERS.other.next, ''); // too soon to have been out: no stamp to check
 });

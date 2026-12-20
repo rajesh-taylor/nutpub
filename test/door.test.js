@@ -359,6 +359,25 @@ test('going out and back in is the door’s call: Already in, then Back in by th
   }
 });
 
+test('In beside Out: counts one back in, never more than came; a full room holds them, and that press never counts later', async () => {
+  await gigOn({ capacity: 2 });
+  const key = await doorKey();
+  const press = (kind, n, ago = 0) => asDoor('POST', '/api/door/late', { items: [{ id: id(n), kind, at: Date.now() - ago }] }, key);
+  await scan(await bought(1), key); await scan(await bought(2), key);
+  await press('back', 1);
+  assert.deepEqual(await tallies(key), [2, 2]); // nobody was out
+  await press('out', 2);
+  assert.equal((await scan(await bought(3), key)).result, 'in'); // the place went to someone else
+  const held = await press('back', 3);
+  assert.deepEqual([held.full, held.done.length, held.inside, held.came], [true, 1, 2, 3]);
+  await press('out', 4);
+  assert.equal((await press('back', 3)).full, true); // the same press sent again, with room now: still not counted
+  assert.deepEqual(await tallies(key), [1, 3]);
+  assert.deepEqual([(await press('back', 5)).full, ...(await tallies(key))], [undefined, 2, 3]);
+  assert.equal((await press('back', 6, 60_000)).full, undefined); // pressed a minute ago with no signal: they're inside
+  assert.deepEqual(await tallies(key), [3, 3]);
+});
+
 test('the same scan sent twice counts once', async () => {
   await gigOn();
   const key = await doorKey();

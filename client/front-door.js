@@ -6,6 +6,7 @@
 // its user ID (32 random bytes, never sent: a retry replaces the password manager's entry instead of adding a second),
 // the link code (adds the stage this browser starts to the passkey, nothing else) and the name it was saved as.
 // The home page (home.html) wires its own button here; /judge imports what it needs.
+import { plain } from './passkey-plain.js';
 import { passkeysWork, warm, take, said, cancelled, b64u, unb64u, forgetPasskey } from './passkey.js';
 
 export { passkeysWork, warm };
@@ -64,7 +65,7 @@ export async function makeArtist(claims = [], add = null, nth = 1) {
   } catch (e) {
     if (e?.name === 'InvalidStateError') throw new Error('This browser already has your artist passkey: press Back to your gigs.');
     if (cancelled(e)) return null;
-    throw e;
+    throw plain(e);
   }
   const r = cred.response;
   const res = await fetch('/api/artist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
@@ -86,7 +87,7 @@ export async function backToGigs(claims = []) {
   let cred;
   try {
     cred = await navigator.credentials.get({ publicKey: { challenge: unb64u(challenge), rpId: location.hostname, userVerification: 'preferred', timeout: 120000 } });
-  } catch (e) { if (cancelled(e)) return null; throw e; }
+  } catch (e) { if (cancelled(e)) return null; throw plain(e); }
   const r = cred.response;
   const res = await fetch('/api/stages/back', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
     challenge, id: cred.id, clientDataJSON: b64u(r.clientDataJSON), authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature), claims }) });
@@ -113,7 +114,7 @@ export async function addCode() {
   let cred;
   try {
     cred = await navigator.credentials.get({ publicKey: { challenge: unb64u(challenge), rpId: location.hostname, userVerification: 'preferred', timeout: 120000 } });
-  } catch (e) { if (cancelled(e)) return null; throw e; }
+  } catch (e) { if (cancelled(e)) return null; throw plain(e); }
   const r = cred.response;
   const res = await fetch('/api/artist/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
     challenge, id: cred.id, clientDataJSON: b64u(r.clientDataJSON), authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature) }) });
@@ -141,7 +142,7 @@ export async function joinCrew({ stage, code }, how, role, who = '') {
   if (how === 'use') {
     try {
       cred = await navigator.credentials.get({ publicKey: { challenge: unb64u(challenge), rpId: location.hostname, userVerification: 'preferred', timeout: 120000 } });
-    } catch (e) { if (cancelled(e)) return null; throw e; }
+    } catch (e) { if (cancelled(e)) return null; throw plain(e); }
     const r = cred.response;
     sent = { how, challenge, id: cred.id, clientDataJSON: b64u(r.clientDataJSON), authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature) };
   } else {
@@ -161,7 +162,7 @@ export async function joinCrew({ stage, code }, how, role, who = '') {
     } catch (e) {
       if (e?.name === 'InvalidStateError') throw new Error('This browser has a NutPub passkey already: press Use it.');
       if (cancelled(e)) return null;
-      throw e;
+      throw plain(e);
     }
     const r = cred.response;
     sent = { how: 'make', challenge, id: cred.id, alg: r.getPublicKeyAlgorithm(), publicKey: b64u(r.getPublicKey()),
@@ -206,7 +207,7 @@ export async function joinArtist({ code, address }, how, who = '') {
   if (how === 'use') {
     try {
       cred = await navigator.credentials.get({ publicKey: { challenge: unb64u(challenge), rpId: location.hostname, userVerification: 'preferred', timeout: 120000 } });
-    } catch (e) { if (cancelled(e)) return null; throw e; }
+    } catch (e) { if (cancelled(e)) return null; throw plain(e); }
     const r = cred.response;
     sent = { how, challenge, id: cred.id, clientDataJSON: b64u(r.clientDataJSON), authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature) };
   } else {
@@ -227,7 +228,7 @@ export async function joinArtist({ code, address }, how, who = '') {
     } catch (e) {
       if (e?.name === 'InvalidStateError') throw new Error('This browser has a NutPub passkey already: press Use it.');
       if (cancelled(e)) return null;
-      throw e;
+      throw plain(e);
     }
     const r = cred.response;
     sent = { how: 'make', challenge, id: cred.id, alg: r.getPublicKeyAlgorithm(), publicKey: b64u(r.getPublicKey()),

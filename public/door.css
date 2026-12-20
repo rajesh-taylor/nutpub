@@ -52,7 +52,8 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf .top .r1 { display: flex; align-items: center; gap: 12px; }
 .dkf .top b { flex: 1; font: 400 32px/1 var(--poster); letter-spacing: .06em; padding-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dkf .menu { width: 48px; height: 44px; margin-right: -8px; border: 0; background: none; color: var(--cream); font: 400 28px/1 var(--body); padding: 0; cursor: pointer; }
-.dkf .top .st { margin-top: 10px; }
+.dkf .top .r2 { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 12px; }
+.dkf .top .sign { margin: 0; padding: 0; }
 .dkf .cam { position: relative; flex: 1; overflow: hidden; }
 .dkf .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
 .dkf .frame { position: absolute; left: 50%; top: 44%; width: 230px; height: 230px; transform: translate(-50%, -50%); }
@@ -70,13 +71,15 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf .tick { animation: dkf-tick .25s ease-out; }
 @keyframes dkf-tick { from { transform: translateY(-6px); opacity: .4; } }
 
-/* Part B. One out: a round button between the counts, with Undo for five seconds; Full in ember; Sell a ticket under. */
+/* Part B. Out and In side by side, the ticket button beside them; Full in ember. */
 .dkf .cnt .full b, .dkf .cnt .full small { color: var(--no); }
-.dkf .out { flex: none; width: 80px; height: 80px; border-radius: 50%; border: 2px solid rgb(239 227 200 / .5); background: none; color: var(--cream); font: 400 28px/1 var(--poster); letter-spacing: .06em; padding: 3px 0 0; cursor: pointer; touch-action: manipulation; }
-.dkf .out:active { background: rgb(239 227 200 / .12); }
-.dkf .slip { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 4px 6px 4px 18px; border-radius: 12px; background: var(--raised); white-space: nowrap; font: 600 16px/1.2 var(--body); }
-.dkf .slip button { height: 44px; padding: 0 12px; border: 0; background: none; color: var(--cream); font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.dkf .tools { padding: 12px 16px 0; }
+.dkf .tools { display: flex; gap: 10px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
+.dkf .tools > * { flex: 1; min-width: 0; height: 84px; }
+.dkf .pair { display: flex; overflow: hidden; border: 1px solid rgb(239 227 200 / .35); border-radius: 12px; }
+.dkf .pair button { flex: 1; border: 0; background: none; color: var(--cream); font: 400 34px/1 var(--poster); letter-spacing: .05em; padding: 3px 0 0; cursor: pointer; touch-action: manipulation; }
+.dkf .pair button + button { border-left: 1px solid rgb(239 227 200 / .35); }
+.dkf .pair button:active { background: rgb(239 227 200 / .12); }
+.dkf .pair button:disabled { color: rgb(239 227 200 / .35); cursor: default; }
 /* A band: no signal (cream, on top of everything), or the drink the artist announced (quiet). */
 .dkf .band { display: flex; justify-content: center; align-items: baseline; gap: 10px; flex: none; padding: 11px 16px; margin: 12px 0 0; background: var(--raised); font: 600 17px/1.2 var(--body); }
 .dkf .band small { font: 400 15px/1.2 var(--body); color: var(--smoke); }

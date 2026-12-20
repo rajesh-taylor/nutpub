@@ -1719,6 +1719,7 @@ body.viewer.wallet-card:not(.full) .player .live-badge { display: none; }
 .qf { --qf-paper: #f2e5ca; --qf-ink: #1c1611; position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 14px 0; background: var(--qf-paper); border-radius: 14px; }
 .qf[hidden] { display: none; }
 .qf b.qf-name { margin: 0; font: 400 34px/1 var(--poster); letter-spacing: .06em; color: var(--qf-ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qf:has(.qf-ring) b.qf-name { position: relative; top: 3px; } /* midway between the ring and the code (Rajesh, 20 Dec) */
 .qf-code { line-height: 0; }
 .qf-code img { display: block; padding: 0; border-radius: 0 !important; background: var(--qf-paper); }
 .qf-foot { margin-top: -6px; padding: 9px 0; font: 400 15px/1 var(--poster); letter-spacing: .16em; color: rgb(28 22 17 / .7); }

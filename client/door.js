@@ -7,6 +7,7 @@
 // Blind-signed tickets (session 39): the door sees that tonight's gig signed the ticket, that its QR is fresh and that
 // it's the first time in; never which purchase it came from. The phone's own camera app still works: a ticket's QR is
 // a link to /door.html#d=<proof>, which this page scans once it's open.
+import { plain } from './passkey-plain.js';
 import { CHECK_ID, REENTRY, MESSAGES, answerOf, scanAnswer, answersFor, sayFor, STATE_WORDS, SAY } from './door-words.js';
 import { proofIn } from '../server/doorqr.js';
 import { clock, dayShort, gigPhoto, focusOf, priceOf, pounds, satsText, isFree } from './ticketview.js';
@@ -137,7 +138,7 @@ async function openDoor(btn) {
       let cred;
       try {
         cred = await navigator.credentials.get({ publicKey: { challenge: dec(ch), rpId: parentSite(), userVerification: 'preferred', timeout: 120000 } });
-      } catch (e) { if (e?.name === 'NotAllowedError' || e?.name === 'AbortError') return; throw e; } finally { challenge = null; warm(); }
+      } catch (e) { if (e?.name === 'NotAllowedError' || e?.name === 'AbortError') return; throw plain(e); } finally { challenge = null; warm(); }
       const r = cred.response;
       const out = await api('POST', '/api/door/open', { challenge: ch, id: cred.id, clientDataJSON: enc(r.clientDataJSON), authenticatorData: enc(r.authenticatorData), signature: enc(r.signature) });
       session = out.key;
@@ -191,6 +192,7 @@ const flush = () => (sending ??= (async () => {
     keepQueue();
     counted = { ...counted, inside: out.inside, came: out.came, sold: out.sold };
     paint();
+    if (out.full && !busy) answer('full');
   }
 })().catch((e) => { if (e.status === 403) lock(SAY.locked); }).finally(() => { sending = null; }));
 const refresh = async () => { await flush(); if (screen !== 'one' && !queue.length) await count().catch(() => {}); };
@@ -220,7 +222,8 @@ function drawReady() {
   const m = el('button', 'menu', '☰'); m.type = 'button'; m.setAttribute('aria-label', 'Menu'); m.onclick = menu;
   r1.append(m);
   const st = stateEl();
-  top.append(r1, st);
+  const r2 = el('div', 'r2'); r2.append(st, sign()); // the sign up here on this screen only: the foot is for thumbs (Rajesh, 20 Dec)
+  top.append(r1, r2);
   const band = el('p', 'band cream'); // No signal · 3 to send
   const drink = el('p', 'band'); // the artist announced the drink: until it ends
   const cam = el('div', 'cam');
@@ -231,17 +234,21 @@ function drawReady() {
   const foot = el('div');
   const cnt = el('div', 'cnt');
   const a = el('div'); const bIn = el('b'); a.append(bIn, el('small', '', SAY.inside));
-  const out = el('button', 'out', SAY.out.toUpperCase()); out.type = 'button'; out.onclick = () => oneOut(cam);
+  // Out and In, the clicker (Rajesh, 20 Dec). Once in, a fan's phone shows no QR, so back in is a press, by their stamp. In
+  // works only while someone's out, so it never lets in a person with no ticket; it also puts right an Out pressed by mistake.
+  const press = (word, say, go) => { const b = el('button', '', word.toUpperCase()); b.type = 'button'; b.setAttribute('aria-label', say); b.onclick = go; return b; };
+  const out = press(SAY.out, SAY.outSay, oneOut);
+  const inn = press(SAY.in, SAY.inSay, oneIn);
   const z = el('div'); const bTo = el('b'); const sTo = el('small'); z.append(bTo, sTo);
-  cnt.append(a, out, z);
-  foot.append(cnt);
+  cnt.append(a, z);
+  const tools = el('div', 'tools');
+  const pair = el('div', 'pair'); pair.append(out, inn);
+  tools.append(pair);
+  foot.append(cnt, tools);
   if (gig.show.ticket?.on && (gig.show.ticket.price || free())) {
-    const tools = el('div', 'tools');
     const s = el('button', 'btn-quiet', sayFor(free()).sell); s.type = 'button'; s.onclick = () => sell();
     tools.append(s);
-    foot.append(tools);
   }
-  foot.append(sign());
   root.replaceChildren(band, top, drink, cam, foot);
   paint = () => {
     const was = [bIn.textContent, bTo.textContent];
@@ -249,8 +256,10 @@ function drawReady() {
     const { limit } = counted;
     const room = limit ? Math.max(0, limit - (counted.inside ?? 0)) : null;
     bTo.textContent = room === null ? String(Math.max(0, (counted.sold ?? 0) - (counted.came ?? 0))) : room ? String(room) : SAY.full.toUpperCase();
-    sTo.textContent = room === null ? SAY.toCome : room ? SAY.room : SAY.limit.replace('{n}', limit);
+    sTo.textContent = room === null ? SAY.toCome : room === 1 ? SAY.oneRoom : room ? SAY.room : SAY.limit.replace('{n}', limit);
     z.classList.toggle('full', room === 0);
+    out.disabled = !(counted.inside > 0);
+    inn.disabled = !((counted.came ?? 0) > (counted.inside ?? 0));
     band.hidden = signal;
     band.textContent = [SAY.noSignal, queue.length && SAY.toSend.replace('{n}', queue.length)].filter(Boolean).join(' · ');
     drink.hidden = !counted.drink;
@@ -262,31 +271,17 @@ function drawReady() {
   startCamera(video, aim);
   import('./pour.js').then(({ warmPour }) => warmPour()).catch(() => {}); // so the first scan's pour rises at once
 }
-// One out: a press, counted at once here and sent with its own id; Undo for five seconds, for a thumb that slipped.
-let slip = 0;
-function oneOut(cam) {
-  if (!(counted.inside > 0)) return;
+// One out, one back in: each press counted at once here and sent in order with its own id. At a full room the server holds
+// the one coming back (flush), unless they're one of the people counted already.
+function step(kind, by) {
   touch();
-  later({ kind: 'out' });
-  const { id } = queue.at(-1);
-  counted = { ...counted, inside: counted.inside - 1 };
+  later({ kind });
+  counted = { ...counted, inside: counted.inside + by };
   paint();
   flush();
-  cam.querySelector('.slip')?.remove();
-  const line = el('p', 'slip', `${SAY.oneOut} `);
-  const undo = el('button', '', SAY.undo); undo.type = 'button';
-  undo.onclick = async () => { // sent like the Out, after it: an Out whose answer was lost may have counted
-    line.remove();
-    await sending;
-    counted = { ...counted, inside: counted.inside + 1 };
-    later({ kind: 'undo', of: id });
-    flush();
-  };
-  line.append(undo);
-  cam.append(line);
-  clearTimeout(slip);
-  slip = setTimeout(() => line.remove(), 5000);
 }
+const oneOut = () => { if (counted.inside > 0) step('out', -1); };
+const oneIn = () => { if (counted.came > counted.inside) step('back', 1); };
 // Sell a ticket (wn14b): the gig's own ticket page as a QR, in the ticket's frame. The fan pays on their own phone; no
 // money and no card on this one. No 10-second ring: a buy code doesn't change.
 async function sell() {
@@ -452,7 +447,7 @@ function answer(key, { first = null, date = '', practice = -1 } = {}) {
   if (a.next) body.append(el('p', 'next', fill(a.next)));
   if (a.colour === 'go' && adults()) body.append(el('p', 'poster id', CHECK_ID)); // Come in and Back in at an 18+ gig
   if (a.colour === 'go' && counted.drink && practice < 0) body.append(el('p', 'next', SAY.drinkIn.replace('{artist}', artistPlain())));
-  const stamped = ['already', 'other'].includes(key) && practice < 0 && ['stamp', 'wrist'].includes(reentry);
+  const stamped = key === 'already' && practice < 0 && ['stamp', 'wrist'].includes(reentry);
   if (stamped) {
     const b = el('button', 'btn-quiet', SAY.backIn); b.type = 'button';
     b.onclick = (e) => { e.stopPropagation(); b.disabled = true; clearTimeout(back); backByStamp(first); };

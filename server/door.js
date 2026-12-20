@@ -233,7 +233,9 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     const items = list((await body(c))?.items).slice(0, 50);
     const start = Math.max(Date.parse(await kv.get('nightStart', '')) || 0, Date.parse(await kv.get('doorFrom', '')) || 0); // doorFrom: the gig moved (shows.js)
     const key = await gigKey();
+    const { capacity } = await showOf(c);
     const done = [];
+    let full = false;
     let flagged = 0;
     const flag = async (id, kind, at) => { flagged += (await run('INSERT OR IGNORE INTO door_log (id, kind, at, who) VALUES (?, ?, ?, ?)', id, kind, at, who(c))).meta.changes; };
     for (const i of items) {
@@ -244,7 +246,12 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
       if (ms < Math.max(start, Date.now() - 86_400_000)) continue;
       const at = new Date(ms).toISOString();
       if (i.kind === 'out') { await logOut(id, who(c), at); continue; }
-      if (i.kind === 'back') { await logBack(id, who(c), { at }); continue; }
+      if (i.kind === 'back') { // pressed just now: a full room holds them, and that press never counts later. Pressed with no signal: they're inside already
+        const limit = Date.now() - ms < 10_000 ? capacity : null;
+        if (!(await logBack(id, who(c), { at, limit })).meta.changes) await run("INSERT OR IGNORE INTO door_log (id, kind, at, who) VALUES (?, 'back-full', ?, ?)", id, at, who(c));
+        if ((await one('SELECT kind FROM door_log WHERE id = ?', id))?.kind === 'back-full') full = true;
+        continue;
+      }
       if (i.kind === 'undo') { // of: the Out's id. Its own row first, so the same Undo sent twice is one Undo.
         if ((await run("INSERT OR IGNORE INTO door_log (id, kind, at, who) VALUES (?, 'undo', ?, ?)", id, at, who(c))).meta.changes === 1) await undoOut(str(i.of), at);
         continue;
@@ -255,7 +262,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
       if ((await run('INSERT OR IGNORE INTO door_in (y, at, scan) VALUES (?, ?, ?)', y, at, id)).meta.changes === 1) continue;
       if ((await one('SELECT scan FROM door_in WHERE y = ?', y))?.scan !== id) await flag(id, 'twice', at);
     }
-    return json({ done, flagged, ...(await counts()) });
+    return json({ done, flagged, ...(full ? { full } : {}), ...(await counts()) });
   });
   // ---- A message to the artist (wn14 Part B): one of three set lines, to Show Time only. Nothing the door asks for
   // (/api/door/*) ever carries one back, so the queue can't read it. The same line again replaces the one waiting.

@@ -3,6 +3,7 @@
 // (ticket.js), never sent to the NutPub: Find my ticket gets them back and rebuilds the ticket from them. Where the
 // password manager gives a PRF answer (session 59), the 32 bytes are sealed with it instead (seal.js): the passkey's user
 // ID is then 32 random bytes of its own, and the NutPub keeps the sealed copy beside the passkey, unable to open it.
+import { plain } from './passkey-plain.js';
 import { seal, unseal, SEAL_INPUT } from './seal.js';
 export const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export const unb64u = (text) => { const s = text.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s + '='.repeat((4 - (s.length % 4)) % 4)), (ch) => ch.charCodeAt(0)); };
@@ -65,7 +66,7 @@ export async function makePasskey(pass, name, id = null, sealIt = false) {
       attestation: 'none', timeout: 120000,
       ...(sealing ? { extensions: { prf: { eval: { first: SEAL_INPUT } } } } : {}),
     } });
-  } catch (e) { if (cancelled(e)) return null; throw e; }
+  } catch (e) { if (cancelled(e)) return null; throw plain(e); }
   let sealed = null;
   if (sealing) {
     const prf = cred.getClientExtensionResults?.().prf?.results?.first;
@@ -88,7 +89,7 @@ export async function openSealed(s) {
     cred = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rpId: location.hostname,
       allowCredentials: [{ type: 'public-key', id: unb64u(s.cred) }], userVerification: 'preferred', timeout: 120000,
       extensions: { prf: { eval: { first: SEAL_INPUT } } } } });
-  } catch (e) { if (cancelled(e)) return null; throw e; }
+  } catch (e) { if (cancelled(e)) return null; throw plain(e); }
   const prf = cred.getClientExtensionResults?.().prf?.results?.first;
   if (!prf) throw new Error('This browser can’t open a sealed ticket: open it where you saved it.');
   return unseal(new Uint8Array(prf), s.sealed, new Uint8Array(cred.rawId)).catch(() => { throw new Error('That passkey doesn’t open this ticket.'); });
@@ -134,7 +135,7 @@ export async function checkPasskey() {
   try {
     cred = await navigator.credentials.get({ publicKey: { challenge: unb64u(challenge), rpId: location.hostname, userVerification: 'preferred', timeout: 120000,
       ...(ask ? { extensions: { prf: { eval: { first: SEAL_INPUT } } } } : {}) } });
-  } catch (e) { if (cancelled(e)) return null; throw e; }
+  } catch (e) { if (cancelled(e)) return null; throw plain(e); }
   const r = cred.response;
   const res = await fetch('/api/passkey/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
     challenge, id: cred.id, clientDataJSON: b64u(r.clientDataJSON), authenticatorData: b64u(r.authenticatorData), signature: b64u(r.signature) }) });
