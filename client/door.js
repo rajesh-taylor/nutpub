@@ -199,6 +199,8 @@ const flush = () => (sending ??= (async () => {
 const refresh = async () => { await flush(); if (screen !== 'one' && !queue.length) await count().catch(() => {}); };
 addEventListener('online', () => refresh());
 
+let held = null; // the wake lock
+let sleepy = false; // refused: this phone may turn its own screen off
 let asleep = false; // the camera was stopped because the page was hidden: Ready starts it again
 let cameraTurn = 0; // which start of the camera is the live one: a page that moved on while it was starting stops it
 function stopCamera() { cameraTurn += 1; scanner?.stop(); scanner = null; }
@@ -228,6 +230,7 @@ function drawReady() {
   top.append(r1, r2);
   const band = el('p', 'band cream'); // No signal · 3 to send
   const drink = el('p', 'band'); // the artist announced the drink: until it ends
+  const tip = el('p', 'band', SAY.keepOn);
   const cam = el('div', 'cam');
   const video = el('video');
   const frame = el('div', 'frame'); frame.append(el('i'), el('i'), el('i'), el('i'));
@@ -251,7 +254,7 @@ function drawReady() {
     const s = el('button', 'btn-quiet', sayFor(free()).sell); s.type = 'button'; s.onclick = () => sell();
     tools.append(s);
   }
-  root.replaceChildren(band, top, drink, cam, foot);
+  root.replaceChildren(band, top, tip, drink, cam, foot);
   fitLine(who);
   paint = () => {
     const was = [bIn.textContent, bTo.textContent];
@@ -264,6 +267,7 @@ function drawReady() {
     out.disabled = !(counted.inside > 0);
     inn.disabled = !((counted.came ?? 0) > (counted.inside ?? 0));
     band.hidden = signal;
+    tip.hidden = !sleepy;
     band.textContent = [SAY.noSignal, queue.length && SAY.toSend.replace('{n}', queue.length)].filter(Boolean).join(' · ');
     drink.hidden = !counted.drink;
     if (counted.drink) drink.replaceChildren(SAY.drink.replace('{artist}', artistPlain()), el('small', '', counted.drink.until ? SAY.drinkUntil.replace('{until}', clock(counted.drink.until)) : ''));
@@ -526,8 +530,15 @@ addEventListener('hashchange', () => {
   if (!b) return;
   if (screen === 'one') pending = b; else if (!busy) scan(b);
 });
-// The phone stays awake while the page is open (the browser's wake lock; asked again on coming back).
-async function awake() { if (!document.hidden) try { await navigator.wakeLock?.request('screen'); } catch {} }
+// The phone stays awake while the page is open (the browser's wake lock; asked again on coming back). An iPhone grants it
+// only from a tap (a reload has none, and the passkey's wait outlasts the one on Start), so every tap asks if it isn't
+// held, and until then the page says to tap (Rajesh's iPhone, 20 Dec).
+async function awake() {
+  if (document.hidden || !navigator.wakeLock || (held && !held.released)) return;
+  try { held = await navigator.wakeLock.request('screen'); sleepy = false; } catch { sleepy = !(held && !held.released); }
+  paint();
+}
+addEventListener('click', awake, true);
 
 // ---- Start.
 await loadGig().catch(() => {});

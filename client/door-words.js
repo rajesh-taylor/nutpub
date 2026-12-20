@@ -34,6 +34,7 @@ export const SAY = {
   open: 'Start scanning tickets',
   closed: 'The door’s closed for tonight.',
   aim: 'Point at the ticket',
+  keepOn: 'Tap once to keep the screen on',
   inside: 'inside',
   toCome: 'to come',
   notYours: 'That passkey doesn’t open this door. Ask the artist for an invite.',
