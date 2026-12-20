@@ -1,7 +1,7 @@
 // The door phone's answers in one table (wn14a, from look f, Rajesh's picks in wn14b). The screen faces the fan as well
 // as the door helper, so the words are for both: what happened and what to do, in plain words, never how it works.
 // Colours by what the helper does next: go (teal) let them in, check (slate) look again, no (ember) not tonight.
-// Only go pours (the welcome); check and no are a ring on navy. {first}: when the ticket first came in ("9:14pm").
+// Only go pours (the welcome); check and no are a ring on navy. {first}: when the ticket first came in ("at 9:14pm", Rajesh 20 Dec), or "earlier".
 // Tested: test/door-words.test.js (under 12 words, no "we", no clock time, only go pours, 18+ adds CHECK ID).
 export const ANSWERS = {
   in: { colour: 'go', mark: '✓', word: 'Come in', line: '', next: '' },

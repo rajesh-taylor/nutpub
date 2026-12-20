@@ -417,7 +417,7 @@ function answer(key, { first = null, date = '', practice = -1 } = {}) {
   const reentry = p.counted.reentry || gig.show.door?.reentry || 'stamp';
   const body = el('div', 'body');
   body.append(el('div', 'ring', a.mark), el('p', `poster word${a.word.length > 7 ? ' long' : ''}`, a.word.toUpperCase()));
-  const fill = (t) => t.replace('{first}', first ? clock(new Date(first).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })) : 'earlier').replace('{day}', date ? shortDay(date) : 'another night').replace('{reentry}', REENTRY[reentry]);
+  const fill = (t) => t.replace('{first}', first ? `at ${clock(new Date(first).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}` : 'earlier').replace('{day}', date ? shortDay(date) : 'another night').replace('{reentry}', REENTRY[reentry]);
   if (a.line) body.append(el('p', 'why', fill(a.line)));
   if (a.next) body.append(el('p', 'next', fill(a.next)));
   if (a.colour === 'go' && adults()) body.append(el('p', 'poster id', CHECK_ID)); // Come in and Back in at an 18+ gig
