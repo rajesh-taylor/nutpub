@@ -121,6 +121,9 @@
     .home .foot { margin: 32px 0 8px; }
     .home .foot a { font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: inherit; opacity: .8; text-decoration: none; }
     .home .foot a:hover { color: var(--amber); opacity: 1; }
+    .home .foot { display: flex; flex-wrap: wrap; gap: 10px 24px; } /* as the ticket page's foot: three links, no dots to strand */
+    .home .foot a { white-space: nowrap; }
+    @media (max-width: 480px) { .home .foot a:first-child { flex-basis: 100%; } } /* a phone: Support and Privacy together underneath */
   </style>
 </head>
 <body class="home">
@@ -238,7 +241,7 @@
       </div>
       </div>
     </section>
-    <footer class="foot"><a href="https://refueler.io/labs/" target="_blank" rel="noreferrer noopener">A Refueler Labs project</a></footer>
+    <footer class="foot"><a href="https://refueler.io/labs/" target="_blank" rel="noreferrer noopener">A Refueler Labs project</a><a href="/support">Support</a><a href="/privacy">Privacy</a></footer>
   </main>
   <script type="module" src="/js/front-door.js"></script>
 </body>
