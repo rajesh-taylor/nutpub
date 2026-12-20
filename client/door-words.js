@@ -59,7 +59,21 @@ export const SAY = {
   full: 'Full',
   limit: 'limit {n}',
   noSignal: 'No signal',
+  siteDown: 'Site down', // wn14e: the same to the door, said for the artist's sake
+  keepOnScanning: 'keep scanning',
   toSend: '{n} to send',
+  later: '{n} to send when the signal’s back.', // on the first screen, locked
+  again: 'Signal’s back. Press Start scanning tickets to send {n}.',
+  openOnce: 'No signal. This phone needs it once to open tonight’s door.',
+  ended: 'This phone is off the door now. Thanks for helping.',
+  passGone: 'That pass has run out. Ask the artist for a new one.',
+  seen: 'Seen by {artist}',
+  forget: 'Forget this night',
+  forgetSay: 'Clears tonight off this phone.',
+  forgetWait: 'Once everything’s sent.',
+  forgetSure: 'All done here? The door closes on this phone.',
+  forgetYes: 'Yes, forget it',
+  forgotten: 'Forgotten. Nothing of tonight is left on this phone.',
   drink: 'Drink on {artist} at the bar',
   drinkUntil: 'Until {until}',
   drinkIn: 'A drink on {artist} at the bar.',
@@ -81,4 +95,4 @@ export const SAY = {
 export const sayFor = (free) => (free ? FREE_SAY : SAY);
 const FREE_SAY = { ...SAY, sell: 'Walk-in ticket', scanToBuy: 'Scan for a ticket', soldOut: 'All tickets taken' };
 // The three set lines to the artist's Show Time (never on the door's own screen).
-export const MESSAGES = { full: 'Nearly full', help: 'Need help at the door', doors: 'Doors open' };
+export const MESSAGES = { full: 'Nearly full', help: 'Need help at the door', queue: 'Queue outside' };

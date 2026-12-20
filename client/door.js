@@ -9,7 +9,10 @@
 // a link to /door.html#d=<proof>, which this page scans once it's open.
 import { plain } from './passkey-plain.js';
 import { fitLine } from './qframe.js';
-import { CHECK_ID, REENTRY, MESSAGES, answerOf, scanAnswer, answersFor, sayFor, STATE_WORDS, SAY } from './door-words.js';
+import { doorPhone, ticketId, newId } from './door-phone.js';
+import { keepPage, dropPage, freshen } from './keep-page.js';
+import { checkGet } from '../server/webauthn.js';
+import { CHECK_ID, REENTRY, MESSAGES, answersFor, sayFor, STATE_WORDS, SAY } from './door-words.js';
 import { proofIn } from '../server/doorqr.js';
 import { clock, dayShort, gigPhoto, focusOf, priceOf, pounds, satsText, isFree } from './ticketview.js';
 
@@ -26,39 +29,29 @@ try {
   else if (localStorage.getItem('nutpub-scan') === 'bar') { location.replace(`/bar.html${location.hash}`); await new Promise(() => {}); }
 } catch {}
 
-const IDLE_MS = 10 * 60_000; // no scan for 10 minutes: locked
 const AWAY_MS = 2 * 60_000; // put away (the page hidden) for 2 minutes: locked
 const HOLD = { go: 3500, check: 6000, no: 6000 }; // how long an answer stays (a tap goes back sooner)
 const SAME_MS = 10_000; // the same ticket held up again just after its answer: not read again
-const KEY = 'nutpub-door-key'; // a door helper's door session (server/door.js), with when it last scanned
-const AT = 'nutpub-door-at';
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} },
+  keys: () => { try { return Object.keys(localStorage); } catch { return []; } },
 };
 const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get('k')) store.set('nutpub-door', hash.get('k')); // a demo's DOOR pass (it opens a practice stage's door only)
 let artist = store.get('nutpub-admin'); // the artist's (or producer's) own browser; forgotten here if the server no longer knows it (openDoor)
 const pass = () => (front.practice ? store.get('nutpub-door') : null); // a pass saved before door helpers had passkeys opens nothing now
-let session = store.get(KEY);
-const lastAt = () => Number(store.get(AT) || 0);
-if (session && Date.now() - lastAt() > IDLE_MS) { session = null; store.set(KEY, null); }
 let pending = proofIn(hash); // a ticket's QR opened by the camera app
 const oldPage = !!hash.get('t');
 const code = hash.get('c'); // straight from the invite: a one-time sign-in code
+const passId = newId(); // this phone's own: if the answer to the code is lost, it may ask again
+let passCode = hash.get('p'); // a Door pass for tonight's QR (Cellar): a one-time code
 if (location.hash) history.replaceState(null, '', location.pathname + location.search); // nothing stays in the address bar
 
-let signal = true; // false: the last thing sent didn't get through (no answer within 4 s counts; then 2 s, so a queue isn't held up)
-async function api(method, path, body) {
-  let r;
-  try {
-    r = await fetch(path, { method, headers: { 'X-Door': session || pass() || '', 'X-Admin': artist || '', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(signal ? 4000 : 2000) });
-  } catch (e) { if (signal) { signal = false; paint(); } throw e; }
-  if (!signal) { signal = true; paint(); }
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(data.detail || data.error || r.statusText), { status: r.status, error: data.error });
-  return data;
-}
+let paint = () => {};
+// What this phone knows and keeps: its session, what's still to send, the count (client/door-phone.js).
+const p = doorPhone({ store, fetch: (...a) => fetch(...a), host: location.host, changed: () => paint(), adopt: () => ({ artist, pass: pass() }) });
+const isOpen = () => p.open || !!artist || !!pass();
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
 const sign = () => { const s = el('p', 'sign'); s.innerHTML = 'THE NUTPU<span class="nb">₿</span><span class="sr">B</span>'; return s; };
 
@@ -75,10 +68,20 @@ const stateEl = () => {
   s.append(el('i'), document.createTextNode(STATE_WORDS[front.state]?.(clock(gig.show.doors || gig.show.streams)) || ''));
   return s;
 };
+const own = (path) => fetch(path, { signal: AbortSignal.timeout(4000) }).then(async (r) => { if (!r.ok) throw new Error('down'); return r.json(); });
+// With no signal: the gig as this phone last had it.
 async function loadGig() {
-  const [show, f] = await Promise.all([fetch('/api/show').then((r) => r.json()), fetch('/api/door/front').then((r) => r.json()).catch(() => null)]);
-  gig = { show: show.show || {}, info: show };
-  if (f) front = f;
+  try {
+    const [show, f] = await Promise.all([own('/api/show'), own('/api/door/front')]);
+    if (!show?.show || !f?.state) throw new Error('down');
+    gig = { show: show.show, info: show };
+    front = f;
+    p.keepGig({ ...gig, front });
+  } catch (e) {
+    const kept = gig.show.date ? null : p.keptGig();
+    if (kept) ({ front, ...gig } = kept);
+    else if (!gig.show.date) throw e;
+  }
 }
 
 // ---- Screen 1.
@@ -108,7 +111,7 @@ function screenOne(said = '') {
     go.onclick = () => openDoor(go);
     bottom.append(go);
   }
-  const say = el('p', 'said', said);
+  const say = el('p', 'said', said || (p.queue.length ? SAY.later.replace('{n}', p.queue.length) : ''));
   say.id = 'said';
   say.setAttribute('role', 'status');
   bottom.append(say, sign());
@@ -125,78 +128,85 @@ const parentSite = () => location.hostname.split('.').slice(1).join('.') || loca
 let challenge = null;
 let warmAt = 0;
 const CHALLENGE_OLD = 4 * 60_000;
-const warm = () => fetch('/api/passkey/challenge', { method: 'POST' }).then((r) => r.json()).then((c) => { challenge = c.challenge; warmAt = Date.now(); }).catch(() => {});
+let reached = true; // the last ask got through
+const warm = () => fetch('/api/passkey/challenge', { method: 'POST', signal: AbortSignal.timeout(4000) }).then((r) => r.json()).then((c) => { challenge = c.challenge; warmAt = Date.now(); reached = !!challenge; }).catch(() => { reached = false; });
 const stale = () => !challenge || Date.now() - warmAt > CHALLENGE_OLD;
+const tell = (t) => { const s = document.getElementById('said'); if (s) s.textContent = t; };
+// The passkey. With no signal the same press is checked here, against the public keys this phone was given when it opened
+// tonight's door with a signal (wn14e): then the challenge is this phone's own. Nothing is kept of the press.
+async function pressPasskey() {
+  const keys = p.passkeys();
+  if (stale()) { challenge = null; if (reached || !keys.length) await warm(); }
+  if (!challenge && !keys.length) { tell(SAY.openOnce); return false; }
+  const asked = challenge;
+  const ch = asked || enc(crypto.getRandomValues(new Uint8Array(32)));
+  let cred;
+  try {
+    cred = await navigator.credentials.get({ publicKey: { challenge: dec(ch), rpId: parentSite(), userVerification: 'preferred', timeout: 120000, ...(asked ? {} : { allowCredentials: keys.map((k) => ({ type: 'public-key', id: dec(k.id) })) }) } });
+  } catch (e) { if (e?.name === 'NotAllowedError' || e?.name === 'AbortError') return false; throw plain(e); } finally { challenge = null; warm(); }
+  const r = cred.response;
+  const press = { challenge: ch, id: cred.id, clientDataJSON: enc(r.clientDataJSON), authenticatorData: enc(r.authenticatorData), signature: enc(r.signature) };
+  if (asked) {
+    try { const out = await p.api('POST', '/api/door/open', press); p.setOpen(out.key, out); return true; } catch (e) { if (e.status) throw e; }
+  }
+  const key = keys.find((k) => k.id === cred.id);
+  if (!key) { tell(keys.length ? SAY.notYours : SAY.openOnce); return false; }
+  await checkGet(press, key, { origin: location.origin, rpId: parentSite(), challenge: ch });
+  p.reopen();
+  return true;
+}
 async function openDoor(btn) {
-  const said = (t) => { const s = document.getElementById('said'); if (s) s.textContent = t; };
   btn.disabled = true;
   try {
-    if (!session && !artist && !pass()) {
-      if (!window.PublicKeyCredential) { said(SAY.noPasskeys); return; }
-      if (stale()) { challenge = null; await warm(); }
-      if (!challenge) { said(SAY.noAnswer); return; }
-      const ch = challenge;
-      let cred;
-      try {
-        cred = await navigator.credentials.get({ publicKey: { challenge: dec(ch), rpId: parentSite(), userVerification: 'preferred', timeout: 120000 } });
-      } catch (e) { if (e?.name === 'NotAllowedError' || e?.name === 'AbortError') return; throw plain(e); } finally { challenge = null; warm(); }
-      const r = cred.response;
-      const out = await api('POST', '/api/door/open', { challenge: ch, id: cred.id, clientDataJSON: enc(r.clientDataJSON), authenticatorData: enc(r.authenticatorData), signature: enc(r.signature) });
-      session = out.key;
-      store.set(KEY, session);
+    if (!isOpen() && passCode) { if (!(await takePass())) return; }
+    if (!isOpen()) {
+      if (!window.PublicKeyCredential) { tell(SAY.noPasskeys); return; }
+      if (!(await pressPasskey())) return;
     }
     await ready();
   } catch (e) {
     // A saved key the server no longer takes (a removed producer's, a replaced pass): forgotten, and the passkey asked for.
-    if (e.status === 403 && !session && (artist || pass())) { artist = null; store.set('nutpub-door', null); await openDoor(btn); return; }
-    said(e.error === 'not_yours' ? SAY.notYours : e.status === 403 ? SAY.locked : e.message);
+    if (e.status === 403 && !p.open && (artist || pass())) { artist = null; store.set('nutpub-door', null); await openDoor(btn); return; }
+    if (e.status === 403 && p.open) { await shut(); return; }
+    tell(e.error === 'not_yours' ? SAY.notYours : e.status === 403 ? SAY.locked : e.status || !/^no answer$/.test(e.message) ? e.message : SAY.noAnswer);
   } finally { btn.disabled = false; }
+}
+// A Door pass for tonight (wn14e): the QR's one-time code, traded once. With no signal it waits for the next press.
+async function takePass() {
+  try {
+    const out = await p.api('POST', '/api/door/pass', { code: passCode, id: passId });
+    passCode = null;
+    p.setOpen(out.key, out);
+    return true;
+  } catch (e) {
+    if (e.status) passCode = null;
+    tell(e.status ? SAY.passGone : SAY.noAnswer);
+    return false;
+  }
 }
 
 // ---- Ready: the camera and the count.
 let scanner = null;
-let counted = { inside: 0, came: 0, sold: 0, limit: null };
-let paint = () => {};
-let skew = 0; // the server's clock less this phone's
-const nowMs = () => Date.now() + skew;
-let told = 0; // the last use of this phone the server has heard of: Sell a ticket is use too, so both idle clocks agree
+let message = ''; // the last message sent, by its own id, until the artist presses Got it
+let seenUntil = 0;
 async function count() {
-  const used = lastAt();
-  const c = await api('GET', `/api/door/count${used > told ? '?used=1' : ''}`);
-  told = used;
-  counted = c;
-  if (c.now) skew = c.now - Date.now();
-  if (c.state && c.state !== front.state) { front.state = c.state; }
+  const c = await p.count(message);
+  if (c.state) front.state = c.state;
+  front.on = c.on;
+  if (c.seen && message) { message = ''; seenUntil = Date.now() + 60_000; setTimeout(() => paint(), 60_000); }
   paint();
-  return c;
 }
-// ---- No signal (wn14 Part B): what this phone let in or counted out while nothing got through, each with its own id,
-// kept in this browser through a reload, sent once when the signal's back. And this phone's own list of tickets let in
-// tonight, so it can say Already in by itself.
-const QUEUE = 'nutpub-door-queue';
-const MINE = 'nutpub-door-in';
-const load = (k, d) => { try { return JSON.parse(store.get(k)) ?? d; } catch { return d; } };
-let queue = load(QUEUE, []);
-const keepQueue = () => store.set(QUEUE, queue.length ? JSON.stringify(queue) : null);
-const newId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
-const tonight = () => `${location.host} ${gig.show.date || ''}`;
-const mine = () => { const m = load(MINE, null); return m?.gig === tonight() ? m.in : {}; };
-const noteIn = (proof, at) => store.set(MINE, JSON.stringify({ gig: tonight(), in: { ...mine(), [ticketId(proof)]: at } }));
-const later = (item) => { queue.push({ id: newId(), at: nowMs(), ...item }); keepQueue(); paint(); };
-let sending = null;
-const flush = () => (sending ??= (async () => {
-  while (queue.length) {
-    const out = await api('POST', '/api/door/late', { items: queue.slice(0, 50) });
-    const done = new Set(out.done);
-    if (!done.size) break;
-    queue = queue.filter((i) => !done.has(i.id));
-    keepQueue();
-    counted = { ...counted, inside: out.inside, came: out.came, sold: out.sold };
-    paint();
-    if (out.full && !busy) answer('full');
-  }
-})().catch((e) => { if (e.status === 403) lock(SAY.locked); }).finally(() => { sending = null; }));
-const refresh = async () => { await flush(); if (screen !== 'one' && !queue.length) await count().catch(() => {}); };
+// Every 10 seconds, after each answer, and when the signal's back: what's kept is sent, then the count. On the first
+// screen a locked phone's scans still go.
+const refresh = async () => {
+  if (!isOpen()) { if (p.session) { const r = await p.finish(); if (screen === 'one' && r && r !== 'kept') tell(r === 'ended' ? SAY.ended : ''); } return; }
+  const r = await p.flush();
+  if (!isOpen() || screen === 'one') return;
+  if (r === 'locked' || r === 'ended') { await shut(); return; }
+  if (r === 'full' && !busy) answer('full');
+  if (!p.queue.length) await count().catch((e) => (e.status === 403 ? shut() : null));
+  if (p.signal === 'ok' && !p.queue.length && !busy && !document.querySelector('.sheet')) freshen(); // opened from the kept page: the new one, if there's been a deploy
+};
 addEventListener('online', () => refresh());
 
 let held = null; // the wake lock
@@ -205,13 +215,12 @@ let asleep = false; // the camera was stopped because the page was hidden: Ready
 let cameraTurn = 0; // which start of the camera is the live one: a page that moved on while it was starting stops it
 function stopCamera() { cameraTurn += 1; scanner?.stop(); scanner = null; }
 async function ready() {
-  touch();
-  const c = await count(); // also the check that this phone may open the door
-  front.on = c.on;
+  p.touch();
+  try { await count(); } catch (e) { if (e.status || !p.known) throw e; } // also the check that this phone may open the door; with no signal, the last count it had
   awake(); // asked again here: a phone that was locked while put away has lost it
   drawReady();
-  import('./door-offline.js').catch(() => {}); // here before the signal goes
-  flush();
+  refresh();
+  if (p.signal === 'ok') keepPage('door', { path: '/door.html', also: [gigPhoto(gig.show, gig.info).url] }); // here before the signal goes
   if (pending) { const p = pending; pending = null; await scan(p); return; }
   if (oldPage) answer('retry');
 }
@@ -231,6 +240,7 @@ function drawReady() {
   const band = el('p', 'band cream'); // No signal · 3 to send
   const drink = el('p', 'band'); // the artist announced the drink: until it ends
   const tip = el('p', 'band', SAY.keepOn);
+  const seen = el('p', 'band', SAY.seen.replace('{artist}', artistPlain())); // Got it, for a minute (never which message)
   const cam = el('div', 'cam');
   const video = el('video');
   const frame = el('div', 'frame'); frame.append(el('i'), el('i'), el('i'), el('i'));
@@ -254,23 +264,24 @@ function drawReady() {
     const s = el('button', 'btn-quiet', sayFor(free()).sell); s.type = 'button'; s.onclick = () => sell();
     tools.append(s);
   }
-  root.replaceChildren(band, top, tip, drink, cam, foot);
+  root.replaceChildren(band, top, tip, seen, drink, cam, foot);
   fitLine(who);
   paint = () => {
     const was = [bIn.textContent, bTo.textContent];
-    bIn.textContent = String(counted.inside ?? 0);
-    const { limit } = counted;
-    const room = limit ? Math.max(0, limit - (counted.inside ?? 0)) : null;
-    bTo.textContent = room === null ? String(Math.max(0, (counted.sold ?? 0) - (counted.came ?? 0))) : room ? String(room) : SAY.full.toUpperCase();
+    bIn.textContent = String(p.counted.inside ?? 0);
+    const { limit } = p.counted;
+    const room = limit ? Math.max(0, limit - (p.counted.inside ?? 0)) : null;
+    bTo.textContent = room === null ? String(Math.max(0, (p.counted.sold ?? 0) - (p.counted.came ?? 0))) : room ? String(room) : SAY.full.toUpperCase();
     sTo.textContent = room === null ? SAY.toCome : room === 1 ? SAY.oneRoom : room ? SAY.room : SAY.limit.replace('{n}', limit);
     z.classList.toggle('full', room === 0);
-    out.disabled = !(counted.inside > 0);
-    inn.disabled = !((counted.came ?? 0) > (counted.inside ?? 0));
-    band.hidden = signal;
+    out.disabled = !(p.counted.inside > 0);
+    inn.disabled = !((p.counted.came ?? 0) > (p.counted.inside ?? 0));
+    band.hidden = p.signal === 'ok';
+    seen.hidden = !(seenUntil > Date.now());
     tip.hidden = !sleepy;
-    band.textContent = [SAY.noSignal, queue.length && SAY.toSend.replace('{n}', queue.length)].filter(Boolean).join(' · ');
-    drink.hidden = !counted.drink;
-    if (counted.drink) drink.replaceChildren(SAY.drink.replace('{artist}', artistPlain()), el('small', '', counted.drink.until ? SAY.drinkUntil.replace('{until}', clock(counted.drink.until)) : ''));
+    band.textContent = [p.signal === 'down' ? SAY.siteDown : SAY.noSignal, SAY.keepOnScanning, p.queue.length && SAY.toSend.replace('{n}', p.queue.length)].filter(Boolean).join(' · ');
+    drink.hidden = !p.counted.drink;
+    if (p.counted.drink) drink.replaceChildren(SAY.drink.replace('{artist}', artistPlain()), el('small', '', p.counted.drink.until ? SAY.drinkUntil.replace('{until}', clock(p.counted.drink.until)) : ''));
     for (const [n, w] of [[bIn, was[0]], [bTo, was[1]]]) if (w && w !== n.textContent) { n.classList.remove('tick'); void n.offsetWidth; n.classList.add('tick'); }
     st.className = `st ${front.state}`; st.lastChild.textContent = STATE_WORDS[front.state]?.(clock(gig.show.doors || gig.show.streams)) || '';
   };
@@ -280,19 +291,12 @@ function drawReady() {
 }
 // One out, one back in: each press counted at once here and sent in order with its own id. At a full room the server holds
 // the one coming back (flush), unless they're one of the people counted already.
-function step(kind, by) {
-  touch();
-  later({ kind });
-  counted = { ...counted, inside: counted.inside + by };
-  paint();
-  flush();
-}
-const oneOut = () => { if (counted.inside > 0) step('out', -1); };
-const oneIn = () => { if (counted.came > counted.inside) step('back', 1); };
+const oneOut = () => { if (p.out()) refresh(); };
+const oneIn = () => { if (p.in()) refresh(); };
 // Sell a ticket (wn14b): the gig's own ticket page as a QR, in the ticket's frame. The fan pays on their own phone; no
 // money and no card on this one. No 10-second ring: a buy code doesn't change.
 async function sell() {
-  touch();
+  p.touch();
   stopCamera();
   screen = 'sell';
   await loadGig().catch(() => {}); // the price as it is now
@@ -315,7 +319,7 @@ async function sell() {
   root.replaceChildren(strip, main);
   fitLine(named);
   paint = () => {
-    const left = show.capacity ? Math.max(0, show.capacity - (counted.sold ?? 0)) : null;
+    const left = show.capacity ? Math.max(0, show.capacity - (p.counted.sold ?? 0)) : null;
     qf.hidden = left === 0;
     price.textContent = (left === 0 ? sayFor(free()).soldOut : [free() ? '' : pence ? pounds(pence) : satsText(sats), left === null ? '' : SAY.left.replace('{n}', left), sayFor(free()).scanToBuy].filter(Boolean).join(' · ')).toUpperCase();
   };
@@ -346,7 +350,6 @@ async function startCamera(video, aim) {
   }
 }
 let lastTicket = { id: '', until: 0 };
-const ticketId = (proof) => String(proof).slice(0, 43); // the ticket's own bytes come first; the time and signature after
 function onQr(q) {
   if (busy || q.kind === 'join') return; // the practice page shows both codes side by side
   if (q.kind === 'ticket') {
@@ -378,57 +381,20 @@ function closeAnswer() {
 async function scan(proof) {
   busy = true;
   scanner?.pause();
-  touch();
   // The pour starts grey the moment the code is read; the answer gives it its colour (or takes it away).
   const o = layer('wait');
   o.replaceChildren();
-  pour = await import('./pour.js').then(({ startPour }) => startPour({ drink: !!counted.drink })).catch(() => null); // never loaded, and no signal now: the answer without it
-  let key = 'wait';
-  let more = {};
-  const id = newId();
-  try {
-    const out = await api('POST', '/api/door/scan', { proof, id });
-    key = scanAnswer(out, mine()[ticketId(proof)]);
-    more = { first: out.at, date: out.date };
-    if ('inside' in out) counted = { ...counted, inside: out.inside, came: out.came, sold: out.sold };
-    if (key === 'in') noteIn(proof, Date.now());
-  } catch (e) {
-    if (e.status === 403) { lock(SAY.locked); return; }
-    if (!e.status) [key, more] = await alone(proof, id).catch(() => ['wait', {}]);
-  }
+  pour = await import('./pour.js').then(({ startPour }) => startPour({ drink: !!p.counted.drink })).catch(() => null); // never loaded, and no signal now: the answer without it
+  const out = await p.scan(proof).catch(() => ['wait', {}]);
+  if (!out) { await shut(); return; }
   lastTicket = { id: ticketId(proof), until: Infinity };
-  answer(key, more);
+  answer(...out);
   refresh();
-}
-// No signal: this phone's own answer (client/door-offline.js). The scan keeps its id, so if the first try did get
-// through and only the answer was lost, it still counts once.
-async function alone(proof, id) {
-  const { checkAlone } = await import('./door-offline.js');
-  const no = checkAlone(proof, nowMs());
-  if (no) return [no, {}];
-  const was = mine()[ticketId(proof)];
-  if (was) return [Date.now() - was < 30_000 ? 'in' : 'already', { first: was }];
-  if (counted.limit && counted.inside >= counted.limit) return ['full', {}];
-  later({ id, kind: 'scan', proof });
-  noteIn(proof, Date.now());
-  counted = { ...counted, inside: (counted.inside ?? 0) + 1, came: (counted.came ?? 0) + 1 };
-  paint();
-  return ['in', {}];
 }
 // Back in, by their stamp or wristband: the helper looked, then pressed it on Already in.
 async function backByStamp(first) {
-  touch();
-  const id = newId();
-  let key = 'back';
-  try {
-    const out = await api('POST', '/api/door/back', { id });
-    key = answerOf(out.result);
-    counted = { ...counted, inside: out.inside, came: out.came, sold: out.sold };
-  } catch (e) {
-    if (e.status === 403) { lock(SAY.locked); return; }
-    if (e.status) key = 'wait';
-    else { later({ id, kind: 'back' }); counted = { ...counted, inside: Math.min(counted.came ?? 0, (counted.inside ?? 0) + 1) }; }
-  }
+  const key = await p.back().catch(() => 'wait');
+  if (!key) { await shut(); return; }
   paint();
   answer(key, { first });
 }
@@ -442,20 +408,20 @@ function answer(key, { first = null, date = '', practice = -1 } = {}) {
   const o = layer(a.colour);
   if (a.colour === 'go') {
     if (pour) pour.colour(GO);
-    else import('./pour.js').then(({ startPour }) => { if (ov !== o) return; pour = startPour({ drink: !!counted.drink }); pour.colour(GO); }).catch(() => {});
+    else import('./pour.js').then(({ startPour }) => { if (ov !== o) return; pour = startPour({ drink: !!p.counted.drink }); pour.colour(GO); }).catch(() => {});
   } else { pour?.stop(); pour = null; }
   const who = el('p', 'gigtop');
   who.append(document.createTextNode(artistName()));
   if (adults()) who.append(el('span', 'chip', '18+'));
   if (practice >= 0) who.append(el('span', 'chip', SAY.practiceTag));
-  const reentry = counted.reentry || gig.show.door?.reentry || 'stamp';
+  const reentry = p.counted.reentry || gig.show.door?.reentry || 'stamp';
   const body = el('div', 'body');
   body.append(el('div', 'ring', a.mark), el('p', `poster word${a.word.length > 7 ? ' long' : ''}`, a.word.toUpperCase()));
   const fill = (t) => t.replace('{first}', first ? clock(new Date(first).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })) : 'earlier').replace('{day}', date ? shortDay(date) : 'another night').replace('{reentry}', REENTRY[reentry]);
   if (a.line) body.append(el('p', 'why', fill(a.line)));
   if (a.next) body.append(el('p', 'next', fill(a.next)));
   if (a.colour === 'go' && adults()) body.append(el('p', 'poster id', CHECK_ID)); // Come in and Back in at an 18+ gig
-  if (a.colour === 'go' && counted.drink && practice < 0) body.append(el('p', 'next', SAY.drinkIn.replace('{artist}', artistPlain())));
+  if (a.colour === 'go' && p.counted.drink && practice < 0) body.append(el('p', 'next', SAY.drinkIn.replace('{artist}', artistPlain())));
   const stamped = key === 'already' && practice < 0 && ['stamp', 'wrist'].includes(reentry);
   if (stamped) {
     const b = el('button', 'btn-quiet', SAY.backIn); b.type = 'button';
@@ -487,8 +453,9 @@ function menu() {
     say.setAttribute('role', 'status');
     const send = async (which) => {
       for (const b of sheet.querySelectorAll('button')) b.disabled = true;
-      try { await api('POST', '/api/door/message', { which, id: newId() }); say.textContent = SAY.sent.replace('{artist}', artistPlain()); setTimeout(close, 1500); } catch (e) {
-        if (e.status === 403) { lock(SAY.locked); return; }
+      const id = newId();
+      try { await p.api('POST', '/api/door/message', { which, id }); message = id; seenUntil = 0; say.textContent = SAY.sent.replace('{artist}', artistPlain()); setTimeout(close, 1500); } catch (e) {
+        if (e.status === 403) { await shut(); return; }
         say.textContent = SAY.notSent;
         for (const b of sheet.querySelectorAll('button')) b.disabled = false;
       }
@@ -496,30 +463,55 @@ function menu() {
     sheet.replaceChildren(say, ...Object.entries(MESSAGES).map(([k, w]) => item(w, '', () => send(k))), item(SAY.close, '', close));
   };
   sheet.append(item(SAY.message, Object.values(MESSAGES).join(' · '), lines));
-  if (counted.limit) { const p = el('p', 'sheet-row', SAY.roomLimit.replace('{n}', counted.limit)); p.append(el('small', '', SAY.roomLimitSay)); sheet.append(p); }
+  if (p.counted.limit) { const row = el('p', 'sheet-row', SAY.roomLimit.replace('{n}', p.counted.limit)); row.append(el('small', '', SAY.roomLimitSay)); sheet.append(row); }
   sheet.append(item(SAY.practice, SAY.practiceSay, () => { close(); answer(PRACTICE[0], { practice: 0 }); }),
-    item(SAY.cameraApp, SAY.cameraAppSay, close), item(SAY.lockNow, '', () => lock()), item(SAY.close, '', close));
+    item(SAY.cameraApp, SAY.cameraAppSay, close));
+  if (locks()) {
+    // Forget this night (wn14e): once everything's sent. A pass for tonight has no Lock now: nothing could open it again.
+    const f = item(SAY.forget, p.queue.length ? SAY.forgetWait : SAY.forgetSay, () => sheet.replaceChildren(el('p', 'sheet-say', SAY.forgetSure), item(SAY.forgetYes, '', forget), item(SAY.close, '', close)));
+    f.disabled = !!p.queue.length;
+    sheet.append(f);
+    if (!p.tonight) sheet.append(item(SAY.lockNow, '', () => lock()));
+  }
+  sheet.append(item(SAY.close, '', close));
   root.append(dim, sheet);
 }
 
-// ---- The lock: back to screen 1, the session ended here and on the server.
-function touch() { store.set(AT, String(Date.now())); }
-function lock(said = '') {
-  if (session) fetch('/api/door/lock', { method: 'POST', headers: { 'X-Door': session } }).catch(() => {});
-  session = null;
-  store.set(KEY, null);
-  screenOne(said);
+// ---- The lock: back to screen 1; what's kept is sent and the session ended on the server, now or when the signal's back.
+function lock() { p.lock(); screenOne(); }
+// The server won't have this phone: the artist removed the helper or ended the pass, or the session has run out. What it
+// let in before then is sent first.
+async function shut() {
+  screenOne(SAY.locked);
+  if (!p.open) return;
+  const r = await p.lock(true);
+  if (r === 'ended') dropPage('door');
+  if (screen === 'one') tell(r === 'ended' ? SAY.ended : p.queue.length ? SAY.again.replace('{n}', p.queue.length) : SAY.locked);
+}
+async function forget() {
+  if (p.queue.length) return;
+  await p.lock();
+  p.forget();
+  await dropPage('door');
+  screenOne(SAY.forgotten);
 }
 const locks = () => !artist && !pass(); // the artist's own browser and a demo's pass don't lock
+const mustLock = () => locks() && p.open && (p.idle() || p.over());
 setInterval(() => {
-  if (screen === 'one') { if (!document.hidden && stale()) warm(); return; }
-  if (locks() && session && Date.now() - lastAt() > IDLE_MS) { lock(); return; }
+  if (screen === 'one') {
+    if (document.hidden) return;
+    if (stale()) warm();
+    if (!gig.show.date) loadGig().then(() => { p.setGig(p.gigId(gig.show)); if (screen === 'one') screenOne(); }).catch(() => {});
+    refresh();
+    return;
+  }
+  if (mustLock()) { lock(); if (p.over()) tell(SAY.ended); return; }
   if (!document.hidden) refresh(); // the count (another door's scans too), the state, the drink line; what's still to send
 }, 10_000);
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); asleep = true; stopCamera(); return; }
-  if (locks() && session && Date.now() - hiddenAt > AWAY_MS) { lock(); return; }
+  if (mustLock() || (locks() && p.open && !p.tonight && Date.now() - hiddenAt > AWAY_MS)) { if (screen !== 'one') lock(); return; }
   awake();
   if (screen === 'ready' && !ov) drawReady(); // the camera again
 });
@@ -542,9 +534,11 @@ addEventListener('click', awake, true);
 
 // ---- Start.
 await loadGig().catch(() => {});
-if (code) {
-  try { const out = await api('POST', '/api/door/handoff', { code }); session = out.key; store.set(KEY, session); } catch {}
+if (gig.show.date) p.setGig(p.gigId(gig.show));
+if (code) try { const out = await p.api('POST', '/api/door/handoff', { code }); p.setOpen(out.key, out); } catch {}
+screenOne();
+if (passCode) { if (await takePass()) await ready().catch(() => {}); } else if (p.open) {
+  if (mustLock()) lock(); else await ready().catch((e) => (e.status === 403 ? shut() : tell(SAY.noAnswer)));
 }
-if (session) { try { await ready(); } catch { lock(); } } else screenOne();
 awake();
 warm();

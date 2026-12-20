@@ -1671,6 +1671,7 @@ html:root .chat-lines .amt.by-card, html:root .lines .amt.by-card { background: 
 /* se24 (session 75): the first questions waiting on the Wi-Fi. */
 .no-signal { position: fixed; z-index: 60; top: calc(44px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); margin: 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--midnight); color: var(--cream); font-size: 15px; white-space: nowrap; }
 .no-signal[hidden] { display: none; }
+.no-signal.kept { position: static; transform: none; width: fit-content; margin: calc(10px + env(safe-area-inset-top)) auto 0; } /* the ticket works: its own line, never over the artist's name (wn14e) */
 /* Payment received (session 82, vw24): one strip for every fan payment, pinned to the bottom of the screen so it is
    always in view. Phone: bottom, full width. Laptop and full screen: top right. */
 .received { position: fixed; z-index: 40; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));

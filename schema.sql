@@ -136,7 +136,8 @@ CREATE TABLE IF NOT EXISTS artist_adds (hash TEXT PRIMARY KEY, artist TEXT NOT N
 -- thenutpub.com once they've said yes; code/code_until: a one-time sign-in code (5 minutes) from Back to your gigs.
 -- crew_keys: the SHA-256 of the key each of their browsers holds (the newest three each), never the setup key.
 CREATE TABLE IF NOT EXISTS crew (id INTEGER PRIMARY KEY, role TEXT NOT NULL, name TEXT NOT NULL, icon TEXT,
-  invite TEXT UNIQUE, until INTEGER, who TEXT, npub TEXT, mod INTEGER, code TEXT, code_until INTEGER, created TEXT NOT NULL);
+  invite TEXT UNIQUE, until INTEGER, who TEXT, npub TEXT, mod INTEGER, code TEXT, code_until INTEGER, created TEXT NOT NULL,
+  tonight INTEGER); -- wn14e: a Door pass for tonight (crew.js): ms when it stops, 6am after the gig
 CREATE TABLE IF NOT EXISTS crew_keys (hash TEXT PRIMARY KEY, crew INTEGER NOT NULL, created TEXT NOT NULL);
 -- Session 70 (29 Nov): artists by invite (server/join.js), on Longy's D1 only. Made in Rajesh's own Cellar: a name, and
 -- an address held for them if he likes (hold). invite: the SHA-256 of the one-time link's code while it waits (until: ms,

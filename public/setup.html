@@ -405,7 +405,8 @@
             <h2>Door</h2>
             <p class="switch-note">Whoever checks tickets at the door. Their own passkey opens the door phone, nothing else. Up to four.</p>
             <div class="mod-rows" id="door-rows"></div>
-            <div class="mod-add"><label class="field">Name<input id="door-name" maxlength="24" placeholder="e.g. Sam" autocomplete="off"></label><button type="button" class="btn quiet" id="door-make">Invite to the door</button></div><p class="switch-note" id="door-full" hidden>Four door helpers, the most for now. Remove one to invite someone else.</p>
+            <div class="mod-add"><label class="field">Name<input id="door-name" maxlength="24" placeholder="e.g. Sam" autocomplete="off"></label><button type="button" class="btn quiet" id="door-make">Invite to the door</button><button type="button" class="btn quiet" id="door-pass" hidden>Door pass for tonight</button></div>
+            <p class="switch-note" id="door-pass-note" hidden>No passkey on their phone? A door pass for tonight opens the door by a QR, until 6am. Press End if that phone’s lost.</p><p class="switch-note" id="door-full" hidden>Four door helpers, the most for now. Remove one to invite someone else.</p>
           </section>
 
           <section class="panel wide" id="mods-card" data-room="cellar" data-artist>

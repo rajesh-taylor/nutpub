@@ -148,7 +148,7 @@ function drawNews({ messages = [], flags = [] }) {
     return d;
   };
   const n = (kind) => flags.filter((f) => f.kind === kind).length;
-  const bad = [n('forged') && `${n('forged')} not a ticket for this gig`, n('twice') && `${n('twice')} let in twice`].filter(Boolean).join(', ');
+  const bad = [n('forged') && `${n('forged')} not a ticket for this gig`, n('twice') && `${n('twice')} let in twice`, n('after') && `${n('after')} after you ended that door phone`].filter(Boolean).join(', ');
   $('door-news').replaceChildren(
     ...messages.map((m) => row(MESSAGES[m.kind] || m.kind, `${m.who || 'The door'}, ${atClock(m.at)}`, [m.id])),
     ...(flags.length ? [row('Let in while the door had no signal', `${bad}. The count leaves ${flags.length === 1 ? 'this one' : 'them'} out.`, flags.map((f) => f.id))] : []));

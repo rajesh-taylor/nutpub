@@ -69,9 +69,12 @@ export function sqliteStage(storage, { id, adminKey: key = '', made = null, kept
 export const ADDED_COLUMNS = [['messages', 'pence', 'INTEGER NOT NULL DEFAULT 0'], ['stages', 'kind', "TEXT NOT NULL DEFAULT 'demo'"], ['artist_invites', 'mint', 'TEXT'],
   ['card_tickets', 'refunded', 'INTEGER NOT NULL DEFAULT 0'], ['card_tickets', 'fee_back', 'INTEGER NOT NULL DEFAULT 0'], // session 81
   ['drinks', 'pence', 'INTEGER NOT NULL DEFAULT 0'], ['drinks', 'poured_at', 'TEXT'], // session 83: card drinks
-  ['door_in', 'scan', 'TEXT']]; // wn14 Part B: a scan's own id
+  ['door_in', 'scan', 'TEXT'], // wn14 Part B: a scan's own id
+  ['crew', 'tonight', 'INTEGER']]; // wn14e: a Door pass for tonight
 // And a table Longy's D1 lacks (a stage runs schema.sql when it wakes): made here, so a deploy needs no step by hand.
-const ADDED_TABLES = ['CREATE TABLE IF NOT EXISTS door_log (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL, who TEXT, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID'];
+const ADDED_TABLES = ['CREATE TABLE IF NOT EXISTS door_log (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL, who TEXT, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID',
+  // Empty there (Longy's stage has no crew), but the nightly close and a new gig tidy it on every stage alike (wn14e).
+  'CREATE TABLE IF NOT EXISTS crew (id INTEGER PRIMARY KEY, role TEXT NOT NULL, name TEXT NOT NULL, icon TEXT, invite TEXT UNIQUE, until INTEGER, who TEXT, npub TEXT, mod INTEGER, code TEXT, code_until INTEGER, created TEXT NOT NULL, tonight INTEGER)'];
 export async function addColumns(st) {
   for (const t of ADDED_TABLES) await st.prepare(t).run();
   for (const [table, column, type] of ADDED_COLUMNS) {

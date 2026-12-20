@@ -3,6 +3,7 @@
 // 30, so the recordings are deleted here. Sats the artist hasn't collected (`locked`, collected_at null) stay: they're
 // the artist's money, sealed to their key, until they take them.
 import { one, run, sql, batch, kv } from './db.js';
+import { tidyDoor } from './crew.js';
 import { currentShow, gigOver, dropOldKeys } from './shows.js';
 import { recordings, deleteRecording } from './live.js';
 import { FEE_PERCENT } from './config.js';
@@ -71,6 +72,7 @@ export async function closeNights(at = Date.now()) {
   // When the gig ended: stamped by End night (door.js), or here the first day its date has gone. A gig opened again,
   // or a next gig, takes the stamp away.
   await dropOldKeys(at);
+  await batch(tidyDoor(at)); // the door phones' sessions (wn14e)
   const over = await gigOver(await currentShow());
   let ended = await kv.get('endedAt');
   if (!over && ended) { await run("DELETE FROM kv WHERE key = 'endedAt'"); ended = null; }

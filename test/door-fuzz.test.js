@@ -4,7 +4,7 @@
 // one ticket counts once, inside is never below 0 nor above everyone let in, a scan with signal never goes past the
 // limit, free tickets never go past Max. capacity, and a list already sent changes nothing when it's sent again.
 // Each night comes from a seed, printed when it fails: DOOR_SEED=<seed> npm test runs that one night again;
-// NIGHTS=20000 node --test test/door-fuzz.test.js runs more. Run: npm test
+// NIGHTS=20000 node --test test/door-fuzz.test.js runs more (DOOR_FROM=<seed>: from that one on). Run: npm test
 import { test, before, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,16 +12,22 @@ import { registerHooks } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 
 // The door's check on a QR is real (blind.js: 4 ms each), but a night's tickets come back night after night, so each
-// different QR is checked once and its answer kept. Only the door's own import of blind.js is wrapped, only here.
+// different QR is checked once and its answer kept. Only the door's own imports of blind.js (the server's
+// and the phone's) are wrapped, only here.
 registerHooks?.({
-  resolve: (what, ctx, next) => (what === './blind.js' && ctx.parentURL?.endsWith('/server/door.js') ? { url: 'kept:blind', shortCircuit: true } : next(what, ctx)),
+  resolve: (what, ctx, next) => ((what === './blind.js' && ctx.parentURL?.endsWith('/server/door.js')) || (what === '../server/blind.js' && ctx.parentURL?.endsWith('/client/door-offline.js')) ? { url: 'kept:blind', shortCircuit: true } : next(what, ctx)),
   load: (url, ctx, next) => (url !== 'kept:blind' ? next(url, ctx) : { format: 'module', shortCircuit: true, source: `
-    import { checkProof as real, readProof as read } from ${JSON.stringify(new URL('../server/blind.js', import.meta.url).href)};
+    import { checkProof as real, readProof as read, freshProof as fresh } from ${JSON.stringify(new URL('../server/blind.js', import.meta.url).href)};
     export * from ${JSON.stringify(new URL('../server/blind.js', import.meta.url).href)};
     const kept = new Map();
     export function checkProof(p, gig, step) {
       const k = [p.secret, p.C, p.step, p.sig, gig.priv, step].join();
       if (!kept.has(k)) kept.set(k, real(p, gig, step));
+      return kept.get(k);
+    }
+    export function freshProof(p, step) {
+      const k = ['f', p.secret, p.step, p.sig, step].join();
+      if (!kept.has(k)) kept.set(k, fresh(p, step));
       return kept.get(k);
     }
     export function readProof(text) {
@@ -39,6 +45,10 @@ const { stepAt } = await import('../server/totp.js');
 const { proofDigits, digitsProof } = await import('../server/doorqr.js');
 const { readDoorQr } = await import('../client/scan.js');
 const { checkAlone } = await import('../client/door-offline.js');
+const { doorPhone, readLine, readCount, ticketId } = await import('../client/door-phone.js');
+const { readMe } = await import('../client/kept-ticket.js');
+const { asks, mayReload } = await import('../client/keep-page.js');
+const { IDLE_MS } = await import('../server/door.js');
 
 const schema = readFileSync('schema.sql', 'utf8');
 const SETUP = 'a'.repeat(64);
@@ -54,7 +64,7 @@ function chance(seed) {
   const n = (k) => Math.floor(next() * k);
   return { n, yes: (p) => next() < p, pick: (list) => list[n(list.length)], id: () => Array.from({ length: 32 }, () => '0123456789abcdef'[n(16)]).join(''), text: (k) => String.fromCharCode(...Array.from({ length: k }, () => n(next() < 0.8 ? 128 : 65536))) };
 }
-const SEED = process.env.DOOR_SEED ? Number(process.env.DOOR_SEED) : crypto.getRandomValues(new Uint32Array(1))[0];
+const SEED = process.env.DOOR_SEED || process.env.DOOR_FROM ? Number(process.env.DOOR_SEED || process.env.DOOR_FROM) : crypto.getRandomValues(new Uint32Array(1))[0];
 const NIGHTS = process.env.DOOR_SEED ? 1 : Number(process.env.NIGHTS || 2000);
 
 // ---- One stage, kept through the file: its tables are emptied for each night.
@@ -331,6 +341,210 @@ test('free tickets at once for the last places: never past Max. capacity, and ea
     assert.equal(scans.filter((s) => s.result === 'in' && !s.again).length, capacity);
     assert.deepEqual(await tally(), { inside: capacity, came: capacity });
   }
+});
+
+// ---- Nights when things fail (session wn14e): the door phone's own code (client/door-phone.js) on two or three phones,
+// against the real server. The signal goes and comes back on each by itself; the site answers with errors, a Wi-Fi login
+// page or nothing; an answer is lost after the server counted the scan; the page is closed and opened again with scans
+// still to send; odd data turns up in what's kept; a phone dies for good; the idle lock and the server's 12 minutes pass
+// with no signal; a helper is removed, or a pass for tonight ended, with scans still on that phone. What must hold:
+//   no scan on a working phone is lost, or counted twice; one ticket counts once; inside is never below 0;
+//   a ticket let in on two phones is flagged once for each extra time, never hidden; a live scan never passes the limit;
+//   once every working phone is back, each shows the server's count.
+const FAIL_NIGHTS = process.env.DOOR_SEED ? 1 : Number(process.env.NIGHTS || 200);
+const JUNK = ['', 'null', '[]', '{}', '7', '-1', '1e400', '"x"', '{"gig"', '{"inside":-5,"came":2}', '\u0000', 'x'.repeat(3000)];
+async function badNight(seed) {
+  const r = chance(seed);
+  const capacity = r.pick([null, null, 2, 4, 7]);
+  await newNight({ capacity, reentry: r.pick(['stamp', 'none']) });
+  const story = [];
+  const why = () => `\n${story.slice(-25).join('\n')}`;
+  const host = `${STAGE}.thenutpub.com`;
+  const gigId = `${host} ${new Date(T0).toLocaleDateString('en-CA', { timeZone: 'Europe/London' })}`;
+  const tickets = [];
+  for (let n = 1; n <= 3 + r.n(9); n++) tickets.push(await ticket(n));
+  tickets.push(await ticket(100 + r.n(2)));
+  const byId = new Map(tickets.map((t) => [ticketId(qrAt(t)), t]));
+  const lets = new Map(); // a scan's id → { t, ended }: let in, by the site or by a phone alone, and the site has it or will
+  const came = new Map(); // the same, by the time in the ticket's QR, for a phone whose session was ended
+  const wrong = [];
+  const admin = { 'X-Admin': SETUP };
+  let nextKey = 0;
+  const session = async (u) => { // a passkey pressed with a signal, or the pass's QR (both in test/door.test.js)
+    const key = (seed * 100 + (nextKey += 1)).toString(16).padStart(64, '0');
+    await withStage(stage, async () => kv.set(`door:${await sha(key)}`, { crew: u.crew, at: clock }));
+    u.p.setOpen(key, { passkeys: [{ id: 'k'.repeat(20), publicKey: 'x', alg: -7 }], tonight: u.tonight });
+  };
+  const start = (u) => { u.p = doorPhone({ store: u.store, fetch: u.fetch, host, now: () => clock + u.off }); u.p.setGig(gigId); };
+  const users = [0, 1, 2].slice(0, 2 + r.n(2)).map((i) => {
+    const kept = new Map();
+    const u = { i, crew: i + 1, net: 'ok', dead: false, ended: null, off: r.pick([0, 0, 0, -90_000, 90_000]), tonight: i === 2 ? T0 + 20 * 3_600_000 : null, kept,
+      store: { get: (k) => kept.get(k) ?? null, set: (k, v) => { if (v == null) kept.delete(k); else kept.set(k, String(v)); }, keys: () => [...kept.keys()] } };
+    u.fetch = async (path, init) => {
+      const how = u.net === 'ok' && !u.sure && r.yes(0.08) ? r.pick(['none', 'lost', 'error', 'login']) : u.net;
+      if (path === '/api/door/scan') u.asked = JSON.parse(init.body).id;
+      if (how === 'none') throw new TypeError('Failed to fetch');
+      if (how === 'error') return new Response(r.pick(['{"error":"server_error"}', '<html>', '']), { status: r.pick([500, 502, 503, 429]) });
+      if (how === 'login') return new Response('<html>Welcome to our Wi-Fi</html>', { status: r.pick([200, 403, 404]) });
+      const res = await withStage(stage, () => serve(new Request(`https://${host}${path}`, { method: init.method, headers: init.headers, body: init.body }), env));
+      const text = await res.text();
+      if (res.status >= 500) wrong.push(`${path}: ${res.status} ${text}${why()}`);
+      const sent = init.body ? JSON.parse(init.body) : null;
+      const out = JSON.parse(text);
+      if (path === '/api/door/scan' && out.result === 'in' && !out.again) {
+        lets.set(sent.id, { t: byId.get(ticketId(sent.proof)), u, live: true });
+        if (capacity && out.inside > capacity) wrong.push(`a live scan past the limit: ${text}${why()}`); // said below: thrown here, it would only be no signal to the phone
+      }
+      if (how === 'lost') { story.push(`  (answer lost: ${path})`); throw new TypeError('Failed to fetch'); }
+      return new Response(text, { status: res.status });
+    };
+    start(u);
+    return u;
+  });
+  if (users[2]) await withStage(stage, () => run("INSERT INTO crew (id, role, name, who, tonight, created) VALUES (3, 'door', 'Kit', 'pass:x', ?, ?)", users[2].tonight, new Date(T0).toISOString()));
+  for (const u of users) { u.net = 'ok'; while (!u.p.known) { await session(u); await u.p.count().catch(() => {}); } } // each has opened tonight's door with a signal
+  const alive = () => users.filter((u) => !u.dead);
+  const shut = async (u) => { const x = await u.p.lock(true); story.push(`  phone ${u.i} shut: ${x}`); if (x === 'ended') { assert.deepEqual([...u.kept.keys()], [], `left behind after it ended${why()}`); u.gone = true; } };
+  const refresh = async (u) => { // as client/door.js's, every 10 seconds
+    if (!u.p.open) { if (u.p.session && (await u.p.finish()) === 'ended') u.gone = true; return; }
+    const x = await u.p.flush();
+    if (x === 'locked' || x === 'ended') return shut(u);
+    if (!u.p.queue.length) await u.p.count().catch((e) => (e.status === 403 ? shut(u) : null));
+  };
+  const press = async (u) => { // Start scanning tickets
+    if (u.p.open || u.gone) return;
+    if (u.net === 'ok' && u.ended === null) await session(u);
+    else if (u.net !== 'ok' && u.p.passkeys().length && !u.tonight) { u.p.reopen(); if (!u.p.session) story.push(`  phone ${u.i} opens with no session`); } // the press checked on the phone
+  };
+  const inside = async () => { const c = await withStage(stage, async () => ({ ...(await one("SELECT (SELECT COUNT(*) FROM door_in) AS came, (SELECT COALESCE(SUM(CASE kind WHEN 'out' THEN 1 WHEN 'out-kept' THEN 1 WHEN 'back' THEN -1 ELSE 0 END), 0) FROM door_log) AS outs")) })); return { came: c.came, inside: c.came - Math.max(0, c.outs) }; };
+
+  for (let step = 14 + r.n(30); step > 0; step--) {
+    const jump = r.pick([0, 0, 0, 5000, 60_000, 180_000, 11 * 60_000, 13 * 60_000]);
+    clock = jump >= 60_000 ? Math.ceil((clock + jump) / 60_000) * 60_000 : clock + jump;
+    for (const u of alive()) if (u.p.open && (u.p.idle() || u.p.over())) { story.push(`phone ${u.i} locks itself`); u.p.lock(); await u.p.finish(); }
+    const u = r.pick(alive());
+    const what = r.n(100);
+    if (what < 48) {
+      if (!u.p.open) await press(u);
+      if (!u.p.open) continue;
+      const t = r.pick(tickets);
+      const fresh = r.yes(0.93);
+      const proof = qrAt(t, stepAt(clock) - (fresh ? 0 : 9));
+      const had = new Set(u.p.queue.map((i) => i.id));
+      const out = await u.p.scan(proof);
+      story.push(`${Math.round((clock - T0) / 1000)}s phone ${u.i} (${u.net}) ticket ${t.n}: ${out ? out[0] : 'refused'}`);
+      if (!out) { await shut(u); continue; }
+      const mine = u.p.queue.find((i) => !had.has(i.id) && i.kind === 'scan');
+      assert.ok(!(fresh && out[0] === 'retry' && !u.odd), `a fresh QR sent away${why()}`);
+      assert.notEqual(out[0], 'wait', `a site in trouble stopped the door${why()}`);
+      if (mine) { assert.equal(mine.id, u.asked, `one scan, two ids${why()}`); assert.equal(out[0], 'in'); lets.set(mine.id, { t, u, at: stepAt(clock) * 10_000, kept: true }); came.set(mine.id, stepAt(clock) * 10_000); }
+      if (out[0] === 'in' && !t.real) assert.ok([...lets.values()].some((l) => l.kept && l.t === t && l.u === u), `a forged ticket let in with a signal${why()}`); // alone, or the same again within 30 s
+      const was = u.p.open;
+      await refresh(u);
+      if (was && u.net === 'none') assert.ok(u.p.open, `shut with no signal${why()}`);
+    } else if (what < 60) { if (u.p.open) { const x = r.pick(['out', 'out', 'in'])
+      ; u.p[x](); story.push(`phone ${u.i} ${x}`); await refresh(u); } } else if (what < 64) { if (u.p.open) { story.push(`phone ${u.i} back by stamp: ${await u.p.back()}`); await refresh(u); } } else if (what < 80) {
+      u.net = u.net === 'ok' ? r.pick(['none', 'none', 'error', 'login', 'lost']) : 'ok';
+      story.push(`phone ${u.i} ${u.net}`);
+      await refresh(u);
+    } else if (what < 88) { // the page closed and opened again
+      if (!u.p.open && !u.tonight && r.yes(0.1)) { u.kept.delete('nutpub-door-key'); u.noKey = true; } // the site no longer knew its session
+      if (r.yes(0.3)) { // and odd data turned up in what's kept; the scans still to send are as they were
+        const k = r.pick(['in', 'count', 'gig', 'passkeys', 'at', 'tonight', `q:${r.id()}`, 'q:', 'queue', 'open']);
+        if (k === 'count') u.odd = true; // the server's clock went with it, until there's a signal
+        if (!(u.tonight && k === 'tonight')) { u.kept.set(`nutpub-door-${k}`, r.yes(0.5) ? r.pick(JUNK) : String(u.kept.get(`nutpub-door-${k}`) ?? '').slice(0, r.n(40))); story.push(`odd: ${k}`); }
+      }
+      start(u);
+      story.push(`phone ${u.i} closed and opened again, ${u.p.queue.length} to send`);
+      if (u.p.open && u.p.idle()) await u.p.lock();
+    } else if (what < 92) { await press(u); story.push(`phone ${u.i} pressed Start: ${u.p.open ? 'open' : 'no'}`); await refresh(u); } else if (what < 94 && alive().length > 1) { u.dead = true; story.push(`phone ${u.i} dies with ${u.p.queue.length} to send`); } else if (what < 96 && u.ended === null) {
+      u.ended = clock;
+      const del = await call('DELETE', `/api/admin/crew/${u.crew}`, {}, admin);
+      assert.equal(del.ok, true, JSON.stringify(del));
+      story.push(`phone ${u.i} ended by the artist, ${u.p.queue.length} to send`);
+    } else await refresh(u);
+    const c = await inside();
+    assert.deepEqual(wrong, []);
+    assert.ok(c.inside >= 0 && c.inside <= c.came, JSON.stringify(c) + why());
+    for (const x of users) { const k = x.p.counted; assert.ok(k.inside >= 0 && k.inside <= k.came, `phone ${x.i} shows ${JSON.stringify(k)}${why()}`); }
+  }
+  // Everyone's signal is back, the site is up, and each working phone is opened again if it's locked.
+  const left = new Map(users.filter((u) => u.dead).flatMap((u) => u.p.queue.map((i) => [i.id, u])));
+  for (let go = 0; go < 60 && (go < 5 || alive().some((u) => !u.gone && (u.p.queue.length || !u.p.open))); go++) {
+    for (const u of alive()) { u.net = 'ok'; u.sure = go > 1; /* two rounds still dropping answers, then none */ if (u.gone) continue; await refresh(u); if (u.ended === null) await press(u); await refresh(u); if (u.ended !== null && !u.p.session && (u.noKey || !u.p.queue.length)) u.gone = true; if (go === 40 && u.ended !== null && !u.p.session) u.stuck = true; }
+    if (alive().every((u) => u.gone || u.stuck || (u.p.open && !u.p.queue.length))) if (go > 3) break;
+  }
+  const db = await withStage(stage, async () => ({ in: await all('SELECT y, scan FROM door_in'), log: await all("SELECT id, kind FROM door_log WHERE kind IN ('forged', 'twice', 'after')") }));
+  const flag = new Map(db.log.map((f) => [f.id, f.kind]));
+  const inBy = new Map(db.in.map((x) => [x.scan, x.y]));
+  assert.ok(db.in.length <= tickets.length - 1, why());
+  let twice = 0;
+  for (const [id, l] of lets) {
+    const where = inBy.has(id) ? 'in' : flag.get(id) || 'lost';
+    // Scans a removed helper's phone couldn't send for want of any session (its own ended record is two days' long): none.
+    if (l.u.dead && left.has(id) && where === 'lost') continue; // it died with that one unsent: told to Rajesh, not hidden here
+    const after = l.kept && l.u.ended !== null && l.at > l.u.ended;
+    if (l.u.noKey && l.u.ended !== null && where === 'lost') continue; // no session left to send it by, and removed since
+    const ok = !l.t.real ? ['forged'] : after ? ['after', ...(l.live ? ['in'] : [])] : ['in', 'twice'];
+    assert.ok(ok.includes(where), `ticket ${l.t.n} on phone ${l.u.i}: ${where}, not ${ok}${why()}`);
+    if (where === 'twice') { twice += 1; assert.ok(db.in.some((x) => x.y === l.t.t.y), `twice, but not in${why()}`); }
+  }
+  assert.equal([...flag.values()].filter((k) => k === 'twice').length, twice, `a clash nobody let in${why()}`);
+  for (const x of db.in) assert.ok(lets.has(x.scan), `in, but nobody let them in${why()}`); // and nothing counts that no phone said
+  const c = await inside();
+  for (const u of alive()) {
+    if (u.gone || u.ended !== null) continue;
+    await u.p.count();
+    assert.deepEqual([u.p.queue.length, u.p.counted.inside, u.p.counted.came], [0, c.inside, c.came], `phone ${u.i} at the end${why()}`);
+    u.p.forget();
+    assert.deepEqual([...u.kept.keys()], [], 'left behind');
+  }
+}
+test(`nights when things fail: no scan lost or counted twice, clashes flagged, every phone right at the end (${FAIL_NIGHTS} nights from seed ${SEED})`, { timeout: 3_600_000 }, async () => {
+  const timeout = AbortSignal.timeout; AbortSignal.timeout = () => undefined; // nothing here waits
+  try {
+    for (let i = 0; i < FAIL_NIGHTS; i++) {
+      const seed = (SEED + i) >>> 0;
+      try { await badNight(seed); } catch (e) { throw new Error(`DOOR_SEED=${seed} runs this night again.\n${e.message}`, { cause: e }); }
+    }
+  } finally { AbortSignal.timeout = timeout; }
+});
+
+test('what’s kept on the phone, read back from anything at all: a line, a count and a ticket are whole or not there', async () => {
+  const r = chance(SEED);
+  const line = JSON.stringify({ id: 'a'.repeat(32), kind: 'scan', at: T0, n: 1, proof: qrAt(await ticket(1)) });
+  const count = JSON.stringify({ gig: 'g', inside: 2, came: 3, sold: 4, limit: 5, skew: 0, reentry: 'stamp', drink: null });
+  const me = JSON.stringify({ pass: 'p'.repeat(20), d: { ticket: true, ticketKind: 'room', blind: '02' + 'a'.repeat(64), sig: { C_: '02' + 'b'.repeat(64) }, inside: [['x', '2026-12-20T20:00:00Z']] } });
+  assert.ok(readLine(line) && readCount(count, 'g') && readMe(me, 'p'.repeat(20)));
+  const spoil = (t) => { const i = r.n(t.length); return r.pick([() => t.slice(0, i), () => t.slice(0, i) + r.text(1 + r.n(4)) + t.slice(i + r.n(5)), () => r.text(r.n(80)), () => r.pick(ODD), () => t.replace(/"[^"]*"(?=[,}])|\d+/g, (m) => (r.yes(0.3) ? r.pick(ODD) : m))])(); };
+  for (let i = 0; i < 20_000; i++) {
+    const l = readLine(spoil(line));
+    if (l) assert.ok(/^[0-9a-f]{32}$/.test(l.id) && Number.isSafeInteger(l.at) && l.at > 0 && (l.kind !== 'scan' || typeof l.proof === 'string'));
+    const c = readCount(spoil(count), 'g');
+    if (c) { assert.ok(c.inside >= 0 && c.inside <= c.came && (c.limit === null || c.limit > 0) && Number.isFinite(c.skew)); new Date(T0 + c.skew).toISOString(); }
+    const d = readMe(spoil(me), 'p'.repeat(20));
+    if (d) { assert.equal(d.ticket, true); assert.ok(Array.isArray(d.inside)); for (const [, at] of d.inside) new Date(at).toISOString(); }
+  }
+});
+
+test('last month’s door never opens with no signal: what’s kept of a gig is nothing once its night is over', () => {
+  const at = (t) => { const kept = new Map(); const p = doorPhone({ store: { get: (k) => kept.get(k) ?? null, set: (k, v) => kept.set(k, v), keys: () => [...kept.keys()] }, fetch, host: 'h', now: () => Date.parse(t) }); p.keepGig({ show: { date: '2026-12-20', artist: 'Longy' }, info: {}, front: {} }); return p.keptGig(); };
+  for (const t of ['2026-12-19T12:00:00Z', '2026-12-20T20:00:00Z', '2026-12-21T05:59:00Z']) assert.ok(at(t), t);
+  for (const t of ['2026-12-21T06:00:00Z', '2027-01-20T20:00:00Z']) assert.equal(at(t), null, t);
+});
+
+test('a page from its kept copy is loaded again once in 5 minutes at most: a slow site never has it reloading for ever', () => {
+  const kept = new Map();
+  const store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  assert.deepEqual([0, 10_000, 299_000, 301_000, 310_000].map((ms) => mayReload(store, T0 + ms)), [true, false, false, true, false]);
+  assert.equal(mayReload({ getItem: () => 'x', setItem: () => {} }, T0), true);
+  assert.equal(mayReload({ getItem: () => { throw new Error('no'); } }, T0), false);
+});
+
+test('the kept page follows every script, style and font its own files name, and nothing off the site', () => {
+  assert.deepEqual(asks('<link rel="stylesheet" href="/door.css?v=1"><script type="module" src="/js/door.js?v=1"></script><script src="https://js.stripe.com/x.js"></script>', 'html', 'https://a.b/door.html'), ['https://a.b/door.css?v=1', 'https://a.b/js/door.js?v=1']);
+  assert.deepEqual(asks('import"./chunks/a-1.js";const b=()=>import("./chunks/b-2.js")', 'js', 'https://a.b/js/door.js?v=1'), ['https://a.b/js/chunks/a-1.js', 'https://a.b/js/chunks/b-2.js']);
+  assert.deepEqual(asks("@font-face{src:url('/fonts/x.ttf')} a{background:url(\"data:image/svg+xml,url(%23n)\")}", 'css', 'https://a.b/app.css'), ['https://a.b/fonts/x.ttf']);
 });
 
 // ---- The scanner's reader: whatever a QR holds.

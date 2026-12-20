@@ -568,3 +568,7 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
   .board .ph-add { width: 132px; height: 88px; }
 }
 .board .plan-age { grid-column: 1 / -1; margin-top: 12px; } /* tp07: 18+ only, its own line under the venue */
+.board .door-pass { grid-column: 1 / -1; display: flex; gap: 16px; align-items: center; padding: 4px 0 8px; }
+.board .door-pass-qr { width: min(220px, 50vw); flex: none; }
+.board .door-pass-qr svg { display: block; box-sizing: border-box; width: 100%; height: auto; padding: 12px; background: var(--cream); border-radius: 8px; } /* a camera wants a clear edge round it */
+@media (max-width: 600px) { .board #door-card .mod-add { flex-wrap: wrap; } .board #door-card .mod-add .field { flex: 1 1 100%; } .board #door-card .mod-add .btn { flex: 1; padding: 8px 6px; white-space: nowrap; } }

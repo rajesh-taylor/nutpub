@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { configure } from '../server/config.js';
-import { useDb, kv, run, one } from '../server/db.js';
+import { useDb, kv, run, one, addColumns } from '../server/db.js';
 import { closeNights } from '../server/closing.js';
 import { nextGig } from '../server/shows.js';
 
@@ -125,4 +125,22 @@ test('the fee shown is 10%', async () => {
   assert.match(readFileSync('public/setup.html', 'utf8'), /the NutPub’s 10%, then pays you/);
   assert.doesNotMatch(readFileSync('public/setup.html', 'utf8'), /NutPub’s 5%/);
   assert.match(readFileSync('client/night/receipt.js', 'utf8'), /feePercent \?\? 10/);
+});
+
+// Longy's own database was made before the stages' tables: what's missing is added when the Worker starts (db.js).
+test('a database from before the crew table still closes its nights and starts the next gig', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync('schema.sql', 'utf8'));
+  db.exec('DROP TABLE crew; DROP TABLE crew_keys; DROP TABLE door_log');
+  const st = { batch: (list) => Promise.all(list.map((x) => x.run())), prepare: (text) => {
+    const on = (...args) => ({ first: async () => db.prepare(text).get(...args) ?? null, all: async () => ({ results: db.prepare(text).all(...args) }), run: async () => db.prepare(text).run(...args) });
+    return { ...on(), bind: on };
+  } };
+  await addColumns(st);
+  useDb(st);
+  await night();
+  await closeNights(T0);
+  await closeNights(T0 + 7 * DAY + 1);
+  assert.equal(await count('tickets'), 0);
+  await nextGig();
 });

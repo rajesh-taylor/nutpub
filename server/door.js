@@ -7,11 +7,12 @@ const replayFor = async (show, c) => replayOf(await replayNow(show), c.req.heade
 import QRCode from 'qrcode';
 import { one, all, run, sql, batch, kv, siteUrl, stageDb } from './db.js';
 import { cashuGate } from './gate.js';
-import { stepAt } from './totp.js';
+import { stepAt, STEP } from './totp.js';
 import { makeGigKey, signBlind, isPoint, readProof, checkProof, shortY } from './blind.js';
 import { current, showOf, publicShow, ticketSplit, opensAt, stageNow, pollEvery, gigOver, freeStatus, barCollab, barHours, doorState, oldGigs } from './shows.js';
 import { checkGet, challengeOk, spend, site, parentOf } from './passkey.js';
 import { liveNow, freeUntil } from './live.js';
+import { endHelper } from './crew.js';
 import { artistKey } from './takings.js';
 import { json, body, now, randomHex } from './http.js';
 import { modOf, hasLink, slowMode, slowBusy, noteBusy, modSeen, pinned, SLOW, NORMAL } from './mods.js';
@@ -135,7 +136,12 @@ const pick = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 // phone's browser (the server keeps its SHA-256, kv 'door:<hash>'), good while a ticket is scanned at least every
 // IDLE_MS; the phone locks itself sooner (10 minutes with no scan, 2 put away). A helper removed in Cellar is out at
 // once. The DOOR pass link (#k=) opens the door only on a practice stage (a demo's, where nobody makes a passkey).
+// No signal (wn14e): a phone that went on scanning by itself couldn't say so, so after IDLE_MS its session is asleep, not
+// gone, for ASLEEP_MS: it opens nothing, but its late scans are taken, and one used in the last IDLE_MS (the phone says
+// how long ago) is awake again. A Door pass for tonight (crew.js) has no idle time: that helper couldn't open it again; it
+// ends at 6am, once the door has closed, or when the artist presses End.
 // Nothing here encrypts: the keys are random, the passkeys sign as everywhere else.
+export const ASLEEP_MS = 12 * 3_600_000;
 export const IDLE_MS = 12 * 60_000; // the phone's own lock is at 10 minutes: two minutes' grace for a slow clock
 export const AGAIN_MS = 30_000; // a second scan of a ticket just let in shows Come in again (the doorman's double scan)
 export const MAX_DOOR = 4; // door helpers per stage
@@ -146,20 +152,33 @@ export const practiceStage = async () => !!(stageDb()?.id && (await kv.get('setl
 async function newDoorSession(crewId) {
   const key = randomHex(32);
   const at = Date.now();
-  await run("DELETE FROM kv WHERE key LIKE 'door:%' AND CAST(json_extract(value, '$.at') AS INTEGER) < ?", at - IDLE_MS);
+  await run(`DELETE FROM kv WHERE (key LIKE 'door:%' AND CAST(json_extract(value, '$.at') AS INTEGER) < ? AND json_extract(value, '$.crew') NOT IN (SELECT id FROM crew WHERE tonight IS NOT NULL))
+    OR (key LIKE 'doorEnded:%' AND CAST(json_extract(value, '$.at') AS INTEGER) < ?)`, at - ASLEEP_MS, at - 4 * ASLEEP_MS);
   await kv.set(`door:${await sha(key)}`, { crew: crewId, at });
   return key;
 }
 // The helper behind a door session, or null (locked, removed, or never). touch: a scan, so the session lives on.
-export async function doorSession(key, { touch = false } = {}) {
+// late: the list kept with no signal, which a sleeping session may still send (ago: ms since that phone was last used, if
+// it's open), and an ended one too (`ended`: when), for the tickets it let in before then.
+export async function doorSession(key, { touch = false, late = false, ago = null } = {}) {
   if (!HEX64.test(String(key || ''))) return null;
-  const k = `door:${await sha(key)}`;
+  const hash = await sha(key);
+  const k = `door:${hash}`;
+  const ended = async () => { const e = late ? await kv.get(`doorEnded:${hash}`, null) : null; return e && { name: e.name, ended: e.at }; };
   const s = await kv.get(k, null);
-  if (!s) return null;
-  const r = await one("SELECT id, name FROM crew WHERE id = ? AND role = 'door' AND who IS NOT NULL", s.crew);
-  if (!r || Date.now() - s.at > IDLE_MS) { await run('DELETE FROM kv WHERE key = ?', k); return null; }
-  if (touch) await run('UPDATE kv SET value = ? WHERE key = ?', JSON.stringify({ ...s, at: Date.now() }), k); // never made again: a lock may have ended it meanwhile
-  return r;
+  if (!s) return ended();
+  const r = await one("SELECT id, name, tonight FROM crew WHERE id = ? AND role = 'door' AND who IS NOT NULL", s.crew);
+  const gone = async () => { await run('DELETE FROM kv WHERE key = ?', k); return null; };
+  if (!r) return gone();
+  const at = Date.now();
+  if (r.tonight) {
+    if (at >= r.tonight || (await doorState((await current({})).show, at)) === 'closed') { await batch(endHelper(r.id, Math.min(at, r.tonight))); return ended(); }
+  } else if (at - s.at > ASLEEP_MS) return gone();
+  if (s.locked) return late ? { id: r.id, name: r.name } : null;
+  if (!r.tonight && at - s.at > IDLE_MS && !late) return { asleep: true };
+  const used = touch ? at : late && Number.isFinite(ago) && ago >= 0 && ago <= IDLE_MS ? at - ago : 0;
+  if (used > s.at) await run("UPDATE kv SET value = json_set(value, '$.at', ?) WHERE key = ?", used, k); // only the time: a lock may have come meanwhile
+  return { id: r.id, name: r.name };
 }
 
 export function mountDoor(route, admin, pass, crew = admin) { // crew: the artist or their producer (session 55)
@@ -175,10 +194,11 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // The door: a door helper's session, the artist's (or producer's) own browser, or on a practice stage the DOOR pass.
   const doorman = async (c) => {
     const k = c.req.headers.get('X-Door') || '';
-    if (HEX64.test(k) && (c.helper = await doorSession(k))) return null;
+    const held = HEX64.test(k) ? await doorSession(k, c.late || {}) : null;
+    if (held && !held.asleep) { c.helper = held; return null; }
     if (/^[0-9a-f]{32}$/.test(k) && (await practiceStage()) && (await sha(k)) === (await kv.get('doorKey'))) return null;
     if (!(await crew(c))) return null;
-    return json({ error: 'locked', detail: k ? 'The door phone is locked: open it with your passkey.' : 'This phone isn’t a door phone yet: ask the artist for an invite.' }, 403);
+    return json({ error: 'locked', ...(held?.asleep ? { asleep: true } : {}), detail: k ? 'The door phone is locked: open it with your passkey.' : 'This phone isn’t a door phone yet: ask the artist for an invite.' }, 403);
   };
   const barman = holder('bar');
   route('GET', '/api/admin/door-link', crew, async () => json({ made: !!(await kv.get('doorKey')), bar: !!(await kv.get('barPass')) }));
@@ -228,9 +248,12 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // kept each scan, Out and Undo with its own id; here they come, once each, when the signal's back. What it couldn't check
   // alone is checked now: signed by tonight's gig. One that isn't, or a ticket another door let in too, adds nobody to the
   // count and is flagged to the artist. Freshness was the phone's to check, at the time. Anything from before this gig: dropped.
-  route('POST', '/api/door/late', doorman, async (c) => {
-    await touched(c);
+  // An ended session's list (wn14e): tickets shown at the door before it ended count, by the time in their own signature;
+  // a later one is flagged, and its Outs and Back ins are dropped.
+  const isLate = async (c) => { const ago = (await body(c))?.ago; c.late = { late: true, ago: typeof ago === 'number' ? ago : null }; return null; };
+  route('POST', '/api/door/late', isLate, doorman, async (c) => {
     const items = list((await body(c))?.items).slice(0, 50);
+    const ended = c.helper?.ended ?? null;
     const start = Math.max(Date.parse(await kv.get('nightStart', '')) || 0, Date.parse(await kv.get('doorFrom', '')) || 0); // doorFrom: the gig moved (shows.js)
     const key = await gigKey();
     const { capacity } = await showOf(c);
@@ -245,6 +268,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
       const ms = Math.min(typeof i.at === 'number' ? i.at : 0, Date.now());
       if (ms < Math.max(start, Date.now() - 86_400_000)) continue;
       const at = new Date(ms).toISOString();
+      if (ended !== null && i.kind !== 'scan') continue;
       if (i.kind === 'out') { await logOut(id, who(c), at); continue; }
       if (i.kind === 'back') { // pressed just now: a full room holds them, and that press never counts later. Pressed with no signal: they're inside already
         const limit = Date.now() - ms < 10_000 ? capacity : null;
@@ -259,17 +283,18 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
       const p = readProof(str(i.proof));
       const { signed, y } = p ? checkProof(p, key, p.step) : {};
       if (!signed) { await flag(id, 'forged', at); continue; }
+      if (ended !== null && p.step * STEP * 1000 > ended) { await flag(id, 'after', at); continue; }
       if ((await run('INSERT OR IGNORE INTO door_in (y, at, scan) VALUES (?, ?, ?)', y, at, id)).meta.changes === 1) continue;
       if ((await one('SELECT scan FROM door_in WHERE y = ?', y))?.scan !== id) await flag(id, 'twice', at);
     }
-    return json({ done, flagged, ...(full ? { full } : {}), ...(await counts()) });
+    return json({ done, flagged, ...(full ? { full } : {}), ...(ended !== null ? { ended: true } : {}), ...(await counts()) });
   });
   // ---- A message to the artist (wn14 Part B): one of three set lines, to Show Time only. Nothing the door asks for
   // (/api/door/*) ever carries one back, so the queue can't read it. The same line again replaces the one waiting.
   route('POST', '/api/door/message', doorman, async (c) => {
     await touched(c);
     const b = await body(c);
-    if (!['full', 'help', 'doors'].includes(b?.which)) return json({ error: 'bad_message' }, 400);
+    if (!['full', 'help', 'queue'].includes(b?.which)) return json({ error: 'bad_message' }, 400);
     await batch([sql('DELETE FROM door_log WHERE kind = ?', `msg-${b.which}`),
       sql('INSERT OR IGNORE INTO door_log (id, kind, at, who) VALUES (?, ?, ?, ?)', scanId(b), `msg-${b.which}`, now(), who(c))]);
     return json({ ok: true });
@@ -297,7 +322,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // in; the same once-only mark as a scan. It can't list tickets by buyer any more: the NutPub doesn't know whose is whose.
   route('GET', '/api/admin/door', crew, async (c) => json({ ...(await counts()), limit: (await showOf(c)).capacity,
     messages: (await all("SELECT id, kind, at, who FROM door_log WHERE kind LIKE 'msg-%' AND seen = 0 ORDER BY at DESC")).map((m) => ({ ...m, kind: m.kind.slice(4) })),
-    flags: await all("SELECT id, kind, at, who FROM door_log WHERE kind IN ('forged', 'twice') AND seen = 0 ORDER BY at"),
+    flags: await all("SELECT id, kind, at, who FROM door_log WHERE kind IN ('forged', 'twice', 'after') AND seen = 0 ORDER BY at"),
     words: await all('SELECT w.word, w.at, i.at AS in_at FROM door_words w LEFT JOIN door_in i ON i.y = w.y WHERE w.at >= ? OR i.y IS NOT NULL ORDER BY w.at', Date.now() - WORD_MS) }));
   // Got it, on Show Time: a message, or the late scans that didn't check out.
   route('POST', '/api/admin/door/seen', crew, async (c) => {
@@ -313,7 +338,9 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     return json(await markIn(w.y, { signed: true, fresh: true, first: true }, { limit: (await showOf(c)).capacity }));
   });
   // used: the phone has been used since it last asked (Sell a ticket), so its session lives on; asking alone doesn't count.
-  route('GET', '/api/door/count', doorman, async (c) => { if (c.url.searchParams.get('used')) await touched(c); const show = await showOf(c); return json({ on: await doorOn(c), gig: await gigLine(c), state: await doorState(show), limit: show.capacity, reentry: show.door.reentry, drink: await drinkLine(show), now: Date.now(), ...(await counts()) }); });
+  // msg: the last message this phone sent, by its own id: whether the artist has pressed Got it, and never which one it was.
+  const seenIt = async (id) => (SCAN_ID.test(id || '') && (await one("SELECT seen FROM door_log WHERE id = ? AND kind LIKE 'msg-%'", id))?.seen ? { seen: true } : {});
+  route('GET', '/api/door/count', doorman, async (c) => { if (c.url.searchParams.get('used')) await touched(c); const show = await showOf(c); return json({ ...(await seenIt(c.url.searchParams.get('msg'))), on: await doorOn(c), gig: await gigLine(c), state: await doorState(show), limit: show.capacity, reentry: show.door.reentry, drink: await drinkLine(show), now: Date.now(), ...(await counts()) }); });
   // Screen 1 (wn14a), before the passkey: only what the gig's own ticket page shows anyone (the page reads /api/show for
   // the rest), and the door's state. practice: a demo's door, opened without a passkey.
   route('GET', '/api/door/front', async (c) => json({ state: await doorState(await showOf(c)), on: await doorOn(c), practice: await practiceStage() }));
@@ -334,16 +361,34 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     if (!(await spend(b.challenge))) return json({ error: 'old_challenge' }, 400);
     await c.env.DB.prepare('UPDATE artist_keys SET count = ?, used = ? WHERE id = ?').bind(auth.count, now(), id).run();
     console.log(`door opened by helper ${helper.id}`);
-    return json({ key: await newDoorSession(helper.id), name: helper.name });
+    return json({ key: await newDoorSession(helper.id), name: helper.name, passkeys: await keysOf(c, k.artist) });
   });
+  // This helper's passkeys' public halves, for their own phone: with no signal it checks their press itself (wn14e).
+  const keysOf = async (c, who) => (c.env?.DB ? (await c.env.DB.prepare('SELECT id, pubkey AS publicKey, alg FROM artist_keys WHERE COALESCE(artist, id) = ?').bind(who).all()).results : []);
   // Straight from the invite (thenutpub.com/crew, the passkey just made): its one-time sign-in code, traded once.
   route('POST', '/api/door/handoff', async (c) => {
     const code = str((await body(c))?.code);
     const gone = () => json({ error: 'handoff', detail: 'That sign-in has been used or has run out: press Start scanning tickets.' }, 403);
     if (!stageDb()?.id || !/^[0-9a-f]{32}$/.test(code)) return gone();
-    const r = await one("UPDATE crew SET code = NULL, code_until = NULL WHERE code = ? AND code_until >= ? AND who IS NOT NULL AND role = 'door' RETURNING id, name", await sha(code), Date.now());
+    const r = await one("UPDATE crew SET code = NULL, code_until = NULL WHERE code = ? AND code_until >= ? AND who IS NOT NULL AND role = 'door' RETURNING id, name, who", await sha(code), Date.now());
     if (!r) return gone();
-    return json({ key: await newDoorSession(r.id), name: r.name });
+    return json({ key: await newDoorSession(r.id), name: r.name, passkeys: await keysOf(c, r.who) });
+  });
+  // Door pass for tonight (wn14e): the QR's one-time code, traded once for a door session with no passkey behind it.
+  // id: the phone's own for this try: if the answer was lost, the same phone may ask again while the QR lasts, no other.
+  route('POST', '/api/door/pass', async (c) => {
+    const b = await body(c);
+    const code = str(b?.code);
+    const gone = () => json({ error: 'pass', detail: 'That pass has been used or has run out. Ask the artist for a new one.' }, 403);
+    if (!stageDb()?.id || !/^[0-9a-f]{32}$/.test(code)) return gone();
+    const at = Date.now();
+    const used = `pass:${await sha(code)}`; // kept where no route looks for a code
+    const who = `pass:${SCAN_ID.test(str(b.id)) ? await sha(b.id) : randomHex(16)}`;
+    const r = (await one("UPDATE crew SET code = NULL, until = NULL, who = ?, invite = ? WHERE code = ? AND code_until >= ? AND who IS NULL AND role = 'door' AND tonight > ? RETURNING id, name, tonight", who, used, await sha(code), at, at))
+      || (await one('SELECT id, name, tonight FROM crew WHERE invite = ? AND who = ? AND code_until >= ? AND tonight > ?', used, who, at, at));
+    if (!r) return gone();
+    console.log(`door opened by tonight's pass ${r.id}`);
+    return json({ key: await newDoorSession(r.id), name: r.name, tonight: r.tonight });
   });
   // ---- bt02, Check tickets at the door (a demo stage of gig 'door' only): the laptop's practice page asks for the DOOR
   // pass (kept here as it is, a demo's: it opens nothing else) and a practice ticket, signed blind like a bought one,
@@ -363,10 +408,11 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     await run("INSERT INTO tickets (pass, sats, at, kind) VALUES (?, 0, ?, 'room')", `practice-${randomHex(8)}`, now());
     return json({ sig: signBlind(B_, await gigKey()), pub: (await gigKey()).pub });
   });
-  // Lock now, or the phone's own idle lock: the session ends here too.
+  // Lock now, or the phone's own idle lock: the session is over here too, for good. It opens nothing again, but a late list
+  // from that phone is still taken (wn14e): its helper may have opened it with no signal since.
   route('POST', '/api/door/lock', async (c) => {
     const k = c.req.headers.get('X-Door') || '';
-    if (HEX64.test(k)) await run('DELETE FROM kv WHERE key = ?', `door:${await sha(k)}`);
+    if (HEX64.test(k)) await run("UPDATE kv SET value = json_set(value, '$.locked', 1) WHERE key = ?", `door:${await sha(k)}`);
     return json({ ok: true });
   });
   // The ticket's door QR is drawn on the phone itself (viewer.js), from the ticket and its key.

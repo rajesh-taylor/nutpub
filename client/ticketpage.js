@@ -5,7 +5,7 @@
 // Paying in Bitcoin fills this browser's own wallet from any Lightning or Cashu wallet with the price, then pays the
 // ticket's 402 from it at once; nothing waits on the fan but their own wallet. Paying by card is session 80's: Stripe's
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
-import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, gigPhoto, focusOf, btcLine, ticketSteps, bothKinds, chipsOf, icsOf, isFree, FREE_WORDS, nightIsOver, ukTime } from './ticketview.js';
+import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, gigPhoto, focusOf, btcLine, ticketSteps, bothKinds, chipsOf, icsOf, isFree, FREE_WORDS, NO_SIGNAL_TICKET, nightIsOver, ukTime } from './ticketview.js';
 import { shortY } from '../server/blind.js';
 import { received, W } from './viewer/received.js';
 import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, doorLink } from './ticket.js';
@@ -14,6 +14,8 @@ import { passkeysWork, makePasskey, checkPasskey, openSealed, keepHandle, warm }
 import { stepAt, STEP } from '../server/totp.js';
 import { refundLine } from '../server/refund-line.js';
 import { frameName, frameRun } from './qframe.js';
+import { keepMe, keptMe, dropMe } from './kept-ticket.js';
+import { keepPage, dropPage, freshen, wasKept } from './keep-page.js';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body;
@@ -24,13 +26,20 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // The first questions, asked again until answered (se24, as the player page's): pub Wi-Fi drops.
 let missing = 0;
+let offline = false; // this ticket is the kept one: the site hasn't answered
+const NO_SIGNAL = $('no-signal').textContent;
+function showSignal() {
+  $('no-signal').hidden = !(missing || offline);
+  $('no-signal').textContent = offline ? NO_SIGNAL_TICKET : NO_SIGNAL;
+  $('no-signal').classList.toggle('kept', !!offline);
+}
 async function ask(url, opts) {
   let missed = false;
   for (let i = 0; ; i += 1) {
     let r = null;
     try { r = await fetch(url, opts); } catch {}
-    if (r && r.status < 500) { if (missed) { missing -= 1; $('no-signal').hidden = !missing; } return r; }
-    if (!missed) { missed = true; missing += 1; $('no-signal').hidden = false; }
+    if (r && r.status < 500) { if (missed) { missing -= 1; showSignal(); } return r; }
+    if (!missed) { missed = true; missing += 1; showSignal(); }
     await wait(([1, 2, 4, 8][i] ?? 15) * 1000);
   }
 }
@@ -84,6 +93,7 @@ if (/^[\w-]{8,128}$/.test(linked.get('ticket') || '')) {
 }
 let pass = null;
 try { pass = PREVIEW ? null : localStorage.getItem(`nutpub-pass${KEEP}`); } catch {}
+if (!/^[\w-]{8,128}$/.test(pass || '')) pass = null; // cut short or changed on the phone: as if there were none
 const dropPass = () => { pass = null; try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} };
 // A pass only once the fan presses Pay: looking at the page makes nothing.
 async function ensurePass() {
@@ -97,14 +107,23 @@ async function ensurePass() {
 // question, not two (session 85b).
 async function myDoor() {
   if (!pass) return { soldOut: !!first?.soldOut };
-  const r = await ask('/api/door/me', { headers: { 'X-Pass': pass } });
-  if (r.status === 403) { dropPass(); return { soldOut: !!first?.soldOut }; }
-  const d = await r.json().catch(() => ({}));
+  // A room ticket opens with no signal (wn14e): this browser's last answer about it, until the site gives a new one.
+  const kept = kind === 'room' && !PREVIEW ? keptMe(pass) : null;
+  const me = { headers: { 'X-Pass': pass } };
+  let r = kept ? await fetch('/api/door/me', { ...me, signal: AbortSignal.timeout(wasKept() ? 1500 : 4000) }).catch(() => null) : await ask('/api/door/me', me);
+  let d = null;
+  if (r?.status === 403) d = await r.json().catch(() => null);
+  if (r?.status === 403 && (d?.error || !kept)) { dropPass(); dropMe(); return { soldOut: !!first?.soldOut }; }
+  d = r?.ok ? await r.json().catch(() => null) : null;
+  offline = !!kept && typeof d?.ticket !== 'boolean';
+  d = offline ? kept : d || {};
+  showSignal();
   if (d.ticketKind === 'room') {
     try { d.mine = await signedTicket(pass, d, KEEP); } catch { d.mine = null; }
     d.sealed = d.mine ? null : toOpen(pass, KEEP);
     d.night = nightOf({ show, door: d, short: d.mine ? shortY(d.mine.t.y) : null, now: ukNow() });
   }
+  if (!offline && kind === 'room' && !PREVIEW) { if (d.ticketKind === 'room') keepMe(pass, d, d.mine ? shortY(d.mine.t.y) : null); else dropMe(); }
   return d;
 }
 let door = await myDoor();
@@ -213,6 +232,7 @@ addEventListener('resize', () => { if (innerWidth !== fitW) { fitW = innerWidth;
 PHONE.addEventListener('change', () => fitHero());
 function render() {
   const v = viewOf({ show, door, kind, cardOk, preview: PREVIEW, over });
+  setTimeout(keepTicket, 0);
   if (v === 'bought') { bought(); return setView('bought'); }
   const ways = waysOf({ show, kind, cardOk, door });
   $('pay-btc').hidden = !ways.bitcoin || v !== 'buy';
@@ -375,6 +395,23 @@ function nightLines() {
   const w = nightWords(show, n);
   return w ? [w.title, w.line] : ['Enjoy the night.'];
 }
+// The ticket page kept on this phone (wn14e), so the door QR opens with no signal: once there's a ticket for the room, with
+// the door check on. Gone the next time it's opened after the night (6am), with what this browser kept about the ticket.
+const nightGone = () => Date.now() > Date.parse(`${show.date}T12:00:00Z`) + 18 * 3_600_000;
+const PATHS = [location.pathname, '/ticket'];
+function keepTicket() {
+  if (PREVIEW || kind !== 'room' || AS === 'home' || !show.date) return;
+  if (nightGone() || (!offline && !door.ticket)) { dropMe(); if (wasKept() || navigator.serviceWorker?.controller) dropPage('ticket', PATHS); return; }
+  if (!offline && view === 'bought' && show.door?.on) keepPage('ticket', { path: '/ticket', paths: PATHS, also: [SHOT.url, SHOT.small] });
+}
+setInterval(async () => { // the site answers again: its own answer, and its own page
+  if (!offline || document.hidden) return;
+  const d = await myDoor().catch(() => null);
+  if (offline || !d) return;
+  door = d;
+  render();
+  if (wasKept()) freshen(true);
+}, 8000);
 const tonight = () => !!show.date && ukNow().slice(0, 10) >= show.date;
 setInterval(async () => {
   if (document.hidden || PREVIEW || view !== 'bought' || kind !== 'room' || !show.door?.on || !door.mine || !tonight()) return;

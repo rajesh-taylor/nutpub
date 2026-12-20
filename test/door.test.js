@@ -4,16 +4,18 @@
 // Run: npm test
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { configure } from '../server/config.js';
 import { sqliteStage, withStage, useDb, kv, run, one } from '../server/db.js';
 import { serve } from '../server/app.js';
 import { inviteInfo, joinCrew, crewCode, clearCrew } from '../server/crew.js';
 import { mountStageDoor } from '../server/stages.js';
+import { closeNights } from '../server/closing.js';
 import { b64u, makeChallenge } from '../server/passkey.js';
 import { blank, clearGig, saveShow, currentShow, DOOR_CLOSES_MS, OLD_KEY_DAYS } from '../server/shows.js';
-import { gigKey, IDLE_MS, AGAIN_MS } from '../server/door.js';
+import { gigKey, IDLE_MS, AGAIN_MS, ASLEEP_MS } from '../server/door.js';
+import { checkGet as checkAlone } from '../server/webauthn.js';
 import { ticketFrom, signBlind, unblind, doorProof, makeGigKey } from '../server/blind.js';
 import { stepAt } from '../server/totp.js';
 import { answerOf } from '../client/door-words.js';
@@ -479,4 +481,246 @@ test('the drink line shows only between the announce and its end time', async ()
   assert.equal((await withStage(stage, () => kv.get('drinkSaid'))) !== null, true);
   const late = await openDoor((await helper('Jo')).p);
   assert.equal((await asDoor('GET', '/api/door/count', null, late.key)).drink, null);
+});
+
+// ---- wn14e: when things fail.
+test('a phone that scanned with no signal for 13 minutes still sends its scans when the signal’s back, and isn’t locked out', async () => {
+  await gigOn();
+  const key = await doorKey();
+  const t = Date.now();
+  const items = [];
+  for (let min = 1; min <= 13; min += 3) { Date.now = () => t + min * 60_000; items.push({ id: id(min), kind: 'scan', at: Date.now(), proof: (await bought(min)).qr() }); }
+  Date.now = () => t + 13.5 * 60_000;
+  const out = await asDoor('POST', '/api/door/late', { items }, key);
+  assert.deepEqual([out.status, out.done?.length, out.came], [200, 5, 5]);
+});
+
+test('no signal for longer than the idle time: the phone’s session sleeps; only its late list is taken, and a list from a phone in use wakes it', async () => {
+  await gigOn();
+  const { p } = await helper();
+  const key = (await openDoor(p)).key;
+  const t = Date.now();
+  const t1 = await bought(1);
+  Date.now = () => t + 3 * 3_600_000;
+  for (const [m, path] of [['GET', 'count'], ['POST', 'scan'], ['POST', 'out'], ['POST', 'back'], ['POST', 'message']]) {
+    const r = await asDoor(m, `/api/door/${path}`, m === 'POST' ? { proof: t1.qr(), which: 'help' } : null, key);
+    assert.deepEqual([r.status, r.error, r.asleep], [403, 'locked', true], path);
+  }
+  for (const ago of [undefined, null, -1, IDLE_MS + 1, '5', 1e400]) { // a phone that's locked says nothing; nonsense wakes nothing
+    assert.equal((await asDoor('POST', '/api/door/late', { items: [], ago }, key)).status, 200);
+    assert.equal((await asDoor('GET', '/api/door/count', null, key)).status, 403, String(ago));
+  }
+  assert.equal((await asDoor('POST', '/api/door/late', { items: [], ago: 60_000 }, key)).status, 200);
+  assert.equal((await asDoor('GET', '/api/door/count', null, key)).status, 200);
+  Date.now = () => t + 3 * 3_600_000 + IDLE_MS; // awake since a minute before that, so asleep again now
+  assert.equal((await asDoor('GET', '/api/door/count', null, key)).asleep, true);
+  Date.now = () => t + 3 * 3_600_000 + ASLEEP_MS + 1; // and for good after 12 hours
+  assert.equal((await asDoor('POST', '/api/door/late', { items: [], ago: 0 }, key)).status, 403);
+  // Locked with a signal: it opens nothing again, however lately it was used; only its late list is taken.
+  const two = (await openDoor(p)).key;
+  await asDoor('POST', '/api/door/lock', null, two);
+  assert.equal((await asDoor('POST', '/api/door/late', { items: [], ago: 0 }, two)).status, 200);
+  for (const path of ['scan', 'out', 'back', 'message']) { const r = await asDoor('POST', `/api/door/${path}`, { proof: t1.qr(), which: 'help' }, two); assert.deepEqual([r.status, r.asleep], [403, undefined], path); }
+});
+
+test('a removed helper’s phone: tickets shown before the removal still count when they arrive, later ones never, once each', async () => {
+  await gigOn();
+  const { p } = await helper();
+  const key = (await openDoor(p)).key;
+  const t = Math.floor(Date.now() / 10_000) * 10_000 + 5000;
+  const at = (s) => { Date.now = () => t + s * 1000; };
+  at(0);
+  const list = [{ id: id(1), kind: 'scan', at: Date.now(), proof: (await bought(1)).qr() }, { id: id(2), kind: 'scan', at: Date.now(), proof: (await bought(2, makeGigKey())).qr() }];
+  at(60);
+  const { crew } = await call('GET', '/api/admin/crew');
+  await call('DELETE', `/api/admin/crew/${crew[0].id}`);
+  at(120);
+  const after = (await bought(3)).qr();
+  list.push({ id: id(3), kind: 'scan', at: Date.now(), proof: after }, { id: id(4), kind: 'scan', at: t, proof: (await bought(4)).qr() }, { id: id(5), kind: 'out', at: t }, { id: id(6), kind: 'back', at: t });
+  assert.equal((await asDoor('POST', '/api/door/scan', { proof: after }, key)).status, 403);
+  const out = await asDoor('POST', '/api/door/late', { items: list, ago: 0 }, key);
+  assert.deepEqual([out.status, out.ended, out.done.length, out.came, out.inside, out.flagged], [200, true, 6, 1, 1, 3]);
+  assert.deepEqual((await call('GET', '/api/admin/door')).flags.map((f) => [f.kind, f.who]).sort(), [['after', 'Sam'], ['after', 'Sam'], ['forged', 'Sam']]);
+  const again = await asDoor('POST', '/api/door/late', { items: list, ago: 0 }, key);
+  assert.deepEqual([again.came, again.inside, again.flagged], [1, 1, 0]);
+  assert.equal((await asDoor('GET', '/api/door/count', null, key)).status, 403); // it opens nothing
+  assert.equal((await asDoor('POST', '/api/door/open', await p.press(await stageChallenge()), '')).status, 403);
+});
+
+// ---- Door pass for tonight (wn14e): a one-time QR for a helper with no passkey.
+const passFor = (name = 'Jo') => call('POST', '/api/admin/crew/pass', { name });
+const takePass = (code) => asDoor('POST', '/api/door/pass', { code }, '');
+const night = { date: '2027-01-14', doors: '19:30', streams: '20:00', lastOrders: '23:00' };
+const atUk = (day, time) => { Date.now = () => Date.parse(`2027-01-${day}T${time}:00Z`); };
+
+test('Door pass for tonight: on the gig’s day only, once, within 10 minutes, and one of the four', async () => {
+  await gigOn(night);
+  atUk(13, '23:59');
+  assert.equal((await passFor()).error, 'not_today');
+  assert.equal((await call('GET', '/api/admin/crew')).gigDay, false);
+  atUk(15, '06:00');
+  assert.equal((await passFor()).error, 'not_today');
+  atUk(14, '00:00');
+  assert.equal((await call('GET', '/api/admin/crew')).gigDay, true);
+  atUk(14, '19:00');
+  assert.equal((await passFor('')).error, 'no_name');
+  const a = await passFor('Jo');
+  assert.equal(a.tonight, Date.parse('2027-01-15T06:00:00Z'));
+  for (const bad of ['', 'x', a.code.slice(1), `${a.code}0`, a.code.replace(/^./, (x) => (x === '0' ? '1' : '0')), [a.code], { a: 1 }, null]) assert.equal((await takePass(bad)).status, 403);
+  for (const path of ['/api/door/handoff', '/api/crew/handoff', '/api/mod/invite']) assert.equal((await asDoor('POST', path, { code: a.code }, '')).status, 403, path); // not a way in anywhere else
+  const [one1, two] = await Promise.all([takePass(a.code), takePass(a.code)]); // two phones at once
+  assert.deepEqual([one1.status, two.status].sort(), [200, 403]);
+  assert.equal((await takePass(a.code)).status, 403);
+  const b = await passFor('Kit');
+  atUk(14, '19:11');
+  assert.equal((await takePass(b.code)).status, 403); // run out
+  assert.equal((await call('GET', '/api/admin/crew')).crew.length, 1); // and gone from the list
+  for (const n of ['B', 'C', 'D']) assert.equal((await passFor(n)).status, 200);
+  assert.equal((await passFor('E')).error, 'too_many');
+  assert.equal((await call('POST', '/api/admin/crew', { role: 'door', name: 'E' })).error, 'too_many');
+});
+
+test('Door pass for tonight: an answer lost on the way is no loss: the same phone asks again, and no other phone can', async () => {
+  await gigOn(night);
+  atUk(14, '19:00');
+  const a = await passFor('Jo');
+  const ask = (more) => asDoor('POST', '/api/door/pass', { code: a.code, ...more }, '');
+  const first = await ask({ id: id(1) }); // this answer never arrived
+  const again = await ask({ id: id(1) });
+  assert.deepEqual([first.status, again.status, again.tonight], [200, 200, a.tonight]);
+  assert.equal((await asDoor('GET', '/api/door/count', null, again.key)).status, 200);
+  for (const more of [{ id: id(2) }, {}, { id: '' }, { id: [id(1)] }]) assert.equal((await ask(more)).status, 403);
+  for (const path of ['/api/door/handoff', '/api/crew/handoff', '/api/mod/invite']) assert.equal((await asDoor('POST', path, { code: a.code }, '')).status, 403, path);
+  assert.equal((await call('GET', '/api/admin/crew')).crew.length, 1);
+  atUk(14, '19:11');
+  assert.equal((await ask({ id: id(1) })).status, 403); // the QR's 10 minutes are up
+  await call('DELETE', `/api/admin/crew/${a.id}`);
+  for (const k of [first.key, again.key]) assert.equal((await asDoor('GET', '/api/door/count', null, k)).status, 403); // End stops both
+});
+
+test('Door pass for tonight: no idle time; it stops at 6am, when the door has closed, and at once when the artist presses End', async () => {
+  await gigOn(night);
+  atUk(14, '19:00');
+  const take = async (n) => { const p = await passFor(n); return { id: p.id, key: (await takePass(p.code)).key }; };
+  const a = await take('Jo');
+  const b = await take('Kit');
+  const count = async (key) => (await asDoor('GET', '/api/door/count', null, key)).status;
+  atUk(14, '21:00'); // two hours with no scan
+  assert.equal(await count(a.key), 200);
+  const { p } = await helper('Sam'); await openDoor(p); // another phone opening leaves it be
+  assert.equal(await count(a.key), 200);
+  const proof = (await bought(1)).qr();
+  await call('DELETE', `/api/admin/crew/${b.id}`);
+  assert.equal(await count(b.key), 403);
+  assert.equal((await asDoor('POST', '/api/door/late', { items: [{ id: id(1), kind: 'scan', at: Date.now(), proof }] }, b.key)).came, 1);
+  atUk(15, '05:59');
+  assert.equal(await count(a.key), 200);
+  atUk(15, '06:00');
+  assert.equal(await count(a.key), 403);
+  const late = await asDoor('POST', '/api/door/late', { items: [], ago: 0 }, a.key);
+  assert.deepEqual([late.status, late.ended], [200, true]);
+  // The door closes an hour after the end, once the night is ended.
+  await gigOn(night);
+  atUk(14, '22:00');
+  const c = await take('Lou');
+  await call('POST', '/api/admin/stage', { stage: 'closed' });
+  assert.equal(await count(c.key), 200);
+  atUk(15, '00:01');
+  assert.equal(await count(c.key), 403);
+});
+
+test('Door pass for tonight: a new gig, or the gig moved, ends it; its phone can still say so', async () => {
+  await gigOn(night);
+  atUk(14, '19:00');
+  const key = (await takePass((await passFor()).code)).key;
+  await withStage(stage, () => clearGig());
+  assert.equal((await asDoor('GET', '/api/door/count', null, key)).status, 403);
+  assert.equal((await asDoor('POST', '/api/door/late', { items: [] }, key)).ended, true);
+  assert.equal((await call('GET', '/api/admin/crew')).crew.length, 0);
+  // Two days on, the daily close leaves no name and no session behind.
+  await passFor('Kit').then((p) => takePass(p.code));
+  const left = () => withStage(stage, async () => [(await one("SELECT COUNT(*) AS n FROM kv WHERE key LIKE 'door:%' OR key LIKE 'doorEnded:%'")).n, (await one('SELECT COUNT(*) AS n FROM crew')).n]);
+  assert.deepEqual(await left(), [2, 1]);
+  atUk(16, '04:00'); await withStage(stage, () => closeNights());
+  assert.equal((await left())[1], 0);
+  atUk(18, '04:01'); await withStage(stage, () => closeNights());
+  assert.deepEqual(await left(), [0, 0]);
+});
+
+test('Door pass for tonight: every route on the site tried with it: the door’s own, and nothing more than a stranger gets', async () => {
+  await gigOn(night);
+  atUk(14, '19:00');
+  const key = (await takePass((await passFor()).code)).key;
+  assert.equal((await asDoor('GET', '/api/door/count', null, key)).status, 200);
+  const all = [];
+  for (const f of readdirSync('server').filter((x) => x.endsWith('.js'))) {
+    for (const m of readFileSync(`server/${f}`, 'utf8').matchAll(/route\('(GET|POST|PUT|DELETE)', (?:'([^']+)'|\/\^(.+?)\$\/)/g)) all.push([m[1], m[2] || m[3].replace(/\\\//g, '/').replace(/\(\?<\w+>.*?\)(?=\/|$|\\|\.)/g, '1').replace(/\\/g, '')]);
+  }
+  assert.ok(all.length > 150, `${all.length} routes read`);
+  const send = async (method, path, headers) => {
+    const req = new Request(`https://${STAGE}.thenutpub.com${path}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: method === 'GET' ? undefined : '{}' });
+    const r = await withStage(stage, () => serve(req, env)).catch((e) => new Response(`threw ${e.message}`, { status: 599 }));
+    return r.status;
+  };
+  const DOOR = ['scan', 'out', 'back', 'late', 'message', 'count', 'lock'].map((x) => `/api/door/${x}`);
+  const { log, error } = console; console.log = () => {}; console.error = () => {};
+  const opened = [];
+  let tried = 0;
+  try {
+    for (const [method, path] of all) {
+      if (DOOR.includes(path)) continue;
+      const stranger = await send(method, path, {});
+      for (const h of ['X-Door', 'X-Admin', 'X-Bar', 'X-Mod', 'X-Pass', 'Authorization']) {
+        tried += 1;
+        const got = await send(method, path, { [h]: h === 'Authorization' ? `Bearer ${key}` : key });
+        if (got !== stranger && got < 400) opened.push(`${method} ${path} ${h}: ${stranger} → ${got}`);
+      }
+      if (path.startsWith('/api/admin/')) assert.ok(stranger >= 400, `${method} ${path} is open to a stranger: ${stranger}`);
+    }
+  } finally { console.log = log; console.error = error; }
+  assert.deepEqual(opened, [], `${tried} tries`);
+  assert.equal((await asDoor('GET', '/api/door/count', null, key)).status, 200); // still the door's
+  await withStage(stage, async () => { assert.equal(JSON.stringify(await kv.get(`door:${await sha(key)}`)).includes(key), false); }); // only its hash is kept
+});
+
+test('another stage’s pass, and a key never given, open nothing', async () => {
+  await gigOn(night);
+  atUk(14, '19:00');
+  const { code } = await passFor();
+  const storage = fakeStorage();
+  storage.sql.exec(schema);
+  const other = sqliteStage(storage, { id: 'other1', adminKey: 'b'.repeat(64) });
+  const there = async (path, data, key) => { const r = await withStage(other, () => serve(new Request(`https://other1.thenutpub.com${path}`, { method: 'POST', headers: { 'X-Door': key }, body: JSON.stringify(data) }), env)); return r.status; };
+  assert.equal(await there('/api/door/pass', { code }, ''), 403);
+  const { key } = await takePass(code);
+  assert.equal(await there('/api/door/out', {}, key), 403);
+  assert.equal((await asDoor('POST', '/api/door/out', {}, 'c'.repeat(64))).status, 403);
+  assert.equal((await asDoor('POST', '/api/door/late', { items: [], ago: 0 }, 'c'.repeat(64))).status, 403);
+});
+
+test('the door opens with the helper’s own public keys in hand, and they check that helper’s press and nobody else’s', async () => {
+  await gigOn();
+  const { p, yes } = await helper();
+  const { passkeys } = await openDoor(p);
+  const { passkeys: invited } = await asDoor('POST', '/api/door/handoff', { code: yes.url.match(/#c=(\w+)/)[1] }, '');
+  assert.deepEqual(passkeys, invited);
+  assert.deepEqual(Object.keys(passkeys[0]).sort(), ['alg', 'id', 'publicKey']);
+  const want = { origin: `https://${STAGE}.thenutpub.com`, rpId: 'thenutpub.com', challenge: 'Zm9v' };
+  await checkAlone(await p.press('Zm9v'), passkeys[0], want);
+  await assert.rejects(checkAlone(await (await phone()).press('Zm9v'), passkeys[0], want));
+  await assert.rejects(checkAlone(await p.press('YmFy'), passkeys[0], want));
+  await assert.rejects(checkAlone(await p.press('Zm9v', 'https://evil.example'), passkeys[0], want));
+});
+
+test('Got it on Show Time: the door phone that sent the message hears it was seen, by its own id, and never which', async () => {
+  await gigOn();
+  const key = await doorKey();
+  await asDoor('POST', '/api/door/message', { which: 'queue', id: id(7) }, key);
+  const ask = (i) => asDoor('GET', `/api/door/count?msg=${i}`, null, key);
+  assert.equal((await ask(id(7))).seen, undefined);
+  await call('POST', '/api/admin/door/seen', { ids: [id(7)] });
+  const said = await ask(id(7));
+  assert.equal(said.seen, true);
+  assert.doesNotMatch(JSON.stringify(said), /queue|msg/);
+  for (const i of [id(8), '', 'x', '%27']) assert.equal((await ask(i)).seen, undefined);
 });

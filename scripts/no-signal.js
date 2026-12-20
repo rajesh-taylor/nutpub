@@ -1,0 +1,278 @@
+// When things fail at the door (session wn14e-a): the door page and a fan's ticket page in Chrome's engine and Safari's, on
+// a running local server, with the site answering errors, not answering, and no signal at all; each page closed and opened
+// again like that. Real practice tickets on a demo's door stage, read by the page itself (a ticket's QR is a link it takes).
+//   SITE=http://localhost:8841 npm run no-signal        (ENGINES=webkit: one engine)
+// Playwright as scripts/pages.js finds it. Localhost only.
+import { existsSync } from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { ticketFrom, unblind, doorProof } from '../server/blind.js';
+import { stepAt } from '../server/totp.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const SITE = new URL(process.env.SITE || 'http://localhost:8787');
+if (!/^(localhost|127\.0\.0\.1)$/.test(SITE.hostname)) { console.log(`✕ localhost only, not ${SITE.host}`); process.exit(1); }
+const dir = [process.env.PLAYWRIGHT, `${ROOT}node_modules/playwright`, `${ROOT}../refueler-share/node_modules/playwright`].filter(Boolean).find((d) => existsSync(`${d}/package.json`));
+if (!dir) { console.log('✕ Playwright not found (see scripts/pages.js)'); process.exit(1); }
+const playwright = (await import(pathToFileURL(createRequire(`${dir}/`).resolve(dir)).href)).default;
+
+// The local server asked straight (Node can't find <id>.localhost by name).
+const ask = (host, method, path, data, headers = {}) => new Promise((ok, no) => {
+  const r = http.request({ host: SITE.hostname, port: SITE.port || 80, method, path, headers: { Host: host, Origin: `http://${host}`, 'Content-Type': 'application/json', ...headers } }, (res) => {
+    let text = '';
+    res.on('data', (d) => { text += d; });
+    res.on('end', () => { try { ok(JSON.parse(text)); } catch { no(new Error(`${path}: ${res.statusCode} ${text.slice(0, 120)}`)); } });
+  });
+  r.on('error', no);
+  r.end(data ? JSON.stringify(data) : undefined);
+});
+const judge = async (gig) => { const r = await ask(SITE.host, 'POST', '/api/stages/judge', { gig }); if (!r.stage) throw new Error(JSON.stringify(r)); return `${r.stage}.${SITE.host}`; };
+
+const doorHost = await judge('door');
+const { pass, pub } = await ask(doorHost, 'GET', '/api/door/practice');
+const START = 'Start scanning tickets';
+async function practiceTicket() {
+  const t = await ticketFrom(crypto.getRandomValues(new Uint8Array(32)));
+  const { sig } = await ask(doorHost, 'POST', '/api/door/practice', { B_: t.B_ });
+  const C = unblind(t, sig, pub);
+  return (ahead = 0) => doorProof(t, C, stepAt(Date.now() + ahead));
+}
+
+const results = [];
+// The local server restarts with a new page address (?v=) at each deploy: an old kept page is made by hand below.
+const note = (engine, name, ok, why = '') => { results.push({ ok }); console.log(`${ok ? '✓' : '✕'} ${engine.padEnd(8)} ${name}${ok ? '' : `: ${why}`}`); };
+const PHONE = { viewport: { width: 412, height: 915 } };
+const word = (page) => page.locator('.ans .word').textContent({ timeout: 12_000 });
+// ahead: the page's clock was put on by the check.
+const show = async (page, qr, ahead = 0) => { await page.evaluate((p) => { location.hash = `b=${p}`; }, qr(ahead)); const w = await word(page); await page.locator('.ans').click(); return w; };
+
+const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : /./; // ONLY='old kept': one check
+async function engineRun(engine) {
+  const browser = await playwright[engine].launch();
+  const is = async (name, fn) => { if (!ONLY.test(name)) return; try { const why = await fn(); note(engine, name, !why, why); } catch (e) { note(engine, name, false, String(e.message || e).split('\n')[0]); } };
+  const door = `http://${doorHost}/door.html`;
+  const open = async (ctx) => {
+    const page = await ctx.newPage();
+    await page.goto(`${door}#k=${pass}`, { waitUntil: 'load' });
+    await page.getByRole('button', { name: 'Start scanning tickets' }).click();
+    await page.locator('.cnt').waitFor();
+    return page;
+  };
+  // Asked again and again from here: waitForFunction takes an async answer for a yes before it's in.
+  const until = async (page, fn, arg, ms = 15_000) => { for (const end = Date.now() + ms; ;) { if (await page.evaluate(fn, arg)) return; if (Date.now() > end) throw new Error(`never came: ${String(fn).slice(0, 90)}`); await new Promise((ok) => setTimeout(ok, 100)); } };
+  const kept = (page, name) => until(page, async (n) => { for (const k of await caches.keys()) if (k.startsWith(`np-${n}-`) && (await (await caches.open(k)).keys()).some((r) => /^\/(ticket|door\.html)$/.test(new URL(r.url).pathname))) return !!(await navigator.serviceWorker.getRegistrations())[0]?.active; return false; }, name);
+  // Closed, and opened again with the network gone: another page of the same phone stays open and holds
+  // the saved pages, or Playwright's throwaway Safari loses them with the last page that used them (a phone keeps them on disk).
+  const reopen = async (ctx, page, url) => { const spare = await ctx.newPage(); await spare.goto(new URL('/privacy', url).href); await spare.evaluate(async () => { window.held = await Promise.all((await caches.keys()).map((k) => caches.open(k).then(async (c) => [c, await c.keys()]))); }); await page.close(); await ctx.setOffline(true); const again = await ctx.newPage(); await again.goto(url, { waitUntil: 'load' }); return again; };
+  const count = async (page) => Number(await page.locator('.cnt b').first().textContent());
+
+  await is('the site answering errors: a ticket is let in, and counted once when it’s back', async () => {
+    const ctx = await browser.newContext(PHONE);
+    const page = await open(ctx);
+    const was = await count(page);
+    await ctx.route('**/api/**', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"server_error"}' }));
+    const said = await show(page, await practiceTicket().catch((e) => { throw e; }));
+    if (said !== 'COME IN') return `the door said ${said}`;
+    await ctx.unroute('**/api/**');
+    await page.waitForFunction(() => document.querySelector('.band').hidden, null, { timeout: 15_000 });
+    const now = await count(page);
+    await ctx.close();
+    return now === was + 1 ? '' : `${was} inside, then ${now}`;
+  });
+
+  await is('the door page closed, then opened again with no signal, still lets people in', async () => {
+    const ctx = await browser.newContext(PHONE);
+    const page = await open(ctx);
+    await kept(page, 'door');
+    const t = await practiceTicket();
+    const again = await reopen(ctx, page, door);
+    await again.getByRole('button', { name: START }).click();
+    const said = await show(again, t);
+    await ctx.close();
+    return said === 'COME IN' ? '' : `the door said ${said}`;
+  });
+
+  await is('a fan’s ticket page closed, then opened again with no signal, shows the door QR', async () => {
+    const { host } = await freeStage();
+    const ctx = await browser.newContext(PHONE);
+    const page = await ctx.newPage();
+    await page.goto(`http://${host}/ticket`, { waitUntil: 'load' });
+    await page.locator('#get-free').click();
+    await page.locator('#tk-qr-img[src^="data:"]').waitFor({ timeout: 10_000 });
+    await kept(page, 'ticket');
+    const again = await reopen(ctx, page, `http://${host}/ticket`);
+    await again.locator('#tk-qr-img[src^="data:"]').waitFor({ timeout: 10_000 });
+    const says = await again.locator('#no-signal').textContent();
+    // After the night: the page opens once more, then nothing of it is kept.
+    await ctx.setOffline(false);
+    await again.evaluate(() => { const was = Date.now; Date.now = () => was() + 3 * 86_400_000; });
+    await again.close();
+    const later = await ctx.newPage();
+    await later.addInitScript(() => { const was = Date.now; Date.now = () => was() + 3 * 86_400_000; });
+    await later.goto(`http://${host}/ticket`, { waitUntil: 'load' });
+    await until(later, async () => !(await caches.keys()).length && !(await navigator.serviceWorker.getRegistrations()).length && localStorage.getItem('nutpub-ticket-me') === null);
+    await ctx.close();
+    return /your ticket still works/.test(says) ? '' : `it says “${says}”`;
+  });
+
+  // ---- A real helper: their own passkey, made by the artist's invite (Chrome's engine has a pretend password manager; Safari's has none).
+  if (engine === 'chromium') await is('a helper’s phone left 11 minutes with no signal opens again with the same passkey, and another passkey doesn’t open it', async () => {
+    const { host, admin } = await freeStage();
+    const ctx = await browser.newContext(PHONE);
+    const page = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    const manager = async () => (await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } })).authenticatorId;
+    const first = await manager();
+    const inv = await ask(host, 'POST', '/api/admin/crew', { role: 'door', name: 'Sam' }, admin);
+    await page.clock.install();
+    await page.goto(`http://${DEV}/crew#i=${inv.stage}.${inv.code}`, { waitUntil: 'load' });
+    await page.locator('#inv-make').click();
+    await page.waitForURL(/door\.html/, { timeout: 15_000 });
+    await page.locator('.cnt').waitFor({ timeout: 15_000 });
+    const ticket = await freeTicket(host);
+    await ctx.setOffline(true);
+    const one = await show(page, ticket);
+    await page.clock.fastForward(11 * 60_000);
+    const start = page.getByRole('button', { name: START });
+    await start.waitFor({ timeout: 5000 });
+    const waiting = await page.locator('#said').textContent();
+    await start.click();
+    await page.locator('.cnt').waitFor({ timeout: 8000 });
+    const here = await count(page);
+    await ctx.setOffline(false);
+    await page.clock.fastForward(11_000);
+    await page.waitForFunction(() => document.querySelector('.band')?.hidden, null, { timeout: 15_000 });
+    const site = await ask(host, 'GET', '/api/admin/door', null, admin);
+    // Somebody else's password manager, with no signal.
+    await page.clock.fastForward(11 * 60_000);
+    await start.waitFor({ timeout: 5000 });
+    const { credentials: [own] } = await cdp.send('WebAuthn.getCredentials', { authenticatorId: first });
+    await cdp.send('WebAuthn.clearCredentials', { authenticatorId: first });
+    const bad = await page.evaluate(async () => { const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']); return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('pkcs8', k.privateKey)))); });
+    await cdp.send('WebAuthn.addCredential', { authenticatorId: first, credential: { ...own, privateKey: bad } }); // the same name, another key
+    await ctx.setOffline(true);
+    await start.click();
+    await page.waitForTimeout(1500);
+    const opened = await page.locator('.cnt').count();
+    await ctx.close();
+    return one !== 'COME IN' ? `it said ${one}` : !/1 to send/.test(waiting) ? `locked, it says “${waiting}”` : here !== 1 || site.inside !== 1 ? `${here} here, ${site.inside} on the site` : opened ? 'another key opened it' : '';
+  });
+
+  await is('a Door pass for tonight: the QR opens the door, 11 minutes with no signal don’t lock it, and End stops it with nothing left behind', async () => {
+    const { host, admin } = await freeStage();
+    const ctx = await browser.newContext(PHONE);
+    const page = await ctx.newPage();
+    await page.clock.install();
+    const p = await ask(host, 'POST', '/api/admin/crew/pass', { name: 'Jo' }, admin);
+    await page.goto(`http://${host}/door.html#p=${p.code}`, { waitUntil: 'load' });
+    await page.locator('.cnt').waitFor({ timeout: 10_000 });
+    const second = await ctx.browser().newContext(PHONE);
+    const other = await second.newPage();
+    await other.goto(`http://${host}/door.html#p=${p.code}`, { waitUntil: 'load' });
+    await other.getByText('That pass has run out').waitFor({ timeout: 8000 });
+    await second.close();
+    const before = await freeTicket(host);
+    await ctx.setOffline(true);
+    await page.clock.fastForward(11 * 60_000);
+    const one = await show(page, before, 11 * 60_000);
+    await page.locator('button[aria-label="Menu"]').click();
+    const menu = await page.locator('.sheet').textContent();
+    await page.locator('.sheet button', { hasText: 'Close' }).last().click();
+    await ask(host, 'DELETE', `/api/admin/crew/${p.id}`, null, admin);
+    await ctx.setOffline(false);
+    await page.clock.fastForward(11_000);
+    await page.getByText('off the door now').waitFor({ timeout: 25_000 });
+    const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('nutpub-door')));
+    const site = await ask(host, 'GET', '/api/admin/door', null, admin);
+    await ctx.close();
+    // Playwright's clock runs ahead of the server's, so this ticket's own time is after the end: flagged, never hidden.
+    return one !== 'COME IN' ? `it said ${one}` : /Lock now/.test(menu) ? 'Lock now is offered' : left.length ? `left behind: ${left}` : site.came + site.flags.length !== 1 ? JSON.stringify(site) : '';
+  });
+
+  await is('nonsense kept on the phone: both pages still open, and nothing says Come in by itself', async () => {
+    const ctx = await browser.newContext(PHONE);
+    const errors = [];
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errors.push(String(e.message)));
+    const host = (await freeStage()).host;
+    const NAMES = ['key', 'open', 'at', 'tonight', 'in', 'count', 'gig', 'passkeys', `q:${'a'.repeat(32)}`, 'q:', 'queue'].map((k) => `nutpub-door-${k}`).concat('nutpub-door', 'nutpub-ticket', 'nutpub-ticket-me', 'nutpub-pass');
+    const JUNK = ['', 'null', '{}', '[]', '1', '1e400', '{"gig":', '"x"', '{"show":{"date":"2026-12-20","artist":"x"},"info":{},"front":{}}', `{"id":"${'a'.repeat(32)}","kind":"scan","at":1,"n":0,"proof":"${'x'.repeat(222)}"}`, 'a'.repeat(64), '\u0000\ud800', '{"pass":"x","d":{"ticket":true,"ticketKind":"room","inside":[[1,2]],"sig":{"C_":"00"}}}'];
+    for (const junk of JUNK) {
+      await page.goto(`http://${host}/privacy`);
+      await page.evaluate(([names, j]) => { localStorage.clear(); for (const n of names) localStorage.setItem(n, j); }, [NAMES, junk]);
+      for (const [path, ready] of [['/door.html', '.btn-amber, .cnt'], ['/ticket', '#tp-artist:not(:empty)']]) {
+        await page.goto(`http://${host}${path}`, { waitUntil: 'load' });
+        await page.locator(ready).first().waitFor({ timeout: 12_000 }).catch(() => { throw new Error(`${path} didn’t open with ${junk.slice(0, 40)}`); });
+        if (await page.locator('.ans').count()) return `${path} says ${await page.locator('.ans').textContent()} with ${junk.slice(0, 40)}`;
+      }
+    }
+    await ctx.close();
+    return errors.length ? errors.slice(0, 3).join(' | ') : '';
+  });
+
+  await is('an old kept page gives way to the new one once there’s a signal; Forget this night leaves nothing', async () => {
+    const { host, admin } = await freeStage();
+    const ctx = await browser.newContext(PHONE);
+    const page = await ctx.newPage();
+    const url = `http://${host}/door.html`;
+    const p = await ask(host, 'POST', '/api/admin/crew/pass', { name: 'Jo' }, admin);
+    await page.goto(`${url}#p=${p.code}`, { waitUntil: 'load' });
+    await page.locator('.cnt').waitFor({ timeout: 10_000 });
+    await kept(page, 'door');
+    // As if it was kept before the last deploy: every address in it, and its name, from an older one.
+    await page.evaluate(async () => {
+      const [name] = (await caches.keys()).filter((k) => k.startsWith('np-door-'));
+      const v = name.slice('np-door-'.length);
+      const was = await caches.open(name); const old = await caches.open('np-door-100');
+      for (const r of await was.keys()) {
+        const res = await was.match(r); const html = r.url.endsWith('.html');
+        await old.put(r.url.replace(`v=${v}`, 'v=100'), html ? new Response((await res.text()).replaceAll(`v=${v}`, 'v=100'), { headers: { 'Content-Type': 'text/html' } }) : res);
+      }
+      await caches.delete(name);
+    });
+    const again = await reopen(ctx, page, url);
+    await again.locator('.cnt').waitFor({ timeout: 10_000 });
+    const src = () => again.evaluate(() => [document.querySelector('script[type=module]').getAttribute('src'), 'kept' in document.documentElement.dataset]);
+    const [old, was] = await src();
+    if (!/v=100$/.test(old) || !was) return `opened ${old}, not the kept one`;
+    await ctx.setOffline(false);
+    await again.waitForFunction(() => !/v=100$/.test(document.querySelector('script[type=module]')?.getAttribute('src') || 'v=100'), null, { timeout: 25_000 });
+    await again.locator('.cnt').waitFor({ timeout: 10_000 });
+    await again.locator('button[aria-label="Menu"]').click();
+    await again.locator('.sheet button', { hasText: 'Forget this night' }).click();
+    await again.locator('.sheet button', { hasText: 'Yes, forget it' }).click();
+    await again.getByText('Nothing of tonight is left').waitFor({ timeout: 8000 });
+    const left = await again.evaluate(async () => [...Object.keys(localStorage), ...Object.keys(sessionStorage), ...(await caches.keys()), ...(await navigator.serviceWorker.getRegistrations()).map((r) => r.scope)].filter((k) => !/gig/.test(k)));
+    await ctx.close();
+    return left.length ? `left: ${left.join(', ')}` : '';
+  });
+  await browser.close();
+}
+// A free room only gig on a stage of its own, tonight.
+const DEV = `nutpub.${SITE.host}`; // development's thenutpub.com: a passkey made there opens <id>.nutpub.localhost
+async function freeStage() {
+  const r = await ask(SITE.host, 'POST', '/api/stages/judge', { gig: 'pickle' });
+  const host = `${r.stage}.${DEV}`;
+  const { key } = await ask(host, 'POST', '/api/handoff', { code: new URL(r.url).hash.slice(3) });
+  const { show: s } = await ask(host, 'GET', '/api/show', null, { 'X-Admin': key });
+  const out = await ask(host, 'PUT', '/api/admin/show', { ...s, capacity: 20, ticket: { ...s.ticket, on: true, free: true }, stream: { ...s.stream, mode: 'off' }, drink: { ...s.drink, mode: 'off' }, door: { ...s.door, on: true } }, { 'X-Admin': key });
+  if (!out.show?.ticket?.free) throw new Error(`no free gig: ${JSON.stringify(out).slice(0, 200)}`);
+  await ask(host, 'POST', '/api/admin/stage', { stage: 'doors' }, { 'X-Admin': key });
+  return { host, admin: { 'X-Admin': key } };
+}
+// A free ticket from that gig, as a fan's phone gets one: its door QR, now.
+async function freeTicket(host) {
+  const t = await ticketFrom(crypto.getRandomValues(new Uint8Array(32)));
+  const { pass: mine } = await ask(host, 'POST', '/api/pass');
+  const { sig } = await ask(host, 'POST', '/api/door/free', { blind: t.B_ }, { 'X-Pass': mine });
+  const { pub: K } = await ask(host, 'GET', '/api/door/gig');
+  const C = unblind(t, sig, K);
+  return (ahead = 0) => doorProof(t, C, stepAt(Date.now() + ahead));
+}
+
+for (const engine of (process.env.ENGINES || 'chromium,webkit').split(',')) await engineRun(engine.trim());
+const bad = results.filter((r) => !r.ok).length;
+console.log(bad ? `\n✕ ${bad} of ${results.length} failed` : `\n✓ ${results.length} checks, no signal and the site down`);
+process.exit(bad ? 1 : 0);

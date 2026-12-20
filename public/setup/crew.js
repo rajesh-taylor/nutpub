@@ -128,8 +128,22 @@ const ROLES = {
   producer: { rows: 'crew-rows', make: 'crew-make', full: 'crew-full', card: 'crew-card', max: 2, share: (a) => (a ? `Produce ${a}’s gigs on the NutPub` : 'Produce my gigs on the NutPub'), becomes: 'your producer', most: 'Two producers at most.' },
   door: { rows: 'door-rows', make: 'door-make', full: 'door-full', card: 'door-card', max: 4, share: (a) => (a ? `Check tickets at ${a}’s door` : 'Check tickets at my door'), becomes: 'a door helper', most: 'Four door helpers at most.' },
 };
+// Door pass for tonight (wn14e): the QR in the helper's own row, from this page's memory only, until their phone has it.
+const passes = new Map(); // crew id → the QR's link
+let passLook = null;
+async function passQr(row, m) {
+  const { qrSvg } = await import('/js/qr.js');
+  const box = Object.assign(document.createElement('div'), { className: 'door-pass' });
+  const qr = Object.assign(document.createElement('div'), { className: 'door-pass-qr', innerHTML: await qrSvg(passes.get(m.id)) });
+  box.append(qr, Object.assign(document.createElement('p'), { className: 'switch-note', textContent: `${m.name} points their phone’s camera here. It works once, for 10 minutes.` }));
+  row.append(box);
+}
 async function drawCrew() {
-  const { crew: list, max } = await api('GET', '/api/admin/crew');
+  const { crew: list, max, gigDay } = await api('GET', '/api/admin/crew');
+  for (const id of passes.keys()) if (!list.some((m) => m.id === id && !m.joined)) passes.delete(id); // used, run out or cancelled
+  $('door-pass').hidden = $('door-pass-note').hidden = !gigDay;
+  clearTimeout(passLook);
+  if (passes.size) passLook = setTimeout(() => drawCrew().catch(() => {}), 3000); // until their phone has it
   const links = crewLinks();
   for (const id of Object.keys(links)) if (!list.some((m) => String(m.id) === id && !m.joined)) keepCrewLink(id, null); // used or gone (a mod's invite too)
   for (const role of Object.keys(ROLES)) drawRole(role, list.filter((m) => m.role === role), links, max);
@@ -140,28 +154,32 @@ function drawRole(role, people, links, max) {
   $(R.rows).replaceChildren(...people.map((m) => {
     const row = el('div', { className: 'crew-row' });
     const link = links[m.id];
-    const what = m.joined ? el('span', { className: 'said', textContent: '✓ Signs in with a passkey' })
+    const pass = !!m.tonight;
+    const what = pass ? el('span', { className: `said${m.joined ? '' : ' wait'}`, textContent: m.joined ? '✓ Door pass, until 6am' : passes.has(m.id) ? 'Door pass, waiting for their phone' : 'Door pass, its QR was on another page: cancel it and make a new one' })
+      : m.joined ? el('span', { className: 'said', textContent: '✓ Signs in with a passkey' })
       : link ? Object.assign(el('input', { readOnly: true, value: link }), { ariaLabel: `${m.name}'s invite` })
         : el('span', { className: 'said wait', textContent: `Invited · until ${untilDay(m.until)} · made on another browser: cancel it and invite again to see the link.` });
     const copy = el('button', { type: 'button', className: 'btn quiet', textContent: 'Copy', hidden: m.joined || !link });
     copy.onclick = async () => { try { await navigator.clipboard.writeText(link); copied(copy); status(`${m.name}'s invite copied. Send it however you like: it works once, until ${untilDay(m.until)}.`, 'ok'); } catch { what.select?.(); } };
     const share = el('button', { type: 'button', className: 'btn quiet', textContent: 'Share…', hidden: m.joined || !link || !navigator.share });
     share.onclick = () => navigator.share({ title: 'The NutPub', text: R.share(show?.artist), url: link }).catch(() => {});
-    const drop = el('button', { type: 'button', className: 'btn quiet', textContent: m.joined ? 'Remove' : 'Cancel' });
+    const drop = el('button', { type: 'button', className: 'btn quiet', textContent: !m.joined ? 'Cancel' : pass ? 'End' : 'Remove' });
     drop.onclick = async () => {
-      if (!(await ask(m.joined ? { title: `Remove ${m.name}?`, text: role === 'door' ? 'Their passkey stops opening the door at once.' : 'They’re signed out at once and their passkey stops opening this gig.', yes: 'Remove', no: 'Keep them' } : { title: `Cancel ${m.name}’s invite?`, text: 'The link stops working at once.', yes: 'Cancel the invite', no: 'Keep it' }))) return;
+      if (!(await ask(pass && m.joined ? { title: `End ${m.name}’s door pass?`, text: 'That phone stops at once. Tickets it let in before now still count.', yes: 'End it', no: 'Keep it' } : pass ? { title: `Cancel ${m.name}’s door pass?`, text: 'The QR stops working at once.', yes: 'Cancel it', no: 'Keep it' } : m.joined ? { title: `Remove ${m.name}?`, text: role === 'door' ? 'Their passkey stops opening the door at once.' : 'They’re signed out at once and their passkey stops opening this gig.', yes: 'Remove', no: 'Keep them' } : { title: `Cancel ${m.name}’s invite?`, text: 'The link stops working at once.', yes: 'Cancel the invite', no: 'Keep it' }))) return;
       await api('DELETE', `/api/admin/crew/${m.id}`);
       keepCrewLink(m.id, null);
-      status(m.joined ? `${m.name} is removed.` : `${m.name}'s invite is cancelled.`, 'ok');
+      status(pass ? `${m.name}’s door pass is ${m.joined ? 'ended' : 'cancelled'}.` : m.joined ? `${m.name} is removed.` : `${m.name}'s invite is cancelled.`, 'ok');
       drawCrew();
     };
     row.append(el('b', { textContent: m.name }), what, copy, share, drop);
+    if (passes.has(m.id)) passQr(row, m).catch(() => {});
     return row;
   }));
   const full = people.length >= (max?.[role] || R.max); // at the cap: the add row gives way to a line (session 67)
   $(R.make).disabled = full;
   $(R.make).parentElement.hidden = full;
   $(R.full).hidden = !full;
+  if (role === 'door' && full) $('door-pass-note').hidden = true;
   $(R.card).hidden = false;
 }
 // The door and bar passes moved to Show Time's Door and bar tab in session 85c (client/barstrip.js).
@@ -199,6 +217,16 @@ export function crewStart1() {
       } catch (err) { status(err.message === 'too_many' ? R.most : `Not made: ${err.message}`, 'bad'); }
     };
   }
+  $('door-pass').onclick = async () => {
+    const name = $('door-name').value.trim();
+    if (!name) return $('door-name').focus();
+    try {
+      const m = await api('POST', '/api/admin/crew/pass', { name });
+      passes.set(m.id, `${location.origin}/door.html#p=${m.code}`);
+      $('door-name').value = '';
+      drawCrew();
+    } catch (err) { status(err.message === 'too_many' ? ROLES.door.most : `Not made: ${err.detail || err.message}`, 'bad'); }
+  };
   // Scan at the door needs the venue's yes: turning it on asks first (a click that's cancelled leaves it off, unsaved).
   $('door-on').addEventListener('click', async (e) => {
     if (!$('door-on').checked || judgeStage) return;

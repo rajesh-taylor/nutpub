@@ -11,11 +11,12 @@
 // Stages only: Longy's own stage (D1) has no crew.
 import { one, all, run, sql, batch, stageDb } from './db.js';
 import { json, body, randomHex, now } from './http.js';
-import { currentShow } from './shows.js';
+import { currentShow, gigNight } from './shows.js';
 import { MAX_MODS, iconOf, addInvitedMod, modCount, oneMain } from './mods.js';
 
 export const MAX_PRODUCERS = 2;
 export const MAX_DOOR = 4; // door helpers (wn14a): each opens the door phone with a passkey of their own (door.js)
+export const PASS_MS = 10 * 60_000; // a Door pass for tonight's QR: 10 minutes, once
 export const INVITE_MS = 7 * 86_400_000; // an invite works once, for 7 days
 export const CODE_MS = 5 * 60_000; // a sign-in code from Back to your gigs: 5 minutes, once
 export const KEYS_EACH = 3; // browsers signed in per crew member: the newest three
@@ -72,21 +73,37 @@ export async function crewCode(who, at = Date.now()) {
   await run('UPDATE crew SET code = ?, code_until = ? WHERE id = ?', await sha(code), at + CODE_MS, r.id);
   return { code, role: r.role };
 }
+// ---- The end of a door helper's sessions (wn14e): taken away in Cellar, or a Door pass for tonight that's over. Each leaves
+// a line behind (kv 'doorEnded:<hash>', when it ended and their name), so the tickets that phone let in before then, with
+// no signal, still count when it sends them, and only those (door.js, /api/door/late). It opens nothing.
+const keepEnd = (which, at, ...args) => [
+  sql(`INSERT OR REPLACE INTO kv (key, value) SELECT 'doorEnded:' || substr(k.key, 6), json_object('at', ?, 'name', c.name) FROM kv k JOIN crew c ON c.id = json_extract(k.value, '$.crew') WHERE k.key LIKE 'door:%' AND c.role = 'door' AND ${which}`, at, ...args),
+  sql(`DELETE FROM kv WHERE key LIKE 'door:%' AND json_extract(value, '$.crew') IN (SELECT c.id FROM crew c WHERE ${which})`, ...args)];
+export const endHelper = (id, at = Date.now()) => keepEnd('c.id = ?', at, id);
+// Every Door pass for tonight, gone with its night (a new gig, the gig moved, or 6am).
+export const endPasses = (at = Date.now()) => [...keepEnd('c.tonight IS NOT NULL', at), sql('DELETE FROM crew WHERE tonight IS NOT NULL')];
+// The daily close (closing.js): passes whose night has been, and lines older than two days: no door phone has anything left to send.
+export const tidyDoor = (at = Date.now()) => [...keepEnd('c.tonight < ?', at, at), sql('DELETE FROM crew WHERE tonight < ?', at),
+  sql("DELETE FROM kv WHERE (key LIKE 'door:%' OR key LIKE 'doorEnded:%') AND CAST(json_extract(value, '$.at') AS INTEGER) < ?", at - 2 * 86_400_000)];
 // The 12 words' lock-out (recover.js): every producer and moderator signed out and removed, pending invites gone.
 // The example gig's scripted moderators (no link, no passkey) stay.
 export async function clearCrew() {
-  await batch([sql('DELETE FROM crew_keys'), sql("DELETE FROM kv WHERE key LIKE 'door:%'"), sql('DELETE FROM crew'), sql("DELETE FROM mods WHERE key_hash NOT LIKE 'seed:%'")]);
+  await batch([sql('DELETE FROM crew_keys'), sql("DELETE FROM kv WHERE key LIKE 'door:%' OR key LIKE 'doorEnded:%'"), sql('DELETE FROM crew'), sql("DELETE FROM mods WHERE key_hash NOT LIKE 'seed:%'")]);
   await oneMain();
 }
+
+// Four door helpers: passkeys, invites waiting, and tonight's passes.
+const doorFull = async (at) => (await one("SELECT COUNT(*) AS n FROM crew WHERE role = 'door' AND (who IS NOT NULL OR until >= ?) AND (tonight IS NULL OR tonight > ?)", at, at)).n >= MAX_DOOR;
 
 export function mountCrew(route, admin) {
   // ---- The artist, in Cellar.
   // joined: they've said yes; via (mods): 'passkey' or 'nostr'.
   route('GET', '/api/admin/crew', onStage, admin, async () => json({
-    crew: (await all('SELECT id, role, name, icon, until, who, npub, (who IS NOT NULL OR npub IS NOT NULL) AS joined FROM crew ORDER BY id'))
-      .filter((r) => r.joined || r.until >= Date.now()).map((r) => ({ id: r.id, role: r.role, name: r.name, until: r.joined ? null : r.until, joined: !!r.joined,
+    crew: (await all('SELECT id, role, name, icon, until, who, npub, tonight, (who IS NOT NULL OR npub IS NOT NULL) AS joined FROM crew WHERE tonight IS NULL OR tonight > ? ORDER BY id', Date.now()))
+      .filter((r) => r.joined || r.until >= Date.now()).map((r) => ({ id: r.id, role: r.role, name: r.name, until: r.joined ? null : r.until, joined: !!r.joined, ...(r.tonight ? { tonight: r.tonight } : {}),
         ...(r.role === 'mod' ? { icon: r.icon || '', ...(r.joined ? { via: r.who ? 'passkey' : 'nostr' } : {}) } : {}) })),
     max: { producer: MAX_PRODUCERS, mod: MAX_MODS, door: MAX_DOOR },
+    gigDay: !!gigNight((await currentShow()).show), // a Door pass for tonight can be made
   }));
   // Invite a producer, or a moderator (with an icon): the code leaves the server this once. The page makes the link:
   // thenutpub.com/crew#i=<stage>.<code> for a producer, the gig page itself (…/longy?as=home#invite=<code>) for a mod.
@@ -100,12 +117,28 @@ export function mountCrew(route, admin) {
     await run('DELETE FROM crew WHERE who IS NULL AND npub IS NULL AND until < ?', at); // invites that ran out
     if (role === 'producer' && (await one("SELECT COUNT(*) AS n FROM crew WHERE role = 'producer'")).n >= MAX_PRODUCERS) return json({ error: 'too_many', detail: `${MAX_PRODUCERS} producers at most.` }, 409);
     if (role === 'mod' && (await modCount(at)) >= MAX_MODS) return json({ error: 'too_many', detail: `${MAX_MODS} moderators at most.` }, 409);
-    if (role === 'door' && (await one("SELECT COUNT(*) AS n FROM crew WHERE role = 'door' AND (who IS NOT NULL OR until >= ?)", at)).n >= MAX_DOOR) return json({ error: 'too_many', detail: `${MAX_DOOR} door helpers at most.` }, 409);
+    if (role === 'door' && (await doorFull(at))) return json({ error: 'too_many', detail: `${MAX_DOOR} door helpers at most.` }, 409);
     const icon = role === 'mod' ? iconOf(b?.icon) : null;
     const code = randomHex(16);
     const until = at + INVITE_MS;
     const id = (await run('INSERT INTO crew (role, name, icon, invite, until, created) VALUES (?, ?, ?, ?, ?, ?)', role, name, icon, await sha(code), until, now())).meta.last_row_id;
     return json({ id: Number(id), role, name, ...(icon ? { icon } : {}), stage: stageDb().id, code, until });
+  });
+  // Door pass for tonight (wn14e): for a door helper whose phone has no passkeys. A one-time code, shown as a QR in Cellar,
+  // opens the door on the phone that scans it first (door.js, /api/door/pass) and nothing else, until 6am. Only on the
+  // gig's own day. A row like any door helper's, so it's one of the four and End is Remove.
+  route('POST', '/api/admin/crew/pass', onStage, admin, async (c) => {
+    const name = nameOf((await body(c))?.name);
+    if (!name) return json({ error: 'no_name', detail: 'Give them a name first.' }, 400);
+    const at = Date.now();
+    const tonight = gigNight((await currentShow()).show, at);
+    if (!tonight) return json({ error: 'not_today', detail: 'A door pass is for the day of the gig.' }, 409);
+    await run('DELETE FROM crew WHERE who IS NULL AND npub IS NULL AND until < ?', at);
+    if (await doorFull(at)) return json({ error: 'too_many', detail: `${MAX_DOOR} door helpers at most.` }, 409);
+    const code = randomHex(16);
+    const until = at + PASS_MS;
+    const id = (await run("INSERT INTO crew (role, name, until, code, code_until, tonight, created) VALUES ('door', ?, ?, ?, ?, ?, ?)", name, until, await sha(code), until, tonight, now())).meta.last_row_id;
+    return json({ id: Number(id), name, code, until, tonight });
   });
   // Remove (or Cancel an invite): their browsers are out at once, and their passkey (or npub) stops opening this gig.
   // A door helper's door sessions go with their row: the next invite can get the same number.
@@ -113,7 +146,7 @@ export function mountCrew(route, admin) {
     const id = Number(c.params.id);
     const r = await one('SELECT who, mod FROM crew WHERE id = ?', id);
     if (!r) return json({ ok: true });
-    await batch([sql('DELETE FROM crew_keys WHERE crew = ?', id), sql("DELETE FROM kv WHERE key LIKE 'door:%' AND json_extract(value, '$.crew') = ?", id), sql('DELETE FROM crew WHERE id = ?', id), ...(r.mod ? [sql('DELETE FROM mods WHERE id = ?', r.mod)] : [])]);
+    await batch([sql('DELETE FROM crew_keys WHERE crew = ?', id), ...endHelper(id), sql('DELETE FROM crew WHERE id = ?', id), ...(r.mod ? [sql('DELETE FROM mods WHERE id = ?', r.mod)] : [])]);
     if (r.mod) await oneMain();
     if (r.who && c.env?.DB) await c.env.DB.prepare("DELETE FROM key_stages WHERE key = ? AND stage = ? AND role != 'artist'").bind(r.who, stageDb().id).run();
     return json({ ok: true });

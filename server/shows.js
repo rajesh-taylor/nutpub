@@ -5,6 +5,7 @@ import { keepGigLine } from './closing.js';
 import { PRICING, UPFRONT, FEE_PERCENT } from './config.js';
 import { getRate } from './rate.js';
 import { endReplay } from './replay.js';
+import { endPasses } from './crew.js';
 
 export const LANGUAGES = ['en', 'de', 'es', 'fr', 'pt'];
 
@@ -239,7 +240,7 @@ export async function dropOldKeys(at) { // the nightly clean-up (closing.js)
 export async function clearGig() {
   await keepGigLine((await kv.get('endedAt')) || undefined);
   await keepOldKey();
-  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1')]);
+  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1'), ...endPasses()]);
   const at = now();
   await kv.set('nightStart', at); // Takings counts this gig from here
   await kv.set('stage', 'doors');
@@ -251,7 +252,7 @@ export async function clearGig() {
 // for a night that didn't happen (doorFrom, server/door.js).
 async function moveGig() {
   await kv.set('doorFrom', now());
-  await batch([sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql("DELETE FROM kv WHERE key IN ('endedAt', 'drinkSaid')")]); // the drink is announced again, on the night
+  await batch([sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql("DELETE FROM kv WHERE key IN ('endedAt', 'drinkSaid')"), ...endPasses()]); // the drink is announced again, on the night
   await kv.set('stage', 'doors');
   await kv.set('stageAt', now());
 }
@@ -394,6 +395,14 @@ function ukAt(date, hhmm) {
     .formatToParts(guess).find((x) => x.type === 'timeZoneName').value; // "GMT" or "GMT+1"
   const hours = Number(tz.replace('GMT', '') || 0);
   return Math.floor(guess.getTime() / 1000) - hours * 3600;
+}
+// The gig's own night, for a Door pass for tonight (crew.js): from midnight on its date to 6am the next morning. When it
+// ends, in ms, or null outside it.
+export function gigNight(show, at = Date.now()) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(show?.date || '')) return null;
+  const next = new Date(Date.parse(`${show.date}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const ends = ukAt(next, '06:00') * 1000;
+  return at >= ukAt(show.date, '00:00') * 1000 && at < ends ? ends : null;
 }
 // The bar's hours for a Bar collab's drink (session 85c): from Doors (or the start) to the drink's own time (or Ends),
 // as Unix seconds; an end at or before the start is past midnight. null where a time isn't set.

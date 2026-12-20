@@ -14,6 +14,7 @@
     "setup": "node scripts/setup.js",
     "check": "node scripts/check.js",
     "pages": "node scripts/pages.js",
+    "no-signal": "node scripts/no-signal.js",
     "today": "node scripts/today.js",
     "agent": "node scripts/agent.js",
     "live-check": "node scripts/live-check.js",

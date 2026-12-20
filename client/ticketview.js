@@ -84,6 +84,8 @@ export const FREE_WORDS = {
   noSignal: 'No signal. Press again.',
   changed: 'This gig has changed. Reload the page.',
 };
+// A ticket for the room, opened with no signal (wn14e): the door QR is made on this phone.
+export const NO_SIGNAL_TICKET = 'No signal · your ticket still works';
 // The night is over for a free ticket: End night pressed, or 6am the morning after (a late night runs past midnight).
 // now: UK "YYYY-MM-DDTHH:MM".
 export const nightIsOver = (show, stage, now) => stage === 'closed' || (!!show?.date && now >= `${nextDay(show.date)}T06:00`);
