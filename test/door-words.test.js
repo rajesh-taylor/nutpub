@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ANSWERS, CHECK_ID, answerOf, STATE_WORDS, SAY } from '../client/door-words.js';
+import { ANSWERS, CHECK_ID, answerOf, scanAnswer, STATE_WORDS, SAY } from '../client/door-words.js';
 
 const words = (t) => t.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length;
 const all = [...Object.values(ANSWERS).flatMap((a) => [a.word, a.line, a.next]), CHECK_ID, ...Object.values(SAY), ...Object.values(STATE_WORDS).map((f) => f('8pm'))];
@@ -37,4 +37,13 @@ test('18+ adds CHECK ID on Come in and Back in', () => {
   assert.match(CHECK_ID, /18\+/);
   const page = readFileSync('client/door.js', 'utf8');
   assert.match(page, /a\.colour === 'go' && adults\(\)\) body\.append\(el\('p', 'poster id', CHECK_ID\)\)/);
+});
+
+test('a ticket just let in: Come in again on the same phone, Already in on another', () => {
+  const now = 1_000_000_000;
+  assert.equal(scanAnswer({ result: 'in' }, undefined, now), 'in'); // the first scan
+  assert.equal(scanAnswer({ result: 'in', again: true }, now - 12_000, now), 'in'); // the double scan, here
+  assert.equal(scanAnswer({ result: 'in', again: true }, undefined, now), 'other'); // let in on another phone
+  assert.equal(scanAnswer({ result: 'already' }, undefined, now), 'already'); // later on: as before
+  assert.equal(ANSWERS.other.colour, 'check');
 });

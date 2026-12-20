@@ -7,7 +7,7 @@
 // Blind-signed tickets (session 39): the door sees that tonight's gig signed the ticket, that its QR is fresh and that
 // it's the first time in; never which purchase it came from. The phone's own camera app still works: a ticket's QR is
 // a link to /door.html#d=<proof>, which this page scans once it's open.
-import { CHECK_ID, REENTRY, MESSAGES, answerOf, answersFor, sayFor, STATE_WORDS, SAY } from './door-words.js';
+import { CHECK_ID, REENTRY, MESSAGES, answerOf, scanAnswer, answersFor, sayFor, STATE_WORDS, SAY } from './door-words.js';
 import { proofIn } from '../server/doorqr.js';
 import { clock, dayShort, gigPhoto, focusOf, priceOf, pounds, satsText, isFree } from './ticketview.js';
 
@@ -36,8 +36,8 @@ const store = {
 };
 const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get('k')) store.set('nutpub-door', hash.get('k')); // a demo's DOOR pass (it opens a practice stage's door only)
-const artist = store.get('nutpub-admin'); // the artist's (or producer's) own browser
-const pass = () => store.get('nutpub-door');
+let artist = store.get('nutpub-admin'); // the artist's (or producer's) own browser; forgotten here if the server no longer knows it (openDoor)
+const pass = () => (front.practice ? store.get('nutpub-door') : null); // a pass saved before door helpers had passkeys opens nothing now
 let session = store.get(KEY);
 const lastAt = () => Number(store.get(AT) || 0);
 if (session && Date.now() - lastAt() > IDLE_MS) { session = null; store.set(KEY, null); }
@@ -118,15 +118,21 @@ function screenOne(said = '') {
 const enc = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const dec = (t) => { const s = String(t).replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s + '='.repeat((4 - (s.length % 4)) % 4)), (ch) => ch.charCodeAt(0)); };
 const parentSite = () => location.hostname.split('.').slice(1).join('.') || location.hostname; // thenutpub.com, whose passkey it is
+// The passkey's question, asked for ahead of the press. The server takes one for 5 minutes, and this page sits open for
+// hours (locked after 10 minutes, or opened before doors), so an older one is thrown away for a new one.
 let challenge = null;
-const warm = () => fetch('/api/passkey/challenge', { method: 'POST' }).then((r) => r.json()).then((c) => { challenge = c.challenge; }).catch(() => {});
+let warmAt = 0;
+const CHALLENGE_OLD = 4 * 60_000;
+const warm = () => fetch('/api/passkey/challenge', { method: 'POST' }).then((r) => r.json()).then((c) => { challenge = c.challenge; warmAt = Date.now(); }).catch(() => {});
+const stale = () => !challenge || Date.now() - warmAt > CHALLENGE_OLD;
 async function openDoor(btn) {
   const said = (t) => { const s = document.getElementById('said'); if (s) s.textContent = t; };
   btn.disabled = true;
   try {
     if (!session && !artist && !pass()) {
       if (!window.PublicKeyCredential) { said(SAY.noPasskeys); return; }
-      if (!challenge) await warm();
+      if (stale()) { challenge = null; await warm(); }
+      if (!challenge) { said(SAY.noAnswer); return; }
       const ch = challenge;
       let cred;
       try {
@@ -139,6 +145,8 @@ async function openDoor(btn) {
     }
     await ready();
   } catch (e) {
+    // A saved key the server no longer takes (a removed producer's, a replaced pass): forgotten, and the passkey asked for.
+    if (e.status === 403 && !session && (artist || pass())) { artist = null; store.set('nutpub-door', null); await openDoor(btn); return; }
     said(e.error === 'not_yours' ? SAY.notYours : e.status === 403 ? SAY.locked : e.message);
   } finally { btn.disabled = false; }
 }
@@ -149,8 +157,11 @@ let counted = { inside: 0, came: 0, sold: 0, limit: null };
 let paint = () => {};
 let skew = 0; // the server's clock less this phone's
 const nowMs = () => Date.now() + skew;
+let told = 0; // the last use of this phone the server has heard of: Sell a ticket is use too, so both idle clocks agree
 async function count() {
-  const c = await api('GET', '/api/door/count');
+  const used = lastAt();
+  const c = await api('GET', `/api/door/count${used > told ? '?used=1' : ''}`);
+  told = used;
   counted = c;
   if (c.now) skew = c.now - Date.now();
   if (c.state && c.state !== front.state) { front.state = c.state; }
@@ -185,11 +196,14 @@ const flush = () => (sending ??= (async () => {
 const refresh = async () => { await flush(); if (screen !== 'one' && !queue.length) await count().catch(() => {}); };
 addEventListener('online', () => refresh());
 
-function stopCamera() { scanner?.stop(); scanner = null; }
+let asleep = false; // the camera was stopped because the page was hidden: Ready starts it again
+let cameraTurn = 0; // which start of the camera is the live one: a page that moved on while it was starting stops it
+function stopCamera() { cameraTurn += 1; scanner?.stop(); scanner = null; }
 async function ready() {
   touch();
   const c = await count(); // also the check that this phone may open the door
   front.on = c.on;
+  awake(); // asked again here: a phone that was locked while put away has lost it
   drawReady();
   import('./door-offline.js').catch(() => {}); // here before the signal goes
   flush();
@@ -261,13 +275,12 @@ function oneOut(cam) {
   cam.querySelector('.slip')?.remove();
   const line = el('p', 'slip', `${SAY.oneOut} `);
   const undo = el('button', '', SAY.undo); undo.type = 'button';
-  undo.onclick = async () => {
+  undo.onclick = async () => { // sent like the Out, after it: an Out whose answer was lost may have counted
     line.remove();
     await sending;
     counted = { ...counted, inside: counted.inside + 1 };
-    if (queue.some((i) => i.id === id)) { queue = queue.filter((i) => i.id !== id); keepQueue(); paint(); return; }
-    paint();
-    await api('POST', '/api/door/out', { id, undo: true }).then((c) => { counted = { ...counted, ...c }; paint(); }).catch(() => {});
+    later({ kind: 'undo', of: id });
+    flush();
   };
   line.append(undo);
   cam.append(line);
@@ -307,17 +320,26 @@ async function sell() {
   code.innerHTML = await qrSvg(`${location.origin}/ticket`);
 }
 async function startCamera(video, aim) {
-  const { cameraWorks, startScanner, readDoorQr } = await import('./scan.js');
+  asleep = false;
   const help = (text, retry) => {
     aim.replaceChildren(el('p', '', text));
     if (retry) { const b = el('button', 'btn-quiet', SAY.startCamera); b.type = 'button'; b.onclick = () => startCamera(video, aim); aim.append(b); }
   };
-  if (!cameraWorks()) { help(SAY.noCamera); return; }
   stopCamera();
+  const turn = cameraTurn;
   try {
-    scanner = await startScanner(video, (text) => onQr(readDoorQr(text)));
+    const { cameraWorks, startScanner, readDoorQr } = await import('./scan.js').catch(() => { throw Object.assign(new Error('not loaded'), { name: 'NoReader' }); });
+    if (turn !== cameraTurn) return;
+    if (!cameraWorks()) { help(SAY.noCamera); return; }
+    const started = await startScanner(video, (text) => { if (turn === cameraTurn) onQr(readDoorQr(text)); });
+    if (turn !== cameraTurn) { started.stop(); return; }
+    scanner = started;
+    if (busy) scanner.pause(); // an answer came up meanwhile (a ticket opened by the camera app)
     aim.replaceChildren(el('p', '', SAY.aim));
-  } catch (e) { help(e?.name === 'NotAllowedError' ? SAY.cameraOff : SAY.noCamera, e?.name === 'NotAllowedError'); }
+  } catch (e) {
+    if (turn !== cameraTurn) return;
+    help({ NotAllowedError: SAY.cameraOff, NoReader: SAY.noAnswer }[e?.name] || SAY.noCamera, e?.name !== 'NotFoundError');
+  }
 }
 let lastTicket = { id: '', until: 0 };
 const ticketId = (proof) => String(proof).slice(0, 43); // the ticket's own bytes come first; the time and signature after
@@ -356,14 +378,13 @@ async function scan(proof) {
   // The pour starts grey the moment the code is read; the answer gives it its colour (or takes it away).
   const o = layer('wait');
   o.replaceChildren();
-  const { startPour } = await import('./pour.js');
-  pour = startPour({ drink: !!counted.drink });
+  pour = await import('./pour.js').then(({ startPour }) => startPour({ drink: !!counted.drink })).catch(() => null); // never loaded, and no signal now: the answer without it
   let key = 'wait';
   let more = {};
   const id = newId();
   try {
     const out = await api('POST', '/api/door/scan', { proof, id });
-    key = answerOf(out.result);
+    key = scanAnswer(out, mine()[ticketId(proof)]);
     more = { first: out.at, date: out.date };
     if ('inside' in out) counted = { ...counted, inside: out.inside, came: out.came, sold: out.sold };
     if (key === 'in') noteIn(proof, Date.now());
@@ -417,7 +438,7 @@ function answer(key, { first = null, date = '', practice = -1 } = {}) {
   const o = layer(a.colour);
   if (a.colour === 'go') {
     if (pour) pour.colour(GO);
-    else import('./pour.js').then(({ startPour }) => { if (ov !== o) return; pour = startPour({ drink: !!counted.drink }); pour.colour(GO); });
+    else import('./pour.js').then(({ startPour }) => { if (ov !== o) return; pour = startPour({ drink: !!counted.drink }); pour.colour(GO); }).catch(() => {});
   } else { pour?.stop(); pour = null; }
   const who = el('p', 'gigtop');
   who.append(document.createTextNode(artistName()));
@@ -431,7 +452,7 @@ function answer(key, { first = null, date = '', practice = -1 } = {}) {
   if (a.next) body.append(el('p', 'next', fill(a.next)));
   if (a.colour === 'go' && adults()) body.append(el('p', 'poster id', CHECK_ID)); // Come in and Back in at an 18+ gig
   if (a.colour === 'go' && counted.drink && practice < 0) body.append(el('p', 'next', SAY.drinkIn.replace('{artist}', artistPlain())));
-  const stamped = key === 'already' && practice < 0 && ['stamp', 'wrist'].includes(reentry);
+  const stamped = ['already', 'other'].includes(key) && practice < 0 && ['stamp', 'wrist'].includes(reentry);
   if (stamped) {
     const b = el('button', 'btn-quiet', SAY.backIn); b.type = 'button';
     b.onclick = (e) => { e.stopPropagation(); b.disabled = true; clearTimeout(back); backByStamp(first); };
@@ -443,7 +464,8 @@ function answer(key, { first = null, date = '', practice = -1 } = {}) {
     closeAnswer();
     if (practice >= 0 && practice < PRACTICE.length - 1) { answer(PRACTICE[practice + 1], { practice: practice + 1 }); return; }
     lastTicket.until = Date.now() + SAME_MS;
-    if (screen === 'ready') scanner?.resume();
+    if (screen !== 'ready') return;
+    if (asleep && !document.hidden) drawReady(); else scanner?.resume();
   };
   o.onclick = done;
   back = setTimeout(done, stamped ? 12_000 : HOLD[a.colour] || 5000);
@@ -486,13 +508,13 @@ function lock(said = '') {
 }
 const locks = () => !artist && !pass(); // the artist's own browser and a demo's pass don't lock
 setInterval(() => {
-  if (screen === 'one') return;
+  if (screen === 'one') { if (!document.hidden && stale()) warm(); return; }
   if (locks() && session && Date.now() - lastAt() > IDLE_MS) { lock(); return; }
   if (!document.hidden) refresh(); // the count (another door's scans too), the state, the drink line; what's still to send
 }, 10_000);
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { hiddenAt = Date.now(); stopCamera(); return; }
+  if (document.hidden) { hiddenAt = Date.now(); asleep = true; stopCamera(); return; }
   if (locks() && session && Date.now() - hiddenAt > AWAY_MS) { lock(); return; }
   awake();
   if (screen === 'ready' && !ov) drawReady(); // the camera again

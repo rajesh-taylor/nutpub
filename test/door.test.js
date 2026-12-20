@@ -9,10 +9,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { configure } from '../server/config.js';
 import { sqliteStage, withStage, useDb, kv, run, one } from '../server/db.js';
 import { serve } from '../server/app.js';
-import { inviteInfo, joinCrew, crewCode } from '../server/crew.js';
+import { inviteInfo, joinCrew, crewCode, clearCrew } from '../server/crew.js';
 import { mountStageDoor } from '../server/stages.js';
 import { b64u, makeChallenge } from '../server/passkey.js';
-import { blank, clearGig, DOOR_CLOSES_MS, OLD_KEY_DAYS } from '../server/shows.js';
+import { blank, clearGig, saveShow, currentShow, DOOR_CLOSES_MS, OLD_KEY_DAYS } from '../server/shows.js';
 import { gigKey, IDLE_MS, AGAIN_MS } from '../server/door.js';
 import { ticketFrom, signBlind, unblind, doorProof, makeGigKey } from '../server/blind.js';
 import { stepAt } from '../server/totp.js';
@@ -169,12 +169,34 @@ test('a doorman’s passkey opens the door; a removed doorman’s doesn’t, and
   assert.equal((await openDoor(p)).status, 403);
 });
 
+test('a removed helper’s session never passes to the next one invited, though their number is used again', async () => {
+  await gigOn();
+  const bob = await helper('Bob');
+  const { key } = await openDoor(bob.p);
+  await call('DELETE', `/api/admin/crew/${bob.inv.id}`); // Bob's phone is asleep: it asks nothing meanwhile
+  const ann = await helper('Ann');
+  assert.equal(ann.inv.id, bob.inv.id); // the number is used again
+  assert.equal((await asDoor('GET', '/api/door/count', null, key)).status, 403);
+  const open = await openDoor(ann.p);
+  await withStage(stage, () => clearCrew()); // the 12 words' lock-out
+  await helper('Cat');
+  assert.equal((await asDoor('GET', '/api/door/count', null, open.key)).status, 403);
+});
+
 test('the door locks: after the idle time, or Lock now', async () => {
   const { p } = await helper();
   const o = await openDoor(p);
   const t = Date.now();
   Date.now = () => t + IDLE_MS + 1000;
   assert.equal((await asDoor('GET', '/api/door/count', null, o.key)).error, 'locked');
+  Date.now = () => t;
+  const sells = await openDoor(p); // no scans, but the phone is in use (Sell a ticket)
+  const waits = await openDoor(p); // left alone: it asks the count every 10 seconds all the same
+  for (let min = 5; min <= 20; min += 5) {
+    Date.now = () => t + min * 60_000;
+    assert.equal((await asDoor('GET', '/api/door/count?used=1', null, sells.key)).status, 200);
+    assert.equal((await asDoor('GET', '/api/door/count', null, waits.key)).status, min * 60_000 > IDLE_MS ? 403 : 200);
+  }
   Date.now = realNow;
   const o2 = await openDoor(p);
   await asDoor('POST', '/api/door/lock', null, o2.key);
@@ -207,6 +229,21 @@ test('the doorman’s double scan: within 30 s Come in again, counted once; afte
   Date.now = () => t + AGAIN_MS + 1000;
   const later = await asDoor('POST', '/api/door/scan', { proof: fan.qr() }, key);
   assert.equal(later.result, 'already');
+});
+
+test('a screenshot shown within 30 s of the real scan is Already in, never Come in again', async () => {
+  await gigOn();
+  const { p } = await helper();
+  const { key } = await openDoor(p);
+  const t = await bought(61);
+  const shot = t.qr();
+  const at = realNow();
+  Date.now = () => at + 25_000; // the picture is two steps old by now
+  assert.equal((await asDoor('POST', '/api/door/scan', { proof: t.qr() }, key)).result, 'in');
+  assert.equal((await asDoor('POST', '/api/door/scan', { proof: t.qr() }, key)).result, 'in'); // the double scan
+  const out = await asDoor('POST', '/api/door/scan', { proof: shot }, key);
+  assert.equal(out.result, 'already');
+  assert.equal(out.inside, 1);
 });
 
 test('the door’s state follows the show: before, doors, live (Show Time’s press), ended, then closed an hour after', async () => {
@@ -333,6 +370,49 @@ test('the same scan sent twice counts once', async () => {
     const out = await asDoor('POST', '/api/door/late', { items }, key);
     assert.deepEqual([out.done.length, out.flagged, out.inside, out.came], [3, 0, 1, 2]);
   }
+});
+
+// Found by the random nights (door-fuzz.test.js, session wn14-check).
+test('a late list sent twice changes nothing, even an Out that did nothing the first time', async () => {
+  await gigOn();
+  const key = await doorKey();
+  const items = [{ id: id(1), kind: 'out', at: Date.now() }, { id: id(2), kind: 'scan', proof: (await bought(1)).qr(), at: Date.now() }];
+  for (let i = 0; i < 2; i++) {
+    const out = await asDoor('POST', '/api/door/late', { items }, key);
+    assert.deepEqual([out.done.length, out.inside, out.came], [2, 1, 1]);
+  }
+});
+
+test('Undo kept with no signal: sent late, once, and only for an Out that counted', async () => {
+  await gigOn();
+  const key = await doorKey();
+  await scan(await bought(1), key); await scan(await bought(2), key);
+  const at = Date.now();
+  const items = [{ id: id(1), kind: 'out', at }, { id: id(2), kind: 'undo', of: id(1), at }, { id: id(3), kind: 'out', at }];
+  for (let i = 0; i < 2; i++) {
+    await asDoor('POST', '/api/door/late', { items }, key);
+    assert.deepEqual(await tallies(key), [1, 2]);
+  }
+  // Somebody came back in by that Out before it was undone: the next Out still counts.
+  await asDoor('POST', '/api/door/back', { id: id(4) }, key);
+  await asDoor('POST', '/api/door/out', { id: id(3), undo: true }, key);
+  assert.deepEqual(await tallies(key), [2, 2]);
+  await asDoor('POST', '/api/door/out', { id: id(5) }, key);
+  assert.deepEqual(await tallies(key), [1, 2]);
+});
+
+test('scans kept with no signal on a called-off night don’t count on the new one once the gig has moved', async () => {
+  const day = (d) => new Date(Date.now() + d * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+  await gigOn({ date: day(-1) });
+  const { p } = await helper();
+  const { key } = await openDoor(p);
+  const t = await bought(62);
+  const late = { id: 'e'.repeat(32), at: Date.now() - 60_000, kind: 'scan', proof: t.qr() };
+  await withStage(stage, async () => { await kv.set('drinkSaid', 'x'); await saveShow({ ...(await currentShow()).show, date: day(0), happened: 'no' }); });
+  const out = await asDoor('POST', '/api/door/late', { items: [late] }, key);
+  assert.deepEqual([out.done, out.came], [[late.id], 0]);
+  assert.equal((await asDoor('POST', '/api/door/scan', { proof: t.qr() }, key)).result, 'in'); // the fan comes in on the new night
+  assert.equal(await withStage(stage, () => kv.get('drinkSaid')), null); // and the drink is the artist's to announce again
 });
 
 test('a forged ticket sent late is flagged, the count corrected', async () => {

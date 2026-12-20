@@ -239,7 +239,7 @@ export async function dropOldKeys(at) { // the nightly clean-up (closing.js)
 export async function clearGig() {
   await keepGigLine((await kv.get('endedAt')) || undefined);
   await keepOldKey();
-  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1')]);
+  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1')]);
   const at = now();
   await kv.set('nightStart', at); // Takings counts this gig from here
   await kv.set('stage', 'doors');
@@ -247,9 +247,11 @@ export async function clearGig() {
 }
 
 // A gig called off on its night and moved: its tickets stand (the same gig key signed them). Whoever was scanned in before
-// it was called off comes in again on the new night.
+// it was called off comes in again on the new night; a door phone that had no signal then and sends its scans now is late
+// for a night that didn't happen (doorFrom, server/door.js).
 async function moveGig() {
-  await batch([sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql("DELETE FROM kv WHERE key = 'endedAt'")]);
+  await kv.set('doorFrom', now());
+  await batch([sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql("DELETE FROM kv WHERE key IN ('endedAt', 'drinkSaid')")]); // the drink is announced again, on the night
   await kv.set('stage', 'doors');
   await kv.set('stageAt', now());
 }

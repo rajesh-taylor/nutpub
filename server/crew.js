@@ -75,7 +75,7 @@ export async function crewCode(who, at = Date.now()) {
 // The 12 words' lock-out (recover.js): every producer and moderator signed out and removed, pending invites gone.
 // The example gig's scripted moderators (no link, no passkey) stay.
 export async function clearCrew() {
-  await batch([sql('DELETE FROM crew_keys'), sql('DELETE FROM crew'), sql("DELETE FROM mods WHERE key_hash NOT LIKE 'seed:%'")]);
+  await batch([sql('DELETE FROM crew_keys'), sql("DELETE FROM kv WHERE key LIKE 'door:%'"), sql('DELETE FROM crew'), sql("DELETE FROM mods WHERE key_hash NOT LIKE 'seed:%'")]);
   await oneMain();
 }
 
@@ -108,12 +108,12 @@ export function mountCrew(route, admin) {
     return json({ id: Number(id), role, name, ...(icon ? { icon } : {}), stage: stageDb().id, code, until });
   });
   // Remove (or Cancel an invite): their browsers are out at once, and their passkey (or npub) stops opening this gig.
-  // A door helper's door sessions end with their row (door.js looks the row up on every scan).
+  // A door helper's door sessions go with their row: the next invite can get the same number.
   route('DELETE', /^\/api\/admin\/crew\/(?<id>\d+)$/, onStage, admin, async (c) => {
     const id = Number(c.params.id);
     const r = await one('SELECT who, mod FROM crew WHERE id = ?', id);
     if (!r) return json({ ok: true });
-    await batch([sql('DELETE FROM crew_keys WHERE crew = ?', id), sql('DELETE FROM crew WHERE id = ?', id), ...(r.mod ? [sql('DELETE FROM mods WHERE id = ?', r.mod)] : [])]);
+    await batch([sql('DELETE FROM crew_keys WHERE crew = ?', id), sql("DELETE FROM kv WHERE key LIKE 'door:%' AND json_extract(value, '$.crew') = ?", id), sql('DELETE FROM crew WHERE id = ?', id), ...(r.mod ? [sql('DELETE FROM mods WHERE id = ?', r.mod)] : [])]);
     if (r.mod) await oneMain();
     if (r.who && c.env?.DB) await c.env.DB.prepare("DELETE FROM key_stages WHERE key = ? AND stage = ? AND role != 'artist'").bind(r.who, stageDb().id).run();
     return json({ ok: true });

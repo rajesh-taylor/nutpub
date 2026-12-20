@@ -406,6 +406,7 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
 .board .pick:active { transform: scale(.97); }
 /* Step 3: the ticket. Bar collab under the room's price; Replay on one line under the home choices. */
 .board .ticket-split .drink-step { margin-top: 4px; }
+.board .rate-line + .drink-step { margin-top: 18px; } /* the rate belongs to the prices above it, not to Bar collab */
 .board .drink-step .room-switch, .board .free-step .room-switch, .board .replay-line .room-switch, .board .door-step .room-switch { justify-content: space-between; max-width: 26em; }
 .board .drink-step .switch-note, .board .free-step .switch-note { margin-top: -6px; }
 .board .ticket-split .free-step { margin-bottom: 14px; } /* wn15 */
@@ -416,6 +417,10 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
 .board .drink-more .drink-until { margin-top: 6px; }
 .board .drink-more .drink-until input { width: 8.5em; }
 .board .drink-more .switch-note { margin-top: -2px; }
+/* An empty time: Safari draws its own 12:30 in it, as if a time were set. Hidden until it's being typed. Safari only. */
+@supports (font: -apple-system-body) {
+  input[type="time"].empty:not(:focus)::-webkit-datetime-edit, input[type="time"].empty:not(:focus)::-webkit-date-and-time-value { opacity: 0; }
+}
 .board .replay-line { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
 .board .replay-line .room-switch { flex: 1 1 14em; margin: 0; }
 .board .replay-line .replay-more { flex: none; }

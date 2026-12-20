@@ -25,14 +25,15 @@ async function reader() {
 export const cameraWorks = () => !!navigator.mediaDevices?.getUserMedia && window.isSecureContext !== false;
 
 // Starts the camera in `video` and calls onText(text) for each QR read. Returns { stop(), pause(), resume(), native }.
-// Throws the browser's own error when the camera is refused or missing (NotAllowedError, NotFoundError).
+// Throws the browser's own error when the camera is refused or missing (NotAllowedError, NotFoundError), and NoReader when
+// the QR reader didn't load (no signal): the reader first, so the camera is never left on with nothing to read it.
 export async function startScanner(video, onText) {
+  const r = await reader().catch(() => { throw Object.assign(new Error('not loaded'), { name: 'NoReader' }); });
   const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
   video.setAttribute('playsinline', '');
   video.muted = true;
   video.srcObject = stream;
   await video.play().catch(() => {});
-  const r = await reader();
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   let paused = false;

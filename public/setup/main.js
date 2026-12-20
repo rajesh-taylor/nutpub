@@ -205,6 +205,7 @@ function refresh() {
     const v = get(show, path);
     el.hidden = want ? String(v) !== want : !v;
   }
+  for (const el of form.querySelectorAll('input[type="time"]')) el.classList.toggle('empty', !el.value); // Safari writes 12:30 in an empty one (setup.css)
   // A free ticket (wn15): no price, no rate, no Bar collab, no chat page to comment on; a max. capacity instead. Free or
   // paid is fixed once the first ticket is out (the server holds to it too).
   const free = night === 'room' && !!show.ticket?.free;

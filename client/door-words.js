@@ -7,6 +7,7 @@ export const ANSWERS = {
   in: { colour: 'go', mark: '✓', word: 'Come in', line: '', next: '' },
   back: { colour: 'go', mark: '↺', word: 'Back in', line: 'First in {first}.', next: '' }, // by their stamp or wristband
   already: { colour: 'check', mark: '?', word: 'Already in', line: 'First in {first}.', next: '{reentry}' },
+  other: { colour: 'check', mark: '?', word: 'Already in', line: 'Just let in on another phone.', next: '{reentry}' }, // within 30 s, at the other door phone (Rajesh, 20 Dec)
   night: { colour: 'check', mark: '?', word: 'Not tonight', line: 'This ticket is for {day}.', next: '' }, // another night on this stage
   retry: { colour: 'check', mark: '↻', word: 'Try again', line: 'Open your ticket again, please.', next: '' },
   full: { colour: 'check', mark: '⏸', word: 'Full', line: 'The room’s full.', next: 'In when someone leaves.' }, // the ticket isn't used up
@@ -23,6 +24,9 @@ const FREE_ANSWERS = { ...ANSWERS, buycode: { colour: 'check', mark: '↻', word
 export const answersFor = (free) => (free ? FREE_ANSWERS : ANSWERS);
 // The server's answer (POST /api/door/scan) → the table's.
 export const answerOf = (result) => ({ in: 'in', back: 'back', already: 'already', night: 'night', full: 'full', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off' })[result] || 'nope';
+// A ticket let in under 30 s ago is Come in again on the phone that let it in (the double scan); on any other door phone the
+// helper is told. Only the phone knows which it was (its own list, hereAt): the server never keeps which phone scanned whom.
+export const scanAnswer = (out, hereAt, now = Date.now()) => (out.again && !(now - hereAt < 60_000) ? 'other' : answerOf(out.result));
 // The show's state in words anyone at a venue gets (Rajesh, wn14); before doors, the doors time.
 export const STATE_WORDS = { before: (doors) => (doors ? `Doors ${doors}` : 'Doors soon'), doors: () => 'Doors open', live: () => 'Stage is live', ended: () => 'Show ended', closed: () => 'Door closed' };
 // Each screen's other words, counted in the test too.
@@ -34,6 +38,7 @@ export const SAY = {
   toCome: 'to come',
   notYours: 'That passkey doesn’t open this door. Ask the artist for an invite.',
   noPasskeys: 'This browser can’t use passkeys. Open the link in Safari or Chrome.',
+  noAnswer: 'No signal. Try again in a moment.',
   noCamera: 'No camera here. Use the phone’s camera app: the answer shows here.',
   cameraOff: 'Allow the camera, then press Start the camera.',
   startCamera: 'Start the camera',

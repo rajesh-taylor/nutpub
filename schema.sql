@@ -59,7 +59,8 @@ CREATE TABLE IF NOT EXISTS card_tips (pi TEXT PRIMARY KEY, pence INTEGER NOT NUL
 CREATE TABLE IF NOT EXISTS blinded (pass TEXT PRIMARY KEY, blind TEXT NOT NULL, signed TEXT NOT NULL) WITHOUT ROWID;
 -- wn14 Part B: scan, the door phone's own id for the scan, so one sent twice (no signal) counts once.
 CREATE TABLE IF NOT EXISTS door_in (y TEXT PRIMARY KEY, at TEXT NOT NULL, scan TEXT) WITHOUT ROWID;
--- wn14 Part B: the door's log. kind: 'out' (one out, a count only: never whose ticket), 'back' (one back in), 'forged' and
+-- wn14 Part B: the door's log. kind: 'out' (one out, a count only: never whose ticket), 'back' (one back in), 'undo' (an
+-- Out taken back, then 'undone'), 'out-none', 'back-none' and 'out-kept' (changed nothing: server/door.js), 'forged' and
 -- 'twice' (a scan sent late that didn't check out), 'msg-full' | 'msg-help' | 'msg-doors' (to Show Time). id: the door
 -- phone's own, so each counts once; who: the door helper's name; seen: the artist pressed Got it. Goes with the night.
 -- Longy's D1 gets it from addColumns (server/db.js).
