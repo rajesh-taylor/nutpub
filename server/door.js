@@ -424,12 +424,12 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // The stage, whether the artist's stream is coming in (the live light), when it opens by itself, and the server's
   // clock, so every countdown ends at the same moment whatever the phone's own clock says.
   route('GET', '/api/stage', async (c) => {
-    const show = await showOf(c);
+    const { show, updated } = await current(c); // updated: an open ticket page asks for the news when it changes
     const [stage, live, times, reached] = await Promise.all([stageNow(show), liveNow(show.page), kv.get('stageTimes', {}), kv.get('reachedAt')]);
     const replay = await replayFor(show, c);
     // When the artist's stream first reached us this gig (Stream records, and bills, from then): Show Time's clock.
     const reachedAt = reached ?? (live ? await kv.set('reachedAt', now()) : null);
-    return json({ stage, live, replay, opensAt: opensAt(show), freeUntil: await freeUntil(show, stage, live), now: Date.now(), times, reachedAt });
+    return json({ stage, live, replay, opensAt: opensAt(show), freeUntil: await freeUntil(show, stage, live), now: Date.now(), times, reachedAt, updated });
   });
   route('POST', '/api/admin/stage', crew, async (c) => {
     const stage = (await body(c))?.stage;

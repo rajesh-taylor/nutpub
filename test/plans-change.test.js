@@ -102,6 +102,17 @@ test('a moved gig, postponed and undone, still says what it was before it moved'
   assert.deepEqual([c.state, c.was, (await currentShow()).show.date], ['moved', day(2), day(5)]);
 });
 
+test('an open ticket page hears it: what it asks every few seconds says when the gig last changed', async () => {
+  await saveShow(gig());
+  const before = (await call('GET', '/api/stage')).updated;
+  assert.equal(before, (await call('GET', '/api/show')).updated);
+  await postpone('', Date.now() + 5000);
+  const after = (await call('GET', '/api/stage')).updated;
+  assert.ok(after && after !== before);
+  await undoPostpone(Date.now() + 9000);
+  assert.notEqual((await call('GET', '/api/stage')).updated, after);
+});
+
 test('90 days with no new date: it cancels itself, the notice goes up and the 30 days start then', async () => {
   await saveShow(gig());
   await take(1);

@@ -350,7 +350,8 @@ body.tp {
   .tp[data-view="called"] .tp-tags { margin: 0; align-self: flex-start; }
 }
 @media (max-width: 760px) {
-  .tp[data-view="called"] .tp-notice { margin-top: 36px; }
+  .tp[data-view="called"] .tp-main { margin-top: -50px; } /* the name on the fade, off the artist (Rajesh, his iPhone, 22 Dec) */
+  .tp[data-view="called"] .tp-notice { margin-top: 14px; }
   .tp[data-view="called"] .tp-notice h2 { font-size: min(64px, 17vw); line-height: .9; }
   .tp[data-view="called"] .tp-facts { display: flex; gap: 6px; border-top: 1px solid var(--line2); margin-top: 20px; padding-top: 18px; }
   .tp[data-view="called"] .tp-phone-day { font-size: 28px; } .tp[data-view="called"] .tp-phone-when, .tp[data-view="called"] .tp-phone-where { font-size: 16px; }

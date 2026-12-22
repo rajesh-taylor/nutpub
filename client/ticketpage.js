@@ -752,10 +752,11 @@ if (!PREVIEW) resumeCard();
 const factsOf = (i) => JSON.stringify([i.show?.date, i.show?.doors, i.show?.streams, i.show?.lastOrders, i.show?.venue, i.show?.town, i.show?.postcode, i.show?.meetup, i.called || null]);
 let looked = Date.now();
 async function lookAgain() {
-  if (PREVIEW || ['card', 'btc'].includes(view)) return;
+  if (PREVIEW || ['card', 'btc'].includes(view)) return false;
   looked = Date.now();
   const now = await fetch('/api/show', { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (now?.show && factsOf(now) !== factsOf(info) && !['card', 'btc'].includes(view)) location.reload();
+  return !!now?.show;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - looked > 3000) lookAgain(); });
 addEventListener('pageshow', (e) => { if (e.persisted) lookAgain(); });
@@ -768,7 +769,7 @@ async function watchStage() {
   if (!document.hidden) {
     const s = await fetch('/api/stage').then((r) => r.json()).catch(() => null);
     if (s?.now) skew = s.now - Date.now();
-    if (s?.updated && info.updated && s.updated !== info.updated) { info.updated = s.updated; await lookAgain(); }
+    if (s?.updated && info.updated && s.updated !== info.updated) { if (await lookAgain()) info.updated = s.updated; } // no answer: asked again next time
     // A free ticket's link stays this page all night (server/app.js ticketFirst): only its end changes it.
     if (FREE) { const is = nightIsOver(show, s?.stage, ukTime(Date.now() + skew)); if (s && is !== over) { over = is; render(); } }
     else if (s?.stage && s.stage !== 'doors' && location.pathname === path && !['card', 'btc'].includes(view)) return location.reload();
