@@ -94,6 +94,9 @@ async function press(ids, server = true) {
     signed: challenge && { challenge, id: cred.id, clientDataJSON: enc(r.clientDataJSON), authenticatorData: enc(r.authenticatorData), signature: enc(r.signature) } };
 }
 
+// Plan gig's Postpone and Cancel (mo36a, server/plans.js): a press for the stage to check, or null if the sheet was closed.
+export const signedPress = async (ids) => (await press(ids))?.signed || null;
+
 // Keep a copy: the seed and keys in this browser, sealed with whichever of `passkeys` is pressed; the stage checks the
 // press. 'kept' | 'cancelled' | 'no-prf' | 'no-key' | 'not-yours' | 'failed'.
 export async function keepWithPasskey(adminKey, wallet, passkeys) {

@@ -76,7 +76,7 @@ async function engineRun(engine) {
     const said = await show(page, await practiceTicket().catch((e) => { throw e; }));
     if (said !== 'COME IN') return `the door said ${said}`;
     await ctx.unroute('**/api/**');
-    await page.waitForFunction(() => document.querySelector('.band').hidden, null, { timeout: 15_000 });
+    await page.waitForFunction(() => document.querySelector('.band.cream').hidden, null, { timeout: 15_000 });
     const now = await count(page);
     await ctx.close();
     return now === was + 1 ? '' : `${was} inside, then ${now}`;
@@ -149,7 +149,7 @@ async function engineRun(engine) {
     const here = await count(page);
     await ctx.setOffline(false);
     await page.clock.fastForward(11_000);
-    await page.waitForFunction(() => document.querySelector('.band')?.hidden, null, { timeout: 15_000 });
+    await page.waitForFunction(() => document.querySelector('.band.cream')?.hidden, null, { timeout: 15_000 });
     const site = await ask(host, 'GET', '/api/admin/door', null, admin);
     // Somebody else's password manager, with no signal.
     await page.clock.fastForward(11 * 60_000);
@@ -195,6 +195,32 @@ async function engineRun(engine) {
     await ctx.close();
     // Playwright's clock runs ahead of the server's, so this ticket's own time is after the end: flagged, never hidden.
     return one !== 'COME IN' ? `it said ${one}` : /Lock now/.test(menu) ? 'Lock now is offered' : left.length ? `left behind: ${left}` : site.came + site.flags.length !== 1 ? JSON.stringify(site) : '';
+  });
+
+  // Rajesh's door run (mo36a): the Pixel showed Start for 2 seconds, then the scanner by itself.
+  await is('an open door closed and opened again, the site not answering, goes straight to the scanner', async () => {
+    const { host, admin } = await freeStage();
+    const ctx = await browser.newContext(PHONE);
+    const page = await ctx.newPage();
+    const url = `http://${host}/door.html`;
+    const p = await ask(host, 'POST', '/api/admin/crew/pass', { name: 'Jo' }, admin);
+    await page.goto(`${url}#p=${p.code}`, { waitUntil: 'load' });
+    await page.locator('.cnt').waitFor({ timeout: 10_000 });
+    await page.close();
+    await ctx.route('**/api/**', () => {}); // asked, and never answered
+    const again = await ctx.newPage();
+    await again.addInitScript(() => { window.starts = 0; new MutationObserver(() => { if (document.querySelector('.btn-amber')) window.starts += 1; }).observe(document, { childList: true, subtree: true }); });
+    await again.goto(url, { waitUntil: 'load' });
+    await again.locator('.cnt').waitFor({ timeout: 2000 });
+    const strip = await again.locator('.band.cream').isVisible();
+    await again.waitForTimeout(5000);
+    const [starts, still] = [await again.evaluate(() => window.starts), await again.locator('.cnt').count()];
+    const quiet = await again.locator('.band.cream').isVisible();
+    const t = await freeTicket(host);
+    const said = await show(again, t);
+    const says = await again.locator('.band.cream').textContent();
+    await ctx.close();
+    return starts || !still ? `Start came up ${starts} times` : strip || quiet ? 'a strip with nothing waiting' : said !== 'COME IN' ? `it said ${said}` : says !== 'Keep scanning · 1 to send later' ? `the strip says ${says}` : '';
   });
 
   await is('nonsense kept on the phone: both pages still open, and nothing says Come in by itself', async () => {
@@ -249,7 +275,7 @@ async function engineRun(engine) {
     await again.locator('button[aria-label="Menu"]').click();
     await again.locator('.sheet button', { hasText: 'Clear this night' }).click();
     await again.locator('.sheet button', { hasText: 'Yes, clear it' }).click();
-    await again.getByText('Nothing of tonight is left').waitFor({ timeout: 8000 });
+    await again.locator('#door .btn-quiet', { hasText: START }).waitFor({ timeout: 8000 }); // nothing left to press: Start goes quiet
     const left = await again.evaluate(async () => [...Object.keys(localStorage), ...Object.keys(sessionStorage), ...(await caches.keys()), ...(await navigator.serviceWorker.getRegistrations()).map((r) => r.scope)].filter((k) => !/gig/.test(k)));
     await ctx.close();
     return left.length ? `left: ${left.join(', ')}` : '';

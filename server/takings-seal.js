@@ -17,7 +17,7 @@ const MAX = 5;
 const CRED = /^[A-Za-z0-9_-]{16,256}$/;
 
 // The artist's passkeys for this stage, from thenutpub.com's D1: [{ id, name, synced }], oldest first.
-async function passkeysOf(c) {
+export async function passkeysOf(c) {
   const DB = c.env?.DB;
   const stage = stageDb()?.id;
   if (!DB || !stage) return [];
@@ -32,7 +32,7 @@ export const clearTakingsSeals = () => run('DELETE FROM kv WHERE key LIKE ?', `$
 const NOT_YOURS = () => json({ error: 'not_yours', detail: 'That passkey doesn’t open this gig.' }, 403);
 // A press of one of `allowed` (the artist's passkeys here), checked against thenutpub.com's copy of its public key,
 // for the site above this stage. { id } or { no: reply }. The challenge is this stage's own, spent once.
-async function pressed(c, b, allowed) {
+export async function pressed(c, b, allowed) {
   if (!(await challengeOk(b?.challenge))) return { no: json({ error: 'old_challenge' }, 400) };
   const id = String(b?.id || '');
   if (!CRED.test(id) || !allowed.some((p) => p.id === id)) return { no: NOT_YOURS() };

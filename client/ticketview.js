@@ -95,6 +95,29 @@ export const ukTime = (ms = Date.now()) => {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 };
 
+// If plans change (mo36a, Rajesh 21 Dec; server/plans.js): the notice at the top of the ticket page, in words only. The
+// artist's own line first, then what it means for the ticket. Nothing about money: these are free gigs, and a new date.
+// ticket: this browser has one. today: UK "YYYY-MM-DD". 'next': the page is the next gig's, and the cancelled night hasn't
+// passed yet, so whoever had a ticket for it still reads that it's off.
+const NO_EMAIL = 'No email is taken. Check this page before you set off.';
+export function calledNotice(show, called, { ticket = true, today = '' } = {}) {
+  const was = called?.was ? dayShort(called.was) : '';
+  const quote = called?.line || '';
+  if (called?.state === 'cancelled') return { title: 'Cancelled', quote, line: `This one isn’t happening.${ticket ? ' Your ticket won’t work at the door.' : ''}`, small: '' };
+  if (called?.state === 'postponed') return { title: 'Postponed', quote, line: `New date to follow.${ticket ? ' Keep your ticket: it will still work.' : ''}`, small: NO_EMAIL };
+  if (called?.state === 'moved' && show?.date) return { title: `New date · ${dayShort(show.date).replace(/ /g, '\u00a0')}`, quote: '', line: `Was ${was}.${ticket ? ' Your ticket still works.' : ''}`, small: NO_EMAIL };
+  if (called?.state === 'next' && today <= called.was) return { title: '', quote: '', line: `${was} isn’t happening.`, small: '' };
+  return null;
+}
+// Share the news (Plan gig): what the artist sends their own people.
+export function newsText(show, called, url) {
+  const n = calledNotice(show, called, { ticket: true });
+  const what = called.state === 'moved' ? `new date, ${dayShort(show.date)}` : called.state;
+  return [`${show.artist || 'The gig'}, ${dayShort(called.was)}: ${what}.`, n.quote, called.state === 'postponed' ? 'New date to follow. Tickets will still work.' : called.state === 'moved' ? 'Tickets still work.' : '', url].filter(Boolean).join('\n');
+}
+// Let in: the big words that fill the ticket. A meetup's are warmer (Rajesh 21 Dec).
+export const insideWords = (show) => (show?.meetup ? { big: 'Welcome in.', small: 'Say hello to someone new.' } : { big: 'Enjoy the\u00a0night.', small: '' });
+
 // The ticket's price: pence (the £ the artist set, for the card and the words) and sats.
 export function priceOf(show, kind) {
   const p = kind === 'home' ? show?.online : show?.ticket;
@@ -130,8 +153,10 @@ export function homeLine(show, kind, where = 'page', soldOut = false) {
 
 // What this browser sees. door: /api/door/me's answer (or {} with no pass yet); preview: Plan gig's phone, which
 // always shows what a new fan sees.
-export function viewOf({ show, door = {}, kind, cardOk = false, preview = false, over = false }) {
+export function viewOf({ show, door = {}, kind, cardOk = false, preview = false, over = false, called = null }) {
   if (!kind) return 'none';
+  const off = ['postponed', 'cancelled'].includes(called?.state);
+  if (off) return !preview && door.ticket ? 'bought' : 'called';
   const free = kind === 'room' && isFree(show);
   if (free && over && !preview) return 'over'; // the gig's link stays here all night and after (wn15)
   if (!preview && door.ticket && (kind === 'home' ? door.ticketKind === 'home' : door.ticketKind === 'room')) return 'bought';

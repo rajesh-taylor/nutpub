@@ -20,7 +20,7 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf .st { display: inline-flex; align-items: center; gap: 10px; font: 600 16px/1 var(--body); color: var(--cream); }
 .dkf .st i { width: 12px; height: 12px; border-radius: 50%; flex: none; background: var(--ok); }
 .dkf .st.live i { background: var(--live); animation: dkf-beat 2s ease-in-out infinite; }
-.dkf .st.before i, .dkf .st.ended i, .dkf .st.closed i { background: none; box-shadow: inset 0 0 0 2px var(--smoke); }
+.dkf .st:is(.before, .ended, .closed, .postponed, .cancelled) i { background: none; box-shadow: inset 0 0 0 2px var(--smoke); }
 @keyframes dkf-beat { 50% { opacity: .35; } }
 .dkf .chip { padding: 6px 9px 3px; border: 2px solid var(--cream); border-radius: 8px; font: 400 22px/1 var(--poster); letter-spacing: .06em; }
 
@@ -41,7 +41,7 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf.tk .st i { position: relative; width: var(--dial); height: var(--dial); animation: none; }
 .dkf.tk .st i::after { content: ""; position: absolute; inset: calc(var(--dial) * -.3); border-radius: 50%; border: 2px solid var(--ok); opacity: .5; }
 .dkf.tk .st.live i::after { border-color: var(--live); }
-.dkf.tk .st.before i::after, .dkf.tk .st.ended i::after, .dkf.tk .st.closed i::after { display: none; }
+.dkf.tk .st:is(.before, .ended, .closed, .postponed, .cancelled) i::after { display: none; }
 .dkf.tk .st.doors i::after, .dkf.tk .st.live i::after { animation: dkf-dial 2.8s ease-out infinite; }
 @keyframes dkf-dial { from { transform: scale(.75); opacity: .75; } 70%, to { transform: scale(1.25); opacity: 0; } }
 .dkf.tk .bottom { align-self: stretch; margin-top: auto; text-align: center; padding-top: 18px; }
@@ -49,22 +49,27 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 
 /* Ready: the gig line on top, the camera, the count. */
 .dkf .top { position: relative; z-index: 3; padding: calc(14px + env(safe-area-inset-top)) 16px 0; text-align: left; }
-.dkf .top .r1 { display: flex; align-items: center; gap: 12px; }
-.dkf .top b { flex: 1; font: 400 32px/1 var(--poster); letter-spacing: .06em; padding-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dkf .menu { width: 48px; height: 44px; margin-right: -8px; border: 0; background: none; color: var(--cream); font: 400 28px/1 var(--body); padding: 0; cursor: pointer; }
-.dkf .top .r2 { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 12px; }
-.dkf .top .sign { margin: 0; padding: 0; }
+/* The sign small on the left, the artist in the very middle, the menu on the right: the two sides are the same width. */
+.dkf .top .r1 { display: grid; grid-template-columns: 84px minmax(0, 1fr) 84px; align-items: center; gap: 8px; }
+.dkf .top b { text-align: center; font: 400 32px/1 var(--poster); letter-spacing: .06em; padding-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A long name: two lines. */
+.dkf .top b.two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 21px; line-height: 1.05; white-space: normal; }
+.dkf .menu { justify-self: end; width: 48px; height: 44px; margin-right: -8px; border: 0; background: none; color: var(--cream); font: 400 28px/1 var(--body); padding: 0; cursor: pointer; }
+.dkf .top .r2 { display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin: 8px 0 12px; }
+.dkf .top .st { gap: 12px; font-size: 21px; }
+.dkf .top .st i { width: 15px; height: 15px; }
+.dkf .top .sign { margin: 0; padding: 3px 0 0; white-space: nowrap; letter-spacing: .08em; }
 .dkf .cam { position: relative; flex: 1; overflow: hidden; }
 .dkf .cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
-.dkf .frame { position: absolute; left: 50%; top: 44%; width: 230px; height: 230px; transform: translate(-50%, -50%); }
+.dkf .frame { position: absolute; left: 50%; top: 44%; width: 280px; height: 280px; transform: translate(-50%, -50%); }
 .dkf .frame i { position: absolute; width: 44px; height: 44px; border: 5px solid var(--cream); }
 .dkf .frame i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 14px; }
 .dkf .frame i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 14px; }
 .dkf .frame i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 14px; }
 .dkf .frame i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 14px; }
-.dkf .aim { position: absolute; left: 16px; right: 16px; top: calc(44% + 134px); font-size: 17px; color: var(--cream); text-shadow: 0 1px 8px rgb(5 9 20 / .9); }
+.dkf .aim { position: absolute; left: 16px; right: 16px; top: calc(44% + 158px); font-size: 17px; color: var(--cream); text-shadow: 0 1px 8px rgb(5 9 20 / .9); }
 .dkf .aim button { margin-top: 12px; width: auto; padding: 0 22px; }
-.dkf .cnt { display: flex; align-items: center; padding: 8px 16px 4px; }
+.dkf .cnt { display: flex; align-items: center; padding: 24px 16px 4px; }
 .dkf .cnt > div { flex: 1; }
 .dkf .cnt b { display: block; font: 400 72px/.9 var(--poster); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 .dkf .cnt small { font: 600 15px/1.2 var(--body); color: var(--smoke); }
@@ -80,11 +85,10 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf .pair button + button { border-left: 1px solid rgb(239 227 200 / .35); }
 .dkf .pair button:active { background: rgb(239 227 200 / .12); }
 .dkf .pair button:disabled { color: rgb(239 227 200 / .35); cursor: default; }
-/* A band: no signal (cream, on top of everything), or the drink the artist announced (quiet). */
+/* A band: scans waiting to be sent (cream, over the foot of the camera), or the drink the artist announced (quiet). */
 .dkf .band { display: flex; justify-content: center; align-items: baseline; gap: 10px; flex: none; padding: 11px 16px; margin: 12px 0 0; background: var(--raised); font: 600 17px/1.2 var(--body); }
 .dkf .band small { font: 400 15px/1.2 var(--body); color: var(--smoke); }
-.dkf .band.cream { margin: 0; padding-top: calc(11px + env(safe-area-inset-top)); background: var(--cream); color: var(--deep); }
-.dkf .band.cream:not([hidden]) + .top { padding-top: 14px; }
+.dkf .band.cream { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 9px 16px; background: var(--cream); color: var(--deep); }
 .dkf .band[hidden] { display: none; }
 .dkf .body .btn-quiet { margin-top: 8px; width: min(100%, 280px); border-color: var(--c); font-size: 19px; }
 /* Sell a ticket: the ticket page's look, its QR in the ticket's own cream frame (no 10-second ring: the buy code stays). */
@@ -113,7 +117,7 @@ body.pouring .dkf.ans { background: none; }
 .dkf.ans:not(.wait)::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; box-shadow: inset 0 0 0 12px var(--c); animation: dkf-edge .18s ease-out; }
 .dkf.ans.check::after, .dkf.ans.no::after { box-shadow: inset 0 0 0 6px var(--c); }
 @keyframes dkf-edge { from { opacity: .4; } }
-.dkf .gigtop { position: relative; z-index: 3; display: flex; align-items: center; gap: 10px; padding: calc(24px + env(safe-area-inset-top)) 28px 0; text-align: left; font: 400 22px/1 var(--poster); letter-spacing: .08em; opacity: .8; }
+.dkf .gigtop { position: relative; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 10px; padding: calc(24px + env(safe-area-inset-top)) 28px 0; font: 400 22px/1 var(--poster); letter-spacing: .08em; opacity: .8; }
 .dkf .gigtop .chip { font-size: 16px; padding: 4px 6px 2px; border-width: 1.5px; }
 .dkf .body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; padding: 0 28px 60px; animation: dkf-rise .22s ease-out; }
 @keyframes dkf-rise { from { transform: translateY(14px); } }
@@ -138,7 +142,9 @@ body.pouring .dkf.ans { background: none; }
 /* The smallest phones (an iPhone SE in Safari): the camera's own button and Back in always on the screen. */
 .dkf .cam { container-type: size; }
 @container (max-height: 400px) {
-  .dkf .frame { top: 38%; width: min(230px, 62cqh); height: min(230px, 62cqh); }
+  .dkf .frame { top: 41%; width: min(280px, 72cqh); height: min(280px, 72cqh); }
+  .dkf .cam:has(.band.cream:not([hidden])) .aim { bottom: 42px; }
+  .dkf .cam:has(.band.cream:not([hidden])) .aim:not(:has(button)) { visibility: hidden; } /* no room for both: the strip says Keep scanning */
   .dkf .aim { top: auto; bottom: 4px; font-size: 15px; }
   .dkf .aim button { margin-top: 6px; min-height: 44px; }
   .dkf .frame:has(~ .aim button) { top: 30%; width: min(230px, 50cqh); height: min(230px, 50cqh); }

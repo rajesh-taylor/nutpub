@@ -5,6 +5,7 @@ import { larix, goalPreview, mediaStart } from './media.js';
 import { photosFrom, photosShow, photosStart, posterNow } from './photos.js';
 import { drawMods, drawCrew, keepOut, crewStart1, crewStart2 } from './crew.js';
 import { drawArtists, artistsStart } from './artists.js';
+import { drawPlans, plansStart } from './plans.js';
 
 const LANGS = { en: 'English', de: 'Deutsch', es: 'Español*', fr: 'Français*', pt: 'Português*' };
 const PROBLEMS = {
@@ -366,6 +367,7 @@ function saved(res) {
   if (typeof res.practice === 'boolean') practice = res.practice;
   fill(res.show);
   photosShow(res.show);
+  drawPlans(res);
   // Not saved yet: on, but off on a practice gig (the server decides the same way, nostrlive.js).
   if (res.show.nostrLive == null) form.querySelector('[data-path="nostrLive"]').checked = !practice;
   $('nostr-practice').hidden = !practice;
@@ -375,7 +377,7 @@ function saved(res) {
   dirty = false;
   // The phone beside the form is the ticket page (session 85): it reloads when anything it shows changes.
   const s = res.show;
-  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.ticket?.free && s.capacity, s.online, s.stream?.mode, s.drink?.mode, s.poster, s.door?.on]);
+  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.ticket?.free && s.capacity, s.online, s.stream?.mode, s.drink?.mode, s.poster, s.door?.on, s.meetup, res.called ?? null]);
   if (phoneKind && kind !== phoneKind) $('preview-frame').contentWindow?.location.reload();
   phoneKind = kind;
   const at = res.updated ? new Date(res.updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
@@ -433,7 +435,8 @@ try {
   const sold = await api('GET', '/api/admin/sold');
   fixAfterSale((sold.room || 0) + (sold.home || 0));
   refresh();
-  $('next-gig').hidden = !sold.over;
+  $('next-gig').hidden = !sold.over || !!document.body.dataset.called;
+  plansStart().catch(() => {}); // Postpone and Cancel (setup/plans.js)
   $('mini-photo').style.backgroundImage = `url("${first.photo || '/img/fp-32.jpg'}")`;
   $('takings-link').href = '/takings'; // 3 · Takings (the old artist-only page forwards there)
   $('bar-link').href = `/bar.html#k=${encodeURIComponent(key)}`;

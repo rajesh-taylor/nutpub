@@ -55,7 +55,7 @@ On Cloudflare. One Worker serves every page, API and 402, on `thenutpub.com` and
 | **Stream** | Live video from OBS and the replay, each 10-second piece behind the 402 |
 | **Static Assets** | The pages, scripts and fonts |
 
-Each night's details are deleted 7 days after it ends, except one line of totals. Request logs are off.
+Each night's details are deleted 7 days after it ends, except one line of totals (a postponed gig's tickets are kept up to 90 days, a cancelled one's 30). Request logs are off.
 
 ---
 
@@ -176,6 +176,7 @@ The btc++ Berlin hackathon build (October 2026): [rajesh-taylor/nutpub-btcppberl
 - answer each price with a 402, check that the payment is locked to the right key, signed by the mint and unspent, and record it
 - make a card payment on the artist's own Stripe account, and ask Stripe whether it was paid before giving the ticket
 - sign a venue ticket blind, and tell at the door that it's tonight's, fresh and used once
+- postpone a free gig, tickets and all, or cancel it, and the ticket page says so
 - delete everything from a night 7 days after it ends, except one line of totals
 - let a door phone check tickets with no signal, and count each one once when its scans arrive
 - keep slurs and words the artist lists out of the chat before anyone sees them

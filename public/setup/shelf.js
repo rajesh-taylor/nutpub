@@ -84,7 +84,7 @@ function start(list) {
   let queued = false;
   const refresh = () => {
     queued = false;
-    const first = !form.hidden && !val('[data-path="date"]'); // no gig planned yet
+    const first = !form.hidden && !val('[data-path="date"]') && !document.body.dataset.called; // no gig planned yet
     if (room === 'night') { $('first-gig').hidden = !first; return; }
     if (crew()) { for (const c of cards) fold(c.card, false); document.body.classList.remove('first-run'); $('cellar-welcome').hidden = true; return; }
     for (const c of cards) { const t = STATE[c.card.id]?.() || ''; c.state.textContent = t; c.state.classList.toggle('ok', t.startsWith('✓')); }

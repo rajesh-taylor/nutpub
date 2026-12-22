@@ -5,7 +5,7 @@
 // Paying in Bitcoin fills this browser's own wallet from any Lightning or Cashu wallet with the price, then pays the
 // ticket's 402 from it at once; nothing waits on the fan but their own wallet. Paying by card is session 80's: Stripe's
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
-import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, gigPhoto, focusOf, btcLine, ticketSteps, bothKinds, chipsOf, icsOf, isFree, FREE_WORDS, NO_SIGNAL_TICKET, SAVE_IT, nightIsOver, ukTime } from './ticketview.js';
+import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, gigPhoto, focusOf, btcLine, ticketSteps, bothKinds, chipsOf, icsOf, isFree, FREE_WORDS, NO_SIGNAL_TICKET, SAVE_IT, nightIsOver, ukTime, calledNotice, insideWords } from './ticketview.js';
 import { shortY } from '../server/blind.js';
 import { received, W } from './viewer/received.js';
 import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, doorLink } from './ticket.js';
@@ -72,6 +72,9 @@ let over = FREE && nightIsOver(show, firstStage.stage, ukTime());
 if (!FREE) healthP.then((h) => { $('tp-demo').hidden = !h?.mint?.test; }).catch(() => {}); // bt01: a demo says nothing is charged
 // tp07: the choice In the room or Watch online, on a gig that sells both (Rajesh's call b, 8 Dec).
 const BOTH = bothKinds(show);
+// Postponed, cancelled or moved (mo36a; server/plans.js). OFF: nothing to get, and nothing to show at the door.
+const called = info.called || null;
+const OFF = ['postponed', 'cancelled'].includes(called?.state) ? called.state : '';
 const cardOk = !!(stripeInfo && cardInfo && cardInfo[kind]);
 // A Bar collab's drink is a surprise (Rajesh, session 85): no word of it on this page until the door lets the fan in
 // (session 85c, nightOf): then, as the artist chose, at once or when they tell the room.
@@ -133,10 +136,14 @@ const FOCUS = focusOf(show);
 for (const [id, src] of [['tp-photo', SHOT.url], ['tp-mini-photo', SHOT.small], ['tk-photo', SHOT.small]]) { $(id).src = src; $(id).style.objectPosition = FOCUS; }
 $('tp-photo').alt = [show.artist, place.name && `at ${place.name}`].filter(Boolean).join(' ');
 $('tp-artist').textContent = show.artist || 'Tickets';
+$('tp-artist').classList.toggle('long', (show.artist || '').length > 12); // smaller, stacked at the left: never across the photo (Rajesh, 22 Dec)
 // The venue's name once, in the facts row (Rajesh, session 85b: the gold "Live at" line went): the name, then the
 // address as a map link. A night with no venue named: the town.
-$('tp-day').textContent = dayLong(show.date);
-$('tp-times').textContent = timesLine(show);
+const TO_COME = 'New date to follow';
+const nightDay = OFF === 'postponed' ? '' : show.date || called?.was || '';
+$('tp-day').textContent = OFF === 'postponed' ? TO_COME : dayLong(nightDay);
+const WAS = OFF === 'postponed' && called.was ? `Was ${dayShort(called.was)}` : '';
+$('tp-times').textContent = OFF ? WAS : timesLine(show);
 $('tp-town').textContent = place.name || place.town;
 // The address, a link to the phone's own map (mapLink).
 const MAP = mapLink(place, navigator.userAgent);
@@ -155,10 +162,10 @@ mapInto($('tp-street'), place.name ? place.full : [place.street, place.postcode]
 // The phone's times: the flag after the last of them (Starts · Ends, or the doors on the day's line).
 const phoneTimes = [show.doors && show.streams && `Starts ${clock(show.streams)}`, show.lastOrders && `Ends ${clock(show.lastOrders)}`].filter(Boolean).join(' · ');
 const hasTime = !!(show.doors || show.streams);
-$('tp-phone-day').textContent = !phoneTimes && hasTime ? withUK(whenShort(show)) : whenShort(show);
+$('tp-phone-day').textContent = OFF ? (OFF === 'postponed' ? TO_COME : dayShort(nightDay)) : !phoneTimes && hasTime ? withUK(whenShort(show)) : whenShort(show);
 // A room ticket's phone: the address on its own line, so the town once only (Starts 8pm · Ends 11pm, then the address).
 const roomWhere = kind === 'room' ? [place.name, place.full].filter(Boolean).join(', ') : '';
-$('tp-phone-when').textContent = [withUK(phoneTimes), !roomWhere && place.town].filter(Boolean).join(' · ');
+$('tp-phone-when').textContent = OFF ? WAS : [withUK(phoneTimes), !roomWhere && place.town].filter(Boolean).join(' · ');
 mapInto($('tp-phone-where'), place.postcode ? roomWhere.replace(place.postcode, place.postcode.replace(/ /g, '\u00a0')) : roomWhere); // wn15: the postcode never splits
 const priceText = FREE ? FREE_WORDS.price : pence ? pounds(pence) : sats ? satsText(sats) : '';
 $('tp-price-top').textContent = $('tp-pounds').textContent = $('tp-mini-price').textContent = priceText;
@@ -205,6 +212,7 @@ function setView(v) {
   $('tp-card').hidden = v !== 'card';
   $('tp-btc').hidden = v !== 'btc';
   $('tp-bought').hidden = v !== 'bought';
+  $('tp-row').hidden = v === 'called'; // postponed or cancelled, and no ticket here: the notice says it all
   drawHome();
   if (v === 'card' || v === 'btc' || (v === 'bought' && PHONE.matches)) (PHONE.matches ? window : $(`tp-${v}`)).scrollTo?.({ top: 0 });
   if ((v === 'card' || v === 'btc') && !PHONE.matches) $(`tp-${v}`).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -226,8 +234,18 @@ function fitHero() {
 let fitW = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== fitW) { fitW = innerWidth; fitHero(); } });
 PHONE.addEventListener('change', () => fitHero());
+function drawNotice(ticket) {
+  const n = calledNotice(show, called, { ticket, today: ukNow().slice(0, 10) });
+  $('tp-notice').hidden = !n;
+  body.classList.toggle('tp-told', !!n);
+  if (!n) return;
+  for (const [id, text] of [['title', n.title], ['quote', n.quote && `“${n.quote}”`], ['line', n.line], ['small', n.small]]) { $(`nt-${id}`).textContent = text; $(`nt-${id}`).hidden = !text; }
+}
 function render() {
-  const v = viewOf({ show, door, kind, cardOk, preview: PREVIEW, over });
+  const v = viewOf({ show, door, kind, cardOk, preview: PREVIEW, over, called });
+  drawNotice(v === 'bought');
+  // Called off (Rajesh 22 Dec): one card for everyone, the news left, the night right; a ticket is only a line in it.
+  if (OFF) { $('tp-notice').append(document.querySelector('.tp-facts')); $('nt-kind').hidden = v !== 'bought'; $('nt-kind').textContent = kind === 'room' ? 'Your ticket · the room' : 'Your ticket · watch online'; setTimeout(keepTicket, 0); return setView('called'); }
   setTimeout(keepTicket, 0);
   if (v === 'bought') { bought(); return setView('bought'); }
   const ways = waysOf({ show, kind, cardOk, door });
@@ -280,7 +298,7 @@ $('tp-share').onclick = async () => {
   if (navigator.share) { try { await navigator.share({ title: `${show.artist || 'Gig'} · ${dayShort(show.date)}`, url: PAGE }); } catch {} return; }
   try { await navigator.clipboard.writeText(PAGE); say('Link copied.'); } catch { say(PAGE); }
 };
-$('tp-cal').hidden = !icsOf({ show, kind, url: PAGE });
+$('tp-cal').hidden = !!OFF || !icsOf({ show, kind, url: PAGE });
 $('tp-cal').onclick = () => {
   const a = Object.assign(document.createElement('a'), {
     href: URL.createObjectURL(new Blob([icsOf({ show, kind, url: PAGE })], { type: 'text/calendar' })),
@@ -303,8 +321,8 @@ function bought() {
   // map link; before the day the date leads (the costly mistake is the wrong day).
   const tonight = room && show.date === ukNow().slice(0, 10);
   $('tp-ticket').classList.toggle('tonight', tonight);
-  $('tk-when').textContent = tonight ? 'Tonight' : dayLong(show.date);
-  $('tk-times').textContent = timesLine(show);
+  $('tk-when').textContent = tonight ? 'Tonight' : dayLong(nightDay);
+  $('tk-times').textContent = called?.state === 'moved' ? [timesLine(show), `Was ${dayShort(called.was)}`].filter(Boolean).join('\n') : timesLine(show);
   $('tk-place').textContent = room ? place.name : '';
   mapInto($('tk-address'), room ? place.full : '');
   $('tk-address').hidden = !room || !place.full;
@@ -333,6 +351,14 @@ function bought() {
   // tp04 (Rajesh 9 Dec): words about the phone, not the code, so nobody thinks they saved a picture that's gone stale.
   // A free ticket that's been let in has nothing left to save or be reminded of.
   const done = FREE && !!night.inAt;
+  // Let in, with nothing more to show (Rajesh 21 Dec): the words fill the ticket; a gig's in a warm light, a meetup's plain.
+  const inside = !!night.inAt && !night.drink;
+  $('tp-ticket').classList.toggle('inside', inside);
+  $('tp-ticket').classList.toggle('lit', inside && !show.meetup);
+  $('tk-big').hidden = !inside;
+  $('tk-big').textContent = inside ? insideWords(show).big : '';
+  $('tk-note').hidden = inside && !insideWords(show).small;
+  if (done) $('tp-keep').hidden = true;
   $('keep').hidden = $('keep-note').hidden = !can || !!door.passkey || done;
   $('keep-done').hidden = $('saved-note').hidden = !door.passkey;
   // The phone's own wallet: Apple on an iPhone, Google on Android, both on a laptop. The card is the reminder (no QR:
@@ -389,15 +415,15 @@ function nightLines() {
   const n = door.night;
   if (!n?.inAt) return null;
   const w = nightWords(show, n);
-  return w ? [w.title, w.line] : ['Enjoy the night.'];
+  return w ? [w.title, w.line] : [insideWords(show).small];
 }
 // The ticket page kept on this phone (wn14e), so the door QR opens with no signal: once there's a ticket for the room, with
 // the door check on. Gone the next time it's opened after the night (6am), with what this browser kept about the ticket.
 const nightGone = () => Date.now() > Date.parse(`${show.date}T12:00:00Z`) + 18 * 3_600_000;
 const PATHS = [location.pathname, '/ticket'];
 function keepTicket() {
-  if (PREVIEW || kind !== 'room' || AS === 'home' || !show.date) return;
-  if (nightGone() || (!offline && !door.ticket)) { dropMe(); if (wasKept() || navigator.serviceWorker?.controller) dropPage('ticket', PATHS); return; }
+  if (PREVIEW || kind !== 'room' || AS === 'home' || (!show.date && !OFF)) return;
+  if (OFF || nightGone() || (!offline && !door.ticket)) { dropMe(); if (wasKept() || navigator.serviceWorker?.controller) dropPage('ticket', PATHS); return; }
   if (!offline && view === 'bought' && show.door?.on) keepPage('ticket', { path: '/ticket', paths: PATHS, also: [SHOT.url, SHOT.small] });
 }
 setInterval(async () => { // the site answers again: its own answer, and its own page
@@ -721,6 +747,19 @@ if (passkeysWork() && !PREVIEW) warm();
 render();
 if (!PREVIEW) resumeCard();
 
+// ---- The gig as it is now (mo36a): each time the fan looks at an open page, and when the gig has been saved since, its
+// date, times, place and news are asked again; anything changed, and the page is loaded afresh. Not in the middle of paying.
+const factsOf = (i) => JSON.stringify([i.show?.date, i.show?.doors, i.show?.streams, i.show?.lastOrders, i.show?.venue, i.show?.town, i.show?.postcode, i.show?.meetup, i.called || null]);
+let looked = Date.now();
+async function lookAgain() {
+  if (PREVIEW || ['card', 'btc'].includes(view)) return;
+  looked = Date.now();
+  const now = await fetch('/api/show', { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (now?.show && factsOf(now) !== factsOf(info) && !['card', 'btc'].includes(view)) location.reload();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - looked > 3000) lookAgain(); });
+addEventListener('pageshow', (e) => { if (e.persisted) lookAgain(); });
+
 // ---- Live: once the show opens, the gig's link is the player page. Asked every 30 seconds (10 on the gig day); a
 // fan in the middle of paying is left alone until the ticket lands. /ticket itself stays the ticket page.
 const gigDay = () => ukNow().slice(0, 10) === show.date;
@@ -729,6 +768,7 @@ async function watchStage() {
   if (!document.hidden) {
     const s = await fetch('/api/stage').then((r) => r.json()).catch(() => null);
     if (s?.now) skew = s.now - Date.now();
+    if (s?.updated && info.updated && s.updated !== info.updated) { info.updated = s.updated; await lookAgain(); }
     // A free ticket's link stays this page all night (server/app.js ticketFirst): only its end changes it.
     if (FREE) { const is = nightIsOver(show, s?.stage, ukTime(Date.now() + skew)); if (s && is !== over) { over = is; render(); } }
     else if (s?.stage && s.stage !== 'doors' && location.pathname === path && !['card', 'btc'].includes(view)) return location.reload();

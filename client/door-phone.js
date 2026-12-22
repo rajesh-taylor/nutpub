@@ -175,6 +175,7 @@ export function doorPhone({ store, fetch, host, now = Date.now, changed = () => 
   p.scan = async (proof) => {
     p.touch();
     const id = newId();
+    const at = p.now(); // when it was held up: the wait below can be 4 seconds, and a good QR isn't old for that (mo36a)
     try {
       const out = await p.api('POST', '/api/door/scan', { proof, id });
       if (typeof out.result === 'string') {
@@ -188,13 +189,13 @@ export function doorPhone({ store, fetch, host, now = Date.now, changed = () => 
       if (e.status) return ['wait', {}];
     }
     // The scan keeps its id: if the first try did get through and only its answer was lost, it still counts once.
-    const no = checkAlone(proof, p.now());
+    const no = checkAlone(proof, at);
     if (no) return [no, {}];
     const was = hereAt(proof);
     if (was) return [now() - was < 30_000 ? 'in' : 'already', { first: was }];
     const { limit, inside } = p.counted;
     if (limit && inside >= limit) return ['full', {}];
-    later({ id, kind: 'scan', proof });
+    later({ id, kind: 'scan', proof, at: Math.round(at) });
     noteIn(proof);
     step(1, 1);
     return ['in', {}];

@@ -4,13 +4,15 @@
 // the artist's money, sealed to their key, until they take them.
 import { one, run, sql, batch, kv } from './db.js';
 import { tidyDoor } from './crew.js';
-import { currentShow, gigOver, dropOldKeys } from './shows.js';
+import { currentShow, gigOver, calledOff, dropOldKeys } from './shows.js';
+import { cancelItself } from './plans.js';
 import { recordings, deleteRecording } from './live.js';
 import { FEE_PERCENT } from './config.js';
 import { closeReplay } from './replay.js';
 import { cardMoney } from './stripe.js';
 
-export const KEEP_DAYS = 7;
+export const KEEP_DAYS = 7; // after a gig that happened
+export const KEEP_LONG = 30; // after a cancelled one, or one nobody said happened: its date gone, tickets out, End night never pressed and nobody let in (board room, 20 Dec)
 // Every table that points at a pass: a pass still named in one of them stays.
 const PASS_TABLES = ['paid', 'live_paid', 'replay_free', 'replay_bought', 'replay_pieces', 'watchers', 'tips', 'tickets', 'card_tickets', 'blinded', 'drinks', 'messages', 'nostr', 'passkeys'];
 const DAY = 86_400_000;
@@ -25,7 +27,8 @@ export async function keepGigLine(ended = new Date().toISOString()) {
   const start = await kv.get('nightStart', '');
   const gigs = await kv.get('gigs', []);
   if (gigs.some((g) => (g.start ?? null) === start && start)) return null;
-  const { show } = await currentShow();
+  const { show, called } = await currentShow();
+  if (calledOff({ called }) === 'cancelled') return null; // it didn't happen
   const t = await one(`SELECT
     (SELECT COUNT(*) FROM tickets WHERE kind = 'room') AS room, (SELECT COUNT(*) FROM tickets WHERE kind = 'home') AS home,
     (SELECT COUNT(*) FROM door_in) AS inside,
@@ -73,11 +76,16 @@ export async function closeNights(at = Date.now()) {
   // or a next gig, takes the stamp away.
   await dropOldKeys(at);
   await batch(tidyDoor(at)); // the door phones' sessions (wn14e)
-  const over = await gigOver(await currentShow());
+  // Postponed (plans.js): its tickets are kept, up to 90 days; then it cancels itself, and the 30 days start here.
+  if (await cancelItself((await currentShow()).called, at)) done.push('cancelled itself');
+  const settled = await currentShow();
+  const over = await gigOver(settled);
   let ended = await kv.get('endedAt');
   if (!over && ended) { await run("DELETE FROM kv WHERE key = 'endedAt'"); ended = null; }
+  if (over && calledOff(settled) && ended !== settled.called.at) ended = await kv.set('endedAt', settled.called.at);
   if (over && !ended) ended = await kv.set('endedAt', new Date(at).toISOString());
-  if (ended && ended < cutoff && (await kv.get('clearedFor')) !== ended) {
+  const said = !calledOff(settled) && ((await kv.get('stage')) === 'closed' || !!(await one('SELECT 1 AS x FROM door_in LIMIT 1')) || !(await one('SELECT 1 AS x FROM tickets LIMIT 1')));
+  if (ended && ended < (said ? cutoff : new Date(at - KEEP_LONG * DAY).toISOString()) && (await kv.get('clearedFor')) !== ended) {
     await keepGigLine(ended);
     await batch([...NIGHT.map((t) => sql(`DELETE FROM ${t}`)), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"),sql('DELETE FROM locked WHERE collected_at IS NOT NULL')]); // seal: the sealed tickets' copies (session 59) go with their passkeys
     await kv.set('clearedFor', ended); // once per gig

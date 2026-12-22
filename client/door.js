@@ -12,7 +12,7 @@ import { fitLine } from './qframe.js';
 import { doorPhone, ticketId, newId } from './door-phone.js';
 import { keepPage, dropPage, freshen } from './keep-page.js';
 import { checkGet } from '../server/webauthn.js';
-import { CHECK_ID, REENTRY, MESSAGES, answersFor, sayFor, STATE_WORDS, SAY } from './door-words.js';
+import { ANSWERS, CHECK_ID, REENTRY, MESSAGES, answersFor, sayFor, STATE_WORDS, SAY } from './door-words.js';
 import { proofIn } from '../server/doorqr.js';
 import { clock, dayShort, gigPhoto, focusOf, priceOf, pounds, satsText, isFree } from './ticketview.js';
 
@@ -86,7 +86,7 @@ async function loadGig() {
 
 // ---- Screen 1.
 let screen = 'one'; // 'one' | 'ready' | 'sell'
-function screenOne(said = '') {
+function screenOne(said = '', cleared = false) { // cleared: nothing left to press, so Start is quiet
   stopCamera();
   closeAnswer();
   screen = 'one';
@@ -102,11 +102,12 @@ function screenOne(said = '') {
   if (adults()) name.append(el('span', 'chip', '18+'));
   // No venue: the door staff are standing in it (Rajesh, 16 Dec). The date and times on one small line, then the
   // state: who, when, what's happening; the button on its own below.
-  const when = el('p', 'small', [shortDay(show.date), show.streams && `Stage ${clock(show.streams)}`, show.lastOrders && `Ends ${clock(show.lastOrders)}`].filter(Boolean).join(' · '));
+  const when = el('p', 'small', front.called === 'postponed' ? `Was ${shortDay(gig.info?.called?.was || '')}` : [shortDay(show.date), show.streams && `Stage ${clock(show.streams)}`, show.lastOrders && `Ends ${clock(show.lastOrders)}`].filter(Boolean).join(' · '));
   const bottom = el('div', 'bottom');
-  if (front.state === 'closed') bottom.append(el('p', 'shut', SAY.closed));
+  if (front.called) bottom.append(el('p', 'shut', ANSWERS[front.called].line)); // postponed or cancelled (mo36a): nothing to scan
+  else if (front.state === 'closed') bottom.append(el('p', 'shut', SAY.closed));
   else {
-    const go = el('button', 'btn-amber', SAY.open);
+    const go = el('button', cleared ? 'btn-quiet' : 'btn-amber', SAY.open);
     go.type = 'button';
     go.onclick = () => openDoor(go);
     bottom.append(go);
@@ -214,12 +215,16 @@ let sleepy = false; // refused: this phone may turn its own screen off
 let asleep = false; // the camera was stopped because the page was hidden: Ready starts it again
 let cameraTurn = 0; // which start of the camera is the live one: a page that moved on while it was starting stops it
 function stopCamera() { cameraTurn += 1; scanner?.stop(); scanner = null; }
-async function ready() {
+// again: the page was opened again on a phone whose door is open: the scanner at once with the count it had, and the site
+// asked behind it (a phone it won't have goes back to Start). Waiting showed Start for seconds with no signal (mo36a).
+async function ready(again = false) {
   p.touch();
-  try { await count(); } catch (e) { if (e.status || !p.known) throw e; } // also the check that this phone may open the door; with no signal, the last count it had
+  if (!again) try { await count(); } catch (e) { if (e.status || !p.known) throw e; } // also the check that this phone may open the door; with no signal, the last count it had
   awake(); // asked again here: a phone that was locked while put away has lost it
   drawReady();
-  refresh();
+  const asked = refresh();
+  if (again) await Promise.race([asked, new Promise((ok) => setTimeout(ok, 4500))]);
+  if (screen !== 'ready') return;
   if (p.signal === 'ok') keepPage('door', { path: '/door.html', also: [gigPhoto(gig.show, gig.info).url] }); // here before the signal goes
   if (pending) { const p = pending; pending = null; await scan(p); return; }
   if (oldPage) answer('retry');
@@ -229,15 +234,17 @@ function drawReady() {
   root.className = 'dkf';
   const top = el('div', 'top');
   const r1 = el('div', 'r1');
-  if (adults()) r1.append(el('span', 'chip', '18+'));
-  const who = el('b', '', artistName());
-  r1.append(who);
+  // The sign small on the left, the artist in the middle, the menu on the right (Rajesh, 22 Dec).
+  const long = artistName().length > 14; // two smaller lines, never cut off
+  const who = el('b', long ? 'two' : '', artistName());
+  r1.append(sign(), who);
   const m = el('button', 'menu', '☰'); m.type = 'button'; m.setAttribute('aria-label', 'Menu'); m.onclick = menu;
   r1.append(m);
   const st = stateEl();
-  const r2 = el('div', 'r2'); r2.append(st, sign()); // the sign up here on this screen only: the foot is for thumbs (Rajesh, 20 Dec)
+  const r2 = el('div', 'r2'); r2.append(st);
+  if (adults()) r2.append(el('span', 'chip', '18+'));
   top.append(r1, r2);
-  const band = el('p', 'band cream'); // No signal · 3 to send
+  const band = el('p', 'band cream'); // Keep scanning · 3 to send later: over the foot of the camera, by the count, so nothing moves (Rajesh, 22 Dec)
   const drink = el('p', 'band'); // the artist announced the drink: until it ends
   const tip = el('p', 'band', SAY.keepOn);
   const seen = el('p', 'band', SAY.seen.replace('{artist}', artistPlain())); // Got it, for a minute (never which message)
@@ -245,7 +252,7 @@ function drawReady() {
   const video = el('video');
   const frame = el('div', 'frame'); frame.append(el('i'), el('i'), el('i'), el('i'));
   const aim = el('div', 'aim'); aim.append(el('p', '', SAY.aim));
-  cam.append(video, frame, aim);
+  cam.append(video, frame, aim, band);
   const foot = el('div');
   const cnt = el('div', 'cnt');
   const a = el('div'); const bIn = el('b'); a.append(bIn, el('small', '', SAY.inside));
@@ -264,8 +271,8 @@ function drawReady() {
     const s = el('button', 'btn-quiet', sayFor(free()).sell); s.type = 'button'; s.onclick = () => sell();
     tools.append(s);
   }
-  root.replaceChildren(band, top, tip, seen, drink, cam, foot);
-  fitLine(who);
+  root.replaceChildren(top, tip, seen, drink, cam, foot);
+  if (!long) fitLine(who);
   paint = () => {
     const was = [bIn.textContent, bTo.textContent];
     bIn.textContent = String(p.counted.inside ?? 0);
@@ -276,10 +283,10 @@ function drawReady() {
     z.classList.toggle('full', room === 0);
     out.disabled = !(p.counted.inside > 0);
     inn.disabled = !((p.counted.came ?? 0) > (p.counted.inside ?? 0));
-    band.hidden = p.signal === 'ok';
+    band.hidden = p.signal === 'ok' || !p.queue.length;
     seen.hidden = !(seenUntil > Date.now());
     tip.hidden = !sleepy;
-    band.textContent = [p.signal === 'down' ? SAY.siteDown : SAY.noSignal, SAY.keepOnScanning, p.queue.length && SAY.toSend.replace('{n}', p.queue.length)].filter(Boolean).join(' · ');
+    band.textContent = SAY.toSend.replace('{n}', p.queue.length);
     drink.hidden = !p.counted.drink;
     if (p.counted.drink) drink.replaceChildren(SAY.drink.replace('{artist}', artistPlain()), el('small', '', p.counted.drink.until ? SAY.drinkUntil.replace('{until}', clock(p.counted.drink.until)) : ''));
     for (const [n, w] of [[bIn, was[0]], [bTo, was[1]]]) if (w && w !== n.textContent) { n.classList.remove('tick'); void n.offsetWidth; n.classList.add('tick'); }
@@ -463,6 +470,7 @@ function menu() {
     sheet.replaceChildren(say, ...Object.entries(MESSAGES).map(([k, w]) => item(w, '', () => send(k))), item(SAY.close, '', close));
   };
   sheet.append(item(SAY.message, Object.values(MESSAGES).join(' · '), lines));
+  if (p.signal !== 'ok') { const row = el('p', 'sheet-row', p.signal === 'down' ? SAY.siteDown : SAY.noSignal); row.append(el('small', '', SAY.signalSay)); sheet.append(row); }
   if (p.counted.limit) { const row = el('p', 'sheet-row', SAY.roomLimit.replace('{n}', p.counted.limit)); row.append(el('small', '', SAY.roomLimitSay)); sheet.append(row); }
   sheet.append(item(SAY.practice, SAY.practiceSay, () => { close(); answer(PRACTICE[0], { practice: 0 }); }),
     item(SAY.cameraApp, SAY.cameraAppSay, close));
@@ -493,7 +501,7 @@ async function forget() {
   await p.lock();
   p.forget();
   await dropPage('door');
-  screenOne(SAY.forgotten);
+  screenOne('', true);
 }
 const locks = () => !artist && !pass(); // the artist's own browser and a demo's pass don't lock
 const mustLock = () => locks() && p.open && (p.idle() || p.over());
@@ -501,7 +509,7 @@ setInterval(() => {
   if (screen === 'one') {
     if (document.hidden) return;
     if (stale()) warm();
-    if (!gig.show.date) loadGig().then(() => { p.setGig(p.gigId(gig.show)); if (screen === 'one') screenOne(); }).catch(() => {});
+    if (!gig.show.date || front.called) loadGig().then(() => { p.setGig(p.gigId(gig.show)); if (screen === 'one') screenOne(); }).catch(() => {});
     refresh();
     return;
   }
@@ -513,6 +521,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); asleep = true; stopCamera(); return; }
   if (mustLock() || (locks() && p.open && !p.tonight && Date.now() - hiddenAt > AWAY_MS)) { if (screen !== 'one') lock(); return; }
   awake();
+  if (screen === 'one') loadGig().then(() => { if (screen === 'one') screenOne(document.getElementById('said')?.textContent || ''); }).catch(() => {}); // the gig as it is now: moved, cancelled
   if (screen === 'ready' && !ov) drawReady(); // the camera again
 });
 // A ticket's QR opened by the camera app while this page is open in the same tab.
@@ -534,11 +543,23 @@ addEventListener('click', awake, true);
 
 // ---- Start. The morning after a night, with everything sent: nothing of it stays on this phone (as Clear this night).
 if (p.nightOver()) { p.forget(); await dropPage('door'); }
-await loadGig().catch(() => {});
+const had = p.open && !code && !passCode ? p.keptGig() : null; // the door was open when this page was closed
+if (had) ({ front, ...gig } = had); else await loadGig().catch(() => {});
 if (gig.show.date) p.setGig(p.gigId(gig.show));
+const straight = !!had && p.known && !mustLock() && !front.called;
+if (had && !straight) await loadGig().catch(() => {});
 if (code) try { const out = await p.api('POST', '/api/door/handoff', { code }); p.setOpen(out.key, out); } catch {}
-screenOne();
-if (passCode) { if (await takePass()) await ready().catch(() => {}); } else if (p.open) {
+// The gig as it is now, once the site says: drawn again only if something changed.
+async function lookAgain() {
+  const was = JSON.stringify(gig.show);
+  await loadGig().catch(() => {});
+  if (p.gig !== p.gigId(gig.show)) p.setGig(p.gigId(gig.show));
+  if (screen !== 'ready') return;
+  if (front.called && !ov) { screenOne(); return; }
+  if (JSON.stringify(gig.show) === was) paint(); else if (ov) asleep = true; else drawReady(); // under an answer: once it goes
+}
+if (!straight) screenOne();
+if (straight) { lookAgain(); ready(true).catch(() => {}); } else if (passCode) { if (await takePass()) await ready().catch(() => {}); } else if (p.open) {
   if (mustLock()) lock(); else await ready().catch((e) => (e.status === 403 ? shut() : tell(SAY.noAnswer)));
 }
 awake();

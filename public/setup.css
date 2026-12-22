@@ -572,3 +572,13 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
 .board .door-pass-qr { width: min(220px, 50vw); flex: none; }
 .board .door-pass-qr svg { display: block; box-sizing: border-box; width: 100%; height: auto; padding: 12px; background: var(--cream); border-radius: 8px; } /* a camera wants a clear edge round it */
 @media (max-width: 600px) { .board #door-card .mod-add { flex-wrap: wrap; } .board #door-card .mod-add .field { flex: 1 1 100%; } .board #door-card .mod-add .btn { flex: 1; padding: 8px 6px; white-space: nowrap; } }
+
+/* If plans change (mo36a; setup/plans.js): how it stands at the top, Postpone and Cancel under The door. */
+.board .plans-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.board .plans-row .btn, .board .plans-moved .btn { min-height: 44px; margin: 0; }
+.board .plans-moved { margin-top: 12px; }
+.board .plans-moved .switch-note { margin-bottom: 10px; }
+#plans-card, #plans-top { padding-bottom: 18px; }
+.board .plans-moved[hidden] { display: none; }
+#plans-top { margin-bottom: 14px; }
+#plans-top p { margin: 0; font-size: 17px; color: var(--cream); }

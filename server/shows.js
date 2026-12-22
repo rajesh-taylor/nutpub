@@ -51,6 +51,7 @@ export const blank = () => ({
   town: '',                             // session 85: the venue's town, its own line on the ticket page (the venue's name once only)
   postcode: '',                         // session 85 (Rajesh): the full address for fans going, as the ticket page may be all they get
   capacity: null,                       // Max. capacity: how many venue tickets there are; blank: no limit
+  meetup: false,                        // mo36a (Rajesh 21 Dec): a meetup, not a gig: its own welcome once in, comments off when it's ticked
   age: null,                            // tp07 (Rajesh 8 Dec): 18 for an 18+ night, the ticket page's 18+ chip; null: all ages
   date: '',                             // YYYY-MM-DD, UK time
   doors: '',                            // HH:MM, session 85: doors open (the door and the bar); before Starts
@@ -154,6 +155,7 @@ export function clean(input = {}) {
     town: text(input.town, 60),
     postcode: text(input.postcode, 12).toUpperCase(),
     capacity: (() => { const n = Math.floor(Number(input.capacity)); return input.capacity !== '' && input.capacity != null && n >= 1 && n <= 100_000 ? n : null; })(),
+    meetup: on(input.meetup),
     age: input.age === true || Number(input.age) === 18 ? 18 : null,
     date: /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : '',
     doors: TIME.test(input.doors) ? input.doors : '',
@@ -206,17 +208,20 @@ export function clean(input = {}) {
 }
 
 const now = () => new Date().toISOString();
+const ukDate = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 
 export async function currentShow() {
-  const row = await one("SELECT settings, updated FROM shows WHERE id = 'current'");
+  const [row, c] = await Promise.all([one("SELECT settings, updated FROM shows WHERE id = 'current'"), kv.get('called', null)]);
   const { show, problems } = clean(row ? JSON.parse(row.settings) : blank());
   // No page name yet: on Longy's site the home page; on a stage (whose / is the setlist) /gig, so Plan gig's phone and
   // the fan's tab show the ticket, not the setlist (Rajesh 15 Nov).
-  return { show, problems, updated: row?.updated ?? null, path: show.page ? `/${show.page}` : stageDb()?.id ? '/gig' : '/' };
+  return { show, problems, called: c, updated: row?.updated ?? null, path: show.page ? `/${show.page}` : stageDb()?.id ? '/gig' : '/' };
 }
 
-// The gig has been: the host ended the night, or its date has gone.
-export const gigOver = async (settled) => (await kv.get('stage')) === 'closed' || settled.problems.includes('date.past');
+// Postponed or cancelled (plans.js): nobody new gets a ticket and the door doesn't scan.
+export const calledOff = (settled) => (['postponed', 'cancelled'].includes(settled.called?.state) ? settled.called.state : '');
+// The gig has been: the host ended the night, its date has gone, or it was cancelled. A postponed one hasn't.
+export const gigOver = async (settled) => (calledOff(settled) ? calledOff(settled) === 'cancelled' : (await kv.get('stage')) === 'closed' || settled.problems.includes('date.past'));
 
 // Past gigs' keys (wn14, item 5), 31 days: a ticket from another night then says which night it's for, not just Sorry. The
 // key signs nothing any more (gigKey() makes the next gig its own): it only checks, and only the server's half of a
@@ -238,10 +243,12 @@ export async function dropOldKeys(at) { // the nightly clean-up (closing.js)
 // A finished gig clears itself when the artist gives the next one a date, or presses Finish gig on Takings: tickets,
 // chat and stage. Its one-line totals are kept first (Past gigs). Payments stay to collect.
 export async function clearGig() {
+  const { called } = await currentShow();
   await keepGigLine((await kv.get('endedAt')) || undefined);
   await keepOldKey();
-  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1'), ...endPasses()]);
+  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom', 'called')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1'), ...endPasses()]);
   const at = now();
+  if (calledOff({ called }) === 'cancelled' && called.was >= ukDate()) await kv.set('called', { state: 'next', was: called.was, line: '', at }); // whoever had a ticket still reads that the night is off
   await kv.set('nightStart', at); // Takings counts this gig from here
   await kv.set('stage', 'doors');
   await kv.set('stageAt', at);
@@ -257,6 +264,16 @@ async function moveGig() {
   await kv.set('stageAt', now());
 }
 
+// What the ticket page says after a move: "Was Fri 18 Dec". Plan gig saves while a date is typed, so within the hour the
+// first date stays the one it was; back on that date, there's nothing to say.
+async function movedFrom({ show, called }, to = '') {
+  const typing = called?.state === 'moved' && Date.now() - Date.parse(called.at) < 3_600_000;
+  const was = called?.state === 'postponed' || typing ? called.was : show.date;
+  if (!was) return;
+  if (was === to) await run("DELETE FROM kv WHERE key = 'called'");
+  else await kv.set('called', { state: 'moved', was, line: '', at: typing ? called.at : now() });
+}
+
 // Finish gig (Takings, once a gig is over; it was Next gig on Plan gig): one tap clears it, as a new date would, and keeps every setting. A date
 // that has gone becomes today, so the page is ready to use at once. Refused while a gig is still on: it would cancel
 // tickets people hold.
@@ -264,8 +281,8 @@ export async function nextGig() {
   const was = await currentShow();
   if (!(await gigOver(was))) throw new Error('This gig isn\u2019t over yet.');
   await clearGig();
-  if (was.problems.includes('date.past')) {
-    const show = { ...was.show, date: new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) };
+  if (calledOff(was) || was.problems.includes('date.past')) { // after a cancelled one: no date until the artist gives it
+    const show = { ...was.show, date: calledOff(was) ? '' : ukDate() };
     await run("UPDATE shows SET settings = ?, updated = ? WHERE id = 'current'", JSON.stringify(show), now());
   }
   return currentShow();
@@ -276,6 +293,12 @@ export async function nextGig() {
 export async function saveShow(input, { keep = false } = {}) {
   const was = await currentShow();
   if (keep) input = { ...input, artist: was.show.artist, page: was.show.page, lightning: was.show.lightning, splits: was.show.splits };
+  // Called off (plans.js): the date moves only from the card's Set a new date (newDate: that postponement's own time), so
+  // an old Plan gig tab or a saved gig can't put the old one back. A cancelled gig's never does: Undo, or the next gig.
+  const off = calledOff(was);
+  if (off && !(off === 'postponed' && input.newDate && input.newDate === was.called.at && input.date)) input = { ...input, date: was.show.date };
+  // A meetup ticked: comments start off (Rajesh 21 Dec); the organiser may turn them on after.
+  if (input.meetup === true && !was.show.meetup) input = { ...input, comments: false };
   let { show, problems } = clean(input);
   // A new date on a gig that hasn't happened is a postponement: its tickets stand. Its date gone with tickets sold and
   // End night never pressed, only the artist knows (called off on the night, or done and forgotten): Plan gig asks, and
@@ -285,17 +308,21 @@ export async function saveShow(input, { keep = false } = {}) {
     const sold = (await one('SELECT COUNT(*) AS n FROM tickets')).n;
     const closed = (await kv.get('stage')) === 'closed';
     // Plan gig saves while a date is typed: a year half typed (0002) would make the gig look over.
-    if (past && sold && !closed) throw new Error('That date has passed.');
+    if (past && (sold || off) && !closed) throw new Error('That date has passed.');
     if (!past && (await gigOver(was))) {
       if (closed || !sold || input.happened === 'yes') await clearGig();
-      else if (input.happened === 'no') await moveGig();
+      else if (input.happened === 'no') { await moveGig(); await movedFrom(was); }
       else throw Object.assign(new Error('Not saved yet: did the last gig happen? Change the date on Plan gig to say.'), { extra: { happened: { was: was.show.date, sold } } });
+    } else if (!past && (off || sold)) {
+      // Called off with people already in (tonight's date, moved this evening): they come in again on the new night.
+      if (off || (was.show.date === ukDate() && (await one('SELECT 1 AS x FROM door_in LIMIT 1')))) await moveGig();
+      await movedFrom(was, show.date);
     }
   }
   // A new date ends the last gig's replay: the page is the next gig's now (Finish gig alone keeps it, session 34).
   if (show.date && show.date !== was.show.date && (await kv.get('replay', null))) await endReplay();
   // Once a ticket has sold the name and the address are fixed until New night: posters and saved links depend on them.
-  if ((await one('SELECT 1 AS x FROM tickets LIMIT 1'))) {
+  if (off || (await one('SELECT 1 AS x FROM tickets LIMIT 1'))) {
     const before = (await currentShow()).show;
     // Free or paid is fixed too (wn15): nobody who paid sees it turn free, and a free ticket never turns into a paid night's.
     if (show.ticket.free !== before.ticket.free) ({ show, problems } = clean({ ...input, ticket: before.ticket, ...(before.ticket.free ? { stream: before.stream } : {}) }));

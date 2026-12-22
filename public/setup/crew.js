@@ -202,12 +202,23 @@ export function crewStart1() {
   };
   $('mute-refresh').onclick = async () => { try { await findMute(await api('GET', '/api/admin/mute-list')); } catch (e) { muteSay(e.detail || e.message); } };
   $('mute-stop').onclick = async () => { await api('DELETE', '/api/admin/mute-list').catch(() => {}); $('mute-npub').value = ''; muteLine({}); muteSay('Your Nostr mute list no longer applies here.'); };
+  // No name yet: said right under the box (the page's own status line is off the screen here; Rajesh's door run, 22 Dec).
+  const nameFirst = (input) => {
+    const row = input.closest('.mod-add');
+    if (!row.nextElementSibling?.matches('.name-first')) {
+      const say = Object.assign(document.createElement('p'), { className: 'switch-note name-first', textContent: 'Type their name first.' });
+      say.setAttribute('role', 'status');
+      row.after(say);
+      input.addEventListener('input', () => say.remove(), { once: true });
+    }
+    input.focus();
+  };
   for (const [role, nameId] of [['producer', 'crew-name'], ['door', 'door-name']]) {
     const R = ROLES[role];
     $(nameId).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $(R.make).click(); } });
     $(R.make).onclick = async () => {
       const name = $(nameId).value.trim();
-      if (!name) return $(nameId).focus();
+      if (!name) return nameFirst($(nameId));
       try {
         const m = await api('POST', '/api/admin/crew', { role, name });
         keepCrewLink(m.id, `${frontDoor}/crew#i=${m.stage}.${m.code}`);
@@ -219,7 +230,7 @@ export function crewStart1() {
   }
   $('door-pass').onclick = async () => {
     const name = $('door-name').value.trim();
-    if (!name) return $('door-name').focus();
+    if (!name) return nameFirst($('door-name'));
     try {
       const m = await api('POST', '/api/admin/crew/pass', { name });
       passes.set(m.id, `${location.origin}/door.html#p=${m.code}`);

@@ -9,7 +9,7 @@ import { one, all, run, sql, batch, kv, siteUrl, stageDb } from './db.js';
 import { cashuGate } from './gate.js';
 import { stepAt, STEP } from './totp.js';
 import { makeGigKey, signBlind, isPoint, readProof, checkProof, shortY } from './blind.js';
-import { current, showOf, publicShow, ticketSplit, opensAt, stageNow, pollEvery, gigOver, freeStatus, barCollab, barHours, doorState, oldGigs } from './shows.js';
+import { current, showOf, calledOff, publicShow, ticketSplit, opensAt, stageNow, pollEvery, gigOver, freeStatus, barCollab, barHours, doorState, oldGigs } from './shows.js';
 import { checkGet, challengeOk, spend, site, parentOf } from './passkey.js';
 import { liveNow, freeUntil } from './live.js';
 import { endHelper } from './crew.js';
@@ -216,6 +216,8 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // The scan: the ticket's QR opens /door.html#b=<proof> on the doorman's phone (blind.js has the proof's layout).
   route('POST', '/api/door/scan', doorman, async (c) => {
     if (!(await doorOn(c))) return json({ result: 'off' });
+    const off = calledOff(await current(c));
+    if (off) return json({ result: off }); // postponed or cancelled (plans.js)
     await touched(c);
     const b = await body(c);
     const { capacity: limit } = await showOf(c);
@@ -301,7 +303,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   });
   // No scanner? Show a door word: from the fan's own phone, with no pass (so the word isn't tied to the purchase).
   route('POST', '/api/door/word', async (c) => {
-    if (!(await doorOn(c))) return json({ result: 'off' });
+    if (!(await doorOn(c)) || calledOff(await current(c))) return json({ result: 'off' });
     const { y, ...said } = await doorCheck(str((await body(c))?.proof));
     // In already, with a Bar collab's drink (session 85c): the same word pours it by hand at a bar with no camera.
     const forBar = said.result === 'already' && said.checks?.fresh && barCollab(await showOf(c));
@@ -340,10 +342,10 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // used: the phone has been used since it last asked (Sell a ticket), so its session lives on; asking alone doesn't count.
   // msg: the last message this phone sent, by its own id: whether the artist has pressed Got it, and never which one it was.
   const seenIt = async (id) => (SCAN_ID.test(id || '') && (await one("SELECT seen FROM door_log WHERE id = ? AND kind LIKE 'msg-%'", id))?.seen ? { seen: true } : {});
-  route('GET', '/api/door/count', doorman, async (c) => { if (c.url.searchParams.get('used')) await touched(c); const show = await showOf(c); return json({ ...(await seenIt(c.url.searchParams.get('msg'))), on: await doorOn(c), gig: await gigLine(c), state: await doorState(show), limit: show.capacity, reentry: show.door.reentry, drink: await drinkLine(show), now: Date.now(), ...(await counts()) }); });
+  route('GET', '/api/door/count', doorman, async (c) => { if (c.url.searchParams.get('used')) await touched(c); const show = await showOf(c); return json({ ...(await seenIt(c.url.searchParams.get('msg'))), on: await doorOn(c), gig: await gigLine(c), state: calledOff(await current(c)) || await doorState(show), limit: show.capacity, reentry: show.door.reentry, drink: await drinkLine(show), now: Date.now(), ...(await counts()) }); });
   // Screen 1 (wn14a), before the passkey: only what the gig's own ticket page shows anyone (the page reads /api/show for
   // the rest), and the door's state. practice: a demo's door, opened without a passkey.
-  route('GET', '/api/door/front', async (c) => json({ state: await doorState(await showOf(c)), on: await doorOn(c), practice: await practiceStage() }));
+  route('GET', '/api/door/front', async (c) => json({ state: calledOff(await current(c)) || await doorState(await showOf(c)), on: await doorOn(c), practice: await practiceStage(), called: calledOff(await current(c)) }));
   // Start scanning tickets: one press of a door helper's passkey, checked against thenutpub.com's copy of its public key.
   route('POST', '/api/door/open', async (c) => {
     if (!stageDb()?.id || !c.env?.DB) return json({ error: 'not_found' }, 404);
@@ -432,6 +434,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   route('POST', '/api/admin/stage', crew, async (c) => {
     const stage = (await body(c))?.stage;
     if (!STAGES.includes(stage)) return json({ error: 'bad_stage' }, 400);
+    if (['open', 'on'].includes(stage) && calledOff(await current(c))) return json({ error: 'called', detail: `This gig is ${calledOff(await current(c))}. See Plan gig.` }, 409);
     // A free stream opens only once the artist has paid for it up front (upfront.js, session 35).
     if (['open', 'on'].includes(stage) && !(await freeStatus(await showOf(c))).covered) {
       return json({ error: 'unpaid_stream', detail: 'Pay for the free stream on 1 · Plan gig first.' }, 409);
@@ -495,6 +498,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     if (!isPoint(blind)) return json({ error: 'no_blind', detail: FREE_WORDS.changed }, 400);
     if (!isFree(show) || !show.capacity) return json({ error: 'not_ready', detail: FREE_WORDS.changed }, 409);
     if (!(await hasTicket(c.pass))) {
+      if (calledOff(await current(c))) return json({ error: 'called', detail: FREE_WORDS.changed }, 409);
       if (nightIsOver(show, await stageNow(show), ukTime())) return json({ error: 'over', detail: FREE_WORDS.over }, 409);
       const made = await run(`INSERT OR IGNORE INTO tickets (pass, sats, at, kind, code) SELECT ?, 0, ?, 'room', ?
         WHERE (SELECT COUNT(*) FROM tickets WHERE kind = 'room') < ?`, c.pass, now(), randomHex(12), show.capacity);

@@ -40,6 +40,7 @@ body.tp {
 .tp-main { position: relative; width: min(1240px, calc(100% - 96px)); margin: -150px auto 0; display: flex; flex-direction: column; gap: var(--s5); padding: 0; max-width: none; }
 .tp-name { display: flex; align-items: baseline; gap: var(--s3) var(--s6); flex-wrap: wrap; }
 .tp-name h1 { margin: 0; font-size: clamp(72px, 9.2vw, 132px); line-height: .85; letter-spacing: .02em; overflow-wrap: anywhere; }
+.tp-name h1.long { font-size: clamp(44px, 5vw, 72px); line-height: .92; max-width: min(38%, 460px); overflow-wrap: break-word; text-wrap: balance; }
 .tp-facts { display: flex; gap: var(--s4) var(--s7); flex-wrap: wrap; padding-top: 6px; }
 .tp-day, .tp-town { font-size: 28px; line-height: 1.1; }
 .tp-phone-day, .tp-phone-when, .tp-phone-where, .tp-price-top { display: none; }
@@ -247,6 +248,7 @@ body.tp {
   .tp-main { width: auto; margin: -96px 0 0; padding: 0 18px; gap: var(--s3); }
   .tp-name { display: block; }
   .tp-name h1 { font-size: 84px; }
+  .tp-name h1.long { font-size: 52px; max-width: none; }
   /* wn15 (Rajesh, 19 Dec, A of two): the date and the price on one line, as one headline; the address full width below. */
   .tp-facts { border: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--s3); }
   .tp-facts .tp-when { display: contents; }
@@ -323,6 +325,62 @@ body.tp {
   /* tp04: on a bought ticket it sits above the ticket in the page and scrolls away, never over the QR. */
   .tp-bought .received { position: static; inset: auto; width: auto; margin: 0 0 var(--s3); box-shadow: none; }
   .tonight .tk-place { font-size: 30px; }
+}
+
+/* ---- If plans change (mo36a, Rajesh 21 Dec): postponed, cancelled, a new date. Words only, cream, no red. */
+.tp-notice { background: var(--panel); border: 1px solid var(--line2); border-radius: var(--r-card); padding: 20px 22px; }
+.nt-words { display: flex; flex-direction: column; gap: 10px; }
+.tp[data-view="called"] .tp-chips { display: none; } /* the ticket's own line says the room */
+#nt-kind { margin: 0; } #nt-kind[hidden] { display: none; }
+.tp-notice[hidden], .tp-notice [hidden], .tp-row[hidden], .tp-keep[hidden] { display: none; }
+.tp-notice h2 { margin: 0; font-size: 46px; line-height: .95; letter-spacing: .05em; text-transform: uppercase; color: var(--paper); }
+.nt-words p { font-size: 17px; line-height: 1.4; }
+.nt-words .nt-quote { font-size: 20px; line-height: 1.35; font-weight: 600; overflow-wrap: anywhere; }
+.tp-notice .nt-small { color: var(--smoke); }
+.tp:is([data-view="called"]) .tp-price-top { display: none !important; }
+#tk-times { white-space: pre-line; }
+/* Postponed or cancelled (Rajesh 22 Dec): one card, clear of the photo. The news left, the biggest words in it; the night
+   right, past a hairline. A phone: the night below the news. */
+.tp[data-view="called"] .tp-facts { flex-direction: column; flex-wrap: nowrap; gap: var(--s4); padding: 0; }
+@media (min-width: 761px) {
+  .tp[data-view="called"] .tp-notice { margin-top: 60px; padding: var(--s6); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content); gap: var(--s6); align-items: center; }
+  .tp[data-view="called"] .tp-notice h2 { font-size: clamp(50px, 7.4vw, 108px); line-height: .88; letter-spacing: .03em; }
+  .tp[data-view="called"] .nt-words { gap: var(--s4); }
+  .tp[data-view="called"] .tp-facts { max-width: 420px; border-left: 1px solid var(--line2); padding-left: var(--s6); }
+  .tp[data-view="called"] .tp-tags { margin: 0; align-self: flex-start; }
+}
+@media (max-width: 760px) {
+  .tp[data-view="called"] .tp-notice { margin-top: 36px; }
+  .tp[data-view="called"] .tp-notice h2 { font-size: min(64px, 17vw); line-height: .9; }
+  .tp[data-view="called"] .tp-facts { display: flex; gap: 6px; border-top: 1px solid var(--line2); margin-top: 20px; padding-top: 18px; }
+  .tp[data-view="called"] .tp-phone-day { font-size: 28px; } .tp[data-view="called"] .tp-phone-when, .tp[data-view="called"] .tp-phone-where { font-size: 16px; }
+  .tp[data-view="called"] .tp-tags { margin-top: 8px; }
+}
+/* A ticket in an in-between window (a tablet, half a laptop): the saving goes below it, so the date has its room. */
+@media (min-width: 761px) and (max-width: 1240px) {
+  .tp-bought { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 761px) and (max-width: 940px) {
+  .tp[data-view="called"] .tp-notice { padding: var(--s5); gap: var(--s5); } .tp[data-view="called"] .tp-facts { max-width: 280px; padding-left: var(--s5); }
+  .tp-ticket .tk-top { padding: var(--s5); } .tp-ticket .tk-bottom { padding: var(--s5); }
+  .tk-when { font-size: 34px; } .tk-qr img { width: 240px; height: 240px; } .tk-say { width: 268px; }
+}
+/* Let in, nothing more to show: the words fill the ticket. A gig: a warm light comes up once and stays; a meetup: none. */
+.tk-big[hidden], .tk-say p[hidden] { display: none; }
+.inside .tk-bottom { position: relative; justify-content: center; align-items: flex-start; min-height: 320px; z-index: 1; }
+.inside .tk-say { position: relative; width: auto; margin: 0; gap: 14px; }
+.inside .tk-bottom p.tk-night { font-size: 20px; }
+.inside .tk-bottom p.tk-big { font-size: clamp(72px, 21vw, 104px); line-height: .88; letter-spacing: .03em; color: var(--paper); }
+.tp .inside #tk-note span:first-child { font: 400 21px/1.35 var(--body); letter-spacing: 0; }
+.lit::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-card); pointer-events: none;
+  background: radial-gradient(70% 55% at 78% 106%, rgb(217 151 57 / .55), rgb(217 151 57 / .16) 45%, transparent 75%); animation: tk-light 2.4s ease-out 1; }
+@keyframes tk-light { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .lit::after { animation: none; } }
+@media (min-width: 761px) { .tp-bought:has(> .tp-keep[hidden]) { grid-template-columns: minmax(0, 1fr); max-width: 900px; } .inside .tk-bottom { width: 420px; box-sizing: border-box; align-items: flex-start; } .inside .tk-bottom p.tk-big { font-size: 96px; } .inside .tk-say p { font-size: 18px; } }
+@media (max-width: 760px) {
+  .tp-notice h2 { font-size: 40px; letter-spacing: .04em; }
+  .tp.tp-told:not([data-view="buy"]) .tp-hero { height: 240px; }
+  .inside .tk-bottom { min-height: max(300px, calc(100svh - 440px)); }
 }
 
 /* ---- The footer in capitals, spaced (call 8): the project left, SUPPORT · PRIVACY right, a hairline above; on a

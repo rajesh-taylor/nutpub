@@ -13,6 +13,8 @@ export const ANSWERS = {
   full: { colour: 'check', mark: '⏸', word: 'Full', line: 'The room’s full.', next: 'In when someone leaves.' }, // the ticket isn't used up
   buycode: { colour: 'check', mark: '↻', word: 'Buy code', line: 'Buy on your phone, then show your ticket.', next: '' },
   off: { colour: 'check', mark: '⏸', word: 'Door off', line: 'The artist hasn’t turned the door on.', next: '' },
+  postponed: { colour: 'check', mark: '⏸', word: 'Postponed', line: 'Tickets work on the new date.', next: '' }, // mo36a: a door phone already open when the artist pressed it
+  cancelled: { colour: 'no', mark: '✕', word: 'Cancelled', line: 'This one isn’t happening.', next: '' },
   wait: { colour: 'check', mark: '↻', word: 'Try again', line: 'No answer just now.', next: 'Scan again.' },
   nope: { colour: 'no', mark: '✕', word: 'Sorry', line: 'Not a ticket for this gig.', next: 'The artist can help.' },
 };
@@ -23,12 +25,12 @@ export const CHECK_ID = 'CHECK ID · 18+'; // on Come in at an 18+ gig
 const FREE_ANSWERS = { ...ANSWERS, buycode: { colour: 'check', mark: '↻', word: 'Ticket code', line: 'Get it on your phone, then show your ticket.', next: '' } };
 export const answersFor = (free) => (free ? FREE_ANSWERS : ANSWERS);
 // The server's answer (POST /api/door/scan) → the table's.
-export const answerOf = (result) => ({ in: 'in', back: 'back', already: 'already', night: 'night', full: 'full', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off' })[result] || 'nope';
+export const answerOf = (result) => ({ in: 'in', back: 'back', already: 'already', night: 'night', full: 'full', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off', postponed: 'postponed', cancelled: 'cancelled' })[result] || 'nope';
 // A ticket let in under 30 s ago is Come in again on the phone that let it in (the double scan); on any other door phone the
 // helper is told. Only the phone knows which it was (its own list, hereAt): the server never keeps which phone scanned whom.
 export const scanAnswer = (out, hereAt, now = Date.now()) => (out.again && !(now - hereAt < 60_000) ? 'other' : answerOf(out.result));
 // The show's state in words anyone at a venue gets (Rajesh, wn14); before doors, the doors time.
-export const STATE_WORDS = { before: (doors) => (doors ? `Doors ${doors}` : 'Doors soon'), doors: () => 'Doors open', live: () => 'Stage is live', ended: () => 'Show ended', closed: () => 'Door closed' };
+export const STATE_WORDS = { before: (doors) => (doors ? `Doors ${doors}` : 'Doors soon'), doors: () => 'Doors open', live: () => 'Stage is live', ended: () => 'Show ended', closed: () => 'Door closed', postponed: () => 'Postponed', cancelled: () => 'Cancelled' };
 // Each screen's other words, counted in the test too.
 export const SAY = {
   open: 'Start scanning tickets',
@@ -59,9 +61,9 @@ export const SAY = {
   full: 'Full',
   limit: 'limit {n}',
   noSignal: 'No signal',
-  siteDown: 'Site down', // wn14e: the same to the door, said for the artist's sake
-  keepOnScanning: 'keep scanning',
-  toSend: '{n} to send',
+  siteDown: 'Site down',
+  signalSay: 'Keep scanning. It catches up by itself.', // in the menu, under either of those: the door's own screen never says them (Rajesh, 22 Dec)
+  toSend: 'Keep scanning · {n} to send later', // the cream strip, only while something waits
   later: '{n} to send when the signal’s back.', // on the first screen, locked
   again: 'Signal’s back. Press Start scanning tickets to send {n}.',
   openOnce: 'No signal. This phone needs it once to open tonight’s door.',
@@ -73,7 +75,6 @@ export const SAY = {
   forgetWait: 'Once everything’s sent.',
   forgetSure: 'All done here? The door closes on this phone.',
   forgetYes: 'Yes, clear it',
-  forgotten: 'Cleared. Nothing of tonight is left on this phone.',
   drink: 'Drink on {artist} at the bar',
   drinkUntil: 'Until {until}',
   drinkIn: 'A drink on {artist} at the bar.',

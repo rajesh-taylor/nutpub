@@ -69,6 +69,7 @@
         <p class="hint" id="signin-note"></p>
       </form>
 
+      <section class="panel wide" id="plans-top" data-room="night" role="status" hidden><h2></h2><p></p><div class="plans-row" data-artist></div></section>
       <section class="panel" id="next-gig" data-room="night" hidden>
         <p>This gig is over. Move your money on <a href="/takings">Your takings</a>, then press Finish gig there: this page opens for the next one, same settings. Or give the next gig its date here.</p>
       </section>
@@ -161,6 +162,8 @@
               <label class="field" data-night="room both">Max. capacity<input type="number" min="1" max="100000" inputmode="numeric" data-path="capacity" id="capacity" placeholder="No limit"></label>
               <!-- tp07: an 18+ night (the ticket page's 18+ chip). -->
               <label class="choice inline plan-age"><input type="checkbox" data-path="age"> 18+ only</label>
+              <!-- mo36a: its own welcome once people are in; comments start off. -->
+              <label class="choice inline plan-age"><input type="checkbox" data-path="meetup"> This is a meetup</label>
             </div>
             <div class="plan-when">
               <label class="field">Date<input type="date" data-path="date"></label>
@@ -298,6 +301,14 @@
                 <label class="choice"><input type="radio" name="reentry" data-path="door.reentry" value="none"> <span><b>No re-entry</b></span></label>
               </div>
             </div>
+          </section>
+
+          <!-- If plans change (mo36a; setup/plans.js): a free gig's Postpone and Cancel, the artist's alone. -->
+          <section class="panel wide" id="plans-card" data-room="night" data-artist hidden>
+            <h2>If plans change</h2>
+            <p class="switch-note">Know the new date? Just change it above. Tickets still work.</p>
+            <div class="plans-moved" id="plans-moved" hidden><p class="switch-note"></p><button type="button" class="btn quiet" id="plans-news">Share the news</button></div>
+            <div class="plans-row"><button type="button" class="btn quiet" id="postpone">Postpone</button><button type="button" class="btn quiet" id="cancel-gig">Cancel this gig</button></div>
           </section>
 
           <!-- Extras, folded (session 84): goals, splits, tip buttons, the pinned message, List live on Nostr. -->

@@ -72,6 +72,7 @@ const LABEL = { open: ['Start stream', 'Stream on', 'Stream on'], on: ['Start sh
 const SHORT = { open: ['Start stream', 'Streaming', 'Stream'], on: ['Start show', 'Show on', 'Show'], closed: ['End night', 'Ended', 'Ended'] }; // one line each on a phone
 const phone = matchMedia('(max-width: 700px)');
 phone.onchange = () => steps();
+addEventListener('gig-called', () => { if (now) steps(); }); // postponed or cancelled: nothing to start (the server says no too)
 const TICK = '\u2713 ';
 const hhmm = (iso) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
 const lasted = (iso) => { const m = Math.max(0, Math.floor((now.now - Date.parse(iso)) / 60_000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -81,7 +82,7 @@ function steps() {
     const i = ORDER.indexOf(b.dataset.stage);
     const [next, current, past] = (phone.matches ? SHORT : LABEL)[b.dataset.stage];
     const isNow = i === at && now.stage !== 'doors';
-    b.disabled = b.dataset.stage !== NEXT[now.stage];
+    b.disabled = b.dataset.stage !== NEXT[now.stage] || (!!document.body.dataset.called && b.dataset.stage !== 'closed');
     b.classList.toggle('now', isNow);
     b.classList.toggle('done', i < at || (isNow && now.stage === 'closed'));
     b.textContent = i < at || (isNow && now.stage === 'closed') ? TICK + past : isNow ? current : next;

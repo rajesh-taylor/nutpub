@@ -25,7 +25,10 @@
     <div class="tp-name">
       <h1 class="bb" id="tp-artist"></h1>
     </div>
+    <!-- mo36a: postponed, cancelled or moved, in words only (client/ticketview.js calledNotice). -->
+    <section class="tp-notice" id="tp-notice" role="status" hidden><div class="nt-words"><h2 class="bb" id="nt-title"></h2><p class="nt-quote" id="nt-quote"></p><p id="nt-line"></p><p class="nt-small" id="nt-small"></p></div></section>
     <div class="tp-facts">
+      <p class="tk-kind" id="nt-kind" hidden></p>
       <div class="tp-when"><p class="bb tp-day" id="tp-day"></p><p class="tp-times" id="tp-times"></p><p class="bb tp-phone-day" id="tp-phone-day"></p><p class="tp-phone-when" id="tp-phone-when"></p><p class="tp-phone-where" id="tp-phone-where"></p></div>
       <div class="tp-where"><p class="bb tp-town" id="tp-town"></p><p id="tp-street"></p></div>
       <span class="tp-price-top"><span class="bb" id="tp-price-top"></span><small id="tp-sats-top"></small></span>
@@ -126,6 +129,7 @@
             </svg>
             <div class="tk-say">
               <p class="tk-night" id="tk-night" hidden><span class="tk-tick" aria-hidden="true">✓</span> <span id="tk-in"></span></p>
+              <p class="bb tk-big" id="tk-big" hidden></p>
               <p id="tk-note"></p>
               <p class="tk-watch" id="tk-watch-row" hidden><a class="tp-go" id="tk-watch">Watch now</a></p>
             </div>

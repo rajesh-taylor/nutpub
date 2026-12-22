@@ -4,16 +4,22 @@
 import { clock } from '/js/ticketview.js';
 
 const head = document.querySelector('.board-head');
-if (head && !['cellar', 'keys'].includes(document.body.dataset.room)) {
+async function draw() {
   const r = await fetch('/api/show', { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
   const s = r?.show;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s?.date || '')) {
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) === s.date;
-    const day = today ? 'Tonight' : new Date(`${s.date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-    const stub = Object.assign(document.createElement('p'), { className: 'gig-stub' });
-    const where = Object.assign(document.createElement('span'), { textContent: s.venue || 'Online' });
-    if (s.streams) where.append(Object.assign(document.createElement('small'), { textContent: `Starts ${clock(s.streams)}` }));
-    stub.append(Object.assign(document.createElement('b'), { textContent: day }), where);
-    head.after(stub);
-  }
+  const off = { postponed: 'Postponed', cancelled: 'Cancelled' }[r?.called?.state]; // mo36a: said here too, on every page of the gig's
+  document.body.dataset.called = off || ''; dispatchEvent(new Event('gig-called')); // Show Time: nothing to start (showtime.js)
+  document.querySelector('.gig-stub')?.remove();
+  if (!off && !/^\d{4}-\d{2}-\d{2}$/.test(s?.date || '')) return;
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' }) === s.date;
+  const day = off || (today ? 'Tonight' : new Date(`${s.date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }));
+  const stub = Object.assign(document.createElement('p'), { className: 'gig-stub' });
+  const where = Object.assign(document.createElement('span'), { textContent: s.venue || 'Online' });
+  if (s.streams && !off) where.append(Object.assign(document.createElement('small'), { textContent: `Starts ${clock(s.streams)}` }));
+  stub.append(Object.assign(document.createElement('b'), { textContent: day }), where);
+  head.after(stub);
+}
+if (head && !['cellar', 'keys'].includes(document.body.dataset.room)) {
+  await draw();
+  addEventListener('gig-moved', draw); // Plan gig: a new date, Postpone, Cancel, Undo (setup/plans.js)
 }

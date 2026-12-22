@@ -13,6 +13,7 @@ import { mountDoor } from './door.js';
 import { mountTakings, artistKey } from './takings.js';
 import { mountRecover } from './recover.js';
 import { mountTakingsSeal } from './takings-seal.js';
+import { mountPlans, plansFor, calledForAll } from './plans.js';
 import { mountPhoto, photoInfo } from './photo.js';
 import { gigPhoto, isFree } from '../client/ticketview.js';
 import { mountLive, useStream } from './live.js';
@@ -156,7 +157,7 @@ route('GET', '/api/show', async (c) => {
   const list = stageDb().id ? await kv.get('setlist', null) : null;
   const judge = !!list?.only && !['buy', 'door'].includes(list.at); // bt01's Buy a ticket and bt02's door practice: no Judges' list
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
-  return json({ ...now, show: shown, photo, photos, shelf, roles, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
+  return json({ ...now, called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link. ?to=ticket: the ticket
 // page's own (its Or scan to buy on your phone, 8 Dec: after the start time the gig's link opens the night, not the
@@ -170,7 +171,7 @@ route('GET', '/api/show/qr.svg', async (c) => {
 // With the replay's price and the free stream's (session 35): Plan gig's cards follow each save.
 route('PUT', '/api/admin/show', crew, attempt(async (c) => {
   const now = await saveShow(await body(c), await keep(c));
-  return forRole(c, { ...now, replay: await replayPrice(now.show), free: await freeStatus(now.show) });
+  return forRole(c, { ...now, called: plansFor(now.called), replay: await replayPrice(now.show), free: await freeStatus(now.show) });
 }));
 // Finish gig. On a stage it also ticks the gig off the setlist and opens the next one (setlist.js).
 // The page sends what its Move took out (the amount and the mint's fee), for the gig's receipt; it's only kept on the
@@ -228,6 +229,7 @@ mountNostrLive(route, admin); // the gig listed live on Nostr (NIP-53, session 5
 mountStageDoor(route); // the artist's passkey, Back to your gigs, the judges' stages (thenutpub.com only)
 mountJoin(route, admin); // artists by invite, from Rajesh's own Cellar (thenutpub.com only, session 70)
 mountRecover(route, admin); // the 12 words win the gig back (stages only, session 54)
+mountPlans(route, admin); // Postpone and Cancel (mo36a)
 mountTakingsSeal(route, admin); // the takings key kept with the artist's passkey (stages only, session 76)
 mountCrew(route, admin); // show producers by invite (stages only, session 55)
 mountStripe(route, admin, pass); // Connect with Stripe in Cellar: card money straight to the artist's own account (session 62)

@@ -2,6 +2,7 @@
 import { satsFrom } from '/js/money.js';
 import { ask } from '/js/ask.js';
 import { $, show, form, applyNight, read, languageChoices, refresh, markDirty, status, saved, api, dirty } from './main.js';
+import { calledNow } from './plans.js';
 
 // ---- Prices: £ beside sats. Typing £ fills the sats from the rate (CoinGecko, kept 30 minutes on the server), unless
 // the lock is on: then the sats are the artist's own figure (some give 5–10% off for bitcoin). Typing in the sats turns
@@ -38,7 +39,7 @@ function fixAfterSale(n) {
   }
 }
 function dateWarning() {
-  const moved = soldCount > 0 && whenNow() !== soldWhen;
+  const moved = soldCount > 0 && whenNow() !== soldWhen && !!show.date;
   $('date-warn').hidden = !moved;
   $('date-warn').textContent = moved ? `${soldCount} ticket${soldCount === 1 ? '' : 's'} ${soldWord()}. Fans see the new date when they open their link, but nobody is told: announce it yourself too.` : '';
 }
@@ -100,7 +101,7 @@ export function pricesStart() {
     read();
     try {
       let res;
-      try { res = await api('PUT', '/api/admin/show', show); } catch (err) {
+      try { res = await api('PUT', '/api/admin/show', { ...show, newDate: calledNow()?.at }); } catch (err) {
         if (!err.happened) throw err;
         res = await didItHappen(err.happened);
         if (!res) return;
