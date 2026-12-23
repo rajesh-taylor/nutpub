@@ -161,12 +161,14 @@ route('GET', '/api/show', async (c) => {
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link. ?to=ticket: the ticket
 // page's own (its Or scan to buy on your phone, 8 Dec: after the start time the gig's link opens the night, not the
-// ticket), with ?as=home for a Watch online ticket.
+// ticket), with ?as=home for a Watch online ticket. &get=1, a free gig's ticket page only (tp09): the scan is the asking, so
+// the page it opens gets the ticket by itself (client/ticketpage.js). A poster's opens the page: it may only be a look.
 route('GET', '/api/show/qr.svg', async (c) => {
   const q = new URL(c.url).searchParams;
-  const link = q.get('to') === 'ticket' ? `${siteUrl(c)}/ticket${q.get('as') === 'home' ? '?as=home' : ''}` : `${siteUrl(c)}${(await current(c)).path}`;
+  const { show, path } = await current(c);
+  const link = q.get('to') === 'ticket' ? `${siteUrl(c)}/ticket${q.get('as') === 'home' ? '?as=home' : ''}${q.get('get') && isFree(show) ? '#get' : ''}` : `${siteUrl(c)}${path}`;
   // tp09: drawn as the ticket's door QR is, the corners in the picture's own colour (client/qr-art.js).
-  const { colours } = await photoInfo((await current(c)).show);
+  const { colours } = await photoInfo(show);
   return new Response(qrArt(link, { eye: colours?.eye }), { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' } });
 });
 // With the replay's price and the free stream's (session 35): Plan gig's cards follow each save.

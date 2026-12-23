@@ -5,7 +5,7 @@
 // Paying in Bitcoin fills this browser's own wallet from any Lightning or Cashu wallet with the price, then pays the
 // ticket's 402 from it at once; nothing waits on the fan but their own wallet. Paying by card is session 80's: Stripe's
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
-import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, btcLine, ticketSteps, bothKinds, chipsOf, icsOf, isFree, FREE_WORDS, NO_SIGNAL_TICKET, nightIsOver, ukTime, calledNotice, insideWords, shotOf, todayWord, SHOW_AT } from './ticketview.js';
+import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, btcLine, ticketSteps, bothKinds, chipsOf, icsOf, isFree, FREE_WORDS, expectOf, freeAfter, NO_SIGNAL_TICKET, nightIsOver, ukTime, calledNotice, insideWords, shotOf, todayWord, SHOW_AT } from './ticketview.js';
 import { shortY } from '../server/blind.js';
 import { received, W } from './viewer/received.js';
 import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, doorLink } from './ticket.js';
@@ -21,6 +21,8 @@ const $ = (id) => document.getElementById(id);
 const body = document.body;
 const PREVIEW = top !== self; // Plan gig's phone: what a new fan sees, nothing to press
 const PHONE = matchMedia('(max-width: 760px)');
+const SIDEWAYS = matchMedia('(min-width: 761px) and (max-height: 500px) and (pointer: coarse)'); // a phone held sideways (tp09): the same page as upright, never a QR to scan with itself
+const onPhone = () => PHONE.matches || SIDEWAYS.matches;
 const say = (text) => { $('status').textContent = text || ''; };
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -184,14 +186,28 @@ $('tp-kind').textContent = kind === 'home' ? 'Watch online' : 'Ticket for the ro
 for (const t of inTicket(show, kind)) $('tp-gets').append(Object.assign(document.createElement('li'), { textContent: t }));
 const refund = refundLine(refunds, { kind: kind || 'room', date: show.date, today: ukNow().slice(0, 10) });
 $('tp-refund').textContent = FREE ? '' : refund;
-if (FREE) { $('get-free').textContent = FREE_WORDS.get; $('tp-after').textContent = FREE_WORDS.after; $('tp-find').textContent = FREE_WORDS.find; $('tp-open-words').textContent = FREE_WORDS.scan; }
-$('tp-open-qr').src = `/api/show/qr.svg?to=ticket${kind === 'home' ? '&as=home' : ''}`; // the ticket page, even after the start (8 Dec)
+if (FREE) for (const [id, w] of [['get-free', 'get'], ['tp-find', 'find'], ['scan-h', 'scan'], ['scan-opens', 'opens'], ['scan-no', 'noPhone'], ['get-here', 'here'], ['expect-h', 'expect']]) $(id).textContent = FREE_WORDS[w];
+$('expect-words').textContent = expectOf(show);
+let scanning = false; // a laptop, Get my ticket pressed: the one QR, and what it does
+function drawFree() {
+  if (!FREE) return;
+  if (onPhone()) scanning = false; // the window made as narrow as a phone's: the button again
+  const on = scanning && view === 'buy';
+  body.classList.toggle('tp-free', view === 'buy');
+  body.classList.toggle('tp-qr', on);
+  $('tp-scanme').hidden = !on;
+  $('tp-expect').hidden = view !== 'buy' || on || !expectOf(show); // the QR takes its place
+  $('tp-after').textContent = freeAfter(onPhone());
+  $('tp-open').hidden = PREVIEW || (view === 'buy' && !on);
+}
+if (!onPhone()) $('keep-note').textContent = 'Then open it on your phone.'; // saved on a laptop: that's what saving is for
+$('tp-open-qr').src = `/api/show/qr.svg?to=ticket${kind === 'home' ? '&as=home' : ''}${FREE ? '&get=1' : ''}`; // the ticket page, even after the start (8 Dec)
 // Or watch online: only when the night streams too, "with this QR" where the page's QR shows beside the box. A Watch
 // online ticket is its own page (?as=home).
 function drawHome() {
   // Sold out (Rajesh, session 85b): watching online is the way in now, so the line sits in the box, the QR beside it.
   const out = view === 'soldout';
-  const where = view === 'bought' ? 'bought' : !PHONE.matches && !PREVIEW && (view === 'buy' || out) ? 'qr' : 'page';
+  const where = view === 'bought' ? 'bought' : !onPhone() && !PREVIEW && (view === 'buy' || out) ? 'qr' : 'page';
   const home = homeLine(show, kind, where, out);
   const p = $('tp-home');
   // Bought: on the ticket with its facts, laptop and phone (tp04). Otherwise under the box.
@@ -202,7 +218,7 @@ function drawHome() {
   p.hidden = !home;
   // The page's QR on a sold-out night: only when there's a show to watch, and it says so.
   $('tp-open').classList.toggle('none', out && !home);
-  $('tp-open-words').hidden = out; // sold out: the line beside the QR says it (Rajesh, 85b)
+  $('tp-open-words').hidden = out || FREE; // free: #tp-scanme says it. Sold out: the line beside the QR says it (Rajesh, 85b)
   if (!home) return;
   if (show.stream.mode === 'ticket') {
     const a = Object.assign(document.createElement('a'), { href: `${location.pathname}?as=home`, textContent: 'watch online' });
@@ -210,13 +226,16 @@ function drawHome() {
     p.replaceChildren(before, before ? a : Object.assign(a, { textContent: 'Watch online' }), after);
   } else p.textContent = home;
 }
-PHONE.addEventListener('change', () => drawHome());
+const turned = () => body.classList.toggle('tp-side', SIDEWAYS.matches);
+for (const m of [PHONE, SIDEWAYS]) m.addEventListener('change', () => { turned(); drawHome(); drawFree(); });
+turned();
 
 // ---- The views: buy, card, btc, bought (and sold out, not on sale yet, nothing to buy: buy's box with a line).
 let view = 'wait';
 function setView(v) {
   view = v;
   body.dataset.view = v;
+  drawFree();
   $('tp-buy').hidden = !['buy', 'soldout', 'notyet', 'none', 'over'].includes(v);
   $('tp-card').hidden = v !== 'card';
   $('tp-btc').hidden = v !== 'btc';
@@ -684,7 +703,7 @@ $('btc-open').onclick = (e) => { if (!$('btc-open').getAttribute('href')) e.prev
 
 // ---- Get my ticket (wn15): a free ticket, given by the server with nothing to pay. Pressed again after a dropped signal,
 // the same browser gets the same ticket back.
-$('get-free').onclick = async () => {
+async function getFree() {
   if (PREVIEW) return;
   const b = $('get-free');
   b.disabled = true;
@@ -705,7 +724,17 @@ $('get-free').onclick = async () => {
     else return say(r.detail || FREE_WORDS.noSignal);
     render();
   } catch { say(FREE_WORDS.noSignal); } finally { b.disabled = false; b.classList.remove('busy'); }
+}
+// On a phone the ticket opens here. On a laptop the press takes nothing yet: it shows the QR, and the scan is the asking.
+$('get-free').onclick = () => {
+  if (PREVIEW) return;
+  if (onPhone()) { getFree(); return; }
+  scanning = true;
+  drawFree();
+  $('scan-h').focus({ preventScroll: true });
+  $('tp-row').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 };
+$('get-here').onclick = getFree;
 
 // ---- Save ticket with a passkey (tp03, Rajesh; the player page's Save ticket): opened on any of the fan's devices with it.
 $('keep').onclick = async () => {
@@ -754,6 +783,12 @@ if (passkeysWork() && !PREVIEW) warm();
 
 render();
 if (!PREVIEW) resumeCard();
+// Opened by the scan on a laptop's page (tp09): that was the asking. Once only: the address forgets it, so a reload, a
+// shared link or Back never takes a second ticket. Someone who has one already just sees it.
+if (linked.has('get')) {
+  history.replaceState(null, '', location.pathname + location.search);
+  if (FREE && view === 'buy') getFree();
+}
 
 // ---- The gig as it is now (mo36a): each time the fan looks at an open page, and when the gig has been saved since, its
 // date, times, place and news are asked again; anything changed, and the page is loaded afresh. Not in the middle of paying.

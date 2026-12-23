@@ -61,12 +61,21 @@
           <button type="button" class="tp-pay" id="pay-card">Pay by Card<small>Debit or credit card</small></button>
           <button type="button" class="tp-go" id="get-free" hidden>Get my ticket</button> <!-- wn15: a free ticket, one press -->
         </div>
+        <!-- tp09: a free ticket on a laptop, after the press: the words beside the one QR (#tp-open). -->
+        <div class="tp-scanme" id="tp-scanme" role="status" hidden>
+          <h2 class="bb" id="scan-h" tabindex="-1"></h2>
+          <p id="scan-opens"></p>
+          <p class="tp-small"><span id="scan-no"></span> <button type="button" class="tp-link" id="get-here"></button></p>
+        </div>
         <p class="tp-state" id="tp-state" role="status" hidden></p>
         <p class="tp-small" id="tp-refund"></p>
         <p class="tp-small tp-demo" id="tp-demo" hidden>A demo: nothing is charged.</p> <!-- bt01: a test-mint stage -->
         <p class="tp-small tp-after" id="tp-after">After paying, your ticket shows here. No email, no account.</p>
         <p class="tp-small tp-find-row" id="tp-find-row" hidden><button type="button" class="tp-link" id="tp-find">Bought already? Find my ticket</button></p>
       </section>
+
+      <!-- tp09: What to expect, a free ticket's own few words from the organiser; empty: the space stays bare. -->
+      <section class="tp-expect" id="tp-expect" aria-labelledby="expect-h" hidden><h2 class="bb" id="expect-h"></h2><p id="expect-words"></p></section>
 
       <!-- Pay by card: Stripe's own form, full width, in the page's warm panel (client/cardtip.js WARM). -->
       <section class="tp-box tp-paybox" id="tp-card" aria-labelledby="tp-card-h" hidden>

@@ -358,3 +358,12 @@ test('Buy a ticket: a fresh stage of its own, opened on /ticket as a fan', async
   assert.match(home, /'A demo: nothing is charged\.'/);
   assert.match(readFileSync('public/ticket.html', 'utf8'), /id="tp-demo" hidden>A demo: nothing is charged\.</);
 });
+
+// tp09 (Rajesh 23 Dec): the way back in has one name everywhere, the one people look for.
+test('the front page and an artist’s stage say Sign in, never Back to your gigs', () => {
+  for (const f of ['public/judge.html', 'public/stage.html', 'public/home.html', 'client/front-door.js']) {
+    const said = readFileSync(f, 'utf8').split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '').replace(/<!--.*?-->/g, '')).join('\n');
+    assert.doesNotMatch(said, /Back to your gigs/, f);
+  }
+  assert.match(readFileSync('public/judge.html', 'utf8'), /'Been before\? ', el\('button', \{[^}]*textContent: 'Sign in'/);
+});

@@ -52,8 +52,6 @@ const [health, { show, photo: showPhoto, photos: showPhotos = {}, shelf: showShe
 ]);
 document.title = `${show.artist || show.title || 'The show'} · The NutPub`;
 $('billing').textContent = show.title;
-$('about').textContent = show.description;
-$('about').hidden = !show.description;
 const free = show.stream.mode === 'free';
 const online = show.stream.mode === 'ticket';
 document.body.classList.toggle('no-comments', show.comments === false);
@@ -473,7 +471,6 @@ function words() {
   $('artist-line').textContent = show.artist;
   $('billing').textContent = show.title;
   $('billing').hidden = !show.title;
-  $('about').textContent = show.description;
   tipLabel(reads(show.tip.price || 0));
   $('tip').disabled = $('ov-tip').disabled = !show.tip.price;
   $('tip').hidden = !show.tip.price; // no tip amount set for the gig: no "Tip 0 sats" (Rajesh 25 Nov)

@@ -63,7 +63,7 @@ export async function makeArtist(claims = [], add = null, nth = 1) {
       extensions: { prf: {} }, // session 76: PRF asked at the start, so a security key can keep the takings key's spare later
     } });
   } catch (e) {
-    if (e?.name === 'InvalidStateError') throw new Error('This browser already has your artist passkey: press Back to your gigs.');
+    if (e?.name === 'InvalidStateError') throw new Error('This browser already has your artist passkey: press Sign in.');
     if (cancelled(e)) return null;
     throw plain(e);
   }

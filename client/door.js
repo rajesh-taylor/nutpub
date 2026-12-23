@@ -14,6 +14,7 @@ import { keepPage, dropPage, freshen } from './keep-page.js';
 import { checkGet } from '../server/webauthn.js';
 import { ANSWERS, CHECK_ID, REENTRY, MESSAGES, answersFor, sayFor, STATE_WORDS } from './door-words.js';
 import { proofIn } from '../server/doorqr.js';
+import { doorEdge } from './colour.js';
 import { clock, dayShort, shotOf, todayWord, priceOf, pounds, satsText, isFree } from './ticketview.js';
 
 const root = document.getElementById('door');
@@ -66,7 +67,7 @@ function setGig(next) {
   gig = next;
   SAY = sayFor(free(), !!gig.show.meetup);
   const { edge, ground } = gig.info.colours || {};
-  for (const [k, v] of [['--edge', edge], ['--ground', ground]]) if (v) root.style.setProperty(k, v); else root.style.removeProperty(k);
+  for (const [k, v] of [['--edge', doorEdge(edge)], ['--ground', ground]]) if (v) root.style.setProperty(k, v); else root.style.removeProperty(k);
 }
 // The picture (tp09): the phone's, cropped round its face; a logo whole, on its own ground.
 function picture() {

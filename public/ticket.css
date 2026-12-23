@@ -476,7 +476,7 @@ body.tp {
 .tp-doc .when { color: var(--smoke); font-size: 14px; margin-top: var(--s6); }
 
 /* ---- tp09 (Rajesh, 23 Dec). The box before buying on a laptop: one ticket, its price and its press side by side, the
-   page's own QR in the stub past the tear. Free: the press first, FREE in the middle, level with it. Paid: the price first,
+   page's own QR in the stub past the tear. Free: one scan, at the foot of this file. Paid: the price first,
    the sats as plain as the pounds, then the two pays with air between them. A narrow window: one column. */
 @media (min-width: 761px) {
   .tp[data-view="buy"] #tp-row { position: relative; align-items: stretch; gap: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); }
@@ -495,9 +495,6 @@ body.tp {
   .tp[data-view="buy"]:not(.tp-both) .tp-box-top { grid-area: 1 / 1 / span 7 / 2; align-self: center; display: flex; flex-direction: column-reverse; justify-content: flex-end; align-items: flex-start; gap: 10px; }
   .tp[data-view="buy"]:not(.tp-both) #tp-buy > :not(.tp-box-top) { grid-column: 2; }
   .tp[data-view="buy"]:not(.tp-both) .tp-price .bb { font-size: 104px; line-height: .8; padding-top: .06em; }
-  .tp[data-view="buy"]:not(.tp-both) #tp-buy:has(#get-free:not([hidden])) { grid-template-columns: 360px minmax(0, 1fr); column-gap: 72px; }
-  .tp[data-view="buy"]:not(.tp-both) #tp-buy:has(#get-free:not([hidden])) .tp-box-top { grid-column: 2; align-self: start; }
-  .tp[data-view="buy"]:not(.tp-both) #tp-buy:has(#get-free:not([hidden])) > :not(.tp-box-top) { grid-column: 1; }
 }
 @media (min-width: 761px) and (max-width: 1120px) {
   .tp[data-view="buy"] #tp-buy { padding: var(--s5) var(--s6); }
@@ -530,3 +527,86 @@ body.tp {
   .tp-sleeve:not([data-view="card"], [data-view="btc"], [data-view="bought"]) .tp-main { margin-top: 18px; }
 }
 @media (max-width: 760px) { .inside .tk-bottom { padding: 20px 18px; } .inside .tk-say { padding: 0; } }
+
+/* ---- tp09: a free ticket on a laptop or a tablet (Rajesh, 23 Dec: two QRs that look alike confuse people). First the price
+   and one press, nothing near it: the small lines sit lower, level with what the ticket is. Pressed, the same card says what
+   to do beside one big QR. */
+.tp-scanme .bb { margin: 0; font-size: 64px; line-height: .95; letter-spacing: .03em; outline: 0; }
+.tp-scanme #scan-opens { font-size: 20px; }
+.tp-scanme .tp-link { display: inline; padding: 6px 0; }
+.tp-qr #tp-buy > :not(.tp-scanme, .tp-state) { display: none !important; }
+@media (min-width: 761px) {
+  .tp-free:not(.tp-side) #tp-buy { min-height: 250px; box-sizing: border-box; }
+  .tp-qr #tp-buy { display: flex !important; flex-direction: column; justify-content: center; }
+  .tp-scanme .bb { text-wrap: balance; }
+  .tp-scanme #scan-opens { margin-top: 40px; }
+  .tp-scanme .tp-small { margin-top: 10px; }
+  .tp-qr[data-view="buy"] #tp-open { padding: 24px 44px; }
+  .tp.tp-qr[data-view="buy"] #tp-open img { width: 286px; height: 286px; }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .tp-scanme .bb { font-size: 48px; }
+  .tp.tp-qr[data-view="buy"] #tp-open { padding: 24px 28px; }
+  .tp.tp-qr[data-view="buy"] #tp-open img { width: 240px; height: 240px; }
+}
+@media (min-width: 1121px) {
+  .tp-scanme .bb { font-size: clamp(56px, 5.3vw, 64px); white-space: nowrap; } /* one line (Rajesh) */
+  .tp-free[data-view="buy"]:not(.tp-qr) #tp-buy { grid-template-columns: max-content max-content max-content; grid-template-rows: auto auto; justify-content: start; column-gap: 28px; row-gap: 26px; align-items: baseline; }
+  .tp-free #tp-buy .tp-box-top { display: contents; }
+  .tp-free #tp-buy .tp-price { grid-area: 1 / 1; margin-right: 44px; }
+  .tp-free #tp-buy .tp-gets { grid-area: 2 / 1; }
+  .tp.tp-free[data-view="buy"]:not(.tp-both) #tp-buy > .tp-pays { grid-area: 1 / 2 / 2 / 4; width: 400px; align-self: center; }
+  .tp.tp-free[data-view="buy"]:not(.tp-both) #tp-buy > .tp-after { grid-area: 2 / 2; }
+  .tp.tp-free[data-view="buy"]:not(.tp-both) #tp-buy > .tp-find-row { grid-area: 2 / 3; }
+  .tp-free #tp-buy .tp-link { padding: 0; }
+}
+
+/* What to expect (Rajesh, 23 Dec): the organiser's few words, 120 letters at most, at the right of the same card; on a phone
+   under it. Pressed, the QR takes their place. */
+.tp-expect { overflow-wrap: anywhere; }
+.tp-expect[hidden] { display: none; }
+.tp-expect .bb { margin: 0 0 12px; font-size: 20px; color: var(--smoke); }
+.tp-expect p { margin: 0; font-size: 18px; line-height: 1.5; text-wrap: pretty; }
+@media (min-width: 761px) {
+  .tp[data-view="buy"] .tp-expect { flex: 0 0 36%; max-width: 400px; box-sizing: border-box; padding: 28px 36px; border-left: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; }
+  .tp[data-view="buy"] .tp-expect[hidden] { display: none; }
+}
+@media (min-width: 1121px) { .tp.tp-free[data-view="buy"]:not(.tp-both) #tp-row:has(.tp-expect:not([hidden])) #tp-buy > .tp-pays { width: 340px; } }
+@media (max-width: 760px) { .tp-expect { padding: 22px 2px 0; } .tp-expect .bb { margin-bottom: 8px; font-size: 18px; } .tp-expect p { font-size: 16px; } }
+
+/* ---- tp09: a phone held sideways. The photo fills the screen, the name and the facts at its foot, the ticket's box beside
+   them with its press in view at once. No QR: the fan is on the phone already. */
+.tp-side :is(.tp-open, .tp-expect) { display: none !important; } /* What to expect: upright has it, as the tags */
+.tp-side[data-view="buy"] .tp-hero { position: absolute; left: 0; right: 0; width: auto; height: 100svh; min-height: 0; margin: 0; border-radius: 0; }
+.tp-side[data-view="buy"] .tp-main { box-sizing: border-box; width: auto; min-height: calc(100svh - 30px); margin: 0; padding: 16px max(32px, env(safe-area-inset-right)) 14px max(32px, env(safe-area-inset-left));
+  display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 1fr auto; gap: var(--s2) var(--s6); }
+.tp-side[data-view="buy"] .tp-main > * { grid-column: 1 / -1; }
+.tp-side[data-view="buy"] .tp-main > .tp-name { grid-area: 1 / 1; align-self: end; min-height: 0; margin: 0; }
+.tp-side[data-view="buy"] .tp-name h1 { font-size: 72px; }
+.tp-side[data-view="buy"] .tp-name h1.long { font-size: 44px; max-width: none; }
+.tp-side[data-view="buy"] .tp-main > .tp-facts { grid-area: 2 / 1; display: grid; gap: 6px; padding: 0; margin: 0; min-height: 0; }
+.tp-side[data-view="buy"] .tp-tags { display: none; } /* upright has them: never on the photo */
+.tp-side[data-view="buy"] .tp-brown { background: linear-gradient(rgb(28 22 17 / 0) 78%, var(--brown)), radial-gradient(52% 92% at 6% 100%, rgb(28 22 17 / .9), rgb(28 22 17 / .72) 42%, rgb(28 22 17 / 0) 80%); }
+.tp-side[data-view="buy"] :is(.tp-day, .tp-town) { font-size: 24px; }
+.tp-side[data-view="buy"] :is(.tp-times, #tp-street) { font-size: 14px; }
+.tp-side[data-view="buy"] #tp-row { grid-area: 1 / 2 / 3 / 3; align-self: end; display: block; }
+.tp-side[data-view="buy"] #tp-buy { display: flex; gap: 10px; padding: 16px 18px; }
+.tp-side[data-view="buy"] .tp-box-top { display: block; }
+.tp-side[data-view="buy"] .tp-kind { font-size: 17px; }
+.tp-side[data-view="buy"] .tp-price { flex-direction: row; align-items: baseline; gap: 12px; }
+.tp-side[data-view="buy"] .tp-price .bb { font-size: 52px; line-height: 1; padding: 0; }
+.tp-side[data-view="buy"] .tp-sats { font-size: 22px; }
+.tp-side[data-view="buy"] .tp-pays { gap: 10px; max-width: none; }
+.tp-side[data-view="buy"]:not(.tp-free) .tp-main { grid-template-columns: minmax(0, 1fr) 356px; }
+.tp-side[data-view="buy"]:not(.tp-free) .tp-after { display: none; } /* as upright */
+.tp-side[data-view="buy"] .tp-pay { padding: 10px var(--s2); text-align: center; }
+.tp-side[data-view="buy"] .tp-pay small { font-size: 13px; }
+.tp-side[data-view="buy"] .tp-small { font-size: 13px; }
+.tp-side[data-view="buy"] .tp-link { font-size: 14px; padding: 2px 0; }
+/* A logo sideways: a small sleeve over the name, whole, on its own colour. */
+.tp-side.tp-sleeve[data-view="buy"] .tp-hero { left: max(32px, env(safe-area-inset-left)); right: auto; width: 32svh; height: 32svh; margin-top: 16px; border-radius: var(--r); }
+.tp-side.tp-sleeve[data-view="buy"] .tp-name h1 { font-size: 52px; }
+.tp-side.tp-sleeve[data-view="buy"] .tp-name h1.long { font-size: 34px; line-height: .95; }
+/* The ticket itself, sideways: straight to it, no photo first. */
+.tp-side[data-view="bought"] :is(.tp-hero, .tp-name) { display: none; }
+.tp-side[data-view="bought"] .tp-main { margin-top: 0; padding-top: 14px; }

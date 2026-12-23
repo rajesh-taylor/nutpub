@@ -8,7 +8,7 @@ import { json } from './http.js';
 import { showOf, opensAt, gigOver, current } from './shows.js';
 import { makePkpass } from './pass.js';
 import { PASS_IMAGES } from './pass-images.js';
-import { isFree } from '../client/ticketview.js';
+import { expectOf, isFree } from '../client/ticketview.js';
 
 const CODE = /^[0-9a-f]{24}$/;
 const b64 = (s) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
@@ -56,7 +56,7 @@ export function passJson(show, code, site, open = false) {
       backFields: [
         ...(show.venue ? [field('b-venue', 'Venue', show.venue)] : []),
         ...(when ? [field('b-when', 'Date and time', when, { dateStyle: 'PKDateStyleFull', timeStyle: at ? 'PKDateStyleShort' : 'PKDateStyleNone', ignoresTimeZone: true })] : []),
-        ...(show.description ? [field('b-notes', `From ${artist}`, show.description)] : []),
+        ...(expectOf(show) ? [field('b-notes', 'What to expect', expectOf(show))] : []),
         field('b-ticket', 'Ticket', 'Room · one entry'),
         field('b-page', 'The gig page', page),
         field('b-door', 'At the door', noteFor(show)),

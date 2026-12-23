@@ -526,6 +526,10 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
 .board .free-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 40px; margin: 0 0 8px; }
 .board .free-row .room-switch { margin: 0; height: 44px; min-height: 0; align-items: center; } .board .free-row .room-switch b { line-height: 1; } .board .free-row .room-switch[hidden] { display: none; }
 .board .free-row .cap { display: flex; align-items: center; gap: 12px; margin: 0; white-space: nowrap; }
+.board .expect { max-width: 34em; margin: 14px 0 8px; } .board .expect[hidden] { display: none; }
+.board .expect-top { display: flex; justify-content: space-between; gap: 12px; } .board #expect-count { font-variant-numeric: tabular-nums; }
+.board .expect textarea { display: block; width: 100%; box-sizing: border-box; min-height: 72px; resize: none; line-height: 1.5; field-sizing: content; }
+@media (max-width: 760px) { .board .expect textarea { min-height: 98px; } } /* three lines; a fourth makes room for itself */
 .board .cap input { width: 6.5em; height: 44px; margin: 0; box-sizing: border-box; } .board .free-row .cap input { margin: 0; }
 .board .price-row .cap { margin-left: 18px; } .board .ticket-split:has(> .half:last-child:not([hidden])) .price-row .cap { margin-left: 0; } .board .price-row .cap input { width: 8.5em; margin-top: 6px; }
 .board .door-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 0 10px; }

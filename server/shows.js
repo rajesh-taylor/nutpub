@@ -6,6 +6,7 @@ import { PRICING, UPFRONT, FEE_PERCENT } from './config.js';
 import { getRate } from './rate.js';
 import { endReplay } from './replay.js';
 import { endPasses } from './crew.js';
+import { EXPECT_MAX, expectOf } from '../client/ticketview.js';
 
 export const LANGUAGES = ['en', 'de', 'es', 'fr', 'pt'];
 
@@ -35,6 +36,7 @@ const LN_ADDRESS = /^[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i; // name@wallet.
 export const publicShow = (show) => {
   const open = structuredClone(show);
   delete open.lightning; delete open.live; delete open.splits; // the picture's link comes with a token, from /api/live/token
+  open.description = expectOf(show);
   return open;
 };
 
@@ -44,7 +46,7 @@ export const NUTZAP_EMOJI = ['⚡', '🥜', '🍺', '🎸', '🎤', '🔥', '❤
 export const REENTRY = ['stamp', 'wrist', 'none'];
 export const blank = () => ({
   title: '',                            // optional: the artist may leave it blank
-  description: '',                      // optional: a line or two under the title
+  description: '',                      // optional: What to expect, on a free ticket's card (tp09)
   set: '',                              // the recorded clip that plays when nobody's live: '' the default, or a name under media/sets/ (frankie-1)
   artist: '',                           // not on the tag line; the buttons use it ("Tip Longy")
   venue: '',
@@ -111,7 +113,7 @@ export function clean(input = {}) {
 
   const show = {
     title: text(input.title, 80),
-    description: text(input.description, 280),
+    description: text(String(input.description ?? '').replace(/\s+/g, ' '), EXPECT_MAX), // one line, whatever was pasted
     set: /^[a-z0-9-]{1,40}$/.test(input.set) ? input.set : '',
     artist: text(input.artist, 60),
     // Empty: taken from the artist's name, once. After that it stays put, so links and posters keep working.

@@ -104,12 +104,23 @@ export function kindOf(show, asked = 'room') {
 // A free ticket (session wn15): the artist's switch (server/shows.js clean), never an empty price. Its words are its own:
 // nothing about money anywhere a fan or the door sees (test/free-ticket.test.js).
 export const isFree = (show) => !!show?.ticket?.on && show.ticket.free === true;
+// What to expect (tp09, Rajesh 23 Dec): the organiser's own few words on a free ticket's card, 120 letters at most so the
+// card keeps its shape. Free tickets only: a paid page has its QR there. Typed, then made paid: kept, but no fan sees it.
+export const EXPECT_MAX = 120;
+export const expectOf = (show) => (isFree(show) ? show.description || '' : '');
 export const FREE_WORDS = {
   price: 'Free',
   get: 'Get my ticket',
   after: 'Your ticket shows here. No email, no account.',
   find: 'Got one already? Find my ticket',
-  scan: 'Or scan to get it on your phone',
+  // A laptop (tp09, Rajesh 23 Dec): a button first and no QR. Pressed, one QR, and what it does; the ticket opens on the
+  // phone that scans it. The last two: whoever has no phone by them keeps it on this computer.
+  bare: 'No email, no account.',
+  expect: 'What to expect',
+  scan: 'Scan QR with your phone',
+  opens: 'Your ticket opens on your phone.',
+  noPhone: 'Don’t have your phone to hand?',
+  here: 'Save it here for later',
   full: 'All tickets taken',
   more: 'More tickets are out.',
   notyet: 'Tickets aren\u2019t out yet.',
@@ -118,6 +129,8 @@ export const FREE_WORDS = {
   noSignal: 'No signal. Press again.',
   changed: 'This gig has changed. Reload the page.',
 };
+// Under Get my ticket: on a phone the ticket opens right there; a laptop's press shows the QR first.
+export const freeAfter = (phone) => (phone ? FREE_WORDS.after : FREE_WORDS.bare);
 // A ticket for the room, opened with no signal (wn14e): the door QR is made on this phone.
 export const NO_SIGNAL_TICKET = 'No signal · your ticket still works';
 // The night is over for a free ticket: End night pressed, or 6am the morning after (a late night runs past midnight).

@@ -190,6 +190,9 @@
                   <label class="field cap" id="cap-field">Max. capacity<input type="number" min="1" max="100000" inputmode="numeric" data-path="capacity" id="capacity" placeholder="No limit"></label>
                 </div>
                 <p class="switch-note" id="free-ticket-note" hidden></p>
+                <!-- tp09: the organiser's own few words on a free ticket's card, 120 letters at most (client/ticketview.js). -->
+                <label class="field expect" id="expect-field" hidden><span class="expect-top">What to expect <span id="expect-count" aria-live="off"></span></span>
+                  <textarea rows="2" data-path="description" id="expect" maxlength="120"></textarea></label>
                 <div class="price-row" data-price="ticket" data-when="ticket.on">
               <label class="field fiat">Price<span class="gbp"><span aria-hidden="true">£</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-path="ticket.fiat" aria-label="Ticket price in pounds"></span></label>
               <span class="about" aria-hidden="true">≈</span>

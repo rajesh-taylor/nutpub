@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { coloursOf, contrast } from '../client/colour.js';
-import { shotOf, todayWord, timeFrom, dateFrom, DEFAULT_PHOTO, DEFAULT_TALL } from '../client/ticketview.js';
+import { coloursOf, contrast, doorEdge } from '../client/colour.js';
+import { EXPECT_MAX, shotOf, todayWord, timeFrom, dateFrom, DEFAULT_PHOTO, DEFAULT_TALL } from '../client/ticketview.js';
 import { ANSWERS, REENTRY, SAY, answersFor, sayFor } from '../client/door-words.js';
 import { blank, clean } from '../server/shows.js';
 
@@ -28,6 +28,13 @@ test('one switch makes a ticket free, beside Max. capacity, on a room only night
   assert.match(row, /data-night="room"><b>Free ticket<\/b><input type="checkbox" role="switch" data-path="ticket\.free"/);
   assert.match(row, /id="cap-field">Max\. capacity</);
   assert.equal((html.match(/data-path="ticket\.free"/g) || []).length, 1);
+});
+
+test('What to expect sits under Free ticket, with a count and the same 120 letters as the server', () => {
+  const half = html.slice(html.indexOf('id="free-row"'), html.indexOf('data-price="ticket"'));
+  assert.match(half, new RegExp(`<textarea [^>]*data-path="description"[^>]*maxlength="${EXPECT_MAX}"`));
+  assert.match(half, /What to expect[\s\S]*id="expect-count"/);
+  assert.equal((html.match(/data-path="description"/g) || []).length, 1);
 });
 
 test('Gig or Meetup is one press at the top, not a box at the foot of a step', () => {
@@ -129,6 +136,12 @@ test('the door’s answers are one solid colour each, the same at every gig; no 
   // The picture's own colour: a thin edge on the first screen and the scanner, never on an answer or Sell a ticket.
   assert.match(css, /\.dkf:not\(\.ans, \.sell\)::after \{[^}]*box-shadow: inset 0 0 0 9px var\(--edge, #efe3c8\)/);
   assert.doesNotMatch(css + read('client/door.js'), /pour-bed|pour\.js|startPour/);
+});
+
+test('the door’s edge is never red, orange, yellow or green: cream instead, so it can’t be read as an answer', () => {
+  for (const c of ['#db4355', '#db5643', '#db437b', '#d65230', '#a8381b', '#236b41', '#f3b632', '#dba143', '#43db6b', '#f2e5ca', '#808080', '', undefined, 'red']) assert.equal(doorEdge(c), '', String(c));
+  for (const c of ['#5643db', '#4378db', '#9b43db', '#43b8db']) assert.equal(doorEdge(c), c); // blue, purple: the picture's own
+  assert.match(read('client/door.js'), /\['--edge', doorEdge\(edge\)\]/);
 });
 
 test('Already in says a stamp or a wristband only where there is one', () => {

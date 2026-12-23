@@ -532,7 +532,7 @@
       if (!out.stages?.length) note = 'No gigs open on this passkey now: practice gigs close 7 days after they’re made.';
     });
     // Two lines (Rajesh 26 Nov): been before on this passkey, and a code from another device, one under the other.
-    const been = (now) => frag(el('p', { className: 's0-been' }, 'Been before? ', el('button', { type: 'button', className: 's0-link', id: 'come-back', textContent: 'Back to your gigs', onclick: back })),
+    const been = (now) => frag(el('p', { className: 's0-been' }, 'Been before? ', el('button', { type: 'button', className: 's0-link', id: 'come-back', textContent: 'Sign in', onclick: back })),
       ...(now === 'new' || now === 'skipped' ? [el('p', { className: 's0-been s0-also' }, 'Have a code from your other device? ',
         el('button', { type: 'button', className: 's0-link', id: 'add-here', textContent: 'Add this device', onclick: () => { startAdding(); draw(); document.getElementById('add-code')?.focus(); } }))] : []));
     function draw() {
@@ -579,7 +579,7 @@
         kids.push(el('div', { className: 's0-say' }, chip(false), el('span', { textContent: 'This browser can’t keep a passkey: your gigs stay in this browser.' })));
       }
       if (gigs) kids.push(el('p', { className: 's0-chip', textContent: 'Your gigs' }), gigs);
-      if (claimed && (now === 'made' || now === 'back')) kids.push(el('p', { className: 's0-said', role: 'status', textContent: 'Press Back to your gigs to add your gig to your passkey again.' }));
+      if (claimed && (now === 'made' || now === 'back')) kids.push(el('p', { className: 's0-said', role: 'status', textContent: 'Press Sign in to add your gig to your passkey again.' }));
       if (note) kids.push(el('p', { className: 's0-said', role: 'status', textContent: note }));
       // From Cellar's link on a browser that doesn't know its passkey yet: the same button, under the rest.
       if ((now === 'new' || now === 'skipped') && (another || shown)) kids.push(addPanel());

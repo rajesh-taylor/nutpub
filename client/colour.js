@@ -1,7 +1,8 @@
 // The gig's own colours, from its picture (tp09, 23 Dec): Plan gig reads them once from a small copy, as the picture is
 // added, and they're saved beside the pictures (server/photo.js), so every page has them at once, the door phone with no
 // signal too.
-//   edge:   the picture's strongest colour, evened out so it never glares: the line round the door phone and the ticket's QR
+//   edge:   the picture's strongest colour, evened out so it never glares: the line round the ticket's QR, and the door
+//           phone's when it can't be read as an answer (doorEdge)
 //   eye:    a colour from the same picture dark enough on the ticket's paper for any scanner: the QR's corners
 //   ground: a logo's own background, from its corners: the page behind it, so it never sits in a box
 // px: RGBA bytes of a w × h copy (getImageData). Tested: test/plan-simple.test.js.
@@ -35,6 +36,13 @@ function strongest(pixels) {
   }
   const top = slices.sort((a, b) => b.w - a.w)[0];
   return top.w ? hueOf(top.sum.map((v) => v / top.w)) : null;
+}
+// The door phone's edge (Rajesh 23 Dec): at a door, red, orange, yellow and green look like answers, so a picture of those
+// gets the cream line ('' : door.css's own). Blues and purples stay. The ticket's own QR keeps the picture's colour.
+export function doorEdge(edge) {
+  if (!/^#[0-9a-f]{6}$/i.test(edge || '')) return '';
+  const hue = hueOf([1, 3, 5].map((i) => parseInt(edge.slice(i, i + 2), 16)));
+  return hue >= 180 && hue <= 330 ? edge : '';
 }
 // The same hue, brought down until a scanner is sure of it.
 function deep(hue) {

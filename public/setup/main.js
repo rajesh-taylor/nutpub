@@ -205,6 +205,10 @@ function applyNight(kind) {
     for (const k of ['comments', 'tipWords']) form.querySelector(`[data-path="${k}"]`).checked = talk[k];
   }
 }
+// What to expect (tp09): one line of words, never past its limit; the count says how many are used.
+function expectCount() { const n = $('expect').value.length; $('expect-count').textContent = n ? `${n} of ${$('expect').maxLength}` : ''; }
+$('expect').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+$('expect').addEventListener('input', () => { if (/[\r\n]/.test($('expect').value)) $('expect').value = $('expect').value.replace(/\s*[\r\n]+\s*/g, ' '); expectCount(); });
 function refresh() {
   const night = nightOf(show);
   if (show.stream.mode !== 'off') { lastMode = show.stream.mode; lastTalk = { comments: show.comments !== false, tipWords: !!show.tipWords }; }
@@ -229,6 +233,9 @@ function refresh() {
   put($('cap-field'), free ? $('free-row') : form.querySelector('[data-price="ticket"]'));
   put($('age-row'), night === 'stream' ? $('tickets-step') : form.querySelector('.door-step'), night === 'stream' ? null : $('door-set'));
   $('door-switch').hidden = free; // a free ticket is always scanned
+  $('expect-field').hidden = !free;
+  $('expect').placeholder = show.meetup ? 'e.g. Two short talks, then the bar. New to this? You’re who it’s for.' : 'e.g. An hour of songs, then requests. All ages, dogs welcome.';
+  expectCount();
   plansSay();
   $('free-on').disabled = out;
   for (const el of form.querySelectorAll('[name="night"]')) el.disabled = out && free;
@@ -396,7 +403,7 @@ function saved(res, typing = false) {
   if (!typing) dirty = false;
   // The phone beside the form is the ticket page (session 85): it reloads when anything it shows changes.
   const s = res.show;
-  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.ticket?.free && s.capacity, s.online, s.stream?.mode, s.drink?.mode, s.poster, s.door?.on, s.meetup, s.age, res.called ?? null]);
+  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.ticket?.free && [s.capacity, s.description], s.online, s.stream?.mode, s.drink?.mode, s.poster, s.door?.on, s.meetup, s.age, res.called ?? null]);
   if (phoneKind && kind !== phoneKind) $('preview-frame').contentWindow?.location.reload();
   phoneKind = kind;
   const at = res.updated ? new Date(res.updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';

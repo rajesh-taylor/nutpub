@@ -17,8 +17,9 @@ import { keepGigLine } from '../server/closing.js';
 import { cardTicketPence } from '../server/cardticket.js';
 import { passJson } from '../server/wallet.js';
 import { gwalletCard } from '../server/gwallet.js';
-import { isFree, FREE_WORDS, viewOf, waysOf, kindOf, chipsOf, homeLine, ticketSteps, nightIsOver, passkeyName, icsOf, SHOW_AT } from '../client/ticketview.js';
+import { isFree, FREE_WORDS, EXPECT_MAX, expectOf, freeAfter, viewOf, waysOf, kindOf, chipsOf, homeLine, ticketSteps, nightIsOver, passkeyName, icsOf, SHOW_AT } from '../client/ticketview.js';
 import { answersFor, sayFor, ANSWERS, SAY } from '../client/door-words.js';
+import { qrArt } from '../client/qr-art.js';
 
 const ADMIN = 'test-admin-key';
 const day = (d) => new Date(Date.now() + d * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
@@ -218,8 +219,47 @@ test('the test strip (Test mint, Test sats) is on a paid gig’s ticket and door
   for (const p of ['/ticket', '/door.html']) assert.match(await html(p), /Test mint · Test sats/, p);
 });
 
+// ---- One scan (tp09, Rajesh 23 Dec): on a laptop, a button first and no QR; its press shows one QR, and that gives the
+// ticket on the phone with nothing to press there.
+test('one scan: a free ticket page’s QR asks for the ticket; a poster’s, and a paid page’s, only opens the page', async () => {
+  await saveShow(gig());
+  const qr = async (q) => (await serve(new Request(`http://stage.test/api/show/qr.svg${q}`), env(), {})).text();
+  const plain = (svg) => svg.replace(/#[0-9a-f]{6}/g, '');
+  assert.equal(plain(await qr('?to=ticket&get=1')), plain(qrArt('http://stage.test/ticket#get')));
+  assert.equal(plain(await qr('?to=ticket')), plain(qrArt('http://stage.test/ticket')));
+  assert.equal(plain(await qr('')), plain(qrArt('http://stage.test/longy')));
+  await saveShow(gig({ ticket: { free: false, price: 88900 } }));
+  assert.equal(plain(await qr('?to=ticket&get=1')), plain(qrArt('http://stage.test/ticket')));
+});
+test('a free ticket page starts with one press, the same on every screen, and no word of a QR', () => {
+  assert.equal(FREE_WORDS.get, 'Get my ticket');
+  assert.equal(freeAfter(true), 'Your ticket shows here. No email, no account.'); // a phone: it opens right there
+  assert.equal(freeAfter(false), 'No email, no account.'); // a laptop: it won't, so it doesn't say so
+  assert.doesNotMatch(FREE_WORDS.get + freeAfter(true) + freeAfter(false), /scan|QR|camera/i);
+  const html = readFileSync('public/ticket.html', 'utf8');
+  assert.match(html, /<div class="tp-scanme" id="tp-scanme"[^>]* hidden>/); // the words for the scan wait for the press
+});
+test('after the press on a laptop: what to do, what happens, and a way without a phone', () => {
+  assert.deepEqual([FREE_WORDS.scan, FREE_WORDS.opens, FREE_WORDS.noPhone, FREE_WORDS.here], ['Scan QR with your phone', 'Your ticket opens on your phone.', 'Don’t have your phone to hand?', 'Save it here for later']);
+});
+
 // ---- No money words, anywhere a fan or the door sees.
 const MONEY = /£|\$|€|₿|\bsats?\b|\bbitcoin\b|\bpa(y|ys|id|ying|yment)\b|\bpric(e|es|ed)\b|\brefund|\bmoney\b|\bbuy(ing)?\b|\bbought\b|\bs(old|ell|ale)\b|\bcosts?\b|\bcharged?\b|\bcard\b|\bfee\b/i;
+test('What to expect: the organiser’s own words, 120 letters at most, on one line, on free tickets only', async () => {
+  assert.equal(EXPECT_MAX, 120);
+  assert.equal(clean(gig({ description: 'x'.repeat(300) })).show.description.length, 120);
+  const { show } = clean(gig({ description: '  Two short talks,\n\nthen   the bar.  ' }));
+  assert.equal(show.description, 'Two short talks, then the bar.');
+  assert.deepEqual([expectOf(show), publicShow(show).description], [show.description, show.description]);
+  const paid = clean(gig({ description: 'Two short talks.', ticket: { free: false, price: 5000, fiat: 5 } })).show;
+  assert.equal(paid.description, 'Two short talks.'); // still there if Free ticket goes back on
+  assert.deepEqual([expectOf(paid), publicShow(paid).description, expectOf(clean(gig()).show)], ['', '', '']); // but no fan sees it
+  const card = async (s) => JSON.stringify([passJson(s, 'a'.repeat(24), 'http://stage.test', false), await gwalletCard(s, 'a'.repeat(24), 'http://stage.test', '123')]);
+  assert.equal((await card(show)).split('Two short talks').length, 3); // on both wallet cards
+  assert.doesNotMatch(await card(paid), /Two short talks/);
+  assert.equal(FREE_WORDS.expect, 'What to expect');
+});
+
 test('no money words on a free ticket: its page, its wallet cards, the door', async () => {
   const { show } = clean(gig({ description: 'A quiet one.' }));
   const said = [...Object.values(FREE_WORDS), ...chipsOf(show), homeLine(show, 'room', 'bought'), passkeyName(show, 'room'), ...Object.values(SHOW_AT), icsOf({ show, url: 'http://stage.test/longy' }),

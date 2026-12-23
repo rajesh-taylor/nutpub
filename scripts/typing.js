@@ -80,6 +80,19 @@ async function run(engine) {
     await retype('town', 'Wells'); await field('postcode').click(); await p.locator('#age-row input').check();
     await p.waitForTimeout(3600);
     s = await saved(); ok('typing during a slow save stays', s.town === 'Wells' && s.age === 18 && (await field('town').inputValue()) === 'Wells', [s.town, s.age]);
+
+    // What to expect: only with Free ticket on; 120 letters and no more, on one line; back to paid, it's gone.
+    ok('a paid ticket has no What to expect', !(await field('description').isVisible()), 'shown');
+    slow = 0;
+    await p.locator('#free-on').check(); await field('capacity').click(); await type('40');
+    const words = 'Two short talks, then the bar. ';
+    await field('description').click(); await type(words); await p.keyboard.press('Enter'); await type('x'.repeat(120));
+    ok('it stops at 120 letters, and says so', (await field('description').inputValue()).length === 120 && (await p.locator('#expect-count').innerText()) === '120 of 120', await p.locator('#expect-count').innerText());
+    await field('venue').click(); s = await now();
+    ok('it saves, on one line', s.description === words + 'x'.repeat(120 - words.length) && s.ticket.free, s.description);
+    await p.locator('#free-on').uncheck(); await field('ticket.fiat').click(); await type('5'); await field('venue').click(); s = await now();
+    const fan = (await ask(at.host, 'GET', '/api/show')).show;
+    ok('paid again: the box goes, and no fan sees the words', !(await field('description').isVisible()) && !s.ticket.free && fan.description === '', [s.ticket, fan.description]);
   } finally { await browser.close(); }
   console.log(`${bad ? '✕' : '✓'} ${engine}: Plan gig typed by hand, ${n} checks`);
   return bad;
