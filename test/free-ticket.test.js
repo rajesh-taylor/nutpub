@@ -17,7 +17,7 @@ import { keepGigLine } from '../server/closing.js';
 import { cardTicketPence } from '../server/cardticket.js';
 import { passJson } from '../server/wallet.js';
 import { gwalletCard } from '../server/gwallet.js';
-import { isFree, FREE_WORDS, viewOf, waysOf, kindOf, chipsOf, homeLine, ticketSteps, nightIsOver, passkeyName, icsOf, doorQrLines, SAVE_IT } from '../client/ticketview.js';
+import { isFree, FREE_WORDS, viewOf, waysOf, kindOf, chipsOf, homeLine, ticketSteps, nightIsOver, passkeyName, icsOf, SHOW_AT } from '../client/ticketview.js';
 import { answersFor, sayFor, ANSWERS, SAY } from '../client/door-words.js';
 
 const ADMIN = 'test-admin-key';
@@ -222,14 +222,16 @@ test('the test strip (Test mint, Test sats) is on a paid gig’s ticket and door
 const MONEY = /£|\$|€|₿|\bsats?\b|\bbitcoin\b|\bpa(y|ys|id|ying|yment)\b|\bpric(e|es|ed)\b|\brefund|\bmoney\b|\bbuy(ing)?\b|\bbought\b|\bs(old|ell|ale)\b|\bcosts?\b|\bcharged?\b|\bcard\b|\bfee\b/i;
 test('no money words on a free ticket: its page, its wallet cards, the door', async () => {
   const { show } = clean(gig({ description: 'A quiet one.' }));
-  const said = [...Object.values(FREE_WORDS), ...chipsOf(show), homeLine(show, 'room', 'bought'), passkeyName(show, 'room'), ...doorQrLines(), ...SAVE_IT, icsOf({ show, url: 'http://stage.test/longy' }),
-    ...[{}, { saved: true }, { sealed: true }, { canSave: true }].flatMap((o) => ticketSteps({ show, kind: 'room', now: `${day(0)}T19:00`, ...o }).lines)];
+  const said = [...Object.values(FREE_WORDS), ...chipsOf(show), homeLine(show, 'room', 'bought'), passkeyName(show, 'room'), ...Object.values(SHOW_AT), icsOf({ show, url: 'http://stage.test/longy' }),
+    ...[{}, { saved: true }, { sealed: true }].flatMap((o) => ticketSteps({ show, kind: 'room', now: `${day(0)}T19:00`, ...o }).lines)];
   for (const t of said) assert.doesNotMatch(t, MONEY, t);
   const code = 'a'.repeat(24);
   for (const open of [false, true]) assert.doesNotMatch(JSON.stringify(passJson(show, code, 'http://stage.test', open)), MONEY);
   assert.doesNotMatch(JSON.stringify(await gwalletCard(show, code, 'http://stage.test', '123')), MONEY);
-  for (const t of Object.values(sayFor(true))) assert.doesNotMatch(t.replace(/camera app/i, ''), MONEY, t);
-  for (const a of Object.values(answersFor(true))) assert.doesNotMatch(`${a.word} ${a.line} ${a.next}`, MONEY);
+  for (const meetup of [false, true]) {
+    for (const t of Object.values(sayFor(true, meetup))) assert.doesNotMatch(t.replace(/camera app/i, ''), MONEY, t);
+    for (const a of Object.values(answersFor(true, meetup))) assert.doesNotMatch(`${a.word} ${a.line} ${a.next}`, MONEY);
+  }
   assert.equal(answersFor(false), ANSWERS); // a paid gig's door is as it was
   assert.equal(sayFor(false), SAY);
   assert.deepEqual(Object.keys(sayFor(true)).sort(), Object.keys(SAY).sort());

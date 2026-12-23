@@ -1,7 +1,7 @@
 // Cellar and Plan gig: the photos, the stretch goal's bar, the stream key and the live stream (Larix).
 import { $, status, api, show, saved } from './main.js';
 
-// The photos moved to photos.js (tp03 part 3: Cellar's film strip, Plan gig's gig photo).
+// The pictures are photos.js's (tp09: a phone's, a laptop's and a logo, all on Plan gig).
 // ---- The stretch goal's bar, filled by the tips so far.
 async function goalPreview() {
   const { tipped, goals } = await api('GET', '/api/tick?after=999999999').catch(() => ({ tipped: 0, goals: [] })); // with the setup key: the bar still fills once the night is over

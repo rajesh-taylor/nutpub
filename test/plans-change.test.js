@@ -339,7 +339,7 @@ test('the artist only, and their passkey pressed again on this very stage', asyn
 test('the notices: the artist’s line, what it means for the ticket, and not a word about money', () => {
   const show = { artist: 'Longy', date: '2027-01-08' };
   const c = calledNotice(show, { state: 'cancelled', was: '2026-12-22', line: 'Lost my voice.' });
-  assert.deepEqual(c, { title: 'Cancelled', quote: 'Lost my voice.', line: 'This one isn’t happening. Your ticket won’t work at the door.', small: '' });
+  assert.deepEqual(c, { title: 'Cancelled', quote: 'Lost my voice.', line: '', small: '' });
   const p = calledNotice(show, { state: 'postponed', was: '2026-12-22', line: '' });
   assert.deepEqual([p.title, p.quote, p.line], ['Postponed', '', 'New date to follow. Keep your ticket: it will still work.']);
   const m = calledNotice(show, { state: 'moved', was: '2026-12-22' });
@@ -349,7 +349,7 @@ test('the notices: the artist’s line, what it means for the ticket, and not a 
   assert.equal(calledNotice(show, { state: 'next', was: '2026-12-22' }, { today: '2026-12-22' }).line, 'Tue 22 Dec isn’t happening.');
   assert.equal(calledNotice(show, { state: 'next', was: '2026-12-22' }, { today: '2026-12-23' }), null);
   // Nobody with a ticket: the same news, no ticket to talk about.
-  assert.equal(calledNotice(show, { state: 'cancelled', was: '2026-12-22' }, { ticket: false }).line, 'This one isn’t happening.');
+  assert.equal(calledNotice(show, { state: 'cancelled', was: '2026-12-22' }, { ticket: false }).line, '');
   assert.equal(calledNotice(show, { state: 'postponed', was: '2026-12-22' }, { ticket: false }).line, 'New date to follow.');
   for (const s of ['cancelled', 'postponed', 'moved']) {
     const news = newsText(show, { state: s, was: '2026-12-22', line: 'Sorry.' }, 'https://x.test/longy');
@@ -378,11 +378,14 @@ test('the door’s own words for it', () => {
 test('a meetup: its own welcome, and comments off when it’s ticked', async () => {
   assert.deepEqual(insideWords(clean(gig()).show), { big: 'Enjoy the\u00a0night.', small: '' });
   assert.deepEqual(insideWords(clean(gig({ meetup: true })).show), { big: 'Welcome in.', small: 'Say hello to someone new.' });
-  await saveShow(gig());
+  const seen = (over = {}) => gig({ capacity: null, ticket: { free: false, price: 1000 }, stream: { mode: 'free' }, ...over }); // with a stream: comments have somewhere to go
+  await saveShow(seen());
   assert.equal((await currentShow()).show.comments, true);
-  await saveShow(gig({ meetup: true }));
+  await saveShow(seen({ meetup: true }));
   assert.deepEqual([(await currentShow()).show.meetup, (await currentShow()).show.comments], [true, false]);
-  await saveShow(gig({ meetup: true, comments: true })); // turned on by the organiser: it stays
+  await saveShow(seen({ meetup: true, comments: true })); // turned on by the organiser: it stays
   assert.equal((await currentShow()).show.comments, true);
+  await saveShow(gig({ comments: true })); // room only: no stream, no chat to comment in (tp09)
+  assert.equal((await currentShow()).show.comments, false);
   assert.ok(chipsOf(clean(gig({ meetup: true })).show));
 });

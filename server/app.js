@@ -2,7 +2,7 @@
 // hands the request here (straight away for Longy's on D1, through the stage's Durable Object for the others).
 // Static files (CSS, JS, fonts, photos) are served by Cloudflare straight from the assets; this answers the pages
 // (to add the TEST banner and fresh ?v= links), the show's own address (/longy) and /api/*.
-import QRCode from 'qrcode';
+import { qrArt } from '../client/qr-art.js';
 import { configure, VERSION, ASSETS, PASS_KEY, PASS_CERT, GWALLET_KEY, FEE_PERCENT } from './config.js';
 import { speedTag, speedLog } from './speed.js';
 import { mintUrl, mintTest } from './mint.js';
@@ -15,7 +15,7 @@ import { mountRecover } from './recover.js';
 import { mountTakingsSeal } from './takings-seal.js';
 import { mountPlans, plansFor, calledForAll } from './plans.js';
 import { mountPhoto, photoInfo } from './photo.js';
-import { gigPhoto, isFree } from '../client/ticketview.js';
+import { shotOf, isFree } from '../client/ticketview.js';
 import { mountLive, useStream } from './live.js';
 import { mountReplay } from './replay.js';
 import { mountUpfront } from './upfront.js';
@@ -152,12 +152,12 @@ route('GET', '/api/show', async (c) => {
   const role = await roleOf(c);
   // A producer's pages: the stream's details, never the splits or the artist's Lightning address.
   const shown = role === 'artist' ? now.show : role === 'producer' ? unsplit(now.show) : publicShow(now.show);
-  const [{ photo, photos, shelf, roles }, artist] = await Promise.all([photoInfo(), artistKey()]);
+  const [{ photo, photos, shelf, roles, pictures, colours }, artist] = await Promise.all([photoInfo(now.show), artistKey()]);
   // judge: a stage made by a gig card on /judge, where nothing asks for a passkey (Rajesh 14 Nov).
   const list = stageDb().id ? await kv.get('setlist', null) : null;
   const judge = !!list?.only && !['buy', 'door'].includes(list.at); // bt01's Buy a ticket and bt02's door practice: no Judges' list
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
-  return json({ ...now, called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
+  return json({ ...now, called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link. ?to=ticket: the ticket
 // page's own (its Or scan to buy on your phone, 8 Dec: after the start time the gig's link opens the night, not the
@@ -165,8 +165,9 @@ route('GET', '/api/show', async (c) => {
 route('GET', '/api/show/qr.svg', async (c) => {
   const q = new URL(c.url).searchParams;
   const link = q.get('to') === 'ticket' ? `${siteUrl(c)}/ticket${q.get('as') === 'home' ? '?as=home' : ''}` : `${siteUrl(c)}${(await current(c)).path}`;
-  const svg = await QRCode.toString(link, { type: 'svg', margin: 2, color: { dark: '#050914', light: '#efe3c8' } });
-  return new Response(svg, { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' } });
+  // tp09: drawn as the ticket's door QR is, the corners in the picture's own colour (client/qr-art.js).
+  const { colours } = await photoInfo((await current(c)).show);
+  return new Response(qrArt(link, { eye: colours?.eye }), { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-cache' } });
 });
 // With the replay's price and the free stream's (session 35): Plan gig's cards follow each save.
 route('PUT', '/api/admin/show', crew, attempt(async (c) => {
@@ -213,7 +214,7 @@ let IMAGES; // Cloudflare's Images: the photos' sized copies (server/photo.js)
 const pass = mountSet(route);
 mountDoor(route, admin, pass, crew);
 mountTakings(route, admin);
-mountPhoto(route, admin, () => PHOTOS, () => IMAGES);
+mountPhoto(route, admin, () => PHOTOS, () => IMAGES, async () => (await current({})).show);
 mountLive(route, admin, pass, crew);
 mountReplay(route, pass);
 mountUpfront(route, admin, crew);
@@ -259,9 +260,11 @@ async function ticketPage(c) {
   const [info, stage, full] = await Promise.all([ask('/api/show'), ask('/api/stage'), current(c).then((now) => roomFull(now.show))]);
   if (!info?.show) return res;
   const first = JSON.stringify({ info, stage, soldOut: full }).replace(/</g, '\\u003c');
-  // The poster's one photo (tp03): the landscape one on every screen, as client/ticketpage.js shows it.
+  // The page's picture (tp09): a phone's or a laptop's, whichever this screen shows (client/ticketpage.js).
   const attr = (u) => String(u).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-  const head = `<link rel="preload" as="image" href="${attr(gigPhoto(info.show, info).url)}" fetchpriority="high">`;
+  const [onPhone, onLaptop] = ['phone', 'laptop'].map((w) => attr(shotOf(info.show, info, w).url));
+  const head = onPhone === onLaptop ? `<link rel="preload" as="image" href="${onPhone}" fetchpriority="high">`
+    : `<link rel="preload" as="image" href="${onPhone}" media="(max-width: 760px)" fetchpriority="high">\n<link rel="preload" as="image" href="${onLaptop}" media="(min-width: 761px)" fetchpriority="high">`;
   let html = await res.text();
   html = html.replace('</head>', `${head}\n</head>`).replace('<script type="module"', `<script type="application/json" id="tp-first">${first}</script>\n  <script type="module"`);
   return new Response(html, { headers: res.headers });

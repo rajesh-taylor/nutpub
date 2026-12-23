@@ -3,8 +3,7 @@
 // changes inside: their parts move into a body that opens and closes. A new stage (no gig planned yet) opens on
 // "Your stage is ready" with one press, Plan my gig, and the gig tabs wait until there's a gig.
 // A producer's Cellar is the stream alone, so it isn't folded.
-// Plan gig (the night): Event and Ticketing open, the rest folded with + (fine as they are); "Your next gig" on top
-// until the gig has a date.
+// Plan gig (the night): its four steps open, Extras folded with +.
 // Session 74 (Rajesh 30 Nov): an artist's own Cellar opens the one card to do next, the first that's "Not yet", once
 // the page knows how each stands; the rest stay folded (a first run in at most three screens). Nothing is remembered:
 // as cards are kept, the next one opens on the next visit. Since tp04 (Rajesh 9 Dec) on phones and on a new stage's
@@ -14,7 +13,7 @@ const $ = (id) => document.getElementById(id);
 const form = $('form');
 const room = document.body.dataset.room;
 const crew = () => document.body.dataset.crew === 'producer';
-const NIGHT_FOLDED = ['replay-card', 'free-card', 'comments-card', 'goals-card', 'tips-card'];
+const NIGHT_FOLDED = ['replay-card', 'free-card', 'goals-card', 'tips-card'];
 if (form && room === 'cellar') start([...form.querySelectorAll('section.panel[data-room="cellar"]')]);
 if (form && room === 'night') start(NIGHT_FOLDED.map($).filter(Boolean));
 
@@ -34,7 +33,6 @@ const STATE = {
   'door-card': () => some(rows('door-rows'), 'door helper', 'door helpers'), // wn14a
   'mods-card': () => some(rows('mod-rows'), 'moderator', 'moderators'),
   'preroll-card': () => 'Not wired yet',
-  'images-card': () => some(form.querySelectorAll('#ph-strip .ph-thumb').length, 'photo', 'photos', 'Not yet'), // tp03 part 3: the film strip
 };
 
 function start(list) {
@@ -85,7 +83,7 @@ function start(list) {
   const refresh = () => {
     queued = false;
     const first = !form.hidden && !val('[data-path="date"]') && !document.body.dataset.called; // no gig planned yet
-    if (room === 'night') { $('first-gig').hidden = !first; return; }
+    if (room === 'night') return;
     if (crew()) { for (const c of cards) fold(c.card, false); document.body.classList.remove('first-run'); $('cellar-welcome').hidden = true; return; }
     for (const c of cards) { const t = STATE[c.card.id]?.() || ''; c.state.textContent = t; c.state.classList.toggle('ok', t.startsWith('✓')); }
     // A new stage: Your stage is ready, and only Cellar's tab.

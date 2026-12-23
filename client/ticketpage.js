@@ -5,7 +5,7 @@
 // Paying in Bitcoin fills this browser's own wallet from any Lightning or Cashu wallet with the price, then pays the
 // ticket's 402 from it at once; nothing waits on the fan but their own wallet. Paying by card is session 80's: Stripe's
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
-import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, gigPhoto, focusOf, btcLine, ticketSteps, bothKinds, chipsOf, icsOf, isFree, FREE_WORDS, NO_SIGNAL_TICKET, SAVE_IT, nightIsOver, ukTime, calledNotice, insideWords } from './ticketview.js';
+import { placeOf, clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, kindOf, priceOf, pounds, satsText, inTicket, homeLine, viewOf, waysOf, passkeyName, walletsFor, mapLink, feeLine, btcRefusal, nightOf, nightWords, atClock, btcLine, ticketSteps, bothKinds, chipsOf, icsOf, isFree, FREE_WORDS, NO_SIGNAL_TICKET, nightIsOver, ukTime, calledNotice, insideWords, shotOf, todayWord, SHOW_AT } from './ticketview.js';
 import { shortY } from '../server/blind.js';
 import { received, W } from './viewer/received.js';
 import { seedFor, keepSeed, keepSealed, toOpen, opens, blindFor, signedTicket, doorLink } from './ticket.js';
@@ -13,7 +13,7 @@ import { NO_KEEPER } from './passkey-plain.js';
 import { passkeysWork, makePasskey, checkPasskey, openSealed, keepHandle, warm } from './passkey.js';
 import { stepAt, STEP } from '../server/totp.js';
 import { refundLine } from '../server/refund-line.js';
-import { frameName, frameRun } from './qframe.js';
+import { frameSay, frameRun } from './qframe.js';
 import { keepMe, keptMe, keptSkew, dropMe } from './kept-ticket.js';
 import { keepPage, dropPage, freshen, wasKept } from './keep-page.js';
 
@@ -76,6 +76,7 @@ const BOTH = bothKinds(show);
 const called = info.called || null;
 const OFF = ['postponed', 'cancelled'].includes(called?.state) ? called.state : '';
 const cardOk = !!(stripeInfo && cardInfo && cardInfo[kind]);
+const payable = PREVIEW || !!info.artistKey; // Plan gig's own phone always shows the price
 // A Bar collab's drink is a surprise (Rajesh, session 85): no word of it on this page until the door lets the fan in
 // (session 85c, nightOf): then, as the artist chose, at once or when they tell the room.
 const place = placeOf(show);
@@ -127,13 +128,21 @@ async function myDoor() {
   return d;
 }
 let door = await myDoor();
+const QF = $('tk-qr').querySelector('.qf'); // the door QR's frame
 
-// ---- The poster: one photo per gig (tp03), the landscape one, cropped by the page round its focus point for the
-// laptop's strip, the phone's tall hero, the small header while paying and the ticket's thumbnail: the same shot.
-// Part 3: the artist's pick and focus point from Plan gig; the big copy for the hero, the small one for the thumbnails.
-const SHOT = gigPhoto(show, info);
-const FOCUS = focusOf(show);
-for (const [id, src] of [['tp-photo', SHOT.url], ['tp-mini-photo', SHOT.small], ['tk-photo', SHOT.small]]) { $(id).src = src; $(id).style.objectPosition = FOCUS; }
+// ---- The picture (tp09): the phone's or the laptop's, whichever this screen is, cropped round its own focus point: the big
+// copy for the hero, the small one for the header while paying and the ticket's thumbnail. A logo is never cropped or
+// faded: a sleeve on its own ground (ticket.css .tp-sleeve).
+const COLOURS = info.colours || {};
+if (COLOURS.ground) body.style.setProperty('--ground', COLOURS.ground);
+let SHOT;
+function drawShot() {
+  SHOT = shotOf(show, info, PHONE.matches ? 'phone' : 'laptop');
+  for (const [id, src] of [['tp-photo', SHOT.url], ['tp-mini-photo', SHOT.small], ['tk-photo', SHOT.small]]) { $(id).src = src; $(id).style.objectPosition = SHOT.focus; }
+  body.classList.toggle('tp-sleeve', SHOT.logo);
+}
+drawShot();
+PHONE.addEventListener('change', drawShot);
 $('tp-photo').alt = [show.artist, place.name && `at ${place.name}`].filter(Boolean).join(' ');
 $('tp-artist').textContent = show.artist || 'Tickets';
 $('tp-artist').classList.toggle('long', (show.artist || '').length > 12); // smaller, stacked at the left: never across the photo (Rajesh, 22 Dec)
@@ -242,13 +251,13 @@ function drawNotice(ticket) {
   for (const [id, text] of [['title', n.title], ['quote', n.quote && `“${n.quote}”`], ['line', n.line], ['small', n.small]]) { $(`nt-${id}`).textContent = text; $(`nt-${id}`).hidden = !text; }
 }
 function render() {
-  const v = viewOf({ show, door, kind, cardOk, preview: PREVIEW, over, called });
+  const v = viewOf({ show, door, kind, cardOk, payable, preview: PREVIEW, over, called });
   drawNotice(v === 'bought');
   // Called off (Rajesh 22 Dec): one card for everyone, the news left, the night right; a ticket is only a line in it.
   if (OFF) { $('tp-notice').append(document.querySelector('.tp-facts')); $('nt-kind').hidden = v !== 'bought'; $('nt-kind').textContent = kind === 'room' ? 'Your ticket · the room' : 'Your ticket · watch online'; setTimeout(keepTicket, 0); return setView('called'); }
   setTimeout(keepTicket, 0);
   if (v === 'bought') { bought(); return setView('bought'); }
-  const ways = waysOf({ show, kind, cardOk, door });
+  const ways = waysOf({ show, kind, cardOk, payable, door });
   $('pay-btc').hidden = !ways.bitcoin || v !== 'buy';
   $('pay-card').hidden = !ways.card || v !== 'buy';
   $('tp-pays').classList.toggle('one', FREE || ways.bitcoin !== ways.card);
@@ -317,11 +326,12 @@ function bought() {
   const room = kind === 'room';
   $('tk-kind').textContent = room ? 'Your ticket · the room' : 'Your ticket · watch online';
   $('tk-artist').textContent = show.artist || '';
+  $('tk-artist').classList.toggle('long', (show.artist || '').length > 12);
   // On the gig day the place leads (Rajesh, tp04: getting there is the job now): Tonight, then the venue big with its
   // map link; before the day the date leads (the costly mistake is the wrong day).
   const tonight = room && show.date === ukNow().slice(0, 10);
   $('tp-ticket').classList.toggle('tonight', tonight);
-  $('tk-when').textContent = tonight ? 'Tonight' : dayLong(nightDay);
+  $('tk-when').textContent = tonight ? todayWord(show) : dayLong(nightDay);
   $('tk-times').textContent = called?.state === 'moved' ? [timesLine(show), `Was ${dayShort(called.was)}`].filter(Boolean).join('\n') : timesLine(show);
   $('tk-place').textContent = room ? place.name : '';
   mapInto($('tk-address'), room ? place.full : '');
@@ -341,12 +351,13 @@ function bought() {
   $('tk-open-row').hidden = !(scan && !door.mine && door.sealed);
   // What to do next (tp03): the door QR's lines, or when and where a Watch online ticket plays.
   const can = passkeysWork() && !PREVIEW;
-  const steps = ticketSteps({ show, kind, now: ukNow(), sealed: !door.mine && !!door.sealed, saved: !!door.passkey, canSave: can });
+  const steps = ticketSteps({ show, kind, now: ukNow(), sealed: !door.mine && !!door.sealed, saved: !!door.passkey });
   $('tk-watch-row').hidden = !steps.watch;
   $('tk-watch').href = `${path}?live`;
   watching = !!steps.watch;
-  lines($('tk-note'), night.inAt ? nightLines() : offline ? [NO_SIGNAL_TICKET, SAVE_IT[1]] : steps.lines); // in at the door: the drink waiting, poured, or the night (85c)
-  if (showQr) { qrDrawn = ''; doorQr(); }
+  const note = (night.inAt ? nightLines() : offline ? [NO_SIGNAL_TICKET] : steps.lines).filter(Boolean); // in at the door: the drink waiting, poured, or the night (85c)
+  lines($('tk-note'), note);
+  if (showQr) { frameSay(QF, night.inAt ? SHOW_AT.bar : SHOW_AT.door, COLOURS.edge); qrDrawn = ''; doorQr(); }
   // Saved with a passkey: once, then a tick. Not in Plan gig's phone, nor where the browser can't.
   // tp04 (Rajesh 9 Dec): words about the phone, not the code, so nobody thinks they saved a picture that's gone stale.
   // A free ticket that's been let in has nothing left to save or be reminded of.
@@ -357,7 +368,7 @@ function bought() {
   $('tp-ticket').classList.toggle('lit', inside && !show.meetup);
   $('tk-big').hidden = !inside;
   $('tk-big').textContent = inside ? insideWords(show).big : '';
-  $('tk-note').hidden = inside && !insideWords(show).small;
+  $('tk-note').hidden = !note.length;
   if (done) $('tp-keep').hidden = true;
   $('keep').hidden = $('keep-note').hidden = !can || !!door.passkey || done;
   $('keep-done').hidden = $('saved-note').hidden = !door.passkey;
@@ -392,17 +403,14 @@ async function doorQr() {
   if (qrDrawn !== want) {
     qrDrawn = want;
     try {
-      const { qrSvg } = await import('./qr.js');
-      const svg = await qrSvg(doorLink(door.mine, step), { icons: true, level: 'M' });
-      if (qrDrawn === want) $('tk-qr-img').src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+      const { qrArtSrc } = await import('./qr-art.js');
+      if (qrDrawn === want) $('tk-qr-img').src = qrArtSrc(doorLink(door.mine, step), { eye: COLOURS.eye, peanut: true, quiet: 1.4 });
     } catch { if (qrDrawn === want) qrDrawn = ''; }
   }
 }
 // Round the QR: a line that fills through each step, smoothly, every frame (Rajesh, tp04: steady movement reassures;
 // it jumped once a second and ran right to left).
 // Rajesh's pick in tp04 (b): the line runs round the QR's cream frame (client/qframe.js, the gig page's too).
-const QF = $('tk-qr').querySelector('.qf');
-frameName(QF, show.artist);
 function barLoop() {
   if (view === 'bought' && !$('tk-qr').hidden && !document.hidden) frameRun(QF, (((Date.now() + skew) / 1000) % STEP) / STEP);
   requestAnimationFrame(barLoop);
@@ -522,7 +530,7 @@ $('pay-card').onclick = async () => {
   setView('card');
   $('card-go').textContent = `Pay ${pounds(pence)}`;
   $('card-words').textContent = `The money goes straight to ${artist}, through Stripe. ${refund}`;
-  $('card-back').textContent = waysOf({ show, kind, cardOk, door }).bitcoin ? '← Pay in Bitcoin instead' : '← Back';
+  $('card-back').textContent = waysOf({ show, kind, cardOk, payable, door }).bitcoin ? '← Pay in Bitcoin instead' : '← Back';
   $('pay-card').setAttribute('aria-pressed', 'false');
   if (cardShown) return;
   $('card-note').textContent = 'Opening Stripe’s card form…';
@@ -563,7 +571,7 @@ async function payTicket(pay) {
   } finally { cardPaying = false; cardBusy(false); }
 }
 $('card-go').onclick = () => payTicket((...a) => card.payWith(...a));
-$('card-back').onclick = () => { if (waysOf({ show, kind, cardOk, door }).bitcoin) $('pay-btc').onclick(); else render(); };
+$('card-back').onclick = () => { if (waysOf({ show, kind, cardOk, payable, door }).bitcoin) $('pay-btc').onclick(); else render(); };
 // Paid, then the tab closed before the page heard (Stripe's note landed it): said once, on the next visit.
 async function resumeCard() {
   let held = null;
@@ -621,7 +629,7 @@ function btcError(e) {
 $('pay-btc').onclick = async () => {
   const mine = ++paying;
   setView('btc');
-  $('btc-back').hidden = !waysOf({ show, kind, cardOk, door }).card;
+  $('btc-back').hidden = !waysOf({ show, kind, cardOk, payable, door }).card;
   $('btc-line').textContent = btcLine(sats);
   $('btc-fee').textContent = '';
   $('btc-error').hidden = true;

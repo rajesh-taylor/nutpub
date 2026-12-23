@@ -13,7 +13,7 @@ import { mountCardTickets, cardTicketsInfo } from '../server/cardticket.js';
 import { mountDoor } from '../server/door.js';
 import { ticketFrom } from '../server/blind.js';
 import { ticketFirst, serve } from '../server/app.js';
-import { placeOf, clock, whenShort, timesLine, dayBefore, kindOf, priceOf, inTicket, homeLine, viewOf, waysOf, walletsFor, passkeyName, mapLink, feeLine, btcRefusal, doorQrLines, posterPhoto, FOCUS, DEFAULT_PHOTO, btcLine, ticketSteps, icsOf, SAVE_IT } from '../client/ticketview.js';
+import { placeOf, clock, whenShort, timesLine, dayBefore, kindOf, priceOf, inTicket, homeLine, viewOf, waysOf, walletsFor, passkeyName, mapLink, feeLine, btcRefusal, SHOW_AT, posterPhoto, DEFAULT_PHOTO, btcLine, ticketSteps, icsOf } from '../client/ticketview.js';
 
 let db, routes, stripe, realFetch;
 const meta = (r) => ({ meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } });
@@ -128,6 +128,14 @@ test('sold out, not on sale yet, or nothing to buy: the page says so', () => {
   assert.deepEqual(waysOf({ show: clean(gig({ bitcoin: false })).show, kind: 'room', cardOk: true }), { bitcoin: true, card: true });
 });
 
+test('a paid gig planned before Cellar is ever opened offers no Bitcoin button that could only fail; its card still sells', () => {
+  const show = clean(gig()).show;
+  assert.equal(viewOf({ show, kind: 'room', payable: false }), 'notyet');
+  assert.equal(viewOf({ show, kind: 'room', payable: false, cardOk: true }), 'buy');
+  assert.deepEqual(waysOf({ show, kind: 'room', payable: false, cardOk: true }), { bitcoin: false, card: true });
+  assert.match(readFileSync('client/ticketpage.js', 'utf8'), /const payable = PREVIEW \|\| !!info\.artistKey;/);
+});
+
 // ---- Bar collab (dk01): the drink in the one price, no price of its own, a surprise until the door scan.
 test('a Bar collab has no drink price, and a card ticket says nothing of the drink', async () => {
   const { show, problems } = clean(gig());
@@ -154,7 +162,7 @@ test('Doors before Starts; a gig saved before session 85 still reads', () => {
   assert.equal(old.town, '');
   assert.equal(old.doors, '');
   assert.ok(!('cardTickets' in old) && !('bitcoin' in old)); // tp04: how fans pay is set once, by Stripe in Cellar
-  assert.deepEqual(old.poster, { photo: '', x: 50, y: 24 }); // tp03 part 3: the first wide photo, the old fixed point
+  assert.deepEqual(old.poster, { photo: '', x: 50, y: 24, tx: 50, ty: 24 }); // tp09: a face for each photo; tp03 part 3: the first wide photo, the old fixed point
   assert.deepEqual(placeOf(old), { name: 'The Bell', street: '1 High Street', town: 'Bath', postcode: '', full: '1 High Street, Bath' });
 });
 
@@ -212,9 +220,10 @@ test('the ticket page arrives filled in, sold out said before anyone pays', asyn
   assert.equal(first.soldOut, false);
   assert.equal(first.info.show.lightning, undefined); // the public answer only
   assert.equal(first.info.show.splits, undefined);
-  // the one photo asked for at once, for every screen (tp03: no second, taller shot for a phone)
-  assert.equal(html.match(/<link rel="preload" as="image"/g).length, 1);
-  assert.match(html, /<link rel="preload" as="image" href="[^"]+" fetchpriority="high">/);
+  // the picture asked for at once: the phone's or the laptop's, never both on one screen (tp09); the same one, asked once
+  const early = html.match(/<link rel="preload" as="image"[^>]*>/g);
+  assert.ok(early.length === 1 || (early.length === 2 && early.every((l) => /media="/.test(l)) && new Set(early).size === 2), early.join());
+  for (const l of early) assert.match(l, /href="[^"]+"[^>]* fetchpriority="high">/);
   assert.doesNotMatch(html.split('id="tp-first">')[1].split('</script>')[0], /</); // nothing in it can end the script early
   await run("INSERT INTO tickets (pass, kind, sats, at) VALUES ('p1', 'room', 88900, ?)", new Date().toISOString());
   ({ first } = await firstOf('/ticket'));
@@ -241,11 +250,8 @@ test('Pay in Bitcoin and the bought ticket: the words', () => {
   const free = clean(gig({ stream: { mode: 'free' } })).show;
   assert.equal(homeLine(free, 'room', 'qr', true), 'Watch online from 8pm \u{1F1EC}\u{1F1E7} with this QR.');
   assert.equal(homeLine(free, 'room', 'page', true), 'Watch online from 8pm \u{1F1EC}\u{1F1E7} on this page.');
-  // tp03 part 2 (Rajesh): what the QR is, then why a screenshot won't do; the wallet cards not named (their QR opens
-  // the page, it isn't the door QR). 20 words in all (bt01: the same second line as before saving).
-  assert.deepEqual(doorQrLines(), ['This QR is your ticket. Show it at the door.', 'It changes every 10 seconds so nobody can copy it.']);
-  assert.equal(doorQrLines().join(' ').split(/\s+/).length, 20);
-  assert.doesNotMatch(doorQrLines().join(' '), /wallet/i);
+  // tp09 (Rajesh 23 Dec): no line under the QR; its own frame says where to show it, four words.
+  assert.deepEqual(SHOW_AT, { door: 'Show at the door', bar: 'Show at the bar' });
 });
 
 // ---- tp03 part 2: the ticket page in palette C, to Rajesh's 13 calls.
@@ -257,7 +263,6 @@ test('one photo per gig: the landscape one everywhere, cropped round one focus p
   assert.equal(posterPhoto({}, { tall1: '/t1.jpg' }), '/t1.jpg'); // only a portrait: that one
   assert.equal(posterPhoto({}, {}, '/old.jpg'), '/old.jpg');
   assert.equal(posterPhoto({}, {}), DEFAULT_PHOTO);
-  assert.match(FOCUS, /^\d+% \d+%$/);
   // The page uses it for the hero, the small header while paying and the ticket's thumbnail: never a second shot.
   const js = readFileSync('client/ticketpage.js', 'utf8');
   assert.match(js, /\['tp-photo', SHOT\.url\], \['tp-mini-photo', SHOT\.small\], \['tk-photo', SHOT\.small\]/); // part 3: the artist's pick (test/photos.test.js)
@@ -300,10 +305,8 @@ test('the ticket page’s words after tp03: Cashu or Lightning wallet, one amoun
 test('a bought ticket shows its door QR at once and says what to do next', () => {
   const show = clean(gig({ date: '2026-12-28', streams: '20:00', door: { on: true } })).show;
   // The door QR from the moment of buying, weeks ahead too (Rajesh, tp03: no QR read as "wait for an email").
-  for (const now of ['2026-12-06T18:00', '2026-12-27T19:59', '2026-12-28T20:00']) assert.deepEqual(ticketSteps({ show, kind: 'room', now }), { lines: doorQrLines() });
-  // tp04 (Rajesh 8 Dec): until it's saved, the QR's line says save it; once saved (or where no passkey can be made), the door.
-  assert.deepEqual(ticketSteps({ show, kind: 'room', now: '2026-12-06T18:00', canSave: true }).lines, ['This is your ticket.', 'It changes every 10 seconds so nobody can copy it.']);
-  assert.deepEqual(ticketSteps({ show, kind: 'room', now: '2026-12-06T18:00', canSave: true, saved: true }).lines, doorQrLines());
+  for (const now of ['2026-12-06T18:00', '2026-12-27T19:59', '2026-12-28T20:00']) assert.deepEqual(ticketSteps({ show, kind: 'room', now }), { lines: [] });
+  assert.deepEqual(ticketSteps({ show, kind: 'room', now: '2026-12-06T18:00', saved: true }).lines, []); // tp09: nothing under it, saved or not
   assert.deepEqual(ticketSteps({ show, kind: 'room', now: '2026-12-06T18:00', sealed: true }).lines, ['Open it with your passkey to show your door QR.']);
   assert.deepEqual(ticketSteps({ show: { ...show, door: { on: false } }, kind: 'room', now: '2026-12-06T18:00' }).lines, ['Save your ticket with a passkey.']);
   assert.deepEqual(ticketSteps({ show: { ...show, door: { on: false } }, kind: 'room', now: '2026-12-06T18:00', saved: true }).lines, ['Your ticket is saved in your passkey.']);
@@ -327,7 +330,7 @@ test('the test strip says Test Stripe too where Stripe is on (test keys only)', 
 test('How fans pay is set once, not per gig: no switches in Plan gig; Cellar’s Stripe line says it (tp04, board tp06)', () => {
   const html = readFileSync('public/setup.html', 'utf8');
   assert.doesNotMatch(html, /How fans pay<\/h2>|Fans pay by|pay-bitcoin|card-tickets-on|Card goes to your Stripe/);
-  assert.equal((html.match(/<section class="panel wide step[" ]/g) || []).length, 5); // the door is step 5 for every artist
+  assert.equal((html.match(/<section class="panel wide step[" ]/g) || []).length, 4); // tp09: When and where, Tickets, Pictures, The door
   const stripe = readFileSync('public/setup-stripe.js', 'utf8');
   assert.match(stripe, /'Not connected\. Fans pay in Bitcoin only\.'/);
   assert.match(stripe, /'Connected\. Fans can pay by card too\.'/);
@@ -356,7 +359,7 @@ test('the bought ticket’s right column in Rajesh’s order, and its words (tp0
   const at = (s) => col.indexOf(s);
   assert.ok(at('id="keep"') < at('id="tp-wallets"'), 'Save my ticket before the wallets');
   assert.doesNotMatch(col, /So you can open it on any of your devices|Save it now|→|←/);
-  assert.match(col, /id="keep-note">Saving keeps it safe if you lose your phone\.</);
+  assert.match(col, /id="keep-note">In case you lose your phone\.</);
   assert.match(col, /Ticket saved<\/p>\s*<p class="tp-small" id="saved-note" hidden>Open this page on any of your phones and your ticket is here\.</);
   assert.match(col, /<p class="tp-small tp-remind" id="wallet-note">Keep a reminder for the night\.<\/p>/);
   const js = readFileSync('client/ticketpage.js', 'utf8');
@@ -365,16 +368,16 @@ test('the bought ticket’s right column in Rajesh’s order, and its words (tp0
   const ics = icsOf({ show, kind: 'room', url: 'https://abc123.thenutpub.com/longy' });
   assert.match(ics, /DESCRIPTION:Your ticket: tap here at the door\.\\nhttps:\/\/abc123\.thenutpub\.com\/longy/);
   assert.doesNotMatch(icsOf({ show: { ...show, door: { on: false } }, kind: 'room', url: 'x' }), /DESCRIPTION/);
-  assert.equal([...SAVE_IT, 'Save my ticket', 'Saving keeps it safe if you lose your phone.', 'Keep a reminder for the night.'].join(' ').split(/\s+/).length, 32);
+  assert.equal([SHOW_AT.door, 'Save my ticket', 'In case you lose your phone.', 'Keep a reminder for the night.'].join(' ').split(/\s+/).length, 19); // 32 before tp09
 });
 
-test('the door QR’s frame (tp04, Rajesh’s pick b): the artist on top, THE NUTPU₿ in Bebas at the foot, the 10 s round the edge', () => {
+test('the door QR’s frame (tp04; tp09): where to show it and THE NUTPU₿ in Bebas at the foot, no name above, the 10 s round the edge in the picture’s colour', () => {
   const html = readFileSync('public/ticket.html', 'utf8');
   const css = readFileSync('public/ticket.css', 'utf8');
   const app = readFileSync('public/app.css', 'utf8');
   const js = readFileSync('client/ticketpage.js', 'utf8');
   const frame = readFileSync('client/qframe.js', 'utf8');
-  const FRAME = /<div class="qf[^"]*"[^>]*>\s*<b class="qf-name"><\/b>\s*<div class="qf-code"><img [^>]*><\/div>\s*<span class="qf-foot">THE NUTPU<i>₿<\/i><\/span>\s*<svg class="qf-ring" aria-hidden="true"><rect class="qf-track"\/><rect class="qf-run"\/><\/svg>\s*<\/div>/g;
+  const FRAME = /<div class="qf[^"]*"[^>]*>\s*<div class="qf-code"><img [^>]*><\/div>\s*<span class="qf-foot"><b class="qf-say">Show at the door<\/b><span class="qf-sign">THE NUTPU<i>₿<\/i><\/span><\/span>\s*<svg class="qf-ring" aria-hidden="true"><rect class="qf-track"\/><rect class="qf-run"\/><\/svg>\s*<\/div>/g;
   assert.equal(html.match(FRAME)?.length, 1);
   assert.match(html, /<div class="qf-code"><img id="tk-qr-img"/);
   // bt01: the gig page's door QR in the same frame, on the Ticket tab and full screen; one set of styles, one script
@@ -383,17 +386,17 @@ test('the door QR’s frame (tp04, Rajesh’s pick b): the artist on top, THE NU
   assert.match(fan, /<div class="qf door-qf-tab" id="door-qf-tab">[\s\S]*?<img class="door-qr-tab" id="door-qr-tab"/);
   assert.match(fan, /<div class="qf door-qf" id="door-qf">[\s\S]*?<img id="door-qr"/);
   assert.doesNotMatch(fan + app, /door-bar|door-mark|class="door-artist"|Do not screenshot|Don’t screenshot/);
-  assert.equal((fan.match(/It changes every 10 seconds so nobody can copy it\./g) || []).length, 2);
+  assert.doesNotMatch(html + fan, /It changes every 10 seconds|This is your ticket|This QR is your ticket/); // tp09: the room goes to the code
   assert.doesNotMatch(css, /\.qf/); // the frame's styles live in app.css, shared
-  assert.doesNotMatch(html + css + js + frame, /tk-bar|frametry|look=|qf-sign|qf-mark|Georgia/);
+  assert.doesNotMatch(html + css + js + frame, /tk-bar|frametry|look=|qf-mark|Georgia/);
   assert.match(app, /\.qf-foot \{[^}]*var\(--poster\)/); // the same Bebas as the name
-  assert.match(app, /\.qf-run \{ stroke: var\(--qf-ink\);/); // not amber: it isn't a press
+  assert.match(app, /\.qf-run \{ stroke: var\(--qf-edge, var\(--qf-ink\)\);/); // the picture's colour; not amber: it isn't a press
   assert.match(app, /--qf-paper: #f2e5ca; --qf-ink: #1c1611;/); // the ticket page's paper and brown, on both pages
   assert.match(app, /animation: qf-shine 1\.6s \.6s ease-in-out 1 both/); // shines once, then rests
-  assert.match(js, /frameName\(QF, show\.artist\)/);
+  assert.match(js, /frameSay\(QF, /);
   assert.match(frame, /getTotalLength\(\)/); // measured, not set
   const viewer = readFileSync('client/viewer/ticket.js', 'utf8');
-  assert.match(viewer, /frameName\(\$\(id\), show\.artist\)/);
+  assert.match(viewer, /frameSay\(\$\(id\), /);
   assert.match(viewer, /frameRun\(\$\(id\), part\)/);
   // bt01: a venue ticket's link opened on the gig page keeps its seed (it was read after the # was cleared)
   const gigPage = readFileSync('client/viewer.js', 'utf8');
@@ -405,5 +408,5 @@ test('the door QR’s frame (tp04, Rajesh’s pick b): the artist on top, THE NU
 });
 
 test('the door QR is digits at level M on both ticket pages, so its squares are bigger (wn14c-test: 57 a side, not 77)', () => {
-  for (const f of ['client/ticketpage.js', 'client/viewer/ticket.js']) assert.match(readFileSync(f, 'utf8'), /qrSvg\(doorLink\(door\.mine, step\), \{ icons: true, level: 'M' \}\)/);
+  for (const f of ['client/ticketpage.js', 'client/viewer/ticket.js']) assert.match(readFileSync(f, 'utf8'), /qrArtSrc\(doorLink\(door\.mine, step\), \{[^}]*peanut: true[^}]*\}\)/); // level M is qrArt's own (test/qr-art.test.js)
 });

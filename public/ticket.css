@@ -29,7 +29,8 @@ body.tp {
    too wide, sideways scroll and Payment received cut off at the right). */
 .tp .test-banner { margin: 0; }
 
-/* ---- The photo: one per gig, the landscape one, cropped round its focus point (client/ticketpage.js FOCUS). */
+/* ---- The picture: the phone's or the laptop's, cropped round its own focus point (client/ticketpage.js drawShot). A logo:
+   a sleeve, at the foot of this file. */
 .tp-hero { position: relative; height: min(55vh, 780px); min-height: 320px; overflow: hidden; background: #000; }
 .tp-hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* Fade 2 (Rajesh's call 2): the brown behind the text only, a pool low left under the name and the facts, with a thin
@@ -42,6 +43,7 @@ body.tp {
 .tp-name h1 { margin: 0; font-size: clamp(72px, 9.2vw, 132px); line-height: .85; letter-spacing: .02em; overflow-wrap: anywhere; }
 .tp-name h1.long { font-size: clamp(44px, 5vw, 72px); line-height: .92; max-width: min(38%, 460px); overflow-wrap: break-word; text-wrap: balance; }
 .tp-facts { display: flex; gap: var(--s4) var(--s7); flex-wrap: wrap; padding-top: 6px; }
+.tp-when:has(.tp-day:empty):has(.tp-times:empty) { display: none; } /* no date yet: the venue starts at the edge */
 .tp-day, .tp-town { font-size: 28px; line-height: 1.1; }
 .tp-phone-day, .tp-phone-when, .tp-phone-where, .tp-price-top { display: none; }
 .tp-row { display: flex; gap: var(--s6); align-items: center; }
@@ -117,7 +119,7 @@ body.tp {
 #tp-btc.making #btc-open, #tp-btc.making #btc-scan, #tp-btc.making #btc-qr-box, #tp-btc.making #btc-copy { visibility: hidden; }
 .btc-left { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .btc-line { font-size: 18px; }
-.btc-acts { display: flex; gap: var(--s3); }
+.btc-acts { display: flex; flex-wrap: wrap; gap: var(--s3); } /* tp09: a narrow window, Copy under Open my wallet, never on the QR */
 .tp-error { display: flex; flex-direction: column; gap: var(--s3); align-items: center; text-align: center; padding: var(--s3) var(--s4); border-radius: var(--r); border: 1px solid var(--line2); font-size: 16px; }
 .tp-error[hidden] { display: none; }
 .tp-scan { text-align: center; }
@@ -163,6 +165,7 @@ body.tp {
 .tk-open { padding: 0 var(--s4) var(--s4); }
 /* The night (session 85c): in at the door, the drink's reveal, the pour. */
 .tk-say { display: flex; flex-direction: column; gap: 6px; }
+.tk-say:not(:has(> :not([hidden]))) { display: none; } /* tp09: a ticket ready for the door is its QR, no words under it */
 .tk-bottom .tk-night { font-size: 18px; font-weight: 600; color: var(--ok); }
 .tk-bottom .tk-night span { display: inline; }
 .tk-night[hidden], .tk-pint[hidden] { display: none; }
@@ -210,7 +213,7 @@ body.tp {
   /* Pay in Bitcoin: the box's own padding moves into its halves */
   #tp-btc { padding: 0; gap: 0; }
   .btc-left { padding: var(--s5) var(--s6); justify-content: center; }
-  .btc-acts .tp-go { width: auto; min-width: 240px; }
+  .btc-acts .tp-go { width: auto; min-width: min(240px, 100%); }
   .btc-acts .tp-quiet { align-self: auto; min-width: 120px; }
   .btc-stub .tp-invoice { width: 300px; height: 300px; }
   #tp-btc:has(#btc-qr-box[hidden]) .btc-stub { display: none; } /* a no: the QR goes, and its stub */
@@ -260,7 +263,7 @@ body.tp {
   .tp-phone-where:empty { display: none; }
   .tp-price-top { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; align-items: flex-end; gap: var(--s1); flex: none; }
   .tp-price-top .bb { font-size: 30px; line-height: 1; white-space: nowrap; }
-  .tp-price-top small { font-size: 12px; color: var(--smoke); white-space: nowrap; }
+  .tp-price-top small { font-size: 16px; line-height: 1.2; color: var(--paper); white-space: nowrap; } /* as plain as the pounds (Rajesh 23 Dec: it was almost hidden at 12px, grey) */
   .tp-row { display: block; margin-top: 6px; }
   .tp-open { display: none !important; }
   .tp-box { padding: var(--s4); gap: var(--s3); }
@@ -310,15 +313,17 @@ body.tp {
   .tk-top::after { right: -1px; border-right: 0; border-radius: 14px 0 0 14px; }
   .tp .tk-kind { font-size: 12px; margin-bottom: var(--s1); }
   .tk-artist { display: block; font-size: 40px; }
+  .tk-artist.long { font-size: 34px; line-height: .98; }
   .tk-photo { display: block; }
   .tk-when { font-size: 22px; line-height: 1.1; margin-top: 2px; }
   .tk-line { font-size: 15px; }
   .tk-place { font-size: 15px; margin-top: var(--s2); }
-  .tk-bottom { flex-direction: column; gap: 14px; padding: 20px 18px; }
-  .tk-qr { margin: 0; align-self: center; } /* wn15: middle of the ticket on a small iPhone too, where it's wider than the padding allows (auto margins pushed it right) */
-  .tk-qr img { width: min(300px, 78vw); height: min(300px, 78vw); }
-  .tk-say { width: calc(min(300px, 78vw) + 28px); margin: 0 auto; }
-  .tk-say p { font-size: min(14px, 3.6vw); } /* two lines on the frame's width, down to 375 */
+  /* tp09 (Rajesh, 23 Dec): the QR as wide as the ticket, 338px on a 412 phone (it was 300). */
+  .tk-bottom { flex-direction: column; gap: 14px; padding: 20px 10px 10px; }
+  .tk-qr { margin: 0; align-self: center; width: 100%; max-width: 460px; }
+  .tk-qr img { width: 100%; height: auto; aspect-ratio: 1; }
+  .tk-say { width: 100%; box-sizing: border-box; padding: 0 8px 10px; }
+  .tk-say p { font-size: 15px; }
   .tk-pint { margin: 0 auto; }
   /* Payment received at the top on this page (the bottom elsewhere): the ticket is what the fan looks at next. */
   .tp .received { top: max(10px, env(safe-area-inset-top)); bottom: auto; }
@@ -453,7 +458,7 @@ body.tp {
   .tp-both .tp-price-top { display: none; }
   .tp-both .tp-box-top { display: flex !important; } /* over the room ticket's "straight to the pays" rule above */
   .tp-both .tp-price .bb { display: inline; font-size: 44px; }
-  .tp-both .tp-sats { display: inline; font-size: 13px; }
+  .tp-both .tp-sats { display: inline; font-size: 16px; color: var(--paper); }
   .tp[data-view="bought"] .tp-tags { display: none; }
 }
 /* The door QR's frame (tp04): in app.css, shared with the gig page. */
@@ -469,3 +474,59 @@ body.tp {
 .tp-doc td { padding: var(--s3) var(--s3) var(--s3) 0; border-top: 1px solid var(--line); vertical-align: top; }
 .tp-doc td:last-child { white-space: nowrap; color: var(--smoke); padding-right: 0; }
 .tp-doc .when { color: var(--smoke); font-size: 14px; margin-top: var(--s6); }
+
+/* ---- tp09 (Rajesh, 23 Dec). The box before buying on a laptop: one ticket, its price and its press side by side, the
+   page's own QR in the stub past the tear. Free: the press first, FREE in the middle, level with it. Paid: the price first,
+   the sats as plain as the pounds, then the two pays with air between them. A narrow window: one column. */
+@media (min-width: 761px) {
+  .tp[data-view="buy"] #tp-row { position: relative; align-items: stretch; gap: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); }
+  .tp[data-view="buy"] #tp-buy { background: none; border: 0; border-radius: 0; padding: 28px 40px; justify-content: center; }
+  .tp[data-view="buy"] #tp-open { position: relative; box-sizing: border-box; width: auto; justify-content: center; gap: 10px; padding: var(--s5) 36px; border-left: 2px dashed var(--line2); font-size: 15px; }
+  .tp[data-view="buy"] #tp-open img { width: 210px; height: 210px; }
+  .tp[data-view="buy"] #tp-open::before, .tp[data-view="buy"] #tp-open::after { content: ""; position: absolute; left: -15px; width: 28px; height: 14px; background: var(--brown); border: 1px solid var(--line); }
+  .tp[data-view="buy"] #tp-open::before { top: -1px; border-top: 0; border-radius: 0 0 14px 14px; }
+  .tp[data-view="buy"] #tp-open::after { bottom: -1px; border-bottom: 0; border-radius: 14px 14px 0 0; }
+  .tp[data-view="buy"] .tp-price { gap: 12px; text-align: left; }
+  .tp[data-view="buy"] .tp-sats { font: 400 34px/1 var(--poster); letter-spacing: .03em; color: var(--paper); }
+  .tp[data-view="buy"] .tp-pays { gap: 22px; }
+}
+@media (min-width: 1121px) {
+  .tp[data-view="buy"]:not(.tp-both) #tp-buy { display: grid; grid-template-columns: minmax(0, 1fr) 480px; gap: 10px 40px; align-content: center; align-items: start; }
+  .tp[data-view="buy"]:not(.tp-both) .tp-box-top { grid-area: 1 / 1 / span 7 / 2; align-self: center; display: flex; flex-direction: column-reverse; justify-content: flex-end; align-items: flex-start; gap: 10px; }
+  .tp[data-view="buy"]:not(.tp-both) #tp-buy > :not(.tp-box-top) { grid-column: 2; }
+  .tp[data-view="buy"]:not(.tp-both) .tp-price .bb { font-size: 104px; line-height: .8; padding-top: .06em; }
+  .tp[data-view="buy"]:not(.tp-both) #tp-buy:has(#get-free:not([hidden])) { grid-template-columns: 360px minmax(0, 1fr); column-gap: 72px; }
+  .tp[data-view="buy"]:not(.tp-both) #tp-buy:has(#get-free:not([hidden])) .tp-box-top { grid-column: 2; align-self: start; }
+  .tp[data-view="buy"]:not(.tp-both) #tp-buy:has(#get-free:not([hidden])) > :not(.tp-box-top) { grid-column: 1; }
+}
+@media (min-width: 761px) and (max-width: 1120px) {
+  .tp[data-view="buy"] #tp-buy { padding: var(--s5) var(--s6); }
+  .tp[data-view="buy"] .tp-box-top { display: block; }
+  .tp[data-view="buy"] .tp-price { flex-direction: row; align-items: baseline; gap: 18px; }
+  .tp[data-view="buy"] .tp-pays { max-width: 480px; gap: 14px; }
+}
+
+/* ---- tp09: a logo is a record sleeve (Rajesh, 23 Dec): square, whole, on its own colour, and never faded. A laptop: at the
+   left, the name and the facts beside it. A phone: across the page, the name under it. */
+.tp-sleeve .tp-brown { display: none; }
+.tp-sleeve .tp-hero { background: var(--ground, var(--panel)); border-radius: var(--r-card); }
+.tp-sleeve .tp-hero img, .tp-sleeve .tp-mini img, .tp-sleeve .tk-photo { object-fit: contain; }
+.tp-sleeve .tp-mini img, .tp-sleeve .tk-photo { background: var(--ground, var(--panel)); }
+.tp-sleeve .tk-photo { width: 76px; height: 76px; }
+@media (min-width: 761px) {
+  .tp-sleeve { --sleeve: 340px; }
+  .tp-sleeve .tp-hero { width: var(--sleeve); height: var(--sleeve); min-height: 0; margin: 56px 0 0 max(48px, calc(50% - 620px)); }
+  .tp-sleeve .tp-main { margin-top: calc(-1 * var(--sleeve)); }
+  .tp-sleeve .tp-name, .tp-sleeve .tp-main > .tp-facts { margin-left: calc(var(--sleeve) + 40px); }
+  .tp-sleeve .tp-name { min-height: calc(var(--sleeve) - 140px); align-items: flex-end; }
+  .tp-sleeve .tp-name h1.long { font-size: clamp(60px, 7.4vw, 112px); line-height: .88; max-width: none; }
+  .tp-sleeve .tp-main > .tp-facts { min-height: 92px; align-content: flex-start; }
+  .tp-sleeve:is([data-view="bought"], [data-view="called"]) .tp-name { min-height: var(--sleeve); align-items: center; }
+  .tp-sleeve[data-view="called"] .tp-notice { margin-top: 0; }
+}
+@media (min-width: 761px) and (max-width: 1000px) { .tp-sleeve { --sleeve: 260px; } }
+@media (max-width: 760px) {
+  .tp-sleeve .tp-hero { height: calc(100vw - 36px); max-height: 48svh; margin: 18px 18px 0; }
+  .tp-sleeve:not([data-view="card"], [data-view="btc"], [data-view="bought"]) .tp-main { margin-top: 18px; }
+}
+@media (max-width: 760px) { .inside .tk-bottom { padding: 20px 18px; } .inside .tk-say { padding: 0; } }

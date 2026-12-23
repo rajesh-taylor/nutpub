@@ -1,5 +1,5 @@
-// If plans change (mo36a, Rajesh 21 Dec; server/plans.js): Postpone and Cancel this gig, on Plan gig under The door; how it
-// stands and what's next at the top of the page. A free gig only, the artist only, their passkey pressed again.
+// If plans change (mo36a, Rajesh 21 Dec; server/plans.js): Postpone and Cancel this gig, at the top of Plan gig once it has
+// a date (tp09); how it stands and what's next there too. A free gig only, the artist only, their passkey pressed again.
 import { ask, tell } from '/js/ask.js';
 import { newsText, dayShort, atClock } from '/js/ticketview.js';
 import { $, show, api, saved, site, status, form } from './main.js';
@@ -14,6 +14,13 @@ const off = () => ['postponed', 'cancelled'].includes(called?.state);
 const dayLong = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const btn = (text, kind, go) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: `btn ${kind}`, textContent: text }); b.onclick = go; return b; };
 
+const it = () => (show.meetup ? 'meetup' : 'gig');
+// "12 tickets are out. If plans change:" (main.js redraws it as the tickets are counted, or Gig | Meetup is pressed).
+export function plansSay() {
+  const n = ticketsOut();
+  $('plans-say').textContent = `${n ? `${n} ticket${n === 1 ? ' is' : 's are'} out. ` : ''}If plans change:`;
+  $('cancel-gig').textContent = `Cancel this ${it()}`;
+}
 let was = null;
 export function drawPlans(res) {
   if ('called' in res) called = res.called;
@@ -36,16 +43,16 @@ export function drawPlans(res) {
   row.replaceChildren();
   if (state === 'postponed') {
     head.textContent = called.warn ? 'No new date yet' : 'Postponed';
-    line.textContent = called.warn ? `${called.days} day${called.days === 1 ? '' : 's'} left. Then the gig cancels itself and the ticket page says so.` : `Set a new date by ${dayLong(called.by)}, or the gig cancels itself.`;
+    line.textContent = called.warn ? `${called.days} day${called.days === 1 ? '' : 's'} left. Then the ${it()} cancels itself and the ticket page says so.` : `Set a new date by ${dayLong(called.by)}, or the ${it()} cancels itself.`;
     const date = btn('Set a new date', called.warn ? 'primary' : 'quiet', () => { const d = form.querySelector('[data-path="date"]'); d.scrollIntoView({ block: 'center' }); d.focus(); });
     const share = btn('Share the news', called.warn ? 'quiet' : 'primary', news);
-    row.append(...(called.warn ? [date] : [share, date]), ...(called.undo ? [btn(`Undo · back to ${dayShort(called.was)}`, 'quiet', () => change('undo-postpone', {}))] : []), btn('Cancel this gig', 'quiet', cancelIt));
+    row.append(...(called.warn ? [date] : [share, date]), ...(called.undo ? [btn(`Undo · back to ${dayShort(called.was)}`, 'quiet', () => change('undo-postpone', {}))] : []), btn(`Cancel this ${it()}`, 'quiet', cancelIt));
   } else {
     head.textContent = 'Cancelled';
     line.textContent = called.undo ? `Undo until ${dayShort(new Date(called.undo).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }))}, ${atClock(called.undo)}.` : called.auto ? 'It went 90 days with no new date. The ticket page says it’s cancelled.' : 'The ticket page says so.';
     row.append(btn('Share the news', 'primary', news));
     if (called.undo) row.append(btn('Undo', 'quiet', undoIt));
-    row.append(btn('Plan the next gig', 'quiet', nextIt));
+    row.append(btn(`Plan the next ${it()}`, 'quiet', nextIt));
   }
 }
 
@@ -72,16 +79,16 @@ const out = async (then) => { await countAgain().catch(() => {}); const n = tick
 const countAgain = async () => { const sold = await api('GET', '/api/admin/sold'); fixAfterSale((sold.room || 0) + (sold.home || 0)); };
 const LINE = { label: 'A line from you', placeholder: 'A line from you, for the ticket page', maxLength: 140 };
 async function postponeIt() {
-  const line = await ask({ title: 'Postpone this gig?', text: await out('work on the new date.'), field: LINE, yes: withKey('Postpone'), no: 'Not now' });
+  const line = await ask({ title: `Postpone this ${it()}?`, text: await out('work on the new date.'), field: LINE, yes: withKey('Postpone'), no: 'Not now' });
   if (line !== null) await change('postpone', { line });
 }
 async function cancelIt() {
-  const line = await ask({ title: 'Cancel this gig?', text: `${await out('stop working.')} You can undo this for 24 hours.`, field: LINE, yes: passkeys.length ? 'Cancel with your passkey' : 'Cancel this gig', no: 'Keep the gig' });
+  const line = await ask({ title: `Cancel this ${it()}?`, text: `${await out('stop working.')} You can undo this for 24 hours.`, field: LINE, yes: passkeys.length ? 'Cancel with your passkey' : `Cancel this ${it()}`, no: `Keep the ${it()}` });
   if (line !== null) await change('cancel', { line });
 }
 const undoIt = () => change('undo-cancel', {});
 async function nextIt() {
-  if (!(await ask({ title: 'Plan the next gig?', text: `The page becomes your next gig’s. The cancelled one’s tickets go, and you can’t undo that.`, yes: 'Plan the next gig', no: 'Not now' }))) return;
+  if (!(await ask({ title: `Plan the next ${it()}?`, text: `The page becomes your next ${it()}’s. The cancelled one’s tickets go, and you can’t undo that.`, yes: `Plan the next ${it()}`, no: 'Not now' }))) return;
   try { await api('POST', '/api/admin/next-gig', {}); location.reload(); } catch (e) { await tell('That didn’t work', e.message); }
 }
 

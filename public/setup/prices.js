@@ -58,6 +58,7 @@ async function didItHappen({ was, sold }) {
   return api('PUT', '/api/admin/show', { ...show, happened: moved ? 'no' : 'yes' });
 }
 let autosave;
+let edits = 0; // counts what's typed or pressed, so a save's answer never overwrites something newer
 // Next gig moved to Takings as Finish gig (13 Nov): the money first, then the next gig.
 
 // ---- Templates
@@ -80,12 +81,13 @@ export function pricesStart() {
     if (e.target.name === 'night') applyNight(e.target.value);
     // Comments need a tip: on by default for a free stream, off for the others (session 55c); the artist may change it.
     const modeNow = form.querySelector('[data-path="stream.mode"]:checked')?.value;
-    if (modeNow && modeNow !== show.stream.mode) form.querySelector('[data-path="tipWords"]').checked = modeNow === 'free';
+    if (modeNow && modeNow !== show.stream.mode && show.stream.mode !== 'off') form.querySelector('[data-path="tipWords"]').checked = modeNow === 'free';
     if (e.target.id === 'drink-on') for (const r of form.querySelectorAll('[name="drink"]')) r.checked = r.value === (e.target.checked ? 'artist' : 'off');
     if (e.target.id === 'drink-on' && e.target.checked) $('door-on').checked = true; // Bar collab: the bar scans the door QR
     if (e.target.id === 'replay-on') for (const r of form.querySelectorAll('[name="replay"]')) r.checked = r.value === (e.target.checked ? 'on' : 'off');
     if (e.target.name === 'talk') { form.querySelector('[data-path="comments"]').checked = e.target.value !== 'off'; form.querySelector('[data-path="tipWords"]').checked = e.target.value === 'tip'; }
     if (e.target.id === 'free-on' && e.target.checked) $('door-on').checked = true; // a free ticket is always scanned (wn15)
+    edits += 1;
     priceRow(e);
     read();
     dateWarning();
@@ -99,6 +101,7 @@ export function pricesStart() {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     read();
+    const at = edits;
     try {
       let res;
       try { res = await api('PUT', '/api/admin/show', { ...show, newDate: calledNow()?.at }); } catch (err) {
@@ -106,7 +109,7 @@ export function pricesStart() {
         res = await didItHappen(err.happened);
         if (!res) return;
       }
-      saved(res);
+      saved(res, edits !== at);
       // A new date after the gig has just cleared it: the page starts again for the next one.
       if (!$('next-gig').hidden && !(await api('GET', '/api/admin/sold')).over) location.reload();
     } catch (err) { status(`Not saved: ${err.message}`, 'bad'); }

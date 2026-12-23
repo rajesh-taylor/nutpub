@@ -12,6 +12,7 @@ import { sqliteStage, withStage, useDb, kv, one } from '../server/db.js';
 import { serve } from '../server/app.js';
 import { inviteInfo, joinCrew, crewCode, clearCrew, INVITE_MS } from '../server/crew.js';
 import { mountStageDoor } from '../server/stages.js';
+import { blank, saveShow } from '../server/shows.js';
 import { b64u, makeChallenge } from '../server/passkey.js';
 
 const schema = readFileSync('schema.sql', 'utf8');
@@ -47,7 +48,7 @@ function d1() {
 }
 
 let stage; let env; let door;
-beforeEach(() => {
+beforeEach(async () => {
   configure({ MINT_URL: 'https://mint.test', SITE_URL: 'https://thenutpub.com', ADMIN_KEY: 'longys-key' });
   const storage = fakeStorage();
   storage.sql.exec(schema);
@@ -64,6 +65,7 @@ beforeEach(() => {
   env = { DB: D1, STAGES: { idFromName: (id) => id, get: () => stub }, ASSETS: { fetch: async () => new Response('', { status: 404 }) } };
   front.prepare('INSERT INTO stages (id, created) VALUES (?, ?)').run(STAGE, new Date().toISOString());
   useDb(D1);
+  await withStage(stage, () => saveShow({ ...blank(), stream: { ...blank().stream, mode: 'free' }, tipWords: false })); // a free stream, comments on: a room only night has none (tp09)
   const table = {};
   mountStageDoor((method, path, ...steps) => { table[`${method} ${path}`] = async (c) => { for (const s of steps) { const r = await s(c); if (r) return r; } }; });
   door = async (method, path, data) => {

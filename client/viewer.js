@@ -14,7 +14,7 @@ import { sent, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
 import { el, waiting, nostrStart } from './viewer/nostr-sign-in.js';
 import { received, W, pounds } from './viewer/received.js';
 import { refundLine as refundWords } from '../server/refund-line.js';
-import { nightWords, gigPhoto, focusOf, isFree } from './ticketview.js';
+import { nightWords, shotOf, todayWord, isFree } from './ticketview.js';
 
 // ---- Settings, words and formats (viewer/base.js)
 
@@ -46,7 +46,7 @@ const modH = () => (MOD ? { 'X-Pass': pass, ...(MOD_KEY ? { 'X-Mod': MOD_KEY } :
 moneyStart1();
 
 // The first questions (se24, session 75): asked again until answered, so a dropped signal never leaves a blank page.
-const [health, { show, photo: showPhoto, photos: showPhotos = {}, shelf: showShelf = [], roles: photoRoles = {}, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null }] = await Promise.all([
+const [health, { show, photo: showPhoto, photos: showPhotos = {}, shelf: showShelf = [], roles: photoRoles = {}, pictures, colours = null, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null }] = await Promise.all([
   ask('/api/health').then((r) => r.json()),
   ask('/api/show').then((r) => r.json()),
 ]);
@@ -423,21 +423,21 @@ $('tip-own').onclick = () => {
   intoView($('say-sats'));
   $('say-sats').focus({ preventScroll: true });
 };
-const DEFAULT_PHOTO = '/img/peggy-5-1372.jpg';
 if (AS === 'home') for (const a of document.querySelectorAll('a[href="/wallet.html"]')) a.href = '/wallet.html?as=home'; // its own wallet
-// Closing time ("Cheers", Take it home): Cellar's Cheers photo (tp03 part 3; before, the second wide one), else the gig's.
-const GIG_PHOTO = gigPhoto(show, { shelf: showShelf, photos: showPhotos, photo: showPhoto });
-$('closing-photo').src = showShelf.find((p) => p.id === photoRoles.cheers)?.url || GIG_PHOTO.url || DEFAULT_PHOTO;
-// The Gig page (fans' phones until the show): Cellar's tall photo; with none, the gig's own photo round its face
-// (part 4, Rajesh 8 Dec), as the ticket page's phone shows it.
-$('welcome-photo').src = showPhoto || GIG_PHOTO.url || DEFAULT_PHOTO;
-if (!showPhoto && GIG_PHOTO.url) $('welcome-photo').style.objectPosition = focusOf(show);
-// Before the set plays, the player shows the gig's one photo (tp03 part 3: the ticket page's, round the same focus
-// point), like a video's cover picture.
+// The gig's pictures (tp09): the phone's fills this page before the show and Cheers after it, the laptop's is the player's
+// cover, like a video's. A logo is shown whole on its own ground, never cropped. An example gig may have a Cheers photo of
+// its own (the old strip's).
+const INFO = { shelf: showShelf, photos: showPhotos, photo: showPhoto, pictures };
+const [PHONE_SHOT, WIDE_SHOT] = [shotOf(show, INFO, 'phone'), shotOf(show, INFO, 'laptop')];
+if (colours?.ground) document.documentElement.style.setProperty('--ground', colours.ground);
+const putShot = (el, s) => { el.src = s.url; el.style.objectPosition = s.focus; el.classList.toggle('logo', s.logo); };
+putShot($('welcome-photo'), PHONE_SHOT);
+const cheers = showShelf.find((p) => p.id === photoRoles.cheers);
+if (cheers) $('closing-photo').src = cheers.url; else putShot($('closing-photo'), PHONE_SHOT);
 let cover;
 const setCover = () => {
-  cover = GIG_PHOTO.url || '/img/fp-32.jpg';
-  $('player').style.background = `#000 ${focusOf(show)} / cover no-repeat url("${cover}")`;
+  cover = WIDE_SHOT.url;
+  $('player').style.background = WIDE_SHOT.logo ? `${colours?.ground || '#000'} center / contain no-repeat url("${cover}")` : `#000 ${WIDE_SHOT.focus} / cover no-repeat url("${cover}")`;
   if (playing) $('player').style.backgroundImage = 'none';
 };
 setCover();
@@ -637,7 +637,7 @@ function render() {
   $('door-where').hidden = !(passOn && !door.checkedAt);
   $('door-where').textContent = 'Open before you go in for door staff.';
   if (passOn) {
-    $('door-kicker').textContent = [show.date === ukNow().slice(0, 10) ? 'Tonight' : shortDay(show.date && `${show.date}T12:00:00Z`), show.streams && `starts ${show.streams}`].filter(Boolean).join(' · ');
+    $('door-kicker').textContent = [show.date === ukNow().slice(0, 10) ? todayWord(show) : shortDay(show.date && `${show.date}T12:00:00Z`), show.streams && `starts ${show.streams}`].filter(Boolean).join(' · ');
     $('door-artist-big').textContent = show.artist || '';
     $('door-venue').textContent = venueName();
   }
@@ -911,4 +911,4 @@ document.body.classList.add('ready'); // the page shows once it knows what to sh
 tick().catch(() => {}).finally(nextTick);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick().catch(() => {}).finally(nextTick); });
 
-export { balance, meter, words, byCard, liveSpentSoFar, resumeAt, showPhotos, showPhoto, cover, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, paidFetch, wallet, setReplay, replay, render, setFreeUntil, refusal, addSpent, replayLines, cues, pass, modH, showTab, body, judge, tab, tippedHere, stage, playAgainIn, todoReady, fanStrip, tipped, cardBox, zapTo, health, me, INVITE, noInvite, judgeGig, skew, ukNow, spentHere, ticketHere, gonePass, opened, tick };
+export { balance, meter, words, byCard, liveSpentSoFar, resumeAt, colours, cover, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, paidFetch, wallet, setReplay, replay, render, setFreeUntil, refusal, addSpent, replayLines, cues, pass, modH, showTab, body, judge, tab, tippedHere, stage, playAgainIn, todoReady, fanStrip, tipped, cardBox, zapTo, health, me, INVITE, noInvite, judgeGig, skew, ukNow, spentHere, ticketHere, gonePass, opened, tick };

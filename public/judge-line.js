@@ -79,10 +79,10 @@ export async function judgeLine(r, page) {
   // Session 85c: a Bar collab, Longy's deal with the venue in the £35. The door QR gets the drink, once; the passes are
   // on Show Time. Drafted words: Rajesh edits them.
   const STORY = {
-    1: 'Gig 3 is at the venue: £35 a ticket, with a drink on Longy in it, agreed with the bar. The door scans a QR that changes every 15 seconds, so a screenshot can’t get in.',
+    1: 'Gig 3 is at the venue: £35 a ticket, with a drink on Longy in it, agreed with the bar. The door scans a QR that changes every 10 seconds, so a screenshot can’t get in.',
     2: 'A ticket’s only as good as the door that checks it. The DOOR pass turns a phone into the doormen’s scanner, the BAR pass into the bar’s.',
     3: 'You’re a fan at the door of The Fickle Pickle. At the venue, the stream waits for a ticket: fans who’ve paid to be there get the stream on their phones too.',
-    4: 'Ticket bought. It was signed blind, so not even the NutPub can tell who comes in. Its door QR changes every 15 seconds, so a screenshot won’t get in.',
+    4: 'Ticket bought. It was signed blind, so not even the NutPub can tell who comes in. Its door QR changes every 10 seconds, so a screenshot won’t get in.',
     5: 'Let the Nutter in. The door saw a ticket signed by tonight’s gig and used once, never who bought it. Only now does the fan’s phone say: a drink on Longy.',
     // Session 58 (Rajesh 23 Nov): gig 3's stream is free, so its chat goes with a tip (55c); hello and the tip are one step.
     6: 'The show’s on. A free stream’s chat goes with a tip while no moderator is on, as tipping with hard money stops spam.',

@@ -18,12 +18,12 @@ export const pageName = (name) => {
 };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-// The gig's photo (tp03 part 3): an id on Cellar's strip and the focus point, whole tenths of a percent. A gig saved
-// before part 3 had a wide pick (1 or 2) and a tall one: the wide one becomes the photo, the point today's 50% 24%.
+// The gig's pictures' focus points, whole tenths of a percent: the laptop's (x, y) and the phone's (tx, ty; tp09). photo:
+// the wide pick of a gig saved before tp09 (an id on the old strip; 1 or 2 before tp03 part 3).
 const pct = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.round(Math.min(100, Math.max(0, Number(v))) * 10) / 10 : d);
 export function posterOf(p = {}) {
   const photo = typeof p?.photo === 'string' && /^[a-z0-9]{1,12}$/.test(p.photo) ? p.photo : p?.wide === 2 ? 'wide2' : p?.wide === 1 ? 'wide1' : '';
-  return { photo, x: pct(p?.x, 50), y: pct(p?.y, 24) };
+  return { photo, x: pct(p?.x, 50), y: pct(p?.y, 24), tx: pct(p?.tx, 50), ty: pct(p?.ty, 24) };
 }
 export const FREE_MAX = 100; // a free stream's most viewers at once, for now (agreed 17 Nov)
 export const SPARE_HOURS = 1; // a free stream is paid for an hour past its end: an overrun (and nobody is cut off)
@@ -61,11 +61,12 @@ export const blank = () => ({
   page: '',                             // the show page's address (/longy): set once, kept when the artist is renamed
   lightning: '',                        // the artist's Lightning address: where the takings page pays out
   splits: [],                           // more people's shares: { name, percent, lightning }. Saved, not paid out yet
-  comments: true,                       // the live chat's words: on unless the artist turns them off (tips still come, without words)
+  comments: true,                       // the live chat's words: on unless the artist turns them off (tips still come, without words); always off with no stream (tp09)
   // tipWords (session 55c): comments need a tip (21 sats or more), mods or not (tp04). Not stored until the artist saves:
   // clean() makes it true for a free stream, false otherwise.
   chatRows: 5,                          // over the picture, the newest 3, 5 or 10 lines of the chat (Rajesh 14 Nov; 5 from 19 Nov: at 3, lines went by while typing)
-  stream: { mode: 'pay', perMinute: null, freeMinutes: null }, // freeMinutes: Pay as you watch only, the first minutes free (10 Nov). Watching from home: 'ticket' (a Watch online ticket), 'pay' (sats a minute), 'free' (tips only) or 'off' (no stream)
+  // A new gig starts as Room only (tp09, Rajesh 23 Dec).
+  stream: { mode: 'off', perMinute: null, freeMinutes: null }, // freeMinutes: Pay as you watch only, the first minutes free (10 Nov). Watching from home: 'ticket' (a Watch online ticket), 'pay' (sats a minute), 'free' (tips only) or 'off' (no stream)
   replay: { mode: 'off', price: null, fiat: null, locked: false }, // after End night the gig page plays the recording (sessions 34-35): 'off' or 'on', one price for the whole replay (sats; fiat: £, which fills the sats unless locked), never below the minimum for the show's length
   free: { viewers: null },              // a free stream (tips only): the most viewers at once, which the artist pays for up front (session 35)
   online: { price: null, fiat: null, locked: false }, // the Watch online ticket, in sats; fiat: £ by card, which fills the sats unless locked
@@ -74,11 +75,11 @@ export const blank = () => ({
   goal: { on: false, amount: null, minutes: 30 }, // all or nothing; refunds itself if missed
   // free (wn15): a room ticket at no price, by the artist's switch only (an empty price is never free), on a room only night
   // with a max. capacity. The same blind-signed ticket and door; no mint, no card, no Stripe.
-  ticket: { on: false, free: false, price: null, fiat: null, locked: false }, // the venue ticket in sats; fiat: £, the card price, which fills the sats unless locked
+  ticket: { on: true, free: false, price: null, fiat: null, locked: false }, // the venue ticket in sats; fiat: £, the card price, which fills the sats unless locked
   // How fans pay (tp04, Rajesh 9 Dec): set once, not per gig: Bitcoin always, card once Stripe is connected in Cellar.
   // Gigs saved with cardTickets or bitcoin off (sessions 80-85) take both now; the old fields are ignored.
-  poster: { photo: '', x: 50, y: 24 },  // tp03 part 3: the gig's one photo (an id on Cellar's strip; '' is the first wide one) and its focus point, % across and down
-  door: { on: false, reentry: 'stamp' }, // door check: the ticket page's QR (new every 10 s) is scanned once at the door (off by default); reentry: what the venue does for people going out and back (REENTRY)
+  poster: { photo: '', x: 50, y: 24, tx: 50, ty: 24 }, // the pictures' focus points, % across and down: the laptop's, then the phone's (tp09; the pictures: photo.js)
+  door: { on: false, reentry: 'none' }, // door check: the ticket page's QR (new every 10 s) is scanned once at the door (off by default); reentry: what the venue does for people going out and back (REENTRY), No re-entry on a new gig (tp09); a gig saved before the choice has the stamp
   drink: { mode: 'off', reveal: 'door', until: '' }, // Bar collab (session 85c): 'artist' puts a drink at the bar in the ticket; its phone line shows at the door or when the artist says, until a time or Ends
   goals: [{ label: '', at: null }, { label: '', at: null }], // up to 2 stretch goals, fed by tips (Rajesh 13 Nov: two at most)
   nutzaps: [{ sats: 21, emoji: '⚡' }, { sats: 210, emoji: '⚡' }, { sats: 2100, emoji: '⚡' }], // up to 3 one-tap Nutzaps under the comment box; no amount: no button
@@ -123,7 +124,7 @@ export function clean(input = {}) {
       const lightning = text(s?.lightning, 120).toLowerCase();
       return [...list, { name: text(s?.name, 40), percent: n >= 1 && used < 99 - FEE_PERCENT ? Math.min(n, 99 - FEE_PERCENT - used) : null, lightning: LN_ADDRESS.test(lightning) ? lightning : '' }];
     }, []),
-    comments: input.comments !== false,
+    comments: input.comments !== false && input.stream?.mode !== 'off', // no stream, no chat to comment in (tp09)
     tipWords: typeof input.tipWords === 'boolean' ? input.tipWords : input.stream?.mode === 'free',
     // nostrLive (session 55d): listed live on Nostr (NIP-53) while it's on. null until the artist saves: on, but off on a
     // judge's practice gig (nostrlive.js).

@@ -1,14 +1,18 @@
 // The printed poster (/poster.html, from Plan gig): the gig's photo, who, when, where, the ticket and its QR.
-import { placeOf, timesLine, UK, dayShort } from './ticketview.js';
+import { placeOf, timesLine, UK, dayShort, shotOf } from './ticketview.js';
 
 const $ = (id) => document.getElementById(id);
-const [{ show, path, photo, shelf = [], called = null }, health] = await Promise.all([fetch('/api/show').then((r) => r.json()), fetch('/api/health').then((r) => r.json())]);
+const [info, health] = await Promise.all([fetch('/api/show').then((r) => r.json()), fetch('/api/health').then((r) => r.json())]);
+const { show, path, called = null } = info;
 const site = health.site || location.origin;
 const n = (v) => Number(v || 0).toLocaleString('en-GB');
-// The gig's one photo and its focus point (tp03 part 3), as on the ticket page; the 2,560 px copy prints at about 300 dpi.
-const pick = shelf.find((p) => p.id === show.poster?.photo) || shelf.find((p) => p.w && p.w >= p.h) || shelf.find((p) => p.id.startsWith('wide'));
-$('photo').style.backgroundImage = `url("${pick?.url || photo || '/img/fp-32.jpg'}")`;
-if (show.poster && pick) $('photo').style.backgroundPosition = `${show.poster.x ?? 50}% ${show.poster.y ?? 24}%`;
+// The gig's wide picture round its focus point, as on the ticket page; the 2,560 px copy prints at about 300 dpi. A logo
+// (tp09): whole, on its own ground, with no fade over it.
+const shot = shotOf(show, info, 'laptop');
+$('photo').style.backgroundImage = `url("${shot.url}")`;
+$('photo').style.backgroundPosition = shot.focus;
+$('sheet').classList.toggle('logo', shot.logo);
+if (info.colours?.ground) $('sheet').style.setProperty('--ground', info.colours.ground);
 $('artist').textContent = show.artist;
 $('title').textContent = show.title.replace(new RegExp(`^${show.artist}\\s*·\\s*`), '');
 const off = ['postponed', 'cancelled'].includes(called?.state) ? called.state : ''; // mo36a: a poster printed now says so

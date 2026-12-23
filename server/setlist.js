@@ -20,6 +20,8 @@ const ukTime = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/
 const GIGS = {
   longy: {
     photos: { tall1: '/img/longy-tall.jpg', wide2: '/img/longy-wide.jpg' },
+    colours: { edge: '#5643db', eye: '#3d26d9' }, // read from the photo as Plan gig does (client/colour.js); each gig's below too
+    poster: { x: 53, y: 30, tx: 32, ty: 35 }, // his face in each picture
     show: {
       artist: 'Longy', page: 'longy', venue: 'Peggy Sue’s Music Bar', capacity: 100,
       // Online only (Rajesh 15 Nov, late): one Watch online ticket at £20, no venue tickets. His clip is under a minute:
@@ -51,6 +53,8 @@ const GIGS = {
   },
   frankie: {
     photos: { tall1: '/img/frankie-tall.jpg', wide1: '/img/yours-wide.jpg' }, // Rajesh 23 Nov: the home poster's picture for wide screens
+    colours: { edge: '#db437b', eye: '#a91e51' },
+    poster: { tx: 53, ty: 27 },
     show: {
       artist: 'Frankie Peroni', page: 'frankie-peroni', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG',
       description: 'The Devils Train, filmed at The Fickle Pickle. Russ Strutter, bass · Levent Basharan, lead guitar solo · Emma Jane Beaumont, backing vocals. Frankie’s Lightning address: frankieperoni@fountain.fm',
@@ -103,6 +107,8 @@ const GIGS = {
   // gig poster's QR: a £35 venue ticket with a pint on Longy in it (Bar collab, session 85c: the bar scans the door QR). The stream is free with tips (the venue ticket plays it too). The judge types Longy's two
   // stretch goals on Plan gig, so they start empty. His 1080p clip from the night (media/sets/longy-2).
   pickle: { photos: { tall1: '/img/pickle-tall.jpg', wide1: '/img/pickle-wide.jpg', wide2: '/img/pickle-cheers.jpg' },
+    colours: { edge: '#db4355', eye: '#ad1f30' },
+    poster: { tx: 48, ty: 31 },
     show: {
       artist: 'Longy', page: 'longy', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', capacity: 120,
       // Gigs 3 and 4 folded into one (Rajesh 19 Nov): the night at the venue. The judge types the ticket's price, exactly
@@ -146,6 +152,8 @@ const GIGS = {
   // Frankie and £5 locked to the bar's key until last orders, then Frankie's if it's not poured; the door scans the
   // ticket's QR. Sats from today's rate.
   yours: { photos: { tall1: '/img/yours-tall.jpg', wide1: '/img/yours-wide.jpg' },
+    colours: { edge: '#db5643', eye: '#a52f1d' },
+    poster: { tx: 44, ty: 22 },
     show: {
       artist: 'Frankie Peroni', page: 'frankie-peroni', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', capacity: 120,
       ticket: { on: true, price: null, fiat: 25, locked: false }, door: { on: true },
@@ -185,7 +193,7 @@ async function open(step, env) {
   const { show } = clean({ ...blank(), ...gig, date: ukDay(), streams: ukTime(), ...(lastOrders ? { lastOrders } : {}) });
   await run(`INSERT INTO shows (id, settings, updated) VALUES ('current', ?, ?)
              ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated = excluded.updated`, JSON.stringify(show), new Date().toISOString());
-  await usePhotos(env, GIGS[step].photos);
+  await usePhotos(env, GIGS[step].photos, GIGS[step].colours);
   // The gig's chat: its pinned message and named mods, and the lines that come in by themselves as the set plays.
   if (!kept) { await kv.set('pin', GIGS[step].pin || ''); await seedMods(GIGS[step].mods); }
   await kv.set('cues', GIGS[step].cues || []);

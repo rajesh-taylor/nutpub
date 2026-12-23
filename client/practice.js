@@ -5,24 +5,24 @@
 import { ticketFrom, unblind } from '../server/blind.js';
 import { stepAt, STEP } from '../server/totp.js';
 import { doorLink } from './ticket.js';
-import { qrSvg } from './qr.js';
-import { frameName, frameRun } from './qframe.js';
+import { qrArtSrc } from './qr-art.js';
+import { frameSay, frameRun } from './qframe.js';
+import { SHOW_AT } from './ticketview.js';
 
 const $ = (id) => document.getElementById(id);
 const KEEP = `nutpub-practice-${location.hostname.split('.')[0]}`;
 const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const unhex = (s) => Uint8Array.from(String(s).match(/../g) || [], (h) => parseInt(h, 16));
-const svgSrc = async (text, level) => `data:image/svg+xml,${encodeURIComponent(await qrSvg(text, { icons: true, level }))}`;
 
-const show = (await fetch('/api/show').then((r) => r.json())).show || {};
-frameName($('qf'), String(show.artist || '').toUpperCase());
+const { colours } = await fetch('/api/show').then((r) => r.json());
+frameSay($('qf'), SHOW_AT.door, colours?.edge);
 const { pass, pub } = await fetch('/api/door/practice').then((r) => r.json());
 if (!pass) { // not a door demo's stage: nothing to practise on here
   document.querySelectorAll('.two, ol').forEach((s) => { s.hidden = true; });
   document.querySelector('.lede').textContent = 'This practice starts from the home page: Check tickets at the door.';
   await new Promise(() => {});
 }
-$('phone-qr').src = await svgSrc(`${location.origin}/door.html#k=${pass}`);
+$('phone-qr').src = qrArtSrc(`${location.origin}/door.html#k=${pass}`);
 
 // The practice ticket: kept in this browser for an hour, so a reload shows the same one (and the door remembers it's
 // in); after that a fresh one, so a practice opened again another day starts with Come in, not Already in.
@@ -44,7 +44,7 @@ let frozen = null; // Show a screenshot: a step from two minutes ago, held
 let drawn = -1;
 async function draw() {
   const step = frozen ?? stepAt(Date.now());
-  if (step !== drawn) { drawn = step; $('ticket-qr').src = await svgSrc(doorLink(mine, step), 'M'); }
+  if (step !== drawn) { drawn = step; $('ticket-qr').src = qrArtSrc(doorLink(mine, step), { eye: colours?.eye, peanut: true, quiet: 1.4 }); }
   frameRun($('qf'), frozen != null ? 1 : ((Date.now() / 1000) % STEP) / STEP);
   requestAnimationFrame(draw);
 }

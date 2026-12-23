@@ -45,12 +45,21 @@
       <p class="cellar-intro" data-room="cellar" data-producer id="crew-intro">The stream is here. The passkey, 12 words, photos and crew stay with the artist.</p>
       <div class="top" data-room="night">
         <div style="flex: 1 1 320px;">
+          <!-- tp09 (Rajesh, 23 Dec): a gig or a meetup, said at the top; the form's own box is under Tickets, unseen. -->
+          <div class="plan-head" id="plan-head" hidden><h1>Plan a</h1>
+            <div class="seg" role="radiogroup" aria-label="A gig or a meetup">
+              <label><input type="radio" name="what" value="gig"><span>Gig</span></label>
+              <label><input type="radio" name="what" value="meetup"><span>Meetup</span></label>
+            </div>
+          </div>
           <!-- With two or more saved shows, a drop-down that loads one. -->
           <p class="template" id="tpl-box" hidden><span id="tpl-word" hidden>Template</span><select id="tpl-list" aria-label="Start from a saved gig" hidden></select></p>
-          <!-- What's left before going live, as Show Time's stream box: a grey dot, then solid green when ready. -->
-          <div class="ready-box" id="ready-box" role="status"><p class="ready-head"><span class="dot" aria-hidden="true"></span><span id="ready-head">Checking…</span></p><p class="ready-text" id="ready-text"></p></div>
-          <!-- Sign in on your phone (13 Nov): a QR with a one-time code, so the phone runs Show Time without the setup link. -->
-          <p class="phone-in" id="phone-in-row" data-artist hidden><button type="button" class="btn quiet" id="phone-in-btn">Sign in on your phone</button></p>
+          <!-- What's left before going live, as Show Time's stream box: a grey dot, then solid green when ready. Beside it,
+               Sign in on your phone (13 Nov): a QR with a one-time code, so the phone runs Show Time without the setup link. -->
+          <div class="plan-top">
+            <div class="ready-box" id="ready-box" role="status"><p class="ready-head"><span class="dot" aria-hidden="true"></span><span id="ready-head">Checking…</span></p><p class="ready-text" id="ready-text"></p></div>
+            <p class="phone-in" id="phone-in-row" data-artist hidden><button type="button" class="btn quiet" id="phone-in-btn">Sign in on your phone</button></p>
+          </div>
           <div class="phone-in-panel" id="phone-in" data-artist hidden>
             <img id="phone-in-qr" alt="QR code: sign in on your phone" width="180" height="180">
             <div>
@@ -74,10 +83,14 @@
         <p>This gig is over. Move your money on <a href="/takings">Your takings</a>, then press Finish gig there: this page opens for the next one, same settings. Or give the next gig its date here.</p>
       </section>
 
-      <!-- Session 70b: Plan gig before the gig has a date (setup/shelf.js). -->
-      <h2 class="first-gig" id="first-gig" data-room="night" hidden>Your next gig</h2>
-      <form id="form" hidden autocomplete="off">
+      <form id="form" hidden autocomplete="off" novalidate>
         <div class="grid">
+          <!-- If plans change (mo36a, setup/plans.js; tp09, Rajesh: up here, once the gig has its date): a free gig's Postpone
+               and Cancel, the artist's alone. -->
+          <section class="panel wide plans-card" id="plans-card" data-room="night" data-artist hidden>
+            <div class="plans-line"><b id="plans-say">If plans change:</b><button type="button" class="btn quiet" id="postpone">Postpone</button><button type="button" class="btn quiet" id="cancel-gig">Cancel this gig</button></div>
+            <div class="plans-moved" id="plans-moved" hidden><p class="switch-note"></p><button type="button" class="btn quiet" id="plans-news">Share the news</button></div>
+          </section>
           <!-- Cellar: who the artist is, set once. -->
           <section class="panel wide" id="you-card" data-room="cellar" data-artist>
             <h2>You</h2>
@@ -140,30 +153,15 @@
             <p class="switch-note" id="refunds-note" role="status"></p>
           </section>
 
-          <!-- Plan gig's steps (session 85, board tp01; drawn in session 84): what kind of night, when and where, the photo,
-               the ticket, the door (How fans pay is set once in Cellar since tp04); then Extras, folded. The steps number themselves
-               (setup.css), so one that isn't needed (the door on a stream-only night) leaves no gap. -->
-          <section class="panel wide step" data-room="night">
-            <h2>What kind of night?</h2>
-            <div class="night-kinds" role="radiogroup" aria-label="What kind of night">
-              <label class="night"><input type="radio" name="night" value="room"><span><b>Room only</b><small>Tickets for the room</small></span></label>
-              <label class="night"><input type="radio" name="night" value="both"><span><b>Room + live stream</b><small>And a stream for fans at home</small></span></label>
-              <label class="night"><input type="radio" name="night" value="stream"><span><b>Live stream only</b><small>The gig is online</small></span></label>
-            </div>
-            <label hidden><input type="checkbox" data-path="ticket.on" id="ticket-on" aria-label="Sell venue tickets"></label>
-          </section>
-
+          <!-- Plan gig's steps (session 85; four since tp09, Rajesh 23 Dec): When and where, Tickets, Pictures, The door; then
+               Extras, folded. The steps number themselves (setup.css), so one that isn't needed (the door on a stream only
+               night) leaves no gap. -->
           <section class="panel wide step" data-room="night">
             <h2>When and where</h2>
             <div class="plan-where">
               <label class="field venue" id="field-venue">Venue<input data-path="venue" maxlength="120" placeholder="e.g. The Fickle Pickle, 228 London Road" autocomplete="off"></label>
               <label class="field">Town<input data-path="town" maxlength="60" placeholder="e.g. Westcliff-on-Sea" autocomplete="off"></label>
               <label class="field">Postcode<input data-path="postcode" maxlength="12" placeholder="e.g. SS0 7JG" autocomplete="off" autocapitalize="characters"></label>
-              <label class="field" data-night="room both">Max. capacity<input type="number" min="1" max="100000" inputmode="numeric" data-path="capacity" id="capacity" placeholder="No limit"></label>
-              <!-- tp07: an 18+ night (the ticket page's 18+ chip). -->
-              <label class="choice inline plan-age"><input type="checkbox" data-path="age"> 18+ only</label>
-              <!-- mo36a: its own welcome once people are in; comments start off. -->
-              <label class="choice inline plan-age"><input type="checkbox" data-path="meetup"> This is a meetup</label>
             </div>
             <div class="plan-when">
               <label class="field">Date<input type="date" data-path="date"></label>
@@ -174,36 +172,24 @@
             <p class="date-warn" id="date-warn" hidden></p>
           </section>
 
-          <!-- 3 · The photo (tp03 part 4, Rajesh 8 Dec; setup/photos.js): the gig's one photo, wide, from Cellar's library;
-               tap the face, and the laptop's strip, the phone's hero and the ticket's thumbnail crop round it, as the pages
-               do. The Gig page and Cheers photos are set once in Cellar: one quiet line here. -->
-          <section class="panel wide step gp" id="gig-photo" data-room="night">
-            <h2>The photo</h2>
-            <p class="gp-say" id="gp-say">Fans see this first: on the ticket and the poster. Pick one, then tap the face.</p>
-            <a class="btn quiet gp-cellar" id="gp-cellar" href="/cellar#images-card" hidden>Open Cellar</a>
-            <div class="ph-strip gp-strip" id="gp-strip"></div>
-            <div class="gp-work" id="gp-work">
-              <div class="gp-big" id="gp-big" tabindex="0" role="slider" aria-label="The face in the photo: tap it, or move it with the arrow keys"><img id="gp-img" alt="" draggable="false"><i class="gp-ring" id="gp-ring" aria-hidden="true"></i></div>
-              <div class="gp-views" aria-hidden="true">
-                <figure class="gp-laptop"><div class="gp-v"><img alt=""></div><figcaption>Laptop</figcaption></figure>
-                <figure class="gp-phone"><div class="gp-v"><img alt=""></div><figcaption>Phone</figcaption></figure>
-                <figure class="gp-thumb"><div class="gp-v"><img alt=""></div><figcaption>Ticket</figcaption></figure>
-              </div>
+          <section class="panel wide step" id="tickets-step" data-room="night">
+            <h2>Tickets</h2>
+            <div class="seg plan-kind" role="radiogroup" aria-label="Who the tickets are for">
+              <label><input type="radio" name="night" value="room"><span>Room only</span></label>
+              <label><input type="radio" name="night" value="both"><span>Room + live stream</span></label>
+              <label><input type="radio" name="night" value="stream"><span>Live stream only</span></label>
             </div>
-            <p class="gp-small" id="gp-small" hidden></p>
-            <p class="gp-more" id="gp-more">Gig page and Cheers photos: <a href="/cellar#images-card">in Cellar</a>.</p>
-          </section>
-
-          <section class="panel wide step" data-room="night">
-            <h2>The ticket</h2>
+            <span hidden><input type="checkbox" data-path="ticket.on" id="ticket-on" aria-label="Sell venue tickets"><input type="checkbox" data-path="meetup" id="meetup" aria-label="This is a meetup"></span>
             <div class="ticket-split">
               <div class="half" data-night="room both">
-                <h3 class="step-head">In the room</h3>
-                <!-- wn15: a free ticket, by this switch only (an empty price is never free). Room only nights. -->
-                <div class="free-step" data-night="room">
-                  <label class="choice room-switch"><b>Free ticket</b><input type="checkbox" role="switch" data-path="ticket.free" id="free-on" aria-label="Free ticket"></label>
-                  <p class="switch-note" id="free-ticket-note"></p>
+                <h3 class="step-head" data-night="both">In the room</h3>
+                <!-- wn15: a free ticket, by this switch only (an empty price is never free). Room only nights. Max. capacity
+                     beside it, or in the price's row on a paid night (setup/main.js moves it). -->
+                <div class="free-row" id="free-row">
+                  <label class="choice room-switch" data-night="room"><b>Free ticket</b><input type="checkbox" role="switch" data-path="ticket.free" id="free-on" aria-label="Free ticket"></label>
+                  <label class="field cap" id="cap-field">Max. capacity<input type="number" min="1" max="100000" inputmode="numeric" data-path="capacity" id="capacity" placeholder="No limit"></label>
                 </div>
+                <p class="switch-note" id="free-ticket-note" hidden></p>
                 <div class="price-row" data-price="ticket" data-when="ticket.on">
               <label class="field fiat">Price<span class="gbp"><span aria-hidden="true">£</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-path="ticket.fiat" aria-label="Ticket price in pounds"></span></label>
               <span class="about" aria-hidden="true">≈</span>
@@ -262,8 +248,9 @@
               </div>
             </div>
             <p class="rate-line" id="rate-line"></p>
-            <!-- Comments per gig (Rajesh 21 Nov): Off, On, or With a tip (session 55c; always, mods or not, since tp04). -->
-            <div class="talk-line" id="comments-card">
+            <!-- Comments per gig (Rajesh 21 Nov): Off, On, or With a tip (session 55c; always, mods or not, since tp04). None on
+                 a room only night: there's no chat to comment in (tp09). -->
+            <div class="talk-line" id="comments-card" data-night="both stream">
               <span class="step-head">Comments</span>
               <div class="seg" role="radiogroup" aria-label="Comments">
                 <label><input type="radio" name="talk" value="off"><span>Off</span></label>
@@ -288,27 +275,63 @@
             <p class="switch-note" id="free-note"></p>
           </section>
 
+          <!-- Pictures (tp09, Rajesh 23 Dec; setup/photos.js): one tall for phones, one wide for laptops, one logo. One is enough:
+               each page uses the one that fits it best, cropped round the face; a logo is never cropped. -->
+          <section class="panel wide step" id="pictures" data-room="night">
+            <h2>Pictures</h2>
+            <p class="pic-say" id="pic-say">One is enough.</p>
+            <div class="pics" id="pics">
+              <figure class="pic pic-phone" data-pic="phone">
+                <figcaption><b>Phone</b><label class="pic-change" for="pic-phone" data-artist hidden>Change</label></figcaption>
+                <div class="pic-box">
+                  <input type="file" id="pic-phone" accept="image/jpeg,image/png,image/webp" aria-label="The picture for phones" data-artist>
+                  <label class="pic-add" for="pic-phone" data-artist>+ Add</label>
+                  <div class="pic-view" tabindex="0" role="slider" aria-label="The face in the phone picture: tap it, or move it with the arrow keys" hidden><img alt="" draggable="false"><i class="pic-ring" aria-hidden="true"></i></div>
+                  <button type="button" class="ph-x" data-artist hidden>✕</button>
+                  <p class="pic-busy" role="status" hidden></p>
+                </div>
+              </figure>
+              <figure class="pic pic-laptop" data-pic="laptop">
+                <figcaption><b>Laptop</b><label class="pic-change" for="pic-laptop" data-artist hidden>Change</label></figcaption>
+                <div class="pic-box">
+                  <input type="file" id="pic-laptop" accept="image/jpeg,image/png,image/webp" aria-label="The picture for laptops" data-artist>
+                  <label class="pic-add" for="pic-laptop" data-artist>+ Add</label>
+                  <div class="pic-view" tabindex="0" role="slider" aria-label="The face in the laptop picture: tap it, or move it with the arrow keys" hidden><img alt="" draggable="false"><i class="pic-ring" aria-hidden="true"></i></div>
+                  <button type="button" class="ph-x" data-artist hidden>✕</button>
+                  <p class="pic-busy" role="status" hidden></p>
+                </div>
+              </figure>
+              <figure class="pic pic-logo" data-pic="logo">
+                <figcaption><b>Logo</b><label class="pic-change" for="pic-logo" data-artist hidden>Change</label></figcaption>
+                <div class="pic-box">
+                  <input type="file" id="pic-logo" accept="image/jpeg,image/png,image/webp" aria-label="Your logo" data-artist>
+                  <label class="pic-add" for="pic-logo" data-artist>+ Add</label>
+                  <div class="pic-view" hidden><img alt="" draggable="false"></div>
+                  <button type="button" class="ph-x" data-artist hidden>✕</button>
+                  <p class="pic-busy" role="status" hidden></p>
+                </div>
+              </figure>
+            </div>
+            <p class="pic-small" id="pic-small" role="status" hidden></p>
+          </section>
+
           <section class="panel wide step" data-room="night" data-night="room both">
             <h2>The door</h2>
             <div class="door-step">
-              <label class="choice room-switch"><b>Scan tickets at the door</b><input type="checkbox" role="switch" data-path="door.on" id="door-on" aria-label="Scan tickets at the door"></label>
-              <p class="switch-note">On with a Bar collab or a free ticket. Door and bar passes are on Show Time.</p>
+              <div id="door-switch"><label class="choice room-switch"><b>Scan tickets at the door</b><input type="checkbox" role="switch" data-path="door.on" id="door-on" aria-label="Scan tickets at the door"></label>
+                <p class="switch-note" id="door-why" hidden>On with a Bar collab.</p></div>
               <!-- wn14 Part B: what the venue does already for people going out and back; the door phone's words follow it. -->
-              <div class="drink-more" data-when="door.on">
-                <p class="step-head">Going out and back in</p>
-                <label class="choice"><input type="radio" name="reentry" data-path="door.reentry" value="stamp"> <span><b>Hand stamp</b></span></label>
-                <label class="choice"><input type="radio" name="reentry" data-path="door.reentry" value="wrist"> <span><b>Wristband</b></span></label>
-                <label class="choice"><input type="radio" name="reentry" data-path="door.reentry" value="none"> <span><b>No re-entry</b></span></label>
+              <div class="door-row" data-when="door.on"><span class="step-head">Going out and back in</span>
+                <div class="seg" role="radiogroup" aria-label="Going out and back in">
+                  <label><input type="radio" name="reentry" data-path="door.reentry" value="none"><span>No re-entry</span></label>
+                  <label><input type="radio" name="reentry" data-path="door.reentry" value="stamp"><span>Hand stamp</span></label>
+                  <label><input type="radio" name="reentry" data-path="door.reentry" value="wrist"><span>Wristband</span></label>
+                </div>
               </div>
+              <!-- tp07: an 18+ night (the ticket page's 18+ chip); by the door since tp09, under Tickets on a stream only night. -->
+              <label class="choice inline plan-age" id="age-row"><input type="checkbox" data-path="age"> 18+ only</label>
+              <p class="door-set" id="door-set" data-artist data-when="door.on"><a href="/cellar#door-card">Set up the door phones</a></p>
             </div>
-          </section>
-
-          <!-- If plans change (mo36a; setup/plans.js): a free gig's Postpone and Cancel, the artist's alone. -->
-          <section class="panel wide" id="plans-card" data-room="night" data-artist hidden>
-            <h2>If plans change</h2>
-            <p class="switch-note">Know the new date? Just change it above. Tickets still work.</p>
-            <div class="plans-moved" id="plans-moved" hidden><p class="switch-note"></p><button type="button" class="btn quiet" id="plans-news">Share the news</button></div>
-            <div class="plans-row"><button type="button" class="btn quiet" id="postpone">Postpone</button><button type="button" class="btn quiet" id="cancel-gig">Cancel this gig</button></div>
           </section>
 
           <!-- Extras, folded (session 84): goals, splits, tip buttons, the pinned message, List live on Nostr. -->
@@ -416,8 +439,8 @@
             <h2>Door</h2>
             <p class="switch-note">Whoever checks tickets at the door. Their own passkey opens the door phone, nothing else. Up to four.</p>
             <div class="mod-rows" id="door-rows"></div>
-            <div class="mod-add"><label class="field">Name<input id="door-name" maxlength="24" placeholder="e.g. Sam" autocomplete="off"></label><button type="button" class="btn quiet" id="door-make">Invite to the door</button><button type="button" class="btn quiet" id="door-pass" hidden>Door pass for tonight</button></div>
-            <p class="switch-note" id="door-pass-note" hidden>No passkey on their phone? A door pass for tonight opens the door by a QR, until 6am. Press End if that phone’s lost.</p><p class="switch-note" id="door-full" hidden>Four door helpers, the most for now. Remove one to invite someone else.</p>
+            <div class="mod-add"><label class="field">Name<input id="door-name" maxlength="24" placeholder="e.g. Sam" autocomplete="off"></label><button type="button" class="btn quiet" id="door-make">Invite to the door</button><button type="button" class="btn quiet" id="door-pass" hidden>Door pass for today</button></div>
+            <p class="switch-note" id="door-pass-note" hidden>No passkey on their phone? A door pass for today opens the door by a QR, until 6am. Press End if that phone’s lost.</p><p class="switch-note" id="door-full" hidden>Four door helpers, the most for now. Remove one to invite someone else.</p>
           </section>
 
           <section class="panel wide" id="mods-card" data-room="cellar" data-artist>
@@ -443,24 +466,6 @@
               </div>
               <p class="switch-note" id="mute-say"></p>
             </div>
-          </section>
-
-          <!-- Images sit just above Pre-roll, the other photos and videos (Rajesh 22 Nov). tp03 part 3: one film strip of
-               the artist's photos at full size; the original kept untouched, fans see sharp copies (server/photo.js). -->
-          <section class="panel wide" id="images-card" data-room="cellar" data-artist>
-            <h2>Photos</h2>
-            <p class="ph-intro">Your photos, full size.</p>
-            <p class="ph-ask" id="ph-ask" hidden></p>
-            <div class="ph-strip" id="ph-strip">
-              <label class="ph-add" id="ph-add"><span>+ Add</span><small>JPEG, PNG or WebP<br>up to 25 MB</small><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
-            </div>
-            <h3 class="step-head ph-where">Where fans see them</h3>
-            <ul class="ph-roles" id="ph-roles">
-              <li data-role="ticket"><span class="ph-pv ph-pv-ticket"><img alt=""></span><span class="ph-say"><b>Ticket</b><small>Each gig's, in Plan gig.</small></span></li>
-              <li data-role="phone"><span class="ph-pv ph-pv-phone"><img alt=""></span><span class="ph-say"><b>Gig page</b><small>A tall one, on fans' phones until the show.</small></span><button type="button" class="btn quiet ph-change" data-role="phone" aria-pressed="false">Change</button></li>
-              <li data-role="cheers"><span class="ph-pv ph-pv-cheers"><img alt=""></span><span class="ph-say"><b>Cheers</b><small>After the show.</small></span><button type="button" class="btn quiet ph-change" data-role="cheers" aria-pressed="false">Change</button></li>
-            </ul>
-            <p class="ph-note" id="ph-note"></p>
           </section>
 
           <!-- Pre-roll (Rajesh 21 Nov): videos and photos lined up before the show, played until Start show. Drawn, not

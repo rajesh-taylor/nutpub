@@ -36,6 +36,40 @@ export function clock(hhmm) {
   const h = Number(m[1]);
   return `${h % 12 || 12}${m[2] === '00' ? '' : `:${m[2]}`}${h < 12 ? 'am' : 'pm'}`;
 }
+// And back, as an artist types it in Plan gig (tp09): "7:30pm", "7.30", "1930", "8" → "HH:MM"; '' if it isn't a time. With
+// no am or pm it's the evening ("8" → 8pm), unless it follows an earlier time closely: "12" or "1" after an 8pm start is
+// that night, "11" after 10am the same morning. A 0 in front is the morning (07:30).
+export function timeFrom(text, after = '') {
+  const m = /^(\d{1,2})[:.]?(\d\d)?([ap])?m?$/.exec(String(text ?? '').toLowerCase().replace(/\s+/g, ''));
+  if (!m) return '';
+  let h = Number(m[1]);
+  const min = Number(m[2] || 0);
+  if (h > 23 || min > 59 || (m[3] === 'a' && h > 12) || (m[3] && h === 0)) return '';
+  if (m[3]) h = h > 12 ? h : (h % 12) + (m[3] === 'p' ? 12 : 0);
+  else if (h >= 1 && h <= 12 && m[1][0] !== '0') {
+    const from = /^\d\d:\d\d$/.test(after) ? Number(after.slice(0, 2)) * 60 + Number(after.slice(3)) : null;
+    const wait = from === null ? Infinity : ((h % 12) * 60 + min - from + 1440) % 1440; // to the am reading
+    h = (h % 12) + (wait <= 480 ? 0 : 12);
+  }
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+// A date as it's typed, day first: "21", "2101", "21/1" or "21/01/2027" → "YYYY-MM-DD", the next one from today until a
+// whole year is in; '' until there's a day.
+export function dateFrom(text, today = ukTime().slice(0, 10)) {
+  const t = String(text ?? '').trim();
+  const parts = /\D/.test(t) ? t.split(/\D+/).filter(Boolean) : [t.slice(0, 2), t.slice(2, 4), t.slice(4, 8)].filter(Boolean);
+  const [d, m, y] = parts.map(Number);
+  if (!(d >= 1 && d <= 31)) return '';
+  const on = (yy, mm) => { const x = new Date(Date.UTC(yy, mm - 1, d)); return x.getUTCMonth() === mm - 1 ? x.toISOString().slice(0, 10) : ''; };
+  const [ty, tm] = today.split('-').map(Number);
+  if (m >= 1 && m <= 12) {
+    if (parts[2]?.length === 4) return on(y, m);
+    for (let yy = ty; yy < ty + 5; yy++) { const x = on(yy, m); if (x && x >= today) return x; } // 29 Feb waits for its year
+    return '';
+  }
+  for (let i = 0; i < 12; i++) { const x = on(ty + Math.floor((tm - 1 + i) / 12), ((tm - 1 + i) % 12) + 1); if (x && x >= today) return x; }
+  return '';
+}
 // UK time, for fans watching from abroad: the flag (shown as "GB" where a computer has no flags).
 export const UK = '\u{1F1EC}\u{1F1E7}';
 
@@ -103,7 +137,7 @@ const NO_EMAIL = 'No email is taken. Check this page before you set off.';
 export function calledNotice(show, called, { ticket = true, today = '' } = {}) {
   const was = called?.was ? dayShort(called.was) : '';
   const quote = called?.line || '';
-  if (called?.state === 'cancelled') return { title: 'Cancelled', quote, line: `This one isn’t happening.${ticket ? ' Your ticket won’t work at the door.' : ''}`, small: '' };
+  if (called?.state === 'cancelled') return { title: 'Cancelled', quote, line: '', small: '' }; // the word and the artist's own line say it (Rajesh, 23 Dec)
   if (called?.state === 'postponed') return { title: 'Postponed', quote, line: `New date to follow.${ticket ? ' Keep your ticket: it will still work.' : ''}`, small: NO_EMAIL };
   if (called?.state === 'moved' && show?.date) return { title: `New date · ${dayShort(show.date).replace(/ /g, '\u00a0')}`, quote: '', line: `Was ${was}.${ticket ? ' Your ticket still works.' : ''}`, small: NO_EMAIL };
   if (called?.state === 'next' && today <= called.was) return { title: '', quote: '', line: `${was} isn’t happening.`, small: '' };
@@ -115,6 +149,8 @@ export function newsText(show, called, url) {
   const what = called.state === 'moved' ? `new date, ${dayShort(show.date)}` : called.state;
   return [`${show.artist || 'The gig'}, ${dayShort(called.was)}: ${what}.`, n.quote, called.state === 'postponed' ? 'New date to follow. Tickets will still work.' : called.state === 'moved' ? 'Tickets still work.' : '', url].filter(Boolean).join('\n');
 }
+// The day itself: a meetup is as often in the daytime (tp09).
+export const todayWord = (show) => (show?.meetup ? 'Today' : 'Tonight');
 // Let in: the big words that fill the ticket. A meetup's are warmer (Rajesh 21 Dec).
 export const insideWords = (show) => (show?.meetup ? { big: 'Welcome in.', small: 'Say hello to someone new.' } : { big: 'Enjoy the\u00a0night.', small: '' });
 
@@ -153,7 +189,8 @@ export function homeLine(show, kind, where = 'page', soldOut = false) {
 
 // What this browser sees. door: /api/door/me's answer (or {} with no pass yet); preview: Plan gig's phone, which
 // always shows what a new fan sees.
-export function viewOf({ show, door = {}, kind, cardOk = false, preview = false, over = false, called = null }) {
+// payable: Cellar has been opened, so a Bitcoin payment has an owner to lock to; before that the press could only fail.
+export function viewOf({ show, door = {}, kind, cardOk = false, payable = true, preview = false, over = false, called = null }) {
   if (!kind) return 'none';
   const off = ['postponed', 'cancelled'].includes(called?.state);
   if (off) return !preview && door.ticket ? 'bought' : 'called';
@@ -161,7 +198,7 @@ export function viewOf({ show, door = {}, kind, cardOk = false, preview = false,
   if (free && over && !preview) return 'over'; // the gig's link stays here all night and after (wn15)
   if (!preview && door.ticket && (kind === 'home' ? door.ticketKind === 'home' : door.ticketKind === 'room')) return 'bought';
   const { pence, sats } = priceOf(show, kind);
-  const btc = sats > 0;
+  const btc = sats > 0 && payable;
   const card = cardOk && pence > 0;
   if (free ? !show.capacity : !btc && !card) return 'notyet';
   if (kind === 'room' && door.soldOut && !preview) return 'soldout';
@@ -170,9 +207,9 @@ export function viewOf({ show, door = {}, kind, cardOk = false, preview = false,
 
 // The ways to pay this browser is offered: Bitcoin always (tp04); card where Stripe is connected in Cellar, and this
 // browser's card ticket wasn't refunded (it couldn't be kept: cardticket.js).
-export function waysOf({ show, kind, cardOk = false, door = {} }) {
+export function waysOf({ show, kind, cardOk = false, payable = true, door = {} }) {
   const { pence, sats } = priceOf(show, kind);
-  return { bitcoin: sats > 0, card: cardOk && pence > 0 && !door.refunded };
+  return { bitcoin: sats > 0 && payable, card: cardOk && pence > 0 && !door.refunded };
 }
 
 // The passkey's name in the password manager: "Longy · The Fickle Pickle · ticket · 11 Dec" (as the player page's).
@@ -200,18 +237,17 @@ export function btcRefusal(e = {}, { kept = false } = {}) {
   if (/insufficient|not enough|balance/i.test(text)) return 'Not enough came through. Try again.';
   return text || 'That didn’t work. Try again.';
 }
-// The door QR's lines beside it (Rajesh, tp03 part 2): what it is, then why a screenshot won't do. The wallet cards
-// aren't named here: their QR opens this page, it isn't the door QR.
-export const SAVE_IT = ['This is your ticket.', 'It changes every 10 seconds so nobody can copy it.']; // tp04: the movement reads as protection
-export const doorQrLines = (bar = '') => [`This QR is your ticket. Show it at the door${bar}.`, SAVE_IT[1]]; // the same second line before and after saving (bt01)
+// The words in the door QR's own frame, beside THE NUTPU₿ (tp09, Rajesh 23 Dec: no lines under the QR any more, so the
+// code is as big as the ticket allows). The bar: once in, with a Bar collab's drink waiting.
+export const SHOW_AT = { door: 'Show at the door', bar: 'Show at the bar' };
 
 // What a bought ticket says to do next (Rajesh, tp03 part 2). A room ticket with the door check: its door QR from the
 // moment of buying, with the QR's own lines (no QR read as "wait for an email"; it was the day before, session 75).
 // A Watch online ticket: when and where it plays; once it has started, Watch now. now: UK "YYYY-MM-DDTHH:MM".
 // sealed: a ticket saved with a passkey on another device, not opened in this browser yet.
 // saved: kept with a passkey. With no door check, nothing says bring the page (Rajesh 8 Dec: fans screenshot it).
-// canSave: this browser can make a passkey. Until the ticket is saved, the QR's line says save it (Rajesh, tp04).
-export function ticketSteps({ show = {}, kind = 'room', now = '', sealed = false, saved = false, canSave = false }) {
+// With its QR showing, nothing: the frame says where to show it (tp09).
+export function ticketSteps({ show = {}, kind = 'room', now = '', sealed = false, saved = false }) {
   const today = now.slice(0, 10);
   if (kind !== 'room') {
     const when = show.streams ? ` ${clock(show.streams)} ${UK}` : '';
@@ -221,7 +257,7 @@ export function ticketSteps({ show = {}, kind = 'room', now = '', sealed = false
   }
   if (!show.door?.on) return { lines: [saved ? 'Your ticket is saved in your passkey.' : 'Save your ticket with a passkey.'] };
   if (sealed) return { lines: ['Open it with your passkey to show your door QR.'] };
-  return { lines: canSave && !saved ? SAVE_IT : doorQrLines() };
+  return { lines: [] };
 }
 
 // ---- The night (session 85c, board dk01): one QR for the door and the bar. A Bar collab's drink is a surprise until
@@ -256,18 +292,32 @@ export const nightWords = (show, night) => {
   return { title: `A drink on ${artist}.`, line: `Show this QR at the bar${night.drink.by ? ` by ${clock(night.drink.by)}` : ''}.` };
 };
 
-// One photo per gig (tp03, Rajesh's call 3): the landscape one, the page cropping it round a focus point for the
-// laptop's strip, the phone's tall hero and the ticket's thumbnail, so a fan never sees two shots and wonders if it's
-// another gig. Part 3: the artist picks it from Cellar's strip in Plan gig and taps the face (show.poster: photo, x, y).
-// The point stays at the same place in every frame (CSS object-position, the same two percentages), so nothing waits
-// for the photo to load. A gig saved before part 3 keeps its wide pick and the old fixed point, 50% 24%.
-export const DEFAULT_PHOTO = '/img/peggy-5-1372.jpg';
-export const FOCUS = '50% 24%';
+// The gig's pictures (tp09, Rajesh 23 Dec): a tall photo for phones, a wide one for laptops and the poster, and a logo;
+// one is enough (Plan gig, server/photo.js pictures). Each photo is cropped round its own point, the face tapped in Plan
+// gig (show.poster: x, y for the laptop's, tx, ty for the phone's): the same place in every frame (CSS object-position),
+// so nothing waits for the photo to load. A gig saved before tp03 part 3 keeps the old fixed point, 50% 24%.
+// No picture yet: Longy at Peggy Sue's, wide for a laptop, tall for a phone, each round his face (Rajesh, 23 Dec).
+export const DEFAULT_PHOTO = '/img/longy-wide.jpg';
+export const DEFAULT_TALL = '/img/longy-tall.jpg';
 const pctOf = (v, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.min(100, Math.max(0, Number(v))) : d);
 export const focusOf = (show = {}) => `${pctOf(show.poster?.x, 50)}% ${pctOf(show.poster?.y, 24)}%`;
-// { url, small, id } from /api/show's answer (shelf, photos, photo): the pick if it's still on the strip, else the
-// first wide photo, else any.
+export const phoneFocusOf = (show = {}) => `${pctOf(show.poster?.tx, 50)}% ${pctOf(show.poster?.ty, 24)}%`;
+// What a screen shows, 'phone' or 'laptop': { url, small, id, focus, logo }. A phone: its own photo, else the laptop's,
+// else the logo. A laptop: its own, else the logo; a tall photo stretched that wide is soft, so it comes last.
+export function shotOf(show = {}, info = {}, where = 'laptop') {
+  const set = info.pictures;
+  const own = { phone: phoneFocusOf(show), laptop: focusOf(show), logo: '50% 50%' };
+  if (set) {
+    const name = (where === 'phone' ? ['phone', 'laptop', 'logo'] : ['laptop', 'logo', 'phone']).find((k) => set[k]);
+    if (!name) { const url = where === 'phone' ? DEFAULT_TALL : DEFAULT_PHOTO; return { url, small: url, id: '', focus: where === 'phone' ? '32% 35%' : '53% 30%', logo: false }; }
+    const p = set[name];
+    return { url: p.url, small: p.small || p.url, id: p.id, focus: own[name], logo: name === 'logo' };
+  }
+  return { ...gigPhoto(show, info), focus: own.laptop, logo: false }; // an answer kept from before tp09
+}
+// The laptop's: also the A4 poster, the gig's picture on Nostr. { url, small, id }.
 export function gigPhoto(show = {}, info = {}) {
+  if (info.pictures) { const { url, small, id } = shotOf(show, info); return { url, small, id }; }
   const shelf = info.shelf || [];
   const photos = info.photos || {};
   const pick = shelf.find((p) => p.id === show.poster?.photo)

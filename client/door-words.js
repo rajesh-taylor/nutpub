@@ -1,7 +1,8 @@
 // The door phone's answers in one table (wn14a, from look f, Rajesh's picks in wn14b). The screen faces the fan as well
 // as the door helper, so the words are for both: what happened and what to do, in plain words, never how it works.
-// Colours by what the helper does next: go (teal) let them in, check (slate) look again, no (ember) not tonight.
-// Only go pours (the welcome); check and no are a ring on navy. {first}: when the ticket first came in ("at 9:14pm", Rajesh 20 Dec), or "earlier".
+// Solid colours by what the helper does next (tp09, Rajesh 23 Dec: read as well in daylight): go (green) let them in, check
+// (cream) look again, no (rust) not this one. They never change with the gig: the picture's own colour is only a thin edge
+// round the first screen and the scanner. {first}: when the ticket first came in ("at 9:14pm", Rajesh 20 Dec), or "earlier".
 // Tested: test/door-words.test.js (under 12 words, no "we", no clock time, only go pours, 18+ adds CHECK ID).
 export const ANSWERS = {
   in: { colour: 'go', mark: '✓', word: 'Come in', line: '', next: '' },
@@ -18,12 +19,16 @@ export const ANSWERS = {
   wait: { colour: 'check', mark: '↻', word: 'Try again', line: 'No answer just now.', next: 'Scan again.' },
   nope: { colour: 'no', mark: '✕', word: 'Sorry', line: 'Not a ticket for this gig.', next: 'The artist can help.' },
 };
-// Already in, by how this venue does re-entry (Plan gig); stamp and wristband also get the Back in button.
-export const REENTRY = { stamp: 'Check their stamp.', wrist: 'Check their wristband.', none: 'No re-entry tonight.' };
+// Already in, by how this venue does re-entry (Plan gig); stamp and wristband also get the Back in button. No re-entry says
+// nothing more (tp09): Already in, and when, is the whole answer.
+export const REENTRY = { stamp: 'Check their stamp.', wrist: 'Check their wristband.', none: '' };
 export const CHECK_ID = 'CHECK ID · 18+'; // on Come in at an 18+ gig
 // A free ticket's door (session wn15): the same screens, with no word of money. The rest of the table stands as it is.
 const FREE_ANSWERS = { ...ANSWERS, buycode: { colour: 'check', mark: '↻', word: 'Ticket code', line: 'Get it on your phone, then show your ticket.', next: '' } };
-export const answersFor = (free) => (free ? FREE_ANSWERS : ANSWERS);
+// A meetup (tp09) is as often in the daytime: today, never tonight, and never a gig.
+const byDay = (t) => t.replace(/this (gig|night)/g, 'this meetup').replace(/onight/g, 'oday');
+const DAY_ANSWERS = [ANSWERS, FREE_ANSWERS].map((all) => Object.fromEntries(Object.entries(all).map(([k, a]) => [k, { ...a, word: byDay(a.word), line: byDay(a.line), next: byDay(a.next) }])));
+export const answersFor = (free, meetup = false) => (meetup ? DAY_ANSWERS[free ? 1 : 0] : free ? FREE_ANSWERS : ANSWERS);
 // The server's answer (POST /api/door/scan) → the table's.
 export const answerOf = (result) => ({ in: 'in', back: 'back', already: 'already', night: 'night', full: 'full', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off', postponed: 'postponed', cancelled: 'cancelled' })[result] || 'nope';
 // A ticket let in under 30 s ago is Come in again on the phone that let it in (the double scan); on any other door phone the
@@ -93,7 +98,8 @@ export const SAY = {
   practiceSay: 'See each answer. Nothing is counted.',
   practiceTag: 'Practice',
 };
-export const sayFor = (free) => (free ? FREE_SAY : SAY);
 const FREE_SAY = { ...SAY, sell: 'Walk-in ticket', scanToBuy: 'Scan for a ticket', soldOut: 'All tickets taken' };
+const DAY_SAY = [SAY, FREE_SAY].map((all) => Object.fromEntries(Object.entries(all).map(([k, t]) => [k, byDay(t)])));
+export const sayFor = (free, meetup = false) => (meetup ? DAY_SAY[free ? 1 : 0] : free ? FREE_SAY : SAY);
 // The three set lines to the artist's Show Time (never on the door's own screen).
 export const MESSAGES = { full: 'Nearly full', help: 'Need help at the door', queue: 'Queue outside' };

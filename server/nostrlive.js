@@ -105,9 +105,9 @@ async function gigNow(c) {
   const [stage, times, nightStart, key, practice] = await Promise.all([stageNow(show), kv.get('stageTimes', {}), kv.get('nightStart', ''), artistKey(), practiceGig()]);
   const nostr = await nutzapInfo(key); // the artist's Nostr key and relays: the Nutzap note's
   const site = siteUrl(c);
-  // The gig's one photo (tp03 part 3), the 2,560 px copy: the same shot as the ticket page.
-  const info = await photoInfo();
-  const pic = info.shelf.length || info.photo ? gigPhoto(show, info).url : null;
+  // The gig's wide picture (tp09), the 2,560 px copy: the same shot as the ticket page on a laptop.
+  const info = await photoInfo(show);
+  const pic = Object.values(info.pictures).some(Boolean) ? gigPhoto(show, info).url : null;
   const on = show.nostrLive ?? !practice;
   const build = (d) => listingTags({ d, show, stage, times, opens: opensAt(show), link: `${site}${path}`, image: pic ? `${site}${pic}` : null,
     pubkey: nostr.pubkey, relays: nostr.relays });

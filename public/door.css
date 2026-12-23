@@ -1,8 +1,10 @@
-/* The door phone (wn14a, look f from wn14b): palette C. Screen 1 on the ticket page's brown; Ready and the answers on
-   navy. Colours by what the door helper does next: teal let them in (the only one that pours), slate check, ember no.
+/* The door phone (wn14a; its colours tp09, Rajesh 23 Dec: read in daylight as well as at night): palette C. Screen 1 on the
+   ticket page's brown, Ready on navy, both inside a thin edge in the picture's own colour (--edge, client/door.js; cream
+   without one). The answers are one solid colour each, by what the door helper does next, the same at every gig: green let
+   them in, cream look again, rust no.
    Bebas for the big words, Plex for the rest; amber only on Start scanning tickets. Laid out for a 412 × 915 phone. */
 body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
-.dkf { --go: #3cc2aa; --check: #9db4e8; --no: #d65230; position: fixed; inset: 0; display: flex; flex-direction: column;
+.dkf { --no: #d65230; position: fixed; inset: 0; display: flex; flex-direction: column;
   background: var(--deep); color: var(--cream); font: 17px/1.4 var(--body); text-align: center; overflow: hidden; isolation: isolate;
   -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .dkf * { box-sizing: border-box; }
@@ -22,7 +24,8 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf .st.live i { background: var(--live); animation: dkf-beat 2s ease-in-out infinite; }
 .dkf .st:is(.before, .ended, .closed, .postponed, .cancelled) i { background: none; box-shadow: inset 0 0 0 2px var(--smoke); }
 @keyframes dkf-beat { 50% { opacity: .35; } }
-.dkf .chip { padding: 6px 9px 3px; border: 2px solid var(--cream); border-radius: 8px; font: 400 22px/1 var(--poster); letter-spacing: .06em; }
+.dkf:not(.ans, .sell)::after { content: ""; position: absolute; inset: 0; z-index: 6; pointer-events: none; box-shadow: inset 0 0 0 9px var(--edge, #efe3c8); }
+.dkf .chip { padding: 6px 9px 3px; border: 2px solid currentColor; border-radius: 8px; font: 400 22px/1 var(--poster); letter-spacing: .06em; }
 
 /* Screen 1: the artist, the date and times, the show's state, one button (Start scanning tickets). */
 .dkf.tk { background: #1c1611; text-align: left; }
@@ -46,6 +49,12 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 @keyframes dkf-dial { from { transform: scale(.75); opacity: .75; } 70%, to { transform: scale(1.25); opacity: 0; } }
 .dkf.tk .bottom { align-self: stretch; margin-top: auto; text-align: center; padding-top: 18px; }
 .dkf.tk .shut { font: 600 20px/1.3 var(--body); margin: 8px 0 18px; }
+
+/* A logo (tp09): whole, on its own ground, and no fade over it. */
+.dkf .hero:has(.logo), .dkf .strip:has(.logo) { background: var(--ground, #2a2119); }
+.dkf .hero img.logo { box-sizing: border-box; object-fit: contain; padding: 22px 0; } .dkf .strip img.logo { box-sizing: border-box; object-fit: contain; padding: 14px 0; }
+.dkf :is(.hero, .strip) img.logo + i { display: none; }
+.dkf.tk .hero:has(.logo) + .main { margin-top: 24px; }
 
 /* Ready: the gig line on top, the camera, the count. */
 .dkf .top { position: relative; z-index: 3; padding: calc(14px + env(safe-area-inset-top)) 16px 0; text-align: left; }
@@ -90,7 +99,7 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf .band small { font: 400 15px/1.2 var(--body); color: var(--smoke); }
 .dkf .band.cream { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 9px 16px; background: var(--cream); color: var(--deep); }
 .dkf .band[hidden] { display: none; }
-.dkf .body .btn-quiet { margin-top: 8px; width: min(100%, 280px); border-color: var(--c); font-size: 19px; }
+.dkf .body .btn-quiet { margin-top: 8px; width: min(100%, 280px); border-color: var(--c); color: inherit; font-size: 19px; }
 /* Sell a ticket: the ticket page's look, its QR in the ticket's own cream frame (no 10-second ring: the buy code stays). */
 .dkf.sell { background: #1c1611; }
 .dkf .strip { position: relative; flex: 0 1 250px; min-height: 60px; overflow: hidden; }
@@ -102,30 +111,21 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf.sell .qf-code svg { width: min(236px, 34svh); height: auto; aspect-ratio: 1; display: block; }
 .dkf.sell .btn-quiet { margin: 8px 0 calc(18px + env(safe-area-inset-bottom)); }
 
-/* The answer: the pour behind (teal only), the gig line small, the mark, the word, a line or two. */
-.dkf.ans { --c: var(--go); cursor: pointer; }
-.dkf.ans.check { --c: var(--check); } .dkf.ans.no { --c: var(--no); } .dkf.ans.wait { --c: #8a8578; }
-/* The glass (client/pour.js): always on the page, behind everything; for an answer it comes up from the foot of the screen,
-   over the camera and under the words. The navy behind it is the bed's own. */
-.pour-bed { position: fixed; inset: 0; z-index: -1; overflow: hidden; background: var(--deep); pointer-events: none; }
-.pour-bed .pour { position: absolute; inset: 0; width: 100%; height: 100%; display: block; will-change: transform; }
-.pour-bed .pour.css { background: color-mix(in srgb, var(--tint, #8a8578) 30%, var(--deep)); transition: background .12s; }
-.pour-bed.up { z-index: 9; }
-.pour-bed.up .pour { animation: dkf-up .34s cubic-bezier(.25,.75,.35,1) both; }
-body.pouring .dkf.ans { background: none; }
-@keyframes dkf-up { from { transform: translateY(100%); } }
-.dkf.ans:not(.wait)::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; box-shadow: inset 0 0 0 12px var(--c); animation: dkf-edge .18s ease-out; }
-.dkf.ans.check::after, .dkf.ans.no::after { box-shadow: inset 0 0 0 6px var(--c); }
-@keyframes dkf-edge { from { opacity: .4; } }
-.dkf .gigtop { position: relative; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 10px; padding: calc(24px + env(safe-area-inset-top)) 28px 0; font: 400 22px/1 var(--poster); letter-spacing: .08em; opacity: .8; }
+/* The answer: one solid colour, the gig line small, the mark, the word, a line or two. --c: the mark's ring. */
+.dkf.ans { --c: var(--cream); z-index: 10; background: #236b41; cursor: pointer; animation: dkf-in .12s ease-out; }
+.dkf.ans.check { --c: #1c1611; background: #efe3c8; color: #1c1611; }
+.dkf.ans.no { background: #a8381b; }
+.dkf.ans.wait { background: var(--deep); }
+@keyframes dkf-in { from { opacity: .4; } }
+.dkf .gigtop { position: relative; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 10px; padding: calc(24px + env(safe-area-inset-top)) 28px 0; font: 400 22px/1 var(--poster); letter-spacing: .08em; }
 .dkf .gigtop .chip { font-size: 16px; padding: 4px 6px 2px; border-width: 1.5px; }
 .dkf .body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 18px; padding: 0 28px 60px; animation: dkf-rise .22s ease-out; }
 @keyframes dkf-rise { from { transform: translateY(14px); } }
-.dkf .ring { width: 200px; height: 200px; border-radius: 50%; border: 14px solid var(--c); display: grid; place-items: center; color: var(--c); font: 700 98px/1 var(--body); }
+.dkf .ring { width: 200px; height: 200px; border-radius: 50%; border: 16px solid var(--c); display: grid; place-items: center; color: var(--c); font: 700 98px/1 var(--body); }
 .dkf .word { font-size: 120px; }
 .dkf .word.long { font-size: 96px; }
 .dkf .why { font: 600 26px/1.25 var(--body); }
-.dkf .next { font: 400 21px/1.35 var(--body); opacity: .85; }
+.dkf .next { font: 400 21px/1.35 var(--body); }
 .dkf .id { padding: 12px 22px 8px; border: 3px solid var(--cream); border-radius: 12px; font: 400 44px/1 var(--poster); letter-spacing: .06em; }
 
 /* The menu, a sheet from the bottom. */
@@ -137,8 +137,7 @@ body.pouring .dkf.ans { background: none; }
 .dkf .sheet-row, .dkf .sheet-say { padding: 17px 4px; border-bottom: 1px solid var(--line); font: 600 18px/1.2 var(--body); }
 .dkf .sheet-say { color: var(--smoke); font-weight: 400; font-size: 16px; }
 .dkf .sheet button:disabled { opacity: .5; }
-@media (prefers-reduced-motion: reduce) { .dkf *, .dkf *::after, .dkf.ans::after, .pour-bed .pour { animation: none !important; } }
-.dkf.ans { z-index: 10; }
+@media (prefers-reduced-motion: reduce) { .dkf *, .dkf *::after, .dkf.ans { animation: none !important; } }
 /* The smallest phones (an iPhone SE in Safari): the camera's own button and Back in always on the screen. */
 .dkf .cam { container-type: size; }
 @container (max-height: 400px) {

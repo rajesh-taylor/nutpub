@@ -1,175 +1,139 @@
-// The photos (tp03 part 3, Rajesh 6 Dec; the cards redesigned in part 4, 8 Dec). Fans see the artist's photos in three
-// places: the Ticket (each gig's own, wide, picked in Plan gig with a tap on the face), the Gig page (a tall one, on
-// fans' phones until the show) and Cheers (after the show); the last two set once, in Cellar. Cellar is the library:
-// up to six photos at full size (the server keeps the original untouched and makes two sharp copies, server/photo.js),
-// each labelled where it's used, with the three places listed under the strip. Each place offers only the photos that
-// fit its shape, so nothing is cropped soft: wide for the Ticket, tall for the Gig page, either for Cheers.
+// Pictures (tp09, Rajesh 23 Dec): one tall for phones, one wide for laptops, one logo, all on Plan gig. One is enough: each
+// page shows the one that fits it best (client/ticketview.js shotOf). A photo is cropped round the face the artist taps; a
+// logo is never cropped. The server keeps the original untouched and makes two sharp copies (server/photo.js). Once a
+// picture is in, its colours are read here (client/colour.js) for the door phone's edge and the ticket's QR.
 import { form, $, status, key, read } from './main.js';
+import { coloursOf } from '/js/colour.js';
 
-const MOST = 6;
 const MAX = 25 * 1024 * 1024;
-let info = { shelf: [], roles: {} }; // /api/show's photo answer: shelf, roles, photo, photos
-let picking = ''; // Cellar: 'phone' or 'cheers' while Change waits for a tap on the strip
-let arming = ''; // Cellar: the photo whose ✕ was pressed once (it now says Remove?)
+const NAMES = ['phone', 'laptop', 'logo'];
+const FACES = { phone: ['tx', 'ty'], laptop: ['x', 'y'] }; // each photo's focus point in show.poster, % across and down
+let info = { pictures: {}, colours: null }; // /api/show's photo answer
+let point = { x: 50, y: 24, tx: 50, ty: 24 };
+let wide = ''; // a gig saved before tp09: its pick on the old strip, sent back as it came
+const sending = {}; // name: what its box says while a picture is on its way
+let arming = ''; // the picture whose ✕ was pressed once (it now says Remove?)
 let armTimer;
-let addEl = null; // + Add: kept, as the strip is redrawn round it
-const addTile = () => (addEl ||= $('ph-add'));
-const longOf = (p) => Math.max(p.w || 0, p.h || 0);
-const small = (p) => longOf(p) && longOf(p) < 2000;
+let held = null; // the photo a finger is on: { name, at: turns a press into a point }
+const box = (name) => $('pics')?.querySelector(`[data-pic="${name}"]`);
 const n = (v) => Number(v).toLocaleString('en-GB');
-// The shape: from the original's size; older uploads without one by their old place's name (either if unknown).
-const wide = (p) => (p.w && p.h ? p.w >= p.h : !p.id.startsWith('tall'));
-const tall = (p) => (p.w && p.h ? p.h > p.w : !p.id.startsWith('wide'));
-const FITS = { phone: tall, cheers: () => true };
-const NAMES = { ticket: 'Ticket', phone: 'Gig page', cheers: 'Cheers' };
-const byId = (id) => info.shelf.find((p) => p.id === id) || null;
+const mine = () => document.body.dataset.crew !== 'producer'; // a producer moves the faces; the pictures are the artist's
 
-// Where each photo is used, as fans see it: the gig's photo (or the first wide one the pages fall back to), the
-// Gig page (else the gig's photo, round its face) and Cheers (else the gig's photo).
-function used() {
-  const ticket = gigPick();
-  return { ticket: ticket?.id || '', phone: byId(info.roles.phone)?.id || '', cheers: byId(info.roles.cheers)?.id || '' };
-}
-const usesOf = (p, u = used()) => Object.keys(NAMES).filter((r) => u[r] === p.id).map((r) => NAMES[r]);
+export function posterNow(was = {}) { return { photo: wide || was?.photo || '', ...point }; }
 
-// ---- A photo at its own shape. In Plan gig, and in Cellar while picking, it's a button; else a picture with its ✕.
-function thumb(p, { pressed, onPress, dim, label }) {
-  const press = !!onPress;
-  const el = document.createElement(press ? 'button' : 'div');
-  el.className = 'ph-thumb';
-  el.dataset.id = p.id;
-  if (press) {
-    el.type = 'button';
-    el.setAttribute('aria-pressed', String(!!pressed));
-    if (dim) el.disabled = true;
-    el.onclick = () => onPress(p);
-  }
-  const pic = Object.assign(document.createElement('span'), { className: 'ph-pic' });
-  const img = Object.assign(document.createElement('img'), { src: p.small || p.url, alt: '', decoding: 'async' });
-  if (p.w && p.h) img.style.aspectRatio = `${p.w} / ${p.h}`; // older uploads: their own shape once loaded
-  pic.append(img);
-  el.append(pic);
-  // Cellar labels every photo where it's used (or Not used yet); a photo under 2,000 px says its size.
-  const px = small(p) ? [`${n(longOf(p))} px`] : [];
-  const tags = label ? [...(label.length ? label : ['Not used yet']), ...px] : px;
-  if (tags.length) el.append(Object.assign(document.createElement('span'), { className: `ph-cap${label && !label.length ? ' free' : ''}`, textContent: tags.join(' · ') }));
-  const say = `Photo ${info.shelf.indexOf(p) + 1}${tags.length ? `, ${tags.join(', ')}` : ''}`;
-  el.setAttribute('aria-label', say);
-  return el;
-}
-// Cellar's ✕ on a photo: one press says Remove?, a second removes it; anything else, or 4 seconds, puts it back.
-function cross(p) {
-  const on = arming === p.id;
-  const x = Object.assign(document.createElement('button'), { type: 'button', className: `ph-x${on ? ' armed' : ''}`, textContent: on ? 'Remove?' : '✕' });
-  x.setAttribute('aria-label', on ? `Remove photo ${info.shelf.indexOf(p) + 1} for good` : `Remove photo ${info.shelf.indexOf(p) + 1}`);
-  x.onclick = async () => {
-    clearTimeout(armTimer);
-    if (arming !== p.id) {
-      disarm();
-      arming = p.id;
-      const uses = usesOf(p);
-      status(uses.length ? `Used for ${uses.join(' and ')}. Press Remove? to delete it.` : 'Press Remove? to delete it.', 'todo');
-      armTimer = setTimeout(disarm, 4000);
-      x.classList.add('armed');
-      x.textContent = 'Remove?';
-      x.setAttribute('aria-label', `Remove photo ${info.shelf.indexOf(p) + 1} for good`);
-      return;
-    }
-    arming = '';
-    try { changed(await ask('DELETE', `/api/admin/photo/${p.id}`)); status('Photo removed.', 'ok'); }
-    catch (err) { status(err.message, 'bad'); drawCellar(); }
-  };
-  return x;
-}
-
-// The ✕ back, in place: the strip isn't redrawn, so a press on another photo's ✕ still lands.
-function disarm() {
-  clearTimeout(armTimer);
-  if (!arming) return;
-  const x = $('ph-strip')?.querySelector(`[data-id="${arming}"] .ph-x`);
-  arming = '';
-  if (x) { x.classList.remove('armed'); x.textContent = '✕'; x.setAttribute('aria-label', x.getAttribute('aria-label').replace(' for good', '')); }
-}
-
-// The picked one in view on a narrow strip (sideways only: the page itself never moves).
-function showPicked(strip) {
-  const el = strip?.querySelector('[aria-pressed="true"]');
-  if (!el) return;
-  const left = el.getBoundingClientRect().left - strip.getBoundingClientRect().left + strip.scrollLeft;
-  if (left < strip.scrollLeft || left + el.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = Math.max(0, left - 8);
-}
-
-// ---- Cellar: the library
-function drawCellar() {
-  const strip = $('ph-strip');
-  if (!strip) return;
-  if (arming && !byId(arming)) arming = '';
-  const u = used();
-  strip.classList.toggle('picking', !!picking);
-  strip.replaceChildren(...info.shelf.map((p) => {
-    if (picking) {
-      const fits = FITS[picking](p);
-      return thumb(p, { label: usesOf(p, u), pressed: u[picking] === p.id, dim: !fits, onPress: (q) => setRole(picking, q.id) });
-    }
-    const t = thumb(p, { label: usesOf(p, u) });
-    t.querySelector('.ph-pic').append(cross(p));
-    return t;
-  }));
-  if (!picking && info.shelf.length < MOST) strip.append(addTile());
-  // Change: the strip asks for a photo; the row's button says Cancel.
-  $('ph-ask').hidden = !picking;
-  if (picking) $('ph-ask').textContent = picking === 'phone' ? 'Tap a tall photo for the Gig page.' : 'Tap a photo for Cheers.';
-  for (const b of document.querySelectorAll('#ph-roles .ph-change')) {
-    const on = b.dataset.role === picking;
-    b.textContent = on ? 'Cancel' : 'Change';
-    b.setAttribute('aria-pressed', String(on));
-    // The Gig page wants a tall photo: with none on the strip there's nothing to change to.
-    b.hidden = b.dataset.role === 'phone' && !info.shelf.some(tall);
-  }
-  // Each place's small preview: what fans see there now.
-  const gig = gigPick();
-  const pos = `${point.x}% ${point.y}%`;
-  for (const li of document.querySelectorAll('#ph-roles li')) {
-    const role = li.dataset.role;
-    const p = byId(u[role]) || gig;
-    const img = li.querySelector('img');
-    li.classList.toggle('picking', role === picking);
-    li.querySelector('.ph-pv').classList.toggle('none', !p);
+// ---- The three boxes
+function draw() {
+  if (!$('pics')) return;
+  const has = NAMES.filter((k) => info.pictures?.[k]);
+  $('pic-say').textContent = has.some((k) => FACES[k]) ? 'One is enough. Tap the face.' : 'One is enough.';
+  for (const name of NAMES) {
+    const fig = box(name);
+    const p = info.pictures?.[name];
+    const view = fig.querySelector('.pic-view');
+    const img = view.querySelector('img');
+    fig.classList.toggle('empty', !p);
+    view.hidden = !p;
+    fig.querySelector('.pic-add').hidden = !!p;
+    fig.querySelector('.pic-change').hidden = !p || !mine();
+    const x = fig.querySelector('.ph-x');
+    x.hidden = !p || !mine();
+    x.classList.toggle('armed', arming === name);
+    x.textContent = arming === name ? 'Remove?' : '✕';
+    x.setAttribute('aria-label', arming === name ? `Remove the ${name} picture for good` : `Remove the ${name} picture`);
+    const busy = fig.querySelector('.pic-busy');
+    busy.hidden = !sending[name];
+    busy.textContent = sending[name] || '';
     if (!p) { img.removeAttribute('src'); continue; }
-    const src = p.small || p.url;
+    const src = name === 'laptop' ? p.url : p.small || p.url;
     if (img.getAttribute('src') !== src) img.src = src;
-    img.style.objectPosition = p === gig ? pos : '';
+    if (name === 'logo') view.style.background = info.colours?.ground || '';
+    else if (held?.name !== name) place(name);
   }
-  // A small photo (an old upload, or an export for the web): said once, quietly, under the strip.
-  $('ph-note').textContent = info.shelf.some(small) ? 'A photo under 2,000 px looks soft on big screens. Full size is sharpest.' : '';
+  $('pic-small').textContent = soft();
+  $('pic-small').hidden = !$('pic-small').textContent;
 }
-async function setRole(role, id) {
-  picking = '';
-  try { changed(await ask('PUT', '/api/admin/photo-roles', { [role]: id })); status(`${NAMES[role]} photo set.`, 'ok'); }
-  catch (err) { status(err.message, 'bad'); drawCellar(); }
+// The face's ring, and the photo cropped round it: a point 30% down a photo sits 30% down its box (CSS object-position).
+function place(name) {
+  const [x, y] = FACES[name].map((k) => point[k]);
+  const view = box(name).querySelector('.pic-view');
+  view.querySelector('img').style.objectPosition = `${x}% ${y}%`;
+  Object.assign(view.querySelector('.pic-ring').style, { left: `${x}%`, top: `${y}%` });
+  view.setAttribute('aria-valuetext', `${Math.round(x)}% across, ${Math.round(y)}% down`);
+}
+// A picture too small for where it's shown (an export for the web): said once, quietly.
+function soft() {
+  const { phone, laptop, logo } = info.pictures || {};
+  if (laptop?.w && laptop.w < 2000) return `The laptop picture is ${n(laptop.w)} px wide. It may look soft on a big screen.`;
+  if (phone?.w && Math.min(phone.w * 1.3, phone.h) < 1200) return `The phone picture is ${n(phone.w)} px wide. It may look soft.`;
+  if (logo?.w && Math.max(logo.w, logo.h) < 600) return `The logo is ${n(logo.w)} px wide. It may look soft.`;
+  return '';
 }
 
-// One or more photos, sent one at a time, with how far each has got (a full-size photo takes a few seconds).
-async function addFiles(files) {
-  const list = [...files].filter(Boolean);
-  if (!list.length) return;
-  for (const [i, file] of list.entries()) {
-    if (info.shelf.length >= MOST) return status('Six photos at most. Remove one first.', 'bad');
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { status('Use a JPEG, PNG or WebP photo.', 'bad'); continue; }
-    if (file.size > MAX) { status(`That photo is over 25 MB. Export it at quality 90 to 95.`, 'bad'); continue; }
-    const which = list.length > 1 ? ` ${i + 1} of ${list.length}` : '';
-    try {
-      const data = await send(file, (pct) => status(pct < 100 ? `Sending photo${which}… ${pct}%` : `Making its copies${which}…`, 'todo'));
-      changed(data);
-      status(`Photo saved${which}.`, 'ok');
-    } catch (err) { status(`Photo not saved: ${err.message}`, 'bad'); }
-  }
+// ---- The face: a tap, a drag, or the arrow keys. Saved with the form, as everything in Plan gig is.
+let soon;
+function keep() {
+  read();
+  status('Saving…', 'todo');
+  clearTimeout(soon);
+  soon = setTimeout(() => form.requestSubmit(), 500);
 }
-// XMLHttpRequest, not fetch: it says how much of the photo has gone.
-function send(file, progress) {
+const pct = (v) => Math.round(Math.min(100, Math.max(0, v)) * 10) / 10;
+function setPoint(name, x, y) { const [kx, ky] = FACES[name]; point = { ...point, [kx]: pct(x), [ky]: pct(y) }; }
+function wireFace(name) {
+  const view = box(name).querySelector('.pic-view');
+  const img = view.querySelector('img');
+  const ring = view.querySelector('.pic-ring');
+  // The crop as it stands when the finger lands holds still until it lifts: the ring follows the finger, then the photo
+  // moves to its new crop.
+  const grip = () => {
+    const r = view.getBoundingClientRect();
+    const [w, h] = [img.naturalWidth || r.width, img.naturalHeight || r.height];
+    const k = Math.max(r.width / w, r.height / h);
+    const [px, py] = FACES[name].map((f) => point[f] / 100);
+    const [left, top] = [(r.width - w * k) * px, (r.height - h * k) * py];
+    return (e) => {
+      const [dx, dy] = [Math.min(r.width, Math.max(0, e.clientX - r.left)), Math.min(r.height, Math.max(0, e.clientY - r.top))];
+      Object.assign(ring.style, { left: `${dx}px`, top: `${dy}px` });
+      setPoint(name, ((dx - left) / (w * k)) * 100, ((dy - top) / (h * k)) * 100);
+    };
+  };
+  view.addEventListener('pointerdown', (e) => { if (!info.pictures?.[name]) return; held = { name, at: grip() }; view.setPointerCapture(e.pointerId); view.classList.add('held'); held.at(e); });
+  view.addEventListener('pointermove', (e) => { if (held?.name === name) held.at(e); });
+  const up = () => { if (held?.name !== name) return; held = null; view.classList.remove('held'); place(name); keep(); };
+  view.addEventListener('pointerup', up);
+  view.addEventListener('pointercancel', up);
+  // The keyboard: the arrows move the point, 2% a press (Shift: 10%).
+  view.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 10 : 2;
+    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const [x, y] = FACES[name].map((k) => point[k]);
+    setPoint(name, x + d[0], y + d[1]);
+    place(name);
+    keep();
+  });
+}
+
+// ---- A picture in, or out
+async function add(name, file) {
+  if (!file) return;
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return status('Use a JPEG, PNG or WebP.', 'bad');
+  if (file.size > MAX) return status('That picture is over 25 MB. Export it at quality 90 to 95.', 'bad');
+  const say = (t) => { sending[name] = t; draw(); };
+  try {
+    const data = await send(name, file, (p) => say(p < 100 ? `Sending ${p}%` : 'Nearly there…'));
+    if (FACES[name]) { setPoint(name, 50, 24); keep(); } // a new photo, a new face
+    delete sending[name];
+    await changed(data);
+    status('Picture saved.', 'ok');
+  } catch (err) { delete sending[name]; status(`Picture not saved: ${err.message}`, 'bad'); draw(); }
+}
+// XMLHttpRequest, not fetch: it says how much of the picture has gone.
+function send(name, file, progress) {
   return new Promise((ok, fail) => {
     const x = new XMLHttpRequest();
-    x.open('POST', '/api/admin/photos');
+    x.open('PUT', `/api/admin/picture/${name}`);
     x.setRequestHeader('X-Admin', key || '');
     x.setRequestHeader('Content-Type', file.type);
     x.upload.onprogress = (e) => { if (e.lengthComputable) progress(Math.round((e.loaded / e.total) * 100)); };
@@ -189,113 +153,67 @@ async function ask(method, path, body) {
   if (!r.ok) throw new Error(data.detail || data.error || r.statusText);
   return data;
 }
-
-// ---- Plan gig: the gig's photo and its focus point
-let point = { x: 50, y: 24 };
-let pickId = '';
-export function posterNow(was = {}) {
-  return { photo: pickId || was?.photo || '', x: point.x, y: point.y };
-}
-// The gig's photo: a wide one (a tall photo in the laptop's strip would be about 1,700 px wide: soft). The pick, else
-// the first wide one, as the pages fall back to.
-const wides = () => info.shelf.filter(wide);
-const gigPick = () => wides().find((p) => p.id === pickId) || wides()[0] || null;
-function drawGig() {
-  const box = $('gig-photo');
-  if (!box) return;
-  const p = gigPick();
-  const list = wides();
-  const none = !list.length;
-  $('gp-say').textContent = none ? 'Add a wide photo in Cellar.' : list.length > 1 ? 'Fans see this first: on the ticket and the poster. Pick one, then tap the face.' : 'Fans see this first: on the ticket and the poster. Tap the face.';
-  $('gp-cellar').hidden = !none;
-  $('gp-work').hidden = none;
-  $('gp-more').hidden = none;
-  $('gp-strip').hidden = list.length < 2;
-  $('gp-strip').replaceChildren(...list.map((q) => thumb(q, { pressed: p?.id === q.id, onPress: (r) => { if (r.id === p?.id) return; pickId = r.id; drawGig(); keep(); } })));
-  showPicked($('gp-strip'));
-  $('gp-small').hidden = !(p && small(p));
-  if (p && small(p)) $('gp-small').textContent = `This photo is ${n(longOf(p))} px. It will look soft on big screens: send it full size in Cellar.`;
-  if (!p) return;
-  const pos = `${point.x}% ${point.y}%`;
-  for (const img of box.querySelectorAll('.gp-big img, .gp-v img')) {
-    const src = img.closest('.gp-big') ? p.url : p.small || p.url;
-    if (img.getAttribute('src') !== src) img.src = src;
-    if (!img.closest('.gp-big')) img.style.objectPosition = pos;
-  }
-  $('gp-img').style.aspectRatio = p.w && p.h ? `${p.w} / ${p.h}` : '';
-  $('gp-ring').style.left = `${point.x}%`;
-  $('gp-ring').style.top = `${point.y}%`;
-  $('gp-big').setAttribute('aria-valuetext', `${Math.round(point.x)}% across, ${Math.round(point.y)}% down`);
-}
-// Saved with the form, as everything in Plan gig is.
-let soon;
-function keep() {
-  read();
-  status('Saving…', 'todo');
-  clearTimeout(soon);
-  soon = setTimeout(() => form.requestSubmit(), 500);
-}
-function setPoint(x, y) {
-  const r1 = (v) => Math.round(Math.min(100, Math.max(0, v)) * 10) / 10;
-  point = { x: r1(x), y: r1(y) };
-  drawGig();
-}
-function wireGig() {
-  const big = $('gp-big');
-  if (!big) return;
-  const at = (e) => { const r = $('gp-img').getBoundingClientRect(); setPoint(((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100); };
-  let down = false;
-  big.addEventListener('pointerdown', (e) => { down = true; big.setPointerCapture(e.pointerId); big.classList.add('held'); at(e); });
-  big.addEventListener('pointermove', (e) => { if (down) at(e); });
-  const up = () => { if (!down) return; down = false; big.classList.remove('held'); keep(); };
-  big.addEventListener('pointerup', up);
-  big.addEventListener('pointercancel', up);
-  // The keyboard: the arrows move the point, 2% a press (Shift: 10%).
-  big.addEventListener('keydown', (e) => {
-    const step = e.shiftKey ? 10 : 2;
-    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (!d) return;
-    e.preventDefault();
-    setPoint(point.x + d[0], point.y + d[1]);
-    keep();
-  });
+// The ✕: one press says Remove?, a second removes it; anything else, or 4 seconds, puts it back.
+function disarm() { clearTimeout(armTimer); if (arming) { arming = ''; draw(); } }
+async function cross(name) {
+  clearTimeout(armTimer);
+  if (arming !== name) { arming = name; armTimer = setTimeout(disarm, 4000); return draw(); }
+  arming = '';
+  try { await changed(await ask('DELETE', `/api/admin/picture/${name}`)); status('Picture removed.', 'ok'); } catch (err) { status(err.message, 'bad'); draw(); }
 }
 
-// ---- Both pages
-function changed(data) {
+// ---- The colours, read from a 48-pixel copy: the photo's strongest (the phone's, else the laptop's, else the logo's), and
+// a logo's own ground.
+async function pixels(p) {
+  const im = new Image();
+  im.src = p.small || p.url;
+  await im.decode();
+  const k = 48 / Math.max(im.naturalWidth, im.naturalHeight);
+  const [w, h] = [im.naturalWidth, im.naturalHeight].map((v) => Math.max(1, Math.round(v * k)));
+  const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(im, 0, 0, w, h);
+  return [g.getImageData(0, 0, w, h).data, w, h];
+}
+async function readColours() {
+  const { phone, laptop, logo } = info.pictures || {};
+  if (!mine() || !(phone || laptop || logo)) return;
+  const ofLogo = logo ? coloursOf(...(await pixels(logo)), { logo: true }) : null;
+  const photo = phone || laptop;
+  const main = photo ? coloursOf(...(await pixels(photo))) : ofLogo;
+  info = { ...info, ...(await ask('PUT', '/api/admin/photo-colours', { edge: main.edge, eye: main.eye, ground: ofLogo?.ground || '' })) };
+}
+
+async function changed(data) {
   info = { ...info, ...data };
-  drawCellar();
-  drawGig();
-  $('mini-photo').style.backgroundImage = `url("${data.photo || '/img/fp-32.jpg'}")`;
+  draw();
+  await readColours().catch(() => {}); // without them: the page's own cream and brown
+  draw();
+  $('mini-photo').style.backgroundImage = `url("${info.photo || '/img/fp-32.jpg'}")`;
   $('preview-frame')?.contentWindow?.location.reload();
 }
 // From the setup page's first answer, and after each save (the show's poster comes back from the server).
 export function photosFrom(first) {
-  info = { shelf: first.shelf || [], roles: first.roles || {}, photo: first.photo, photos: first.photos };
+  info = { pictures: first.pictures || {}, colours: first.colours || null, photo: first.photo };
   photosShow(first.show);
-  drawCellar();
+  if (!info.colours && document.body.dataset.room === 'night') readColours().then(draw, () => {}); // pictures from before tp09
 }
 export function photosShow(s) {
   if (!s) return;
-  if (!down()) { pickId = s.poster?.photo || ''; point = { x: s.poster?.x ?? 50, y: s.poster?.y ?? 24 }; }
-  drawGig();
+  if (!held) { wide = s.poster?.photo || ''; point = { x: s.poster?.x ?? 50, y: s.poster?.y ?? 24, tx: s.poster?.tx ?? 50, ty: s.poster?.ty ?? 24 }; }
+  draw();
 }
-const down = () => $('gp-big')?.classList.contains('held');
 export function photosStart() {
-  const add = addTile();
-  if (add) {
-    const input = add.querySelector('input');
-    input.onchange = () => { const f = [...input.files]; input.value = ''; addFiles(f); };
-    const strip = $('ph-strip');
-    strip.addEventListener('dragover', (e) => { e.preventDefault(); strip.classList.add('over'); });
-    strip.addEventListener('dragleave', () => strip.classList.remove('over'));
-    strip.addEventListener('drop', (e) => { e.preventDefault(); strip.classList.remove('over'); addFiles(e.dataTransfer.files); });
-    for (const b of document.querySelectorAll('#ph-roles .ph-change')) {
-      b.onclick = () => { picking = picking === b.dataset.role ? '' : b.dataset.role; arming = ''; drawCellar(); };
-    }
-    // Esc leaves Change; a press anywhere but the Remove? button puts the ✕ back.
-    $('images-card').addEventListener('keydown', (e) => { if (e.key === 'Escape' && picking) { picking = ''; drawCellar(); } });
-    document.addEventListener('pointerdown', (e) => { if (arming && !e.target.closest?.('.ph-x.armed')) disarm(); });
+  if (!$('pics')) return;
+  for (const name of NAMES) {
+    const fig = box(name);
+    const input = fig.querySelector('input[type="file"]');
+    input.onchange = () => { const f = input.files[0]; input.value = ''; add(name, f); };
+    fig.addEventListener('dragover', (e) => { e.preventDefault(); if (mine()) fig.classList.add('over'); });
+    fig.addEventListener('dragleave', () => fig.classList.remove('over'));
+    fig.addEventListener('drop', (e) => { e.preventDefault(); fig.classList.remove('over'); if (mine()) add(name, e.dataTransfer.files[0]); });
+    fig.querySelector('.ph-x').onclick = () => cross(name);
+    if (FACES[name]) wireFace(name);
   }
-  wireGig();
+  document.addEventListener('pointerdown', (e) => { if (arming && !e.target.closest?.('.ph-x.armed')) disarm(); });
 }

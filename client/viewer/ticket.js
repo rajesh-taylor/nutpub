@@ -2,14 +2,14 @@
 import { stepAt, STEP, qrFrom } from '../../server/totp.js';
 import { seedFor, keepSeed, seedText, userIdOf, keepSealed, toOpen, signedTicket, proofAt, doorLink, inAt } from '../ticket.js';
 import { passkeysWork, makePasskey, checkPasskey, tidyPasskeys, handleOf, keepHandle } from '../passkey.js';
-import { nightOf, nightWords } from '../ticketview.js';
+import { nightOf, nightWords, todayWord, SHOW_AT } from '../ticketview.js';
 import { shortY } from '../../server/blind.js';
-import { show, pass, judge, judgeGig, door, skew, stage, ukNow, online, MOD, free, spentHere, tippedHere, ticketHere, tab, showTab, render, gonePass } from '../viewer.js';
+import { show, colours, pass, judge, judgeGig, door, skew, stage, ukNow, online, MOD, free, spentHere, tippedHere, ticketHere, tab, showTab, render, gonePass } from '../viewer.js';
 import { KEEP, AS, TICKET_VIEW, $, say } from './base.js';
 import { reads } from './money.js';
 import { IN_SHOW } from './judge-box.js';
 import { pays, leaveFull } from './player.js';
-import { frameName, frameRun } from '../qframe.js';
+import { frameSay, frameRun } from '../qframe.js';
 
 // The same split as the server's (server/shows.js ticketSplit): one price, all the artist's (session 85c).
 const split = () => { const total = show.ticket.price || 0; return { artist: total, drink: 0, total }; };
@@ -43,15 +43,14 @@ const WALLET_CARDS = false;
 let qrDrawn = '';
 async function doorQr() {
   if (!door.mine || $('door-pass').hidden) return;
-  for (const id of ['door-qf-tab', 'door-qf']) frameName($(id), show.artist);
+  for (const id of ['door-qf-tab', 'door-qf']) frameSay($(id), door.checkedAt ? SHOW_AT.bar : SHOW_AT.door, colours?.edge);
   const step = stepAt(Date.now() + skew);
   const want = `${door.mine.t.y}.${step}`;
   if (qrDrawn === want) return;
   qrDrawn = want;
   try {
-    const { qrSvg } = await import('../qr.js');
-    const svg = await qrSvg(doorLink(door.mine, step), { icons: true, level: 'M' }); // a peanut, a mic and a beer
-    if (qrDrawn === want) $('door-qr').src = $('door-qr-tab').src = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    const { qrArtSrc } = await import('../qr-art.js');
+    if (qrDrawn === want) $('door-qr').src = $('door-qr-tab').src = qrArtSrc(doorLink(door.mine, step), { eye: colours?.eye, peanut: true, quiet: 1.4 });
   } catch (e) { if (qrDrawn === want) qrDrawn = ''; throw e; } // try again next second, not next step
 }
 // Round the QR: tp04's frame (client/qframe.js), its line running round the edge through each step, on the server's
@@ -189,12 +188,13 @@ export function ticketStart3() {
   $('drink-open').onclick = () => { leaveFull(); showTab('ticket'); $('tab-ticket').scrollIntoView({ block: 'start' }); };
   // The ticket's QR, full screen: big and plain, so the door's camera reads it at once.
   $('door-show').onclick = async () => {
-    $('door-when').textContent = [show.date === ukNow().slice(0, 10) ? 'Tonight' : shortDay(show.date && `${show.date}T12:00:00Z`), venueName()].filter(Boolean).join(' · ');
-    $('door-in').hidden = true; $('door-qf').hidden = $('door-note').hidden = false; frameName($('door-qf'), show.artist); doorBar(); $('door-small').textContent = `${location.host}${location.pathname}`; $('door-small').classList.add('door-url'); // the artist's own address
+    $('door-when').textContent = [show.date === ukNow().slice(0, 10) ? todayWord(show) : shortDay(show.date && `${show.date}T12:00:00Z`), venueName()].filter(Boolean).join(' · ');
+    $('door-in').hidden = true; $('door-qf').hidden = false; doorBar(); $('door-small').textContent = `${location.host}${location.pathname}`; $('door-small').classList.add('door-url'); // the artist's own address
     // In already, with a Bar collab's drink (session 85c): the same QR, for the bar.
     const forBar = !!door.checkedAt && !!door.drink && !door.drink.poured;
     $('door-screen').classList.toggle('for-bar', forBar);
-    $('door-note').textContent = forBar ? `${nightWords(show, { drink: door.drink }).title} Show this QR at the bar. It changes every 10 seconds.` : 'It changes every 10 seconds so nobody can copy it.';
+    $('door-note').hidden = !forBar;
+    $('door-note').textContent = forBar ? nightWords(show, { drink: door.drink }).title : ''; // the frame says where to show it
     $('door-screen').hidden = false;
     $('door-close').focus();
   };

@@ -5,7 +5,8 @@ import { larix, goalPreview, mediaStart } from './media.js';
 import { photosFrom, photosShow, photosStart, posterNow } from './photos.js';
 import { drawMods, drawCrew, keepOut, crewStart1, crewStart2 } from './crew.js';
 import { drawArtists, artistsStart } from './artists.js';
-import { drawPlans, plansStart } from './plans.js';
+import { drawPlans, plansStart, plansSay } from './plans.js';
+import { timesSay, timesStart } from './times.js';
 
 const LANGS = { en: 'English', de: 'Deutsch', es: 'Español*', fr: 'Français*', pt: 'Português*' };
 const PROBLEMS = {
@@ -38,6 +39,8 @@ for (const sel of form.querySelectorAll('.nz-emoji')) sel.innerHTML = NUTZAP_EMO
 const fields = [...form.querySelectorAll('[data-path]')];
 let show = null;
 let dirty = false;
+// Plan a Gig | Meetup sits over the form: it presses the form's own box.
+for (const el of document.querySelectorAll('[name="what"]')) el.onchange = () => { $('meetup').checked = el.value === 'meetup'; $('meetup').dispatchEvent(new Event('input', { bubbles: true })); };
 const markDirty = () => { dirty = true; }; // typing in the form (setup/prices.js) marks it too
 let artistReady = true;
 
@@ -188,17 +191,24 @@ function read() {
 
 // Show or hide the fields that belong to a choice; redraw the tip button preview.
 // The kind of night (Rajesh 11 Nov): Room only, Room + live stream, Live stream only. It's not saved itself: it sets
-// Venue tickets and the stream's mode, which are.
+// Venue tickets and the stream's mode, which are. A room only night has no chat, so no comments (tp09); a stream turned
+// back on has them as they were.
 const nightOf = (s) => (s.ticket.on ? (s.stream.mode === 'off' ? 'room' : 'both') : s.stream.mode === 'off' ? '' : 'stream');
 let lastMode = 'free'; // the stream's way to pay, kept while a Room only night has it off
+let lastTalk = null; // and its comments: { comments, tipWords }
 function applyNight(kind) {
   $('ticket-on').checked = kind !== 'stream';
   const mode = kind === 'room' ? 'off' : show.stream.mode !== 'off' ? show.stream.mode : lastMode;
   form.querySelector(`[data-path="stream.mode"][value="${mode}"]`).checked = true;
+  if (show.stream.mode === 'off' && mode !== 'off') {
+    const talk = lastTalk || { comments: !show.meetup, tipWords: mode === 'free' };
+    for (const k of ['comments', 'tipWords']) form.querySelector(`[data-path="${k}"]`).checked = talk[k];
+  }
 }
 function refresh() {
   const night = nightOf(show);
-  if (show.stream.mode !== 'off') lastMode = show.stream.mode;
+  if (show.stream.mode !== 'off') { lastMode = show.stream.mode; lastTalk = { comments: show.comments !== false, tipWords: !!show.tipWords }; }
+  for (const el of document.querySelectorAll('[name="what"]')) el.checked = (el.value === 'meetup') === !!show.meetup; // Plan a Gig | Meetup, over the form
   for (const el of form.querySelectorAll('[name="night"]')) el.checked = el.value === night;
   for (const el of form.querySelectorAll('[data-night]')) el.hidden = !el.dataset.night.split(' ').includes(night);
   for (const el of form.querySelectorAll('[data-when]')) {
@@ -206,17 +216,24 @@ function refresh() {
     const v = get(show, path);
     el.hidden = want ? String(v) !== want : !v;
   }
-  for (const el of form.querySelectorAll('input[type="time"]')) el.classList.toggle('empty', !el.value); // Safari writes 12:30 in an empty one (setup.css)
+  timesSay();
   // A free ticket (wn15): no price, no rate, no Bar collab, no chat page to comment on; a max. capacity instead. Free or
   // paid is fixed once the first ticket is out (the server holds to it too).
   const free = night === 'room' && !!show.ticket?.free;
   const out = ticketsOut() > 0;
   if (free) form.querySelector('[data-price="ticket"]').hidden = true;
-  form.querySelector('.drink-step').hidden = $('rate-line').hidden = $('comments-card').hidden = free;
+  form.querySelector('.drink-step').hidden = $('rate-line').hidden = free;
+  $('extras').hidden = free; // goals, splits, tips, the pinned message: money and chat, so none of it here (tp09)
+  // Max. capacity: beside Free ticket, or in the price's row. 18+ only: by the door, or under Tickets with no door.
+  const put = (el, where, before = null) => { if (el.parentElement !== where) where.insertBefore(el, before); };
+  put($('cap-field'), free ? $('free-row') : form.querySelector('[data-price="ticket"]'));
+  put($('age-row'), night === 'stream' ? $('tickets-step') : form.querySelector('.door-step'), night === 'stream' ? null : $('door-set'));
+  $('door-switch').hidden = free; // a free ticket is always scanned
+  plansSay();
   $('free-on').disabled = out;
   for (const el of form.querySelectorAll('[name="night"]')) el.disabled = out && free;
-  $('free-ticket-note').textContent = out ? 'Fixed: tickets are out.' : free ? (show.capacity ? 'One each. Scanned at the door.' : 'Fill in Max. capacity above.') : '';
-  $('free-ticket-note').hidden = !$('free-ticket-note').textContent;
+  $('free-ticket-note').textContent = out ? 'Fixed: tickets are out.' : '';
+  $('free-ticket-note').hidden = !out || night !== 'room';
   $('capacity').placeholder = free ? 'Needed' : 'No limit';
   // 1 BTC = £… right under the price boxes (Rajesh's note from 81, session 82): the venue's when it shows, else Watch
   // online's; with neither, it waits at the foot of the card.
@@ -237,6 +254,7 @@ function refresh() {
   // Bar collab needs the door on: the bar scans the door QR.
   $('door-on').disabled = (show.drink?.mode === 'artist' && !!show.ticket?.on) || (!!show.ticket?.free && show.stream.mode === 'off'); // a free ticket is always scanned (wn15)
   if ($('door-on').disabled) $('door-on').checked = true; // never shown off while it can't be turned on (8 Dec)
+  $('door-why').hidden = !$('door-on').disabled;
   $('replay-on').checked = show.replay?.mode === 'on';
   const talk = !show.comments ? 'off' : show.tipWords ? 'tip' : 'on';
   for (const r of form.querySelectorAll('[name="talk"]')) r.checked = r.value === talk;
@@ -361,12 +379,13 @@ function shareLink(path) {
 
 let phoneKind = '';
 let practice = false; // a judge's practice gig: its Nostr listing starts off (session 55d)
-function saved(res) {
+// typing: something was typed or pressed while this save was on its way. The form stays as it is; the next save, already
+// on its way, brings the server's answer to all of it.
+function saved(res, typing = false) {
   if (res.replay) replayNow = res.replay;
   if (res.free) freeNow = res.free;
   if (typeof res.practice === 'boolean') practice = res.practice;
-  fill(res.show);
-  photosShow(res.show);
+  if (!typing) { fill(res.show); photosShow(res.show); }
   drawPlans(res);
   // Not saved yet: on, but off on a practice gig (the server decides the same way, nostrlive.js).
   if (res.show.nostrLive == null) form.querySelector('[data-path="nostrLive"]').checked = !practice;
@@ -374,26 +393,29 @@ function saved(res) {
   if (replayFloorCheck('start')) { read(); setTimeout(() => form.requestSubmit(), 0); } // turned on: it starts at the minimum
   shareLink(res.path);
   larix();
-  dirty = false;
+  if (!typing) dirty = false;
   // The phone beside the form is the ticket page (session 85): it reloads when anything it shows changes.
   const s = res.show;
-  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.ticket?.free && s.capacity, s.online, s.stream?.mode, s.drink?.mode, s.poster, s.door?.on, s.meetup, res.called ?? null]);
+  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.ticket?.free && s.capacity, s.online, s.stream?.mode, s.drink?.mode, s.poster, s.door?.on, s.meetup, s.age, res.called ?? null]);
   if (phoneKind && kind !== phoneKind) $('preview-frame').contentWindow?.location.reload();
   phoneKind = kind;
   const at = res.updated ? new Date(res.updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
   const todo = [...res.problems, ...(res.free && !res.free.covered && res.free.pence ? ['unpaid'] : [])].map((p) => PROBLEMS[p] || p);
   const head = res.updated ? `Saved ${at}.` : 'A new show.';
   if ('artistKey' in res) artistReady = !!res.artistKey;
-  if (!artistReady && !show.ticket?.free) todo.push('open Cellar once (it makes the key payments lock to; nothing can be sold until then)');
+  const cellar = !artistReady && !show.ticket?.free; // the artist's key is made there: nothing can be sold before it
+  if (cellar) todo.push('your payments');
   // One status line at the top (session 84): "Ready to sell · Saved 17:02", or what's still to fill in.
   status(todo.length && res.updated ? head : '', todo.length ? 'todo' : 'ok');
   $('ready-box').classList.toggle('ok', !todo.length);
   $('ready-head').textContent = todo.length ? 'Still to fill in' : [show.ticket?.free ? 'Ready' : 'Ready to sell', res.updated && `Saved ${at}`].filter(Boolean).join(' · ');
   const list = todo.join(', ');
-  $('ready-text').textContent = todo.length ? `${list[0].toUpperCase()}${list.slice(1)}.` : '';
+  $('ready-text').textContent = todo.length ? `${list[0].toUpperCase()}${list.slice(1)}${cellar ? ': ' : '.'}` : '';
+  if (cellar) $('ready-text').append(Object.assign(document.createElement('a'), { href: '/cellar', textContent: 'open Cellar once' }), '.');
 }
-// ---- Prices, the date warning and templates (setup/prices.js)
+// ---- Prices, the date warning and templates (setup/prices.js); the date and time boxes (setup/times.js)
 pricesStart();
+timesStart();
 // ---- Photos, the goal's bar, the stream key and Larix (setup/media.js)
 mediaStart();
 photosStart();
@@ -441,6 +463,7 @@ try {
   $('takings-link').href = '/takings'; // 3 · Takings (the old artist-only page forwards there)
   $('bar-link').href = `/bar.html#k=${encodeURIComponent(key)}`;
   form.hidden = false;
+  $('plan-head').hidden = false;
   // The phone beside the form: the real show page. Not inside the demo page, which has its own phone.
   // The phone beside the form: the real show page. Inside the demo page, the demo's own phone is beside it instead.
   // Session 73: the phone's fan page loads once it's on screen (it's the whole fan page, with a wallet of its own).
@@ -501,4 +524,4 @@ $('phone-in-close').onclick = () => {
   $('phone-in-row').hidden = false;
 };
 
-export { $, show, form, applyNight, read, languageChoices, refresh, markDirty, status, saved, api, dirty, key, site, judgeStage };
+export { $, show, form, get, applyNight, read, languageChoices, refresh, markDirty, status, saved, api, dirty, key, site, judgeStage };

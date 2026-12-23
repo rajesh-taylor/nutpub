@@ -15,7 +15,7 @@ import { serve } from '../server/app.js';
 import { caught, plain, tidyWords } from '../server/wordlist.js';
 import { pubkeyOf, checkMuteList, readMuteList, MUTE_KIND } from '../server/chat.js';
 import { BUSY, HELD_MS } from '../server/mods.js';
-import { clean, clearGig } from '../server/shows.js';
+import { blank, clean, clearGig, saveShow } from '../server/shows.js';
 import { eventId, AUTH_KIND, npub } from '../server/nostr.js';
 
 const schema = readFileSync('schema.sql', 'utf8');
@@ -48,7 +48,7 @@ function d1(front) {
 }
 
 let stage; let env;
-beforeEach(() => {
+beforeEach(async () => {
   configure({ MINT_URL: 'https://mint.test', SITE_URL: 'https://thenutpub.com', ADMIN_KEY: 'longys-key' });
   const storage = fakeStorage();
   storage.sql.exec(schema);
@@ -57,6 +57,7 @@ beforeEach(() => {
   front.exec(schema);
   env = { DB: d1(front), STAGES: { idFromName: (id) => id, get: () => ({}) }, ASSETS: { fetch: async () => new Response('', { status: 404 }) } };
   useDb(env.DB);
+  await withStage(stage, () => saveShow({ ...blank(), stream: { ...blank().stream, mode: 'free' }, tipWords: false })); // a free stream, comments on: a room only night has none (tp09)
 });
 async function call(method, path, data, headers = { 'X-Admin': SETUP }) {
   const req = new Request(`https://${STAGE}.thenutpub.com${path}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: data ? JSON.stringify(data) : undefined });

@@ -2,8 +2,8 @@
 // the day and times, the show's state) with one button, Start scanning tickets: a door helper presses their own passkey (they
 // were invited in Cellar, crew role 'door', server/door.js); the artist's or producer's own browser, or a demo's DOOR
 // pass (#k=), opens it without one. Then Ready: the camera in the page reads each ticket's QR (client/scan.js) and the
-// answer fills the screen: Come in pours teal; Already in, Try again and the rest are a slate ring on navy; Sorry an
-// ember one. Words: client/door-words.js. The phone locks itself after 10 minutes with no scan, or 2 minutes put away.
+// answer fills the screen in one solid colour: Come in green, Already in and Try again cream, Sorry rust. Words:
+// client/door-words.js. The phone locks itself after 10 minutes with no scan, or 2 minutes put away.
 // Blind-signed tickets (session 39): the door sees that tonight's gig signed the ticket, that its QR is fresh and that
 // it's the first time in; never which purchase it came from. The phone's own camera app still works: a ticket's QR is
 // a link to /door.html#d=<proof>, which this page scans once it's open.
@@ -12,9 +12,9 @@ import { fitLine } from './qframe.js';
 import { doorPhone, ticketId, newId } from './door-phone.js';
 import { keepPage, dropPage, freshen } from './keep-page.js';
 import { checkGet } from '../server/webauthn.js';
-import { ANSWERS, CHECK_ID, REENTRY, MESSAGES, answersFor, sayFor, STATE_WORDS, SAY } from './door-words.js';
+import { ANSWERS, CHECK_ID, REENTRY, MESSAGES, answersFor, sayFor, STATE_WORDS } from './door-words.js';
 import { proofIn } from '../server/doorqr.js';
-import { clock, dayShort, gigPhoto, focusOf, priceOf, pounds, satsText, isFree } from './ticketview.js';
+import { clock, dayShort, shotOf, todayWord, priceOf, pounds, satsText, isFree } from './ticketview.js';
 
 const root = document.getElementById('door');
 // wn14's looks on localhost or the home Wi-Fi only (?look=a…f&say=…): drawn with made-up numbers, no server.
@@ -60,9 +60,24 @@ let gig = { show: {}, info: {} };
 let front = { state: 'before', on: true, practice: false };
 const adults = () => gig.show.age === 18;
 const free = () => isFree(gig.show); // a free ticket (wn15): the same door, no money words
+// The gig as it is now: its words (a meetup says today), and its picture's colour as the thin edge (door.css).
+let SAY = sayFor(false);
+function setGig(next) {
+  gig = next;
+  SAY = sayFor(free(), !!gig.show.meetup);
+  const { edge, ground } = gig.info.colours || {};
+  for (const [k, v] of [['--edge', edge], ['--ground', ground]]) if (v) root.style.setProperty(k, v); else root.style.removeProperty(k);
+}
+// The picture (tp09): the phone's, cropped round its face; a logo whole, on its own ground.
+function picture() {
+  const shot = shotOf(gig.show, gig.info, 'phone');
+  const img = el('img', shot.logo ? 'logo' : '');
+  img.src = shot.url; img.alt = ''; img.style.objectPosition = shot.focus;
+  return img;
+}
 const artistPlain = () => gig.show.artist || 'the artist';
 const shortDay = (date) => dayShort(date).replace(/Sep$/, 'Sept');
-const artistName = () => String(gig.show.artist || 'Tonight').toUpperCase();
+const artistName = () => String(gig.show.artist || todayWord(gig.show)).toUpperCase();
 const stateEl = () => {
   const s = el('span', `st ${front.state}`);
   s.append(el('i'), document.createTextNode(STATE_WORDS[front.state]?.(clock(gig.show.doors || gig.show.streams)) || ''));
@@ -74,12 +89,12 @@ async function loadGig() {
   try {
     const [show, f] = await Promise.all([own('/api/show'), own('/api/door/front')]);
     if (!show?.show || !f?.state) throw new Error('down');
-    gig = { show: show.show, info: show };
+    setGig({ show: show.show, info: show });
     front = f;
     p.keepGig({ ...gig, front });
   } catch (e) {
     const kept = gig.show.date ? null : p.keptGig();
-    if (kept) ({ front, ...gig } = kept);
+    if (kept) { front = kept.front; setGig({ show: kept.show, info: kept.info }); }
     else if (!gig.show.date) throw e;
   }
 }
@@ -93,9 +108,7 @@ function screenOne(said = '', cleared = false) { // cleared: nothing left to pre
   root.className = 'dkf tk';
   const show = gig.show;
   const hero = el('header', 'hero');
-  const img = el('img');
-  img.src = gigPhoto(show, gig.info).url; img.alt = ''; img.style.objectPosition = focusOf(show);
-  hero.append(img, el('i'));
+  hero.append(picture(), el('i'));
   const main = el('main', 'main');
   const name = el('div', 'name');
   name.append(el('h1', `poster${artistName().length > 7 ? ' long' : ''}`, artistName()));
@@ -225,7 +238,7 @@ async function ready(again = false) {
   const asked = refresh();
   if (again) await Promise.race([asked, new Promise((ok) => setTimeout(ok, 4500))]);
   if (screen !== 'ready') return;
-  if (p.signal === 'ok') keepPage('door', { path: '/door.html', also: [gigPhoto(gig.show, gig.info).url] }); // here before the signal goes
+  if (p.signal === 'ok') keepPage('door', { path: '/door.html', also: [shotOf(gig.show, gig.info, 'phone').url] }); // here before the signal goes
   if (pending) { const p = pending; pending = null; await scan(p); return; }
   if (oldPage) answer('retry');
 }
@@ -268,7 +281,7 @@ function drawReady() {
   tools.append(pair);
   foot.append(cnt, tools);
   if (gig.show.ticket?.on && (gig.show.ticket.price || free())) {
-    const s = el('button', 'btn-quiet', sayFor(free()).sell); s.type = 'button'; s.onclick = () => sell();
+    const s = el('button', 'btn-quiet', SAY.sell); s.type = 'button'; s.onclick = () => sell();
     tools.append(s);
   }
   root.replaceChildren(top, tip, seen, drink, cam, foot);
@@ -294,7 +307,6 @@ function drawReady() {
   };
   paint();
   startCamera(video, aim);
-  import('./pour.js').then(({ warmPour }) => warmPour()).catch(() => {}); // so the first scan's pour rises at once
 }
 // One out, one back in: each press counted at once here and sent in order with its own id. At a full room the server holds
 // the one coming back (flush), unless they're one of the people counted already.
@@ -311,14 +323,13 @@ async function sell() {
   const { pence, sats } = priceOf(show, 'room');
   root.className = 'dkf sell';
   const strip = el('div', 'strip');
-  const img = el('img'); img.src = gigPhoto(show, gig.info).url; img.alt = ''; img.style.objectPosition = focusOf(show);
-  strip.append(img, el('i'));
+  strip.append(picture(), el('i'));
   const main = el('div', 'main');
-  const h = el('h1', 'poster', sayFor(free()).sell.toUpperCase());
+  const h = el('h1', 'poster', SAY.sell.toUpperCase());
   const price = el('p', 'price');
   const qf = el('div', 'qf');
   const code = el('div', 'qf-code');
-  const foot = el('span', 'qf-foot'); foot.innerHTML = 'THE NUTPU<i>₿</i>';
+  const foot = el('span', 'qf-foot'); foot.innerHTML = '<span class="qf-sign">THE NUTPU<i>₿</i></span>';
   const named = el('b', 'qf-name', artistName());
   qf.append(named, code, foot);
   const back = el('button', 'btn-quiet', SAY.backToDoor); back.type = 'button'; back.onclick = () => drawReady();
@@ -328,11 +339,11 @@ async function sell() {
   paint = () => {
     const left = show.capacity ? Math.max(0, show.capacity - (p.counted.sold ?? 0)) : null;
     qf.hidden = left === 0;
-    price.textContent = (left === 0 ? sayFor(free()).soldOut : [free() ? '' : pence ? pounds(pence) : satsText(sats), left === null ? '' : SAY.left.replace('{n}', left), sayFor(free()).scanToBuy].filter(Boolean).join(' · ')).toUpperCase();
+    price.textContent = (left === 0 ? SAY.soldOut : [free() ? '' : pence ? pounds(pence) : satsText(sats), left === null ? '' : SAY.left.replace('{n}', left), SAY.scanToBuy].filter(Boolean).join(' · ')).toUpperCase();
   };
   paint();
-  const { qrSvg } = await import('./qr.js');
-  code.innerHTML = await qrSvg(`${location.origin}/ticket`);
+  const { qrArt } = await import('./qr-art.js');
+  code.innerHTML = qrArt(`${location.origin}/ticket`, { eye: gig.info.colours?.eye });
 }
 async function startCamera(video, aim) {
   asleep = false;
@@ -370,9 +381,7 @@ function onQr(q) {
 // ---- The answer: a layer over Ready, so the camera runs on underneath and is back the moment it goes.
 let busy = false;
 let back = 0;
-let pour = null;
 let ov = null;
-const GO = '#3cc2aa';
 function layer(cls) {
   if (!ov) { ov = el('div'); document.body.append(ov); }
   ov.className = `dkf ans ${cls}`;
@@ -381,17 +390,13 @@ function layer(cls) {
 }
 function closeAnswer() {
   clearTimeout(back);
-  pour?.stop(); pour = null;
   ov?.remove(); ov = null;
   busy = false;
 }
 async function scan(proof) {
   busy = true;
   scanner?.pause();
-  // The pour starts grey the moment the code is read; the answer gives it its colour (or takes it away).
-  const o = layer('wait');
-  o.replaceChildren();
-  pour = await import('./pour.js').then(({ startPour }) => startPour({ drink: !!p.counted.drink })).catch(() => null); // never loaded, and no signal now: the answer without it
+  layer('wait').replaceChildren(); // plain navy the moment the code is read
   const out = await p.scan(proof).catch(() => ['wait', {}]);
   if (!out) { await shut(); return; }
   lastTicket = { id: ticketId(proof), until: Infinity };
@@ -411,12 +416,8 @@ function answer(key, { first = null, date = '', practice = -1 } = {}) {
   busy = true;
   scanner?.pause();
   clearTimeout(back);
-  const a = answersFor(free())[key];
+  const a = answersFor(free(), !!gig.show.meetup)[key];
   const o = layer(a.colour);
-  if (a.colour === 'go') {
-    if (pour) pour.colour(GO);
-    else import('./pour.js').then(({ startPour }) => { if (ov !== o) return; pour = startPour({ drink: !!p.counted.drink }); pour.colour(GO); }).catch(() => {});
-  } else { pour?.stop(); pour = null; }
   const who = el('p', 'gigtop');
   who.append(document.createTextNode(artistName()));
   if (adults()) who.append(el('span', 'chip', '18+'));
@@ -426,7 +427,7 @@ function answer(key, { first = null, date = '', practice = -1 } = {}) {
   body.append(el('div', 'ring', a.mark), el('p', `poster word${a.word.length > 7 ? ' long' : ''}`, a.word.toUpperCase()));
   const fill = (t) => t.replace('{first}', first ? `at ${clock(new Date(first).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}` : 'earlier').replace('{day}', date ? shortDay(date) : 'another night').replace('{reentry}', REENTRY[reentry]);
   if (a.line) body.append(el('p', 'why', fill(a.line)));
-  if (a.next) body.append(el('p', 'next', fill(a.next)));
+  if (a.next && fill(a.next)) body.append(el('p', 'next', fill(a.next)));
   if (a.colour === 'go' && adults()) body.append(el('p', 'poster id', CHECK_ID)); // Come in and Back in at an 18+ gig
   if (a.colour === 'go' && p.counted.drink && practice < 0) body.append(el('p', 'next', SAY.drinkIn.replace('{artist}', artistPlain())));
   const stamped = key === 'already' && practice < 0 && ['stamp', 'wrist'].includes(reentry);
@@ -544,7 +545,7 @@ addEventListener('click', awake, true);
 // ---- Start. The morning after a night, with everything sent: nothing of it stays on this phone (as Clear this night).
 if (p.nightOver()) { p.forget(); await dropPage('door'); }
 const had = p.open && !code && !passCode ? p.keptGig() : null; // the door was open when this page was closed
-if (had) ({ front, ...gig } = had); else await loadGig().catch(() => {});
+if (had) { front = had.front; setGig({ show: had.show, info: had.info }); } else await loadGig().catch(() => {});
 if (gig.show.date) p.setGig(p.gigId(gig.show));
 const straight = !!had && p.known && !mustLock() && !front.called;
 if (had && !straight) await loadGig().catch(() => {});
