@@ -27,12 +27,13 @@ const STATE = {
   'keys-card': () => ($('keys-sum')?.dataset.state === 'kept' ? KEPT : 'Not yet'), // session 77: passkey and 12 words (client/cellar.js)
   'stripe-card': () => ($('stripe-line')?.querySelector('.ok-tick') ? KEPT : 'Optional'),
   'refunds-card': () => (form.querySelector('input[name="refunds"][value="until"]')?.checked ? `Until ${$('refund-days')?.value || 3} days before` : 'No refunds'), // session 82
-  'stream-card': () => (val('#live-server') && val('#live-key') ? KEPT : 'Not yet'),
+  // ar28: "Not yet" only for a gig that's streamed; a room only night doesn't need it, so it never opens by itself.
+  'stream-card': () => (val('#live-server') && val('#live-key') ? KEPT : (form.querySelector('[data-path="stream.mode"]:checked')?.value || 'off') === 'off' ? 'Optional' : 'Not yet'),
   'artists-card': () => some(rows('artist-rows'), 'artist', 'artists'),
   'crew-card': () => some(rows('crew-rows'), 'producer', 'producers'),
   'door-card': () => some(rows('door-rows'), 'door helper', 'door helpers'), // wn14a
   'mods-card': () => some(rows('mod-rows'), 'moderator', 'moderators'),
-  'preroll-card': () => 'Not wired yet',
+  'preroll-card': () => 'Later',
 };
 
 function start(list) {
@@ -40,11 +41,12 @@ function start(list) {
   for (const card of list) {
     const h2 = card.querySelector(':scope > h2');
     if (!h2 || !card.id) continue;
+    const plain = !h2.nextElementSibling; // ar28: a name and nothing to open (Pre-roll, until it's built)
     const body = Object.assign(document.createElement('div'), { className: 'shelf-body', id: `${card.id}-body` });
     while (h2.nextSibling) body.append(h2.nextSibling);
     card.append(body);
-    const head = Object.assign(document.createElement('button'), { type: 'button', className: 'shelf-head' });
-    head.setAttribute('aria-controls', body.id);
+    const head = Object.assign(document.createElement(plain ? 'div' : 'button'), { className: 'shelf-head' });
+    if (!plain) { head.type = 'button'; head.setAttribute('aria-controls', body.id); }
     const name = Object.assign(document.createElement('span'), { className: 'shelf-name' });
     name.append(...h2.childNodes);
     const state = Object.assign(document.createElement('span'), { className: 'shelf-state' });
@@ -53,13 +55,14 @@ function start(list) {
     head.append(name, state, pm);
     h2.append(head);
     card.classList.add('shelf');
-    head.addEventListener('click', () => fold(card, !card.classList.contains('shut')));
-    cards.push({ card, state, pm, head });
+    if (!plain) head.addEventListener('click', () => fold(card, !card.classList.contains('shut')));
+    cards.push({ card, state, pm, head, plain });
     fold(card, true);
   }
   function fold(card, shut) {
     const c = cards.find((x) => x.card === card);
     if (!c) return;
+    if (c.plain) return void card.classList.add('shut', 'plain');
     card.classList.toggle('shut', shut);
     c.head.setAttribute('aria-expanded', String(!shut));
     c.pm.textContent = shut ? '+' : '−';
@@ -84,8 +87,8 @@ function start(list) {
     queued = false;
     const first = !form.hidden && !val('[data-path="date"]') && !document.body.dataset.called; // no gig planned yet
     if (room === 'night') return;
-    if (crew()) { for (const c of cards) fold(c.card, false); document.body.classList.remove('first-run'); $('cellar-welcome').hidden = true; return; }
     for (const c of cards) { const t = STATE[c.card.id]?.() || ''; c.state.textContent = t; c.state.classList.toggle('ok', t.startsWith('✓')); }
+    if (crew()) { for (const c of cards) fold(c.card, false); document.body.classList.remove('first-run'); $('cellar-welcome').hidden = true; return; }
     // A new stage: Your stage is ready, and only Cellar's tab.
     $('cellar-welcome').hidden = !first;
     $('welcome-addr').textContent = location.host;

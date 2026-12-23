@@ -134,10 +134,30 @@
             <div class="words-line"><span>Your 12 words lock every other device out.</span><button type="button" class="btn quiet" id="lost-open">Lock them out</button></div>
           </section>
 
+          <!-- Cellar: door helpers (wn14a): whoever checks tickets at the door, each with a passkey of their own that opens
+               the door phone, and nothing else of yours. Shown on an artist's stage, not Longy's own. -->
+          <section class="panel wide" id="door-card" data-room="cellar" data-artist hidden>
+            <h2>Door</h2>
+            <p class="switch-note">Whoever checks tickets at the door. Their own passkey opens the door phone, nothing else. Up to four.</p>
+            <div class="mod-rows" id="door-rows"></div>
+            <div class="mod-add"><label class="field">Name<input id="door-name" maxlength="24" placeholder="e.g. Sam" autocomplete="off"></label><button type="button" class="btn quiet" id="door-make">Invite to the door</button><button type="button" class="btn quiet" id="door-pass" hidden>Door pass for today</button></div>
+            <p class="switch-note" id="door-pass-note" hidden>No passkey on their phone? A door pass for today opens the door by a QR, until 6am. Press End if that phone’s lost.</p><p class="switch-note" id="door-full" hidden>Four door helpers, the most for now. Remove one to invite someone else.</p>
+          </section>
+
+          <!-- Cellar: show producers (session 55): people the artist trusts to run the night, invited with a link that works
+               once, for 7 days; their own passkey on thenutpub.com after that. Shown on an artist's stage, not Longy's own. -->
+          <section class="panel wide" id="crew-card" data-room="cellar" data-artist hidden>
+            <h2>Producers</h2>
+            <p class="switch-note">Someone you trust to run your nights and your stream. Never your 12 words, your takings, splits or invites. Up to two.</p>
+            <div class="mod-rows" id="crew-rows"></div>
+            <div class="mod-add"><label class="field">Name<input id="crew-name" maxlength="24" placeholder="e.g. Jo" autocomplete="off"></label><button type="button" class="btn quiet" id="crew-make">Invite a producer</button></div><p class="switch-note" id="crew-full" hidden>Two producers, the most a gig has. Cancel or remove one to invite someone else.</p>
+          </section>
+
+          <p class="shelf-group" data-room="cellar" data-artist>If you sell tickets</p>
           <!-- Cellar: card payments (session 62). Shown only when this site has Stripe keys; filled by the script below. -->
           <section class="panel wide" id="stripe-card" data-room="cellar" data-artist hidden>
             <h2>Card payments</h2>
-            <p class="replay-sub">Fans can tip by card. The money goes straight to your own Stripe account; Stripe takes its fee and the NutPub’s 10%, then pays you. The NutPub never holds it.</p>
+            <p class="replay-sub">The money goes straight to your own Stripe account; Stripe takes its fee and the NutPub’s 10%, then pays you. The NutPub never holds it.</p>
             <div class="words-line" id="stripe-line" role="status"><span>Asking Stripe…</span></div>
             <p class="stripe-badge"><img src="/badges/powered-by-stripe.svg" alt="Powered by Stripe" height="26"></p>
           </section>
@@ -394,94 +414,72 @@
             <p class="switch-note">Nostr apps show your gig while it's live.<span id="nostr-practice" hidden> Off on practice gigs.</span></p></div>
           </details>
 
+          <p class="shelf-group" data-room="cellar" data-artist>If you stream</p>
           <section class="panel wide" id="stream-card" data-room="cellar">
             <h2>Live stream</h2>
-            <p style="margin: -4px 0 14px; font-size: 15px; color: var(--smoke);">Stream from your phone with <b>Larix Broadcaster</b> (iPhone or Android): install, scan this QR with your phone, then press the red button in Larix. Free Larix puts its name over your video; <b>Larix Premium</b> $9.99/mo removes it.</p>
-            <p><button type="button" class="btn quiet" id="make-stream">Make my stream</button></p>
-            <div id="larix" hidden>
-              <div id="larix-qr" style="width: 220px; max-width: 100%;"></div>
-              <div class="larix-how">
-              <p style="font-size: 15px;">On the phone itself? <a id="larix-link" href="#">Open in Larix</a></p>
-              <p style="font-size: 15px;">In Larix, under Settings → Connections, only <b>NutPub</b> should be ticked: Larix streams to every ticked connection.</p>
-              <p style="font-size: 15px;"><b>For the full wide picture,</b> set Orientation to Landscape in Larix's settings before you start. Most people who pay will watch on a laptop. Turning the phone during the stream only leaves black bars.</p>
+            <p class="switch-note">Go live from your phone or a laptop.</p>
+            <p class="make-row"><button type="button" class="btn quiet" id="make-stream">Make my stream</button></p>
+            <details class="more" id="larix" hidden><summary>From your phone</summary>
+              <div class="larix-in">
+                <div id="larix-qr"></div>
+                <div class="larix-how">
+                  <p>Install <b>Larix Broadcaster</b>, scan this QR, press the red button.</p>
+                  <p>On this phone? <a id="larix-link" href="#">Open in Larix</a></p>
+                  <p><b>Wide picture:</b> in Larix, set Orientation to Landscape first.</p>
+                  <p>In Larix, Settings → Connections: tick only <b>NutPub</b>.</p>
+                  <p class="sub-note">Free Larix puts its name over your video. <b>Larix Premium</b>, $9.99 a month, doesn’t.</p>
+                </div>
               </div>
-            </div>
-            <p style="margin: 14px 0 8px; font-size: 15px; color: var(--smoke);">Streaming from a laptop: put these in OBS (Settings → Stream → Custom).</p>
-            <div class="two">
-              <label class="field">Stream server (RTMP or SRT)
-                <span class="key-row"><input data-path="live.server" id="live-server" placeholder="rtmps://live.example.com:443/live/" autocapitalize="off" spellcheck="false" maxlength="300"><button type="button" class="btn quiet" id="copy-server">Copy</button></span></label>
-              <label class="field">Stream key
-                <span class="key-row"><input data-path="live.key" type="password" id="live-key" autocomplete="off" maxlength="300"><button type="button" class="btn quiet" id="show-key">Show</button><button type="button" class="btn quiet" id="copy-key">Copy</button></span></label>
-            </div>
-            <label class="field">Playback link (HLS)<input data-path="live.playback" placeholder="https://…/index.m3u8" autocapitalize="off" spellcheck="false" maxlength="300"></label>
-            <p style="margin: -4px 0 14px; font-size: 13px; color: var(--smoke);">Keep the key and the code private: anyone with them can stream as you.</p>
-          </section>
-
-          <!-- Cellar, the NutPub's own (Longy's, on thenutpub.com; session 70): artists by invite. A link for one person that
-               works once, for 7 days (thenutpub.com/join#i=…); they pick their address and make their passkey. Shown only
-               where the server answers /api/admin/artists (Longy's own), never on an artist's stage. -->
-          <section class="panel wide" id="artists-card" data-room="cellar" data-artist hidden>
-            <h2>Invite an artist</h2>
-            <p class="switch-note">A code for one person, as a link or to type at Artists on the home page. It works once, for 7 days. They pick their stage’s address, make their passkey and land in their own Cellar. Up to ten for now.</p>
-            <div class="mod-rows" id="artist-rows"></div>
-            <div class="mod-add"><label class="field">Name<input id="artist-name" maxlength="40" placeholder="e.g. Sam" autocomplete="off"></label><label class="field">Hold an address (optional)<input id="artist-hold" maxlength="20" placeholder="e.g. sam" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label class="real-sats" id="artist-real-row" hidden><input type="checkbox" id="artist-real"> Real sats <span id="artist-real-mint"></span></label><button type="button" class="btn quiet" id="artist-make">Invite an artist</button></div><p class="switch-note" id="artist-full" hidden>Ten artists, the most for now. Cancel an invite to make another.</p>
-          </section>
-
-          <!-- Cellar: show producers (session 55): people the artist trusts to run the night, invited with a link that works
-               once, for 7 days; their own passkey on thenutpub.com after that. Shown on an artist's stage, not Longy's own. -->
-          <section class="panel wide" id="crew-card" data-room="cellar" data-artist hidden>
-            <h2>Producers</h2>
-            <p class="switch-note">Someone you trust to run your nights: Plan gig, Show Time, your stream and Pub TV. Never your 12 words, your takings, splits or invites. Up to two.</p>
-            <div class="mod-rows" id="crew-rows"></div>
-            <div class="mod-add"><label class="field">Name<input id="crew-name" maxlength="24" placeholder="e.g. Jo" autocomplete="off"></label><button type="button" class="btn quiet" id="crew-make">Invite a producer</button></div><p class="switch-note" id="crew-full" hidden>Two producers, the most a gig has. Cancel or remove one to invite someone else.</p>
-          </section>
-
-          <!-- Cellar: door helpers (wn14a): whoever checks tickets at the door, each with a passkey of their own that opens
-               the door phone, and nothing else of yours. Shown on an artist's stage, not Longy's own. -->
-          <section class="panel wide" id="door-card" data-room="cellar" data-artist hidden>
-            <h2>Door</h2>
-            <p class="switch-note">Whoever checks tickets at the door. Their own passkey opens the door phone, nothing else. Up to four.</p>
-            <div class="mod-rows" id="door-rows"></div>
-            <div class="mod-add"><label class="field">Name<input id="door-name" maxlength="24" placeholder="e.g. Sam" autocomplete="off"></label><button type="button" class="btn quiet" id="door-make">Invite to the door</button><button type="button" class="btn quiet" id="door-pass" hidden>Door pass for today</button></div>
-            <p class="switch-note" id="door-pass-note" hidden>No passkey on their phone? A door pass for today opens the door by a QR, until 6am. Press End if that phone’s lost.</p><p class="switch-note" id="door-full" hidden>Four door helpers, the most for now. Remove one to invite someone else.</p>
+            </details>
+            <details class="more" id="laptop-stream"><summary>From a laptop</summary>
+              <p>In OBS: Settings → Stream → Custom.</p>
+              <div class="two">
+                <label class="field">Stream server (RTMP or SRT)
+                  <span class="key-row"><input data-path="live.server" id="live-server" placeholder="rtmps://live.example.com:443/live/" autocapitalize="off" spellcheck="false" maxlength="300"><button type="button" class="btn quiet" id="copy-server">Copy</button></span></label>
+                <label class="field">Stream key
+                  <span class="key-row"><input data-path="live.key" type="password" id="live-key" autocomplete="off" maxlength="300"><button type="button" class="btn quiet" id="show-key">Show</button><button type="button" class="btn quiet" id="copy-key">Copy</button></span></label>
+              </div>
+              <label class="field">Playback link (HLS)<input data-path="live.playback" placeholder="https://…/index.m3u8" autocapitalize="off" spellcheck="false" maxlength="300"></label>
+            </details>
+            <p class="switch-note" id="key-private" hidden>Keep the key and the code private: anyone with them can stream as you.</p>
           </section>
 
           <section class="panel wide" id="mods-card" data-room="cellar" data-artist>
             <h2>Moderators</h2>
-            <p class="switch-note">For people you trust, in the room or at home. They see your stream before it opens, chat, post links (guests can't), delete messages and use slow mode. The main mod can change the pin. Never your pages, your takings or your stream key. Up to three.</p>
+            <p class="switch-note">They look after your chat and see your stream before it opens. Never your pages, your takings or your stream key. Up to three.</p>
             <!-- Session 55b: Invite a moderator: a link that works once, for 7 days, opening the gig page; they say yes with
                  Nostr there, or a mod passkey on thenutpub.com. Links made before keep working until cancelled. -->
             <div class="mod-rows" id="mod-rows"></div>
             <div class="mod-add"><select id="mod-icon" aria-label="The new moderator's icon"></select><label class="field">Name<input id="mod-name" maxlength="24" placeholder="e.g. Kat" autocomplete="off"></label><button type="button" class="btn quiet" id="mod-make">Invite a moderator</button></div><p class="switch-note" id="mod-full" hidden>Three moderators, the most a gig has. Cancel or remove one to invite someone else.</p>
             <!-- Session 55c: the artist's own words to keep out, and their Nostr mute list (NIP-51), on top of the
                  NutPub's own list of slurs. Saved on their own, not with the form. -->
-            <div class="keep-out">
-              <h3 class="sub">Words to keep out</h3>
-              <p class="sub-note">On top of the NutPub’s own list of slurs. One per line, or commas between. A message with one of them isn’t sent.</p>
+            <details class="more keep-out"><summary>Words to keep out</summary>
+              <p class="sub-note">Slurs are kept out already. Add your own, one per line.</p>
               <textarea id="chat-words" rows="3" maxlength="4000" placeholder="e.g. a name you don’t want in your chat" autocomplete="off" spellcheck="false"></textarea>
               <p class="add-row"><button type="button" class="btn quiet" id="chat-words-save">Save words</button> <span class="switch-note" id="chat-words-say"></span></p>
-              <h3 class="sub">Your Nostr mute list</h3>
-              <p class="sub-note">People and words you’ve muted on Nostr stay out of your chat too.</p>
+            </details>
+            <details class="more"><summary>Your Nostr mute list</summary>
+              <p class="sub-note">Anyone you’ve muted on Nostr stays out of your chat too.</p>
               <div class="mute-use" id="mute-off"><label class="field">Your npub<input id="mute-npub" placeholder="npub1…" autocomplete="off" spellcheck="false"></label><button type="button" class="btn quiet" id="mute-use">Use it</button></div>
               <div id="mute-on" hidden>
                 <p id="mute-what"></p>
-                <p class="switch-note">Public entries only. Show Time looks for a newer list each time it opens. <button type="button" class="linkish" id="mute-refresh">Refresh</button> · <button type="button" class="linkish" id="mute-stop">Stop</button></p>
+                <p class="switch-note">Public mutes only. <button type="button" class="linkish" id="mute-refresh">Refresh</button> · <button type="button" class="linkish" id="mute-stop">Stop</button></p>
               </div>
               <p class="switch-note" id="mute-say"></p>
-            </div>
+            </details>
           </section>
 
-          <!-- Pre-roll (Rajesh 21 Nov): videos and photos lined up before the show, played until Start show. Drawn, not
-               wired yet: it stays off. The limits fit a real producer's set (four 2-3 minute clips at 1080p, eight
-               photos), so the space can't become a file store; each gig's set goes 7 days after it, like the recording. -->
-          <section class="panel wide preroll" id="preroll-card" data-room="cellar" data-artist>
-            <h2>Pre-roll</h2>
-            <p class="replay-sub">Videos and photos fans watch while they wait for the show. Up to 4 videos, 10 minutes in all, and 8 photos: 1 GB at most. Deleted 7 days after the gig.</p>
-            <label class="choice room-switch"><b>Play my pre-roll before the show</b><input type="checkbox" role="switch" disabled aria-label="Play my pre-roll before the show"></label>
-            <div class="slots">
-              <div class="slot wide off"><label aria-disabled="true"><span>+ Videos</span><span><small>MP4 · up to 4</small></span></label></div>
-              <div class="slot wide off"><label aria-disabled="true"><span>+ Photos</span><span><small>JPEG, PNG or WebP · up to 8</small></span></label></div>
-            </div>
+          <!-- Pre-roll (Rajesh 21 Nov): not built, so its name only (ar28). The limits agreed then are in session 46's notes. -->
+          <section class="panel wide preroll" id="preroll-card" data-room="cellar" data-artist><h2>Pre-roll</h2></section>
+
+          <!-- Cellar, the NutPub's own (Longy's, on thenutpub.com; session 70): artists by invite. A link for one person that
+               works once, for 7 days (thenutpub.com/join#i=…); they pick their address and make their passkey. Shown only
+               where the server answers /api/admin/artists (Longy's own), never on an artist's stage. -->
+          <section class="panel wide" id="artists-card" data-room="cellar" data-artist hidden>
+            <h2>Invite an artist</h2>
+            <p class="switch-note">An invite works once, for 7 days. Up to ten.</p>
+            <div class="mod-rows" id="artist-rows"></div>
+            <div class="mod-add"><label class="field">Name<input id="artist-name" maxlength="40" placeholder="e.g. Sam" autocomplete="off"></label><label class="field">Hold an address (optional)<input id="artist-hold" maxlength="20" placeholder="e.g. sam" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label class="real-sats" id="artist-real-row" hidden><input type="checkbox" id="artist-real"> Real sats <span id="artist-real-mint"></span></label><button type="button" class="btn quiet" id="artist-make">Invite an artist</button></div><p class="switch-note" id="artist-full" hidden>Ten artists, the most for now. Cancel an invite to make another.</p>
           </section>
         </div>
 

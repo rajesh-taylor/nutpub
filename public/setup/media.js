@@ -17,7 +17,7 @@ async function larix() {
   if (k === larixFor) return;
   larixFor = k;
   $('make-stream').textContent = k ? 'Stream made ✓' : 'Make my stream';
-  $('larix').hidden = !k;
+  $('larix').hidden = $('key-private').hidden = !k;
   if (!k) return;
   try {
     const { link, svg } = await api('GET', '/api/admin/live/larix');
@@ -48,7 +48,7 @@ export function mediaStart() {
   $('make-stream').onclick = async () => {
     $('make-stream').disabled = true;
     status('Making your stream…', 'todo');
-    try { saved(await api('POST', '/api/admin/live')); status('Your stream is ready: scan the code with Larix.', 'ok'); }
+    try { saved(await api('POST', '/api/admin/live')); $('larix').open = true; status('Your stream is ready: scan the code with Larix.', 'ok'); }
     catch (err) { status(`Stream not made: ${err.message}`, 'bad'); }
     $('make-stream').disabled = false;
   };

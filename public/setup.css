@@ -42,9 +42,6 @@ body:not([data-room="night"]) [data-room="night"], body:not([data-room="cellar"]
 .board .chip-soon { font: 600 12px/1 var(--body); letter-spacing: .02em; padding: 4px 8px; border: 1px solid rgb(239 227 200 / .4); border-radius: 3px; color: var(--cream); }
 .board .chip-soon.after { border: 1px solid rgb(239 227 200 / .4); color: var(--cream); } /* as the Kitchen's After 27 Nov chip */
 .board .words-soon { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-size: 14px; color: var(--smoke); }
-.board .preroll .room-switch input:disabled { cursor: not-allowed; opacity: .5; }
-.board .preroll .room-switch b { color: var(--smoke); }
-.board .preroll .slot.off label { cursor: not-allowed; opacity: .55; }
 /* The 12 words' sheets, as on Your takings (night-takings.html); "wsheet", since .sheet here is the mini poster. */
 dialog.wsheet { width: min(100% - 32px, 520px); margin: auto auto 0; padding: 12px 18px 28px; border: 0; border-top: 1px solid var(--line); border-radius: 14px 14px 0 0; background: #0b1426; color: var(--cream); text-align: left; }
 @media (min-width: 700px) { dialog.wsheet { margin: auto; border: 1px solid var(--line); border-radius: 12px; } }
@@ -237,7 +234,7 @@ dialog.wsheet .err:empty { display: none; }
 .board-head .tabs a.on { font-weight: 600; color: var(--cream); border-bottom-color: var(--cream); }
 .board-head .tabs a:hover { color: var(--cream); }
 .board-head .head-new { font-size: 15px; padding: 8px 12px; }
-#larix:not([hidden]) { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 28px; } /* the Larix steps beside the QR on a laptop (Rajesh 13 Nov) */
+.larix-in { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 28px; } /* the Larix steps beside the QR on a laptop (Rajesh 13 Nov) */
 .larix-how { flex: 1 1 300px; min-width: 0; }
 .larix-how p:first-child { margin-top: 0; }
 .board .paid-wide { margin-top: 16px; }
@@ -261,7 +258,6 @@ dialog.wsheet .err:empty { display: none; }
 .board .mod-add { display: flex; gap: 8px; align-items: flex-end; margin: 0 0 14px; }
 .board .mod-add[hidden] { display: none; } /* at the cap: a line in its place (session 67) */
 /* Session 55c: Words to keep out, and the Nostr mute list, under the moderators. */
-.board .keep-out { border-top: 1px solid rgb(239 227 200 / .14); padding-top: 14px; }
 .board .keep-out textarea { display: block; width: 100%; box-sizing: border-box; min-height: 72px; padding: 8px 10px; border: 1px solid rgb(239 227 200 / .25); border-radius: 4px; background: var(--deep); color: var(--cream); font: 15px/1.4 var(--body); resize: vertical; }
 .board .keep-out .add-row { margin: 8px 0 18px; }
 .board .mute-use { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
@@ -560,3 +556,21 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
 .board .plans-moved[hidden] { display: none; }
 #plans-top { margin-bottom: 14px; }
 #plans-top p { margin: 0; font-size: 17px; color: var(--cream); }
+
+/* ar28: Cellar with fewer words. A fold inside a card (From your phone, Words to keep out): its name and a +. Two small
+   lines part the shelf: what every organiser needs, then If you sell tickets, then If you stream. */
+.board .more { border-top: 1px solid rgb(239 227 200 / .14); }
+.board .more > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 48px; font: 600 16px/1.2 var(--body); color: var(--cream); cursor: pointer; }
+.board .more > summary::-webkit-details-marker { display: none; }
+.board .more > summary::after { content: "+"; width: 22px; text-align: center; font: 400 22px/1 var(--body); }
+.board .more[open] > summary::after { content: "−"; }
+.board .more > summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.board .more p { margin: 0 0 10px; font-size: 15px; }
+.board .more .sub-note { color: var(--smoke); }
+.board .make-row { margin: 10px 0 14px; }
+#larix-qr { width: 220px; max-width: 100%; margin-bottom: 14px; }
+#key-private { margin: 12px 0 8px; font-size: 14px; color: var(--smoke); }
+.board .shelf-group { margin: 14px 0 0; font: 500 15px/1.2 var(--body); color: var(--smoke); }
+.board .panel.shelf.plain .shelf-head { cursor: default; }
+.board .panel.shelf.plain .shelf-pm { visibility: hidden; }
+.board .panel.shelf.plain .shelf-name { color: var(--smoke); }
