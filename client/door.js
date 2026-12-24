@@ -47,14 +47,17 @@ const oldPage = !!hash.get('t');
 const code = hash.get('c'); // straight from the invite: a one-time sign-in code
 const passId = newId(); // this phone's own: if the answer to the code is lost, it may ask again
 let passCode = hash.get('p'); // a Door pass for tonight's QR (Cellar): a one-time code
-if (location.hash) history.replaceState(null, '', location.pathname + location.search); // nothing stays in the address bar
+const DONE = '#finished'; // a Door pass's phone that has finished says so in its own address, and nowhere else: a reload stays finished
+const over = location.hash === DONE;
+const wipe = (to = '') => history.replaceState(null, '', location.pathname + location.search + to);
+if (location.hash && !over) wipe(); // nothing else stays in the address bar
 
 let paint = () => {};
 // What this phone knows and keeps: its session, what's still to send, the count (client/door-phone.js).
 const p = doorPhone({ store, fetch: (...a) => fetch(...a), host: location.host, changed: () => paint(), adopt: () => ({ artist, pass: pass() }) });
 const isOpen = () => p.open || !!artist || !!pass();
 // Opened with a Door pass: no passkey could open it again, so once it's off the door it has no Start button (rh01b).
-let byPass = !!passCode || !!p.tonight;
+let byPass = over || !!passCode || !!p.tonight;
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
 const sign = () => { const s = el('p', 'sign'); s.innerHTML = 'THE NUTPU<span class="nb">₿</span><span class="sr">B</span>'; return s; };
 
@@ -148,7 +151,7 @@ function lastScreen(came) {
   const main = el('main', 'main');
   const n = el('p', 'n');
   n.append(el('b', '', String(came)), document.createTextNode(SAY.cameIn));
-  main.append(el('p', 'gig', artistName()), el('h1', 'poster', SAY.finished.toUpperCase()), n, el('p', 'thanks', SAY.thanks), el('p', '', SAY.closePage));
+  main.append(el('p', 'gig', artistName()), el('h1', 'poster', SAY.finished.toUpperCase()), ...(came == null ? [] : [n]), el('p', 'thanks', SAY.thanks), el('p', '', SAY.closePage)); // opened again: the count isn't kept, so it isn't said
   const bottom = el('div', 'bottom');
   if (!byPass) {
     const go = el('button', 'btn-quiet', SAY.startAgain);
@@ -540,6 +543,7 @@ async function finish() {
   p.forget();
   p.gig = ''; // a count still on its way is kept by nobody
   await dropPage('door');
+  if (byPass) wipe(DONE);
   lastScreen(came);
 }
 const locks = () => !artist && !pass(); // the artist's own browser and a demo's pass don't lock
@@ -559,6 +563,7 @@ setInterval(() => {
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); asleep = true; stopCamera(); return; }
+  if (screen === 'done') return;
   if (mustLock() || (locks() && p.open && !p.tonight && Date.now() - hiddenAt > AWAY_MS)) { if (screen !== 'one') lock(); return; }
   awake();
   if (screen === 'one') loadGig().then(() => { if (screen === 'one') screenOne(document.getElementById('said')?.textContent || ''); }).catch(() => {}); // the gig as it is now: moved, cancelled
@@ -566,8 +571,10 @@ document.addEventListener('visibilitychange', () => {
 });
 // A ticket's QR opened by the camera app while this page is open in the same tab.
 addEventListener('hashchange', () => {
-  const b = proofIn(new URLSearchParams(location.hash.slice(1)));
-  history.replaceState(null, '', location.pathname + location.search);
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (screen === 'done' && (h.get('p') || h.get('c'))) { location.reload(); return; } // a new pass or invite, on a phone that has finished: from the start
+  const b = proofIn(h);
+  wipe(screen === 'done' && byPass ? DONE : '');
   if (!b) return;
   if (screen === 'one') pending = b; else if (!busy && screen !== 'done') scan(b);
 });
@@ -582,10 +589,11 @@ async function awake() {
 addEventListener('click', awake, true);
 
 // ---- Start. The morning after a night, with everything sent: nothing of it stays on this phone (as Finish ticket scanning).
-if (p.nightOver()) { p.forget(); byPass = !!passCode; await dropPage('door'); }
-const had = p.open && !code && !passCode ? p.keptGig() : null; // the door was open when this page was closed
+if (p.nightOver()) { p.forget(); byPass = over || !!passCode; await dropPage('door'); }
+if (over) screen = 'done'; // finished already: only its last screen
+const had = !over && p.open && !code && !passCode ? p.keptGig() : null; // the door was open when this page was closed
 if (had) { front = had.front; setGig({ show: had.show, info: had.info }); } else await loadGig().catch(() => {});
-if (gig.show.date) p.setGig(p.gigId(gig.show));
+if (gig.show.date && !over) p.setGig(p.gigId(gig.show));
 const straight = !!had && p.known && !mustLock() && !front.called;
 if (had && !straight) await loadGig().catch(() => {});
 if (code) try { const out = await p.api('POST', '/api/door/handoff', { code }); p.setOpen(out.key, out); byPass = false; } catch {}
@@ -598,9 +606,9 @@ async function lookAgain() {
   if (front.called && !ov) { screenOne(); return; }
   if (JSON.stringify(gig.show) === was) paint(); else if (ov) asleep = true; else drawReady(); // under an answer: once it goes
 }
-if (!straight) screenOne();
-if (straight) { lookAgain(); ready(true).catch(() => {}); } else if (passCode) { if (await takePass()) await ready().catch(() => {}); } else if (p.open) {
+if (over) lastScreen(null); else if (!straight) screenOne();
+if (over) { /* nothing to open */ } else if (straight) { lookAgain(); ready(true).catch(() => {}); } else if (passCode) { if (await takePass()) await ready().catch(() => {}); } else if (p.open) {
   if (mustLock()) lock(); else await ready().catch((e) => (e.status === 403 ? shut() : tell(SAY.noAnswer)));
 }
 awake();
-warm();
+if (!over) warm();

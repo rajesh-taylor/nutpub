@@ -226,6 +226,26 @@ async function engineRun(engine) {
     return !/SCANNING\s+FINISHED\s+2\s*came in\s+Thanks for helping\.\s+This page can be closed now\./.test(says) ? `it says ${JSON.stringify(says)}` : buttons ? `${buttons} buttons` : left.length ? `left: ${left.join(', ')}` : !still ? 'it went back to another screen' : site.came !== 2 || site.inside !== 1 ? `${site.came} came in, ${site.inside} inside on the site` : goesOn === 'closed' ? 'the gig was closed too' : '';
   });
 
+  // The page reloaded, or its tab opened again later (Rajesh's iPhone, 24 Dec): Start was back.
+  await is('a finished door phone stays finished after a reload, and a new Door pass still opens it', async () => {
+    const stage = await freeStage();
+    const ctx = await browser.newContext(PHONE);
+    const page = await passPhone(ctx, stage);
+    if (await show(page, await freeTicket(stage.host)) !== 'COME IN') return 'a ticket wasn’t let in';
+    await finish(page);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForTimeout(1500);
+    const says = await page.locator('body').innerText();
+    const buttons = await page.locator('button').count();
+    const left = await leftOn(page);
+    const again = await ask(stage.host, 'POST', '/api/admin/crew/pass', { name: 'Jo again' }, stage.admin);
+    await page.evaluate((h) => { location.hash = h; }, `p=${again.code}`); // the new pass's QR, opened in this same tab
+    const opened = await page.locator('.cnt').waitFor({ timeout: 10_000 }).then(() => true, () => false);
+    const kept = page.url().includes(again.code);
+    await ctx.close();
+    return !/SCANNING\s+FINISHED\s+Thanks for helping\.\s+This page can be closed now\./.test(says) ? `it says ${JSON.stringify(says.slice(0, 160))}` : /came in/.test(says) ? 'a count it can’t know' : buttons ? `${buttons} buttons` : left.length ? `left: ${left.join(', ')}` : !opened ? 'a new pass didn’t open it' : kept ? 'the code stayed in the address' : '';
+  });
+
   if (engine === 'chromium') await is('a passkey helper can start again', async () => {
     const { host, admin } = await freeStage();
     const ctx = await browser.newContext(PHONE);

@@ -514,7 +514,7 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
 .board .plan-head .seg span { padding: 10px 20px; }
 .board .plan-top { display: flex; gap: 10px; align-items: stretch; }
 .board .plan-top .ready-box { flex: 1; margin: 0; align-items: center; }
-.board .plan-top .phone-in { margin: 0; } .board .plan-top .phone-in .btn { height: 100%; }
+.board .plan-top .phone-in { margin: 0; } .board .plan-top .phone-in .btn { height: 100%; } .board .plan-top .copy-top[hidden] { display: none; } .board .plan-top .copy-top .btn { min-width: 146px; font-size: 15px; padding: 8px 14px; } /* Copied is shorter: nothing moves */
 .board .plan-kind { display: flex; max-width: 34em; margin: 0 0 16px; }
 .board .plan-kind label { flex: 1; text-align: center; }
 .board .plan-kind span { height: 100%; box-sizing: border-box; display: grid; place-items: center; padding: 11px 8px; }
@@ -536,6 +536,7 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
 @media (max-width: 700px) {
   .board .plan-head h1 { font-size: 34px; }
   .board .plan-top { flex-wrap: wrap; } .board .plan-top .ready-box { flex: 1 1 100%; } .board .plan-top .phone-in .btn { min-height: 44px; }
+  .board .plan-top .copy-top:not([hidden]), .board .plan-top .copy-top:not([hidden]) + .phone-in:not([hidden]) { flex: 1 1 0; } .board .plan-top .copy-top:not([hidden]) .btn, .board .plan-top .copy-top:not([hidden]) + .phone-in .btn { width: 100%; padding-inline: 6px; white-space: nowrap; }
   .board .ph-x:not(.armed) { top: -5px; right: -5px; }
   .board .price-row .cap { margin-left: 0; }
   .board .door-row .seg { display: flex; width: 100%; } .board .door-row .seg label { flex: 1; text-align: center; } .board .door-row .seg span { padding: 11px 6px; }

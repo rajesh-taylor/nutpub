@@ -58,6 +58,7 @@
                Sign in on your phone (13 Nov): a QR with a one-time code, so the phone runs Show Time without the setup link. -->
           <div class="plan-top">
             <div class="ready-box" id="ready-box" role="status"><p class="ready-head"><span class="dot" aria-hidden="true"></span><span id="ready-head">Checking…</span></p><p class="ready-text" id="ready-text"></p></div>
+            <p class="phone-in copy-top" id="copy-top" hidden><button type="button" class="btn primary" id="copy-ticket-top">Copy ticket link</button></p>
             <p class="phone-in" id="phone-in-row" data-artist hidden><button type="button" class="btn quiet" id="phone-in-btn">Sign in on your phone</button></p>
           </div>
           <div class="phone-in-panel" id="phone-in" data-artist hidden>
@@ -544,13 +545,13 @@
     </main>
 
     <!-- The ticket page in a phone, its link, Copy ticket link and the poster (session 84). On a phone: no preview, Copy
-         ticket link and See your ticket page. -->
+         ticket link and See your ticket page. The amber one is at the top, beside Ready (rh01c). -->
     <aside id="preview" hidden aria-label="The fan's ticket page">
       <div class="phone-frame"><iframe id="preview-frame" title="The ticket page, as a fan sees it"></iframe></div>
       <div class="share-row">
         <p class="share-url" id="share-url"></p>
         <div class="mini-buttons">
-          <button type="button" class="btn primary" id="copy-ticket">Copy ticket link</button>
+          <button type="button" class="btn quiet" id="copy-ticket">Copy ticket link</button>
           <a class="btn quiet" id="poster-link" target="_blank" rel="noopener">Make the poster</a>
           <a class="btn quiet" id="open-show" target="_blank" rel="noopener">See your ticket page</a>
         </div>

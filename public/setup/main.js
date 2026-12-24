@@ -378,10 +378,12 @@ function shareLink(path) {
   };
   $('share-link').onclick = () => navigator.share({ title: show.title || 'The NutPub', url: link }).catch(() => {});
   $('share-url').textContent = link.replace(/^https?:\/\//, '');
-  $('copy-ticket').onclick = async () => {
-    try { await navigator.clipboard.writeText(link); $('copy-ticket').textContent = 'Copied'; setTimeout(() => { $('copy-ticket').textContent = 'Copy ticket link'; }, 2000); }
-    catch { status(link); }
-  };
+  for (const b of [$('copy-ticket-top'), $('copy-ticket')]) {
+    b.onclick = async () => {
+      try { await navigator.clipboard.writeText(link); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy ticket link'; }, 2000); }
+      catch { tell('Your ticket link', link); }
+    };
+  }
 }
 
 let phoneKind = '';
@@ -415,6 +417,7 @@ function saved(res, typing = false) {
   // One status line at the top (session 84): "Ready to sell · Saved 17:02", or what's still to fill in.
   status(todo.length && res.updated ? head : '', todo.length ? 'todo' : 'ok');
   $('ready-box').classList.toggle('ok', !todo.length);
+  $('copy-top').hidden = !!todo.length || $('ready-box').hidden; // a page worth sharing: whole, and not called off (rh01c, Rajesh 24 Dec)
   $('ready-head').textContent = todo.length ? 'Still to fill in' : [show.ticket?.free ? 'Ready' : 'Ready to sell', res.updated && `Saved ${at}`].filter(Boolean).join(' · ');
   const list = todo.join(', ');
   $('ready-text').textContent = todo.length ? `${list[0].toUpperCase()}${list.slice(1)}${cellar ? ': ' : '.'}` : '';

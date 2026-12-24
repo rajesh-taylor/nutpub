@@ -186,6 +186,31 @@ function drawRole(role, people, links, max) {
 // The pinned message: saved on its own as you type, like the rest of the page.
 let pinTimer = null;
 
+// Said right under the box and its buttons: the page's own status line is off the screen here (Rajesh's door run, 22 Dec;
+// a Door pass that couldn't be made looked like nothing at all, 24 Dec). It goes on the next letter typed or the next press.
+function under(input, text) {
+  const row = input.closest('.mod-add');
+  if (row.nextElementSibling?.matches('.row-say')) row.nextElementSibling.remove();
+  if (!text) return;
+  const say = Object.assign(document.createElement('p'), { className: 'switch-note row-say', textContent: text });
+  say.setAttribute('role', 'status');
+  row.after(say);
+  input.addEventListener('input', () => say.remove(), { once: true });
+}
+const nameFirst = (input) => { under(input, 'Type their name first.'); input.focus(); };
+// An invite or a pass asked for: what's made, or why not, under the button. An answer with no code in it is no answer.
+async function make(input, path, body, most) {
+  under(input);
+  try {
+    const m = await api('POST', path, body);
+    if (!m.id || !(m.code || m.key)) throw new Error('no code');
+    return m;
+  } catch (err) {
+    under(input, err.message === 'too_many' ? most : `Not made. ${err.detail || 'Reload this page and try again.'}`);
+    return null;
+  }
+}
+
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function crewStart1() {
   frontDoor = `${location.protocol}//${location.host.split('.').slice(1).join('.')}`; // thenutpub.com, from <id>.thenutpub.com
@@ -202,41 +227,28 @@ export function crewStart1() {
   };
   $('mute-refresh').onclick = async () => { try { await findMute(await api('GET', '/api/admin/mute-list')); } catch (e) { muteSay(e.detail || e.message); } };
   $('mute-stop').onclick = async () => { await api('DELETE', '/api/admin/mute-list').catch(() => {}); $('mute-npub').value = ''; muteLine({}); muteSay('Your Nostr mute list no longer applies here.'); };
-  // No name yet: said right under the box (the page's own status line is off the screen here; Rajesh's door run, 22 Dec).
-  const nameFirst = (input) => {
-    const row = input.closest('.mod-add');
-    if (!row.nextElementSibling?.matches('.name-first')) {
-      const say = Object.assign(document.createElement('p'), { className: 'switch-note name-first', textContent: 'Type their name first.' });
-      say.setAttribute('role', 'status');
-      row.after(say);
-      input.addEventListener('input', () => say.remove(), { once: true });
-    }
-    input.focus();
-  };
   for (const [role, nameId] of [['producer', 'crew-name'], ['door', 'door-name']]) {
     const R = ROLES[role];
     $(nameId).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $(R.make).click(); } });
     $(R.make).onclick = async () => {
       const name = $(nameId).value.trim();
       if (!name) return nameFirst($(nameId));
-      try {
-        const m = await api('POST', '/api/admin/crew', { role, name });
-        keepCrewLink(m.id, `${frontDoor}/crew#i=${m.stage}.${m.code}`);
-        $(nameId).value = '';
-        status(`${m.name}'s invite is ready: copy it and send it however you like. It works once, until ${untilDay(m.until)}. Whoever opens it first becomes ${R.becomes}.`, 'ok');
-        drawCrew();
-      } catch (err) { status(err.message === 'too_many' ? R.most : `Not made: ${err.message}`, 'bad'); }
+      const m = await make($(nameId), '/api/admin/crew', { role, name }, R.most);
+      if (!m) return;
+      keepCrewLink(m.id, `${frontDoor}/crew#i=${m.stage}.${m.code}`);
+      $(nameId).value = '';
+      status(`${m.name}'s invite is ready: copy it and send it however you like. It works once, until ${untilDay(m.until)}. Whoever opens it first becomes ${R.becomes}.`, 'ok');
+      drawCrew().catch(() => {});
     };
   }
   $('door-pass').onclick = async () => {
     const name = $('door-name').value.trim();
     if (!name) return nameFirst($('door-name'));
-    try {
-      const m = await api('POST', '/api/admin/crew/pass', { name });
-      passes.set(m.id, `${location.origin}/door.html#p=${m.code}`);
-      $('door-name').value = '';
-      drawCrew();
-    } catch (err) { status(err.message === 'too_many' ? ROLES.door.most : `Not made: ${err.detail || err.message}`, 'bad'); }
+    const m = await make($('door-name'), '/api/admin/crew/pass', { name }, ROLES.door.most);
+    if (!m) return;
+    passes.set(m.id, `${location.origin}/door.html#p=${m.code}`);
+    $('door-name').value = '';
+    drawCrew().catch(() => {});
   };
   // Scan at the door needs the venue's yes: turning it on asks first (a click that's cancelled leaves it off, unsaved).
   $('door-on').addEventListener('click', async (e) => {

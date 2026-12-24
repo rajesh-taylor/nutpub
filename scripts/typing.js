@@ -102,6 +102,53 @@ async function run(engine) {
     const strips = [await strip('Meetup'), await strip('Gig')];
     ok('the strip says Today at a meetup, Tonight at a gig', strips.join() === 'Today,Tonight', strips);
 
+    // Copy ticket link beside Ready (rh01c, Rajesh 24 Dec): it was only under the phone picture, below the bottom of most
+    // laptop windows. In sight at every size, the one amber button on the page, and only once the gig's page is worth sharing.
+    const was = await saved();
+    const whole = { ...was, venue: 'The Fickle Pickle', town: 'Westcliff-on-Sea', meetup: true, doors: '18:00', streams: '19:00', lastOrders: '22:00', capacity: 30, ticket: { ...was.ticket, on: true, free: true }, stream: { ...was.stream, mode: 'off' }, drink: { ...was.drink, mode: 'off' } };
+    await ask(at.host, 'PUT', '/api/admin/show', whole, admin);
+    await p.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { if (window.noCopy) throw new Error('not allowed'); window.copiedText = t; } } }); });
+    await p.reload(); await p.locator('#plan-head:not([hidden])').waitFor(); await p.waitForTimeout(800);
+    const top = p.locator('.plan-top').getByRole('button', { name: 'Copy ticket link' });
+    for (const [width, height] of [[1280, 700], [860, 700], [412, 915], [375, 667]]) {
+      await p.setViewportSize({ width, height }); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(200);
+      const look = await p.evaluate(() => {
+        const seen = (e) => e.offsetParent && getComputedStyle(e).visibility !== 'hidden';
+        const b = [...document.querySelectorAll('.plan-top button')].find((x) => x.textContent.trim() === 'Copy ticket link');
+        const r = b && seen(b) ? b.getBoundingClientRect() : null;
+        return { seen: !!r && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, oneLine: !!r && r.height < 60, amber: [...document.querySelectorAll('.btn.primary')].filter(seen).map((x) => x.textContent.trim()), wide: document.documentElement.scrollWidth > innerWidth };
+      });
+      ok(`Copy ticket link in sight at ${width} × ${height}, the only amber`, look.seen && look.oneLine && look.amber.join() === 'Copy ticket link' && !look.wide, look);
+    }
+    await p.setViewportSize({ width: 1200, height: 800 });
+    const pressed = async (b) => { await p.evaluate(() => { window.copiedText = ''; }); await b.click(); await p.waitForTimeout(150); return [await p.evaluate(() => window.copiedText), await b.innerText().catch(() => '')]; };
+    if (await top.count()) {
+      const first = p.locator('.plan-top .btn.primary');
+      const width = async () => (await first.boundingBox()).width;
+      const before = await width();
+      const [link, says] = await pressed(first);
+      ok('nothing moves when it says Copied', Math.abs((await width()) - before) < 1, [before, await width()]);
+      ok('it copies the ticket page’s own link and says so', /^https?:\/\/[^/]+\/[a-z0-9-]+$/.test(link) && link.replace(/^https?:\/\//, '') === (await p.locator('#share-url').innerText()) && says === 'Copied', [link, says]);
+      const [low] = await pressed(p.locator('#copy-ticket'));
+      ok('the button under the phone picture still copies the same', low === link, low);
+      await p.waitForTimeout(2200);
+      await p.evaluate(() => { window.noCopy = true; });
+      await first.click(); await p.waitForTimeout(300);
+      ok('if the browser won’t copy, the link is shown to copy by hand', (await p.locator('dialog[open]').innerText().catch(() => '')).includes(link.replace(/^https?:\/\//, '')), await p.locator('dialog[open]').count());
+      await p.keyboard.press('Escape');
+    }
+    await ask(at.host, 'PUT', '/api/admin/show', { ...whole, venue: '' }, admin);
+    await p.reload(); await p.locator('#plan-head:not([hidden])').waitFor(); await p.waitForTimeout(800);
+    ok('no Copy ticket link while something’s still to fill in', /Still to fill in/.test(await p.locator('#ready-box').innerText()) && !(await top.isVisible().catch(() => false)), await p.locator('#ready-box').innerText());
+    await ask(at.host, 'PUT', '/api/admin/show', whole, admin);
+    await p.reload(); await p.locator('#plan-head:not([hidden])').waitFor(); await p.waitForTimeout(800);
+
+    const off = await ask(at.host, 'POST', '/api/admin/postpone', {}, admin);
+    await p.reload(); await p.locator('#plan-head:not([hidden])').waitFor(); await p.waitForTimeout(800);
+    ok('nor while it’s postponed: Share the news is the one to press', off.called?.state === 'postponed' && await p.getByRole('button', { name: 'Share the news' }).isVisible() && !(await p.locator('.plan-top .btn.primary').isVisible()), off);
+    await ask(at.host, 'POST', '/api/admin/undo-postpone', {}, admin);
+    await p.reload(); await p.locator('#plan-head:not([hidden])').waitFor(); await p.waitForTimeout(800);
+
     // Set up the door phones opens Cellar on that card, in sight; the way back from Stripe opens its own (rh01b).
     const card = async (id) => { const c = p.locator(`#${id}`); await c.locator('.shelf-body').waitFor({ state: 'visible', timeout: 6000 }).catch(() => {}); await p.waitForTimeout(400); return { open: await c.locator('.shelf-body').isVisible(), seen: await c.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 100; }), name: await c.locator('.shelf-name').innerText() }; };
     if (!(await p.locator('#door-on').isChecked())) await p.locator('#door-on').check();
@@ -120,6 +167,23 @@ async function run(engine) {
     }
     await p.goto(`${at.origin}/cellar`); await p.locator('#form:not([hidden])').waitFor(); await p.waitForTimeout(1200);
     ok('no way back on an ordinary visit', !(await p.getByText('Back to Plan gig').count()), 'there is one');
+    // An invite or a Door pass that can't be made says so right under its button, not only at the page's top (Rajesh, 24 Dec).
+    const doorCard = p.locator('#door-card');
+    if (!(await doorCard.locator('.shelf-body').isVisible())) await doorCard.locator('.shelf-name').click();
+    for (const [what, button, answer] of [['no answer', '#door-pass', (r) => r.abort()], ['a page instead of a pass', '#door-pass', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>home</p>' })], ['no answer', '#door-make', (r) => r.abort()]]) {
+      await p.route(/\/api\/admin\/crew(\/pass)?$/, (r) => (r.request().method() === 'POST' ? answer(r) : r.continue()));
+      await p.locator('#door-name').fill('Sam');
+      await p.locator(button).click();
+      const under = doorCard.locator('.mod-add + [role=status]');
+      await under.waitFor({ timeout: 3000 }).catch(() => {});
+      const said = (await under.count()) ? await under.innerText() : '';
+      const gap = said ? await under.evaluate((e) => { const r = e.getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; }) : false;
+      ok(`${button} with ${what} says so under it, in sight, the name kept`, /^Not made\. /.test(said) && gap && (await p.locator('#door-name').inputValue()) === 'Sam', said || 'nothing');
+      await p.unroute(/\/api\/admin\/crew(\/pass)?$/);
+    }
+    await p.locator('#door-pass').click();
+    await p.locator('.door-pass-qr svg').waitFor({ timeout: 6000 }).catch(() => {});
+    ok('pressed again, the pass is made and the line goes', (await p.locator('.door-pass-qr svg').count()) === 1 && !(await doorCard.locator('.mod-add + [role=status]').count()), await doorCard.innerText());
     await p.goto(`${at.origin}/api/health`);
     await p.goto(`${at.origin}/cellar#stripe`);
     await p.locator('#form:not([hidden])').waitFor();
