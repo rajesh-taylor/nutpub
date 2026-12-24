@@ -1,12 +1,16 @@
 // Show Time: sign-in, the two views, the artist's own look at the stream, and three big buttons. Only the next step
 // is lit: Start stream (the public sees it from now; it opens by itself at the start time), Start show (room
 // phones change to the picture), End night.
-import { ask } from './ask.js'; // session 56: the site's own sheet, not the browser's boxes
+import { ask, whyNot } from './ask.js'; // session 56: the site's own sheet, not the browser's boxes
 const $ = (id) => document.getElementById(id);
 let key = null;
 try { key = localStorage.getItem('nutpub-admin'); } catch {}
-const api = (method, url, body) => fetch(url, { method, headers: { 'X-Admin': key || '', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) })
-  .then(async (r) => { if (!r.ok) throw Object.assign(new Error(r.statusText), { status: r.status }); return r.json(); });
+const api = (method, url, body, more = {}) => fetch(url, { method, headers: { 'X-Admin': key || '', 'Content-Type': 'application/json' }, body: body && JSON.stringify(body), ...more })
+  .then(async (r) => {
+    if (r.ok) return r.json();
+    const { error, detail } = await r.json().catch(() => ({}));
+    throw Object.assign(new Error(r.statusText), { status: r.status, error, detail });
+  });
 
 try { await api('GET', '/api/admin/door-link'); } catch (e) {
   // An artist's stage, signed out (session 54): its front page has both ways in, Back to your gigs and the 12 words.
@@ -53,8 +57,7 @@ const NEXT = { doors: streamed ? 'open' : 'on', open: 'on', on: 'closed', closed
 const buttons = [...document.querySelectorAll('[data-stage]')];
 let now = { stage: 'doors' };
 
-async function stage(next) {
-  if (next) await api('POST', '/api/admin/stage', { stage: next });
+async function stage() {
   const was = now.stage;
   now = await fetch('/api/stage').then((r) => r.json());
   if (now.stage !== was) nostrNow(); // a step, or the start time came: the listing says so (planned, live, ended)
@@ -167,16 +170,21 @@ const unpaid = () => !!freeNow && !freeNow.covered;
 $('unpaid-note').hidden = !unpaid();
 // Rajesh 21 Nov (session 47): the browser's own confirm box looked out of place, so End night and Open now ask in the
 // page's own look; since session 56 it's the site's one sheet (ask.js), the safe answer outlined, the go-ahead amber.
+// A press that didn't go through says why, under the buttons, until the next press (fx01).
+const said = (text = '') => { $('stage-said').textContent = text; $('stage-said').hidden = !text; };
 for (const b of buttons) {
   b.onclick = async () => {
+    said();
     const s = b.dataset.stage;
     if (['open', 'on'].includes(s) && unpaid()) { $('unpaid-note').hidden = false; $('unpaid-note').classList.add('flash'); return; }
     if (s === 'closed' && !(await ask({ title: 'End night?', text: 'Every phone goes to Cheers and everyone watching stops.', yes: 'End night', no: 'Not yet' }))) return;
     if (s === 'open' && now.opensAt && Date.now() / 1000 < now.opensAt
       && !(await ask({ title: 'Open the stream now?', text: `It would open to viewers by itself at ${clock(now.opensAt)}.`, yes: 'Open it now', no: 'Not yet' }))) return;
-    (async () => {
-      await stage(s);
-    })().catch((e) => { if (e.status === 409) { $('unpaid-note').hidden = false; } });
+    try { await api('POST', '/api/admin/stage', { stage: s }, { signal: AbortSignal.timeout(15_000) }); } catch (e) {
+      if (e.error === 'unpaid_stream') $('unpaid-note').hidden = false; else said(whyNot(e));
+      return;
+    }
+    stage().catch(() => {}); // it went through: if this one can't, the page asks again every 5 seconds
   };
 }
 // Nutzaps are always on: this page sends the artist's "Nutzap me here" note when the NutPub has none (artist-nostr.js).

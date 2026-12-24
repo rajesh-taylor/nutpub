@@ -12,6 +12,7 @@ import { gigLine, drinkLine, mountBar } from './bar.js';
 import { mountMessages, mountDelete } from './messages.js';
 import { mountNight, mountTick } from './night.js';
 import { againNow } from './rules.js';
+import { dayShort } from '../client/ticketview.js';
 
 // ---- The door check: blind-signed tickets (session 39, blind.js). The phone makes its ticket and sends only a blinded
 // copy with the 402; tonight's gig key signs it blind. At the door the QR (new every 10 seconds) carries the ticket and
@@ -40,8 +41,8 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     if (off) return json({ result: off }); // postponed or cancelled (plans.js)
     await touched(c);
     const b = await body(c);
-    const { capacity: limit } = await showOf(c);
-    const { y, ...out } = await doorCheck(str(b?.proof));
+    const { capacity: limit, date } = await showOf(c);
+    const { y, ...out } = await doorCheck(str(b?.proof), date);
     if (out.result === 'ok') return json(await markIn(y, out.checks, { limit, scan: scanId(b) }));
     if (againNow({ result: out.result, fresh: out.checks.fresh, at: out.at, now: Date.now() })) return json({ ...out, result: 'in', again: true });
     return json(out);
@@ -78,8 +79,9 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // No scanner? Show a door word: from the fan's own phone, with no pass (so the word isn't tied to the purchase).
   route('POST', '/api/door/word', async (c) => {
     if (!(await doorOn(c)) || calledOff(await current(c))) return json({ result: 'off' });
-    const { y, ...said } = await doorCheck(str((await body(c))?.proof));
+    const { y, ...said } = await doorCheck(str((await body(c))?.proof), (await showOf(c)).date);
     // In already, with a Bar collab's drink (session 85c): the same word pours it by hand at a bar with no camera.
+    if (said.result === 'night') return json({ ...said, detail: `This ticket is for ${dayShort(said.date)}.` });
     const forBar = said.result === 'already' && said.checks?.fresh && barCollab(await showOf(c));
     if (said.result !== 'ok' && !forBar) return json(said);
     const out = { ...said, y };

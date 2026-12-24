@@ -8,6 +8,7 @@ import { sqliteStage, withStage, kv, ADDED_COLUMNS } from './db.js';
 import { randomHex } from './http.js';
 import { serve } from './app.js';
 import { useStream, stopPractice, closeStream } from './live.js';
+import { dropPhotos } from './photo.js';
 import { makeHandoff } from './handoff.js';
 import { closeNights } from './closing.js';
 import { setlist } from './setlist.js';
@@ -105,11 +106,12 @@ export class Stage extends DurableObject {
     const db = this.ready();
     return db ? withStage(db, () => closeNights(at)) : null;
   }
-  // Closed for good, 7 days after it was made (stages.js): Stream's recordings and input, then every row and the alarm.
+  // Closed for good, 7 days after it was made (stages.js): Stream's recordings and input, its photos, then every row and
+  // the alarm. If one of them can't go now, the stage stays and tomorrow's clean-up tries again.
   // Its address then goes to the home page, as an address that was never a stage does.
   async shut() {
     const db = this.ready();
-    if (db) await withStage(db, () => closeStream());
+    if (db) await withStage(db, async () => { await closeStream(); await dropPhotos(this.env.PHOTOS); });
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     this.db = null;

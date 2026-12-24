@@ -213,7 +213,7 @@ export function viewOf({ show, door = {}, kind, cardOk = false, payable = true, 
   const { pence, sats } = priceOf(show, kind);
   const btc = sats > 0 && payable;
   const card = cardOk && pence > 0;
-  if (free ? !show.capacity : !btc && !card) return 'notyet';
+  if (!show.date || (free ? !show.capacity : !btc && !card)) return 'notyet'; // no date, no tickets (server/tickets.js)
   if (kind === 'room' && door.soldOut && !preview) return 'soldout';
   return 'buy';
 }

@@ -3,10 +3,10 @@
 import { one, run } from './db.js';
 import { stepAt } from './totp.js';
 import { readProof, checkProof } from './blind.js';
-import { oldGigs } from './shows.js';
+import { oldGigs, ukDate } from './shows.js';
 import { now, randomHex, str } from './http.js';
 import { gigKey } from './tickets.js';
-import { scanAnswer } from './rules.js';
+import { scanAnswer, dayToCome } from './rules.js';
 
 // Inside now (wn14 Part B): everyone let in, less one for each Out the door pressed, and one more for each back in. A count
 // only: an Out never says whose ticket. An Out with nobody inside, or a back in with nobody out, changes nothing, but it's
@@ -24,8 +24,8 @@ export const undoOut = (id, at = now()) => run(`UPDATE door_log SET kind = CASE 
 // already (the door may not have pressed Out for them), and there's room. One statement, so two phones can't both pass.
 export const logBack = (id, who, { at = now(), limit = null } = {}) => run(`INSERT OR IGNORE INTO door_log (id, kind, at, who)
   SELECT ?, CASE WHEN ${INSIDE} < ${CAME} THEN 'back' ELSE 'back-none' END, ?, ? WHERE ? IS NULL OR ${INSIDE} < ? OR ${CAME} <= ?`, id, at, who, limit, limit, limit);
-// The door's three checks on a QR (or a door word's proof). result 'ok': let in once marked (markIn).
-export async function doorCheck(text) {
+// The door's three checks on a QR (or a door word's proof). result 'ok': let in once marked (markIn). date: this gig's.
+export async function doorCheck(text, date) {
   const p = readProof(text);
   if (!p) return { result: 'unknown', checks: { signed: false } };
   const { signed, fresh, y } = checkProof(p, await gigKey(), stepAt(Date.now()));
@@ -33,8 +33,10 @@ export async function doorCheck(text) {
   // else's: not this gig.
   const other = signed ? null : (await oldGigs()).find((g) => checkProof(p, g, stepAt(Date.now())).signed);
   const was = signed ? await one('SELECT at FROM door_in WHERE y = ?', y) : null;
-  const result = scanAnswer({ signed, otherNight: other, was, fresh });
+  const early = dayToCome(date, ukDate()); // this gig's own ticket, days before: the night it's for, and it still works then
+  const result = scanAnswer({ signed, otherNight: other, early, was, fresh });
   if (!signed) return other ? { result, date: other.date, checks: { signed } } : { result, checks: { signed } };
+  if (early) return { result, date, checks: { signed } };
   const checks = { signed, fresh, first: !was };
   if (was) return { result, at: was.at, checks, y, ...(await counts()) };
   return result === 'ok' ? { result, y, checks } : { result, checks };

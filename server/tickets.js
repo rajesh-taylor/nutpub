@@ -67,6 +67,8 @@ export function mountTickets(route, pass) {
     if (isFree(show)) return json({ error: 'free', detail: 'This ticket is free: get it on the gig page.' }, 409);
     return show.ticket.on && show.ticket.price ? null : json({ error: 'not_ready', detail: 'No ticket price set yet.' }, 409);
   };
+  // No date, no tickets, free or paid: asked before any payment, and never of somebody who has theirs.
+  const dated = async (c) => ((await showOf(c)).date ? null : json({ error: 'not_ready', detail: FREE_WORDS.changed }, 409));
   // The room's limit: venue tickets only, checked before any payment. Blank capacity: no limit.
   const roomFull = async (c) => {
     const cap = (await showOf(c)).capacity;
@@ -76,6 +78,7 @@ export function mountTickets(route, pass) {
   // again, for the same blinded ticket.
   route('GET', '/api/door/ticket', pass, ticketOn,
     async (c) => ((await hasTicket(c.pass)) ? json({ in: true, ...(await signedFor(c.pass, blindOf(c))) }) : null),
+    dated,
     async (c) => (!home(c) && !isPoint(blindOf(c)) ? json({ error: 'no_blind', detail: 'Reload the page, then buy the ticket again.' }, 400) : null),
     async (c) => (!home(c) && (await roomFull(c)) ? json({ error: 'sold_out', detail: 'Sold out.' }, 409) : null),
     cashuGate(async (c) => (home(c) ? (await showOf(c)).online.price : ticketSplit(await showOf(c)).artist),
@@ -98,6 +101,7 @@ export function mountTickets(route, pass) {
     if (!isFree(show) || !show.capacity) return json({ error: 'not_ready', detail: FREE_WORDS.changed }, 409);
     if (!(await hasTicket(c.pass))) {
       if (calledOff(await current(c))) return json({ error: 'called', detail: FREE_WORDS.changed }, 409);
+      if (!show.date) return dated(c);
       if (nightIsOver(show, await stageNow(show), ukTime())) return json({ error: 'over', detail: FREE_WORDS.over }, 409);
       const made = await run(`INSERT OR IGNORE INTO tickets (pass, sats, at, kind, code) SELECT ?, 0, ?, 'room', ?
         WHERE (SELECT COUNT(*) FROM tickets WHERE kind = 'room') < ?`, c.pass, now(), randomHex(12), show.capacity);

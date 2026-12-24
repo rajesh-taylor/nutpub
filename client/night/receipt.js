@@ -1,5 +1,5 @@
 // Takings: the till receipt (on screen, Save receipt, a past gig's Receipt) and Past gigs.
-import { ask, tell } from '../ask.js';
+import { ask, tell, whyNot } from '../ask.js';
 import { sums, info, shortDay, n, sats, gbp, health, $, finishedLine, onSetlist, judgePage, finishedNext, api, byCard, refresh } from '../night.js';
 import { lastMoved, showKept } from './move.js';
 
@@ -232,10 +232,12 @@ export async function receiptStart1() {
   $('del-receipt').onclick = () => deleting && receipt(deleting);
   $('del-go').onclick = async () => {
     if (!deleting) return;
-    try { await api('POST', '/api/admin/gigs/delete', { id: deleting.id }); } catch {}
+    const { id } = deleting;
+    const no = await api('POST', '/api/admin/gigs/delete', { id }).then(() => null, (e) => (e.status === 404 ? null : e)); // 404: gone already, from another tab
     $('del-sheet').close();
     deleting = null;
-    pastGigs().catch(() => {});
+    if (no) tell('Not deleted', whyNot(no));
+    else pastGigs().catch(() => {});
   };
   showKept();
   await pastGigs().catch(() => {});

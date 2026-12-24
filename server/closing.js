@@ -4,7 +4,7 @@
 // the artist's money, sealed to their key, until they take them.
 import { one, run, sql, batch, kv } from './db.js';
 import { tidyDoor } from './crew.js';
-import { currentShow, gigOver, calledOff, dropOldKeys } from './shows.js';
+import { currentShow, gigOver, calledOff, dropOldKeys, ukDate } from './shows.js';
 import { cancelItself } from './plans.js';
 import { recordings, deleteRecording } from './live.js';
 import { FEE_PERCENT } from './config.js';
@@ -72,8 +72,9 @@ export async function keepMoved(m) {
 export async function closeNights(at = Date.now()) {
   const cutoff = new Date(at - KEEP_DAYS * DAY).toISOString();
   const done = [];
-  // When the gig ended: stamped by End night (night.js), or here the first day its date has gone. A gig opened again,
-  // or a next gig, takes the stamp away.
+  // When the gig ended: End night's own time (night.js), or the midnight after its date once that has gone, whenever this
+  // looks (an Undo doesn't start the days again). Never before its own day, whatever was pressed: until then nothing has
+  // ended and nothing goes. A gig opened again, or a next gig, takes the stamp away.
   await dropOldKeys(at);
   await batch(tidyDoor(at)); // the door phones' sessions (wn14e)
   // Postponed (plans.js): its tickets are kept, up to 90 days; then it cancels itself, and the 30 days start here.
@@ -83,7 +84,11 @@ export async function closeNights(at = Date.now()) {
   let ended = await kv.get('endedAt');
   if (!over && ended) { await run("DELETE FROM kv WHERE key = 'endedAt'"); ended = null; }
   if (over && calledOff(settled) && ended !== settled.called.at) ended = await kv.set('endedAt', settled.called.at);
-  if (over && !ended) ended = await kv.set('endedAt', new Date(at).toISOString());
+  const { date } = settled.show;
+  if (over && !calledOff(settled) && date) {
+    if (ended && ukDate(Date.parse(ended)) < date) ended = null;
+    if (!ended && date < ukDate(at)) ended = await kv.set('endedAt', new Date(Date.parse(`${date}T00:00:00Z`) + DAY).toISOString());
+  } else if (over && !ended) ended = await kv.set('endedAt', new Date(at).toISOString());
   const said = !calledOff(settled) && ((await kv.get('stage')) === 'closed' || !!(await one('SELECT 1 AS x FROM door_in LIMIT 1')) || !(await one('SELECT 1 AS x FROM tickets LIMIT 1')));
   if (ended && ended < (said ? cutoff : new Date(at - KEEP_LONG * DAY).toISOString()) && (await kv.get('clearedFor')) !== ended) {
     await keepGigLine(ended);

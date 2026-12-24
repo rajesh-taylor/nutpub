@@ -87,7 +87,8 @@ test('a postpone is undone while the old date is still to come: the same date, t
   await undoPostpone(t + 1000);
   assert.equal((await currentShow()).show.date, day(2));
   assert.equal(await called(), null);
-  assert.equal((await scan(1, mine.sig)).result, 'in');
+  const said = await scan(1, mine.sig); // two days early: the day it's for, and not used up
+  assert.deepEqual([said.result, said.date, await count('door_in')], ['night', day(2), 0]);
   await assert.rejects(undoPostpone(), /undone/); // nothing to undo twice
 });
 

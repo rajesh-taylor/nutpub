@@ -7,6 +7,8 @@ import { json, body, list, str } from './http.js';
 import { SCAN_ID, counts, logOut, undoOut, logBack } from './door-list.js';
 import { who } from './door-phones.js';
 import { gigKey } from './tickets.js';
+import { dayToCome } from './rules.js';
+import { ukTime } from '../client/ticketview.js';
 
 export function mountLate(route, doorman) {
   // ---- No signal (wn14 Part B): the door phone let people in by its own checks (the QR fresh, not on its own list) and
@@ -21,7 +23,7 @@ export function mountLate(route, doorman) {
     const ended = c.helper?.ended ?? null;
     const start = Math.max(Date.parse(await kv.get('nightStart', '')) || 0, Date.parse(await kv.get('doorFrom', '')) || 0); // doorFrom: the gig moved (shows.js)
     const key = await gigKey();
-    const { capacity } = await showOf(c);
+    const { capacity, date } = await showOf(c);
     const done = [];
     let full = false;
     let flagged = 0;
@@ -32,6 +34,7 @@ export function mountLate(route, doorman) {
       done.push(id);
       const ms = Math.min(typeof i.at === 'number' ? i.at : 0, Date.now());
       if (ms < Math.max(start, Date.now() - 86_400_000)) continue;
+      if (dayToCome(date, ukTime(ms).slice(0, 10))) continue; // tried at the door before the gig's day: nobody came in
       const at = new Date(ms).toISOString();
       if (ended !== null && i.kind !== 'scan') continue;
       if (i.kind === 'out') { await logOut(id, who(c), at); continue; }

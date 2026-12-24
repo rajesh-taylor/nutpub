@@ -6,10 +6,19 @@ export const ASLEEP_MS = 12 * 3_600_000;
 export const IDLE_MS = 12 * 60_000; // the phone's own lock is at 10 minutes: two minutes' grace for a slow clock
 export const AGAIN_MS = 30_000; // a second scan of a ticket just let in shows Come in again (the doorman's double scan)
 
-// What a scan answers. signed: by this gig's key. otherNight: by the key of another of this stage's nights. was: when this
-// ticket came in, or null. fresh: the QR is from now, not a picture of one. 'ok': may come in, once it's marked.
-export function scanAnswer({ signed, otherNight = null, was = null, fresh }) {
+// Whether the gig's own day is still to come. date and today: UK "YYYY-MM-DD". From midnight on its date it isn't, nor after
+// the next midnight (a late night). A gig with no date has no day to wait for.
+export const dayToCome = (date, today) => !!date && today < date;
+// End night, while people hold tickets for a night that hasn't been: postponed, no date, or its day still to come. It
+// waits: a closed night's tickets go with the next gig's date, or a week later. date: a cancelled gig's is the one it had.
+export const endsTooSoon = ({ tickets, postponed = false, date, today }) => tickets > 0 && (postponed || !date || dayToCome(date, today));
+
+// What a scan answers. signed: by this gig's key. otherNight: by the key of another of this stage's nights. early: this
+// gig's day is still to come, so the ticket isn't used up. was: when this ticket came in, or null. fresh: the QR is from
+// now, not a picture of one. 'ok': may come in, once it's marked.
+export function scanAnswer({ signed, otherNight = null, early = false, was = null, fresh }) {
   if (!signed) return otherNight ? 'night' : 'unknown';
+  if (early) return 'night';
   if (was) return 'already';
   return fresh ? 'ok' : 'stale';
 }

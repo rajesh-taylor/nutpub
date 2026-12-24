@@ -17,7 +17,7 @@ let db, routes, stripe, realFetch;
 const meta = (r) => ({ meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } });
 const gig = (over = {}) => {
   const s = blank();
-  Object.assign(s, { artist: 'Longy', title: 'Longy live', cardTickets: true, capacity: null, ...over });
+  Object.assign(s, { artist: 'Longy', title: 'Longy live', date: '2027-01-15', cardTickets: true, capacity: null, ...over });
   s.ticket = { on: true, price: 30000, fiat: 30, locked: false, ...over.ticket };
   return s;
 };
@@ -125,6 +125,12 @@ test('sold out while the card was paying: the card is refunded, the 5% with it, 
   assert.equal(await one("SELECT 1 AS x FROM tickets WHERE pass = 'p1'"), null);
   // Refused before paying, once sold out.
   assert.equal((await call('/api/card-ticket', 'p2', { as: 'room', blind: t.B_ })).error, 'sold_out');
+});
+
+test('a gig with no date sells no ticket by card, and no payment is started', async () => {
+  await saveGig(gig({ date: '' }));
+  const r = await call('/api/card-ticket', 'p1', { as: 'room', blind: '02'.repeat(33) });
+  assert.deepEqual([r.status, r.error, stripe.made], [409, 'not_ready', 0]);
 });
 
 test('a venue ticket by card needs its blinded copy, and nobody buys two', async () => {

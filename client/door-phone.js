@@ -7,6 +7,8 @@
 // its own, sent once it can be. What's kept is read back as if a stranger had written it: anything odd is left out.
 import { checkAlone } from './door-offline.js';
 import { scanAnswer, answerOf } from './door-words.js';
+import { ukTime } from './ticketview.js';
+import { dayToCome } from '../server/rules.js';
 
 export const IDLE_MS = 10 * 60_000; // no scan for 10 minutes: locked
 const KEY = 'nutpub-door-key'; // a door helper's door session (server/door-phones.js)
@@ -191,6 +193,8 @@ export function doorPhone({ store, fetch, host, now = Date.now, changed = () => 
     // The scan keeps its id: if the first try did get through and only its answer was lost, it still counts once.
     const no = checkAlone(proof, at);
     if (no) return [no, {}];
+    const date = /\d{4}-\d{2}-\d{2}$/.exec(p.gig)?.[0]; // the gig's day still to come: as the site says it, and nothing to send
+    if (dayToCome(date, ukTime(at).slice(0, 10))) return ['night', { date }];
     const was = hereAt(proof);
     if (was) return [now() - was < 30_000 ? 'in' : 'already', { first: was }];
     const { limit, inside } = p.counted;

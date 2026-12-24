@@ -148,6 +148,20 @@ async function forget(store, id) {
   await kv.set(named(id), null);
 }
 
+// A stage closed for good (stage.js, shut): every photo kept under its name goes, copies too. By its records first, then
+// by what the store lists (a list can be a minute behind). The shared ones aren't under its name, so they stay.
+export async function dropPhotos(photos) {
+  const { prefix } = stageDb();
+  if (!photos || !prefix) return; // no prefix is thenutpub.com's own: that would be everybody's
+  for (const id of [...(await ids()), ...PICTURES]) if (await current(id)) await forget({ delete: (k) => photos.delete(prefix + k) }, id);
+  let cursor;
+  do {
+    const page = await photos.list({ prefix, cursor });
+    for (const { name } of page.keys) await photos.delete(name);
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+}
+
 // The setlist's example gigs (setlist.js): their photos are site files (/img/, never in git). wn14a: each is copied and
 // sized once per site, not once per stage (Buy a ticket made 6 copies and 9 saves for every visitor): kept in the photos'
 // KV under shared/<the file's SHA-256>, with its record beside it, so a new file gets new copies and an unchanged one

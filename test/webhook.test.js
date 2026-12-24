@@ -72,7 +72,7 @@ let db, routes, stripe, realFetch;
 const meta = (r) => ({ meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } });
 const gig = (over = {}) => {
   const s = blank();
-  Object.assign(s, { artist: 'Longy', title: 'Longy live', cardTickets: true, capacity: null, ...over });
+  Object.assign(s, { artist: 'Longy', title: 'Longy live', date: '2027-01-15', cardTickets: true, capacity: null, ...over });
   s.ticket = { on: true, price: 30000, fiat: 30, locked: false };
   return s;
 };

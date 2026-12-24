@@ -47,4 +47,7 @@ export function ask({ title, text = '', yes = 'OK', no = 'Not now', field = null
   });
 }
 
+// Why a press didn't go through (e: what the page's own api() threw): the site's own words if it answered, else no signal.
+export const whyNot = (e) => (e?.status ? e.detail || 'That didn’t work. Try again in a moment.' : 'No signal. Try again in a moment.');
+
 export const tell = (title, text = '') => ask({ title, text, yes: 'OK', no: null });

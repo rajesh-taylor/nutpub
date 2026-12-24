@@ -4,7 +4,7 @@
 // Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scanAnswer, againNow, isFull, doorPhoneIs, barIsShut, mayNotWrite, chatIsHushed, AGAIN_MS, IDLE_MS, ASLEEP_MS } from '../server/rules.js';
+import { dayToCome, endsTooSoon, scanAnswer, againNow, isFull, doorPhoneIs, barIsShut, mayNotWrite, chatIsHushed, AGAIN_MS, IDLE_MS, ASLEEP_MS } from '../server/rules.js';
 
 const NOW = Date.parse('2027-01-15T20:30:00Z');
 const either = [false, true];
@@ -12,11 +12,22 @@ const either = [false, true];
 let seed = Number(process.env.RULES_SEED) || 20261224;
 const some = (n) => { seed = (seed * 1664525 + 1013904223) >>> 0; return Math.floor((seed / 2 ** 32) * n); };
 
-test('a scan lets in only a ticket signed by this gig, fresh, and not in already', () => {
-  for (const signed of either) for (const fresh of either) for (const was of [null, { at: 'x' }]) for (const otherNight of [null, undefined, { date: '2027-01-08' }]) {
-    const said = scanAnswer({ signed, fresh, was, otherNight });
-    assert.equal(said === 'ok', signed && fresh && !was);
-    assert.equal(said, !signed ? (otherNight ? 'night' : 'unknown') : was ? 'already' : fresh ? 'ok' : 'stale');
+test('a scan lets in only a ticket signed by this gig, on its day, fresh, and not in already', () => {
+  for (const signed of either) for (const fresh of either) for (const early of either) for (const was of [null, { at: 'x' }]) for (const otherNight of [null, undefined, { date: '2027-01-08' }]) {
+    const said = scanAnswer({ signed, fresh, early, was, otherNight });
+    assert.equal(said === 'ok', signed && !early && fresh && !was);
+    assert.equal(said, !signed ? (otherNight ? 'night' : 'unknown') : early ? 'night' : was ? 'already' : fresh ? 'ok' : 'stale');
+  }
+});
+
+test('the gig’s day has come from midnight on its date, and a late night never goes back', () => {
+  for (const [today, toCome] of [['2027-01-10', true], ['2027-01-14', true], ['2027-01-15', false], ['2027-01-16', false], ['2027-02-01', false]]) assert.equal(dayToCome('2027-01-15', today), toCome, today);
+  for (const none of ['', null, undefined]) assert.equal(dayToCome(none, '2027-01-15'), false);
+});
+
+test('End night waits only while people hold tickets for a night still to come', () => {
+  for (const tickets of [0, 1, 50]) for (const postponed of either) for (const [date, before] of [['', true], ['2027-01-16', true], ['2027-01-15', false], ['2027-01-14', false]]) {
+    assert.equal(endsTooSoon({ tickets, postponed, date, today: '2027-01-15' }), tickets > 0 && (postponed || before), `${tickets} ${postponed} ${date}`);
   }
 });
 

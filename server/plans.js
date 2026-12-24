@@ -7,7 +7,7 @@
 //   next:      the artist has gone on to the next gig: the page says the old night is off until that night has passed
 import { kv, run } from './db.js';
 import { json, body } from './http.js';
-import { currentShow } from './shows.js';
+import { currentShow, ukDate } from './shows.js';
 import { isFree } from '../client/ticketview.js';
 import { passkeysOf, pressed } from './takings-seal.js';
 
@@ -15,7 +15,6 @@ const DAY = 86_400_000;
 export const POSTPONED_DAYS = 90;
 export const WARN_DAYS = 60;
 export const UNDO_MS = DAY;
-const ukDay = (at) => new Date(at).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 const lineOf = (v) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
 async function ready() {
@@ -47,7 +46,7 @@ export async function cancel(line, at = Date.now()) {
 }
 
 // Postponed by mistake, or it's on after all: the old date again, while it's still to come (Rajesh 22 Dec).
-const canGoBack = (c, at) => c?.state === 'postponed' && c.was >= ukDay(at);
+const canGoBack = (c, at) => c?.state === 'postponed' && c.was >= ukDate(at);
 export async function undoPostpone(at = Date.now()) {
   const { called } = await currentShow();
   if (!canGoBack(called, at)) throw new Error('This can’t be undone now.');
@@ -62,7 +61,7 @@ export async function undoCancel(at = Date.now()) {
   if (called?.state !== 'cancelled' || called.auto || at > Date.parse(called.at) + UNDO_MS) throw new Error('This can’t be undone now.');
   if (called.before) await kv.set('called', called.before);
   else await run("DELETE FROM kv WHERE key = 'called'");
-  await run("DELETE FROM kv WHERE key IN ('endedAt', 'clearedFor')");
+  await run("DELETE FROM kv WHERE key = 'endedAt'"); // the clean-up works it out again from the gig's own date: its days carry on
   await touch(at);
   return currentShow();
 }
@@ -83,7 +82,7 @@ export function plansFor(c, at = Date.now()) {
   const out = { ...calledForAll(c), at: c.at };
   if (c.state === 'postponed') {
     const end = from + POSTPONED_DAYS * DAY;
-    return { ...out, by: ukDay(end), days: Math.max(0, Math.ceil((end - at) / DAY)), warn: at >= from + WARN_DAYS * DAY, undo: canGoBack(c, at) };
+    return { ...out, by: ukDate(end), days: Math.max(0, Math.ceil((end - at) / DAY)), warn: at >= from + WARN_DAYS * DAY, undo: canGoBack(c, at) };
   }
   if (c.state === 'cancelled') return { ...out, auto: !!c.auto, undo: !c.auto && at <= from + UNDO_MS ? new Date(from + UNDO_MS).toISOString() : null };
   return out;

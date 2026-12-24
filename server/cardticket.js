@@ -140,6 +140,7 @@ export function mountCardTickets(route, pass) {
     // Session 83: a card ticket refunded in full leaves its row (Takings keeps the refund), keyed by this browser: a
     // second one couldn't be kept, so it isn't sold here (the money would be taken with no ticket to give).
     if (await one('SELECT 1 AS x FROM card_tickets WHERE pass = ?', c.pass)) return json({ error: 'refunded_here', detail: 'This browser’s ticket was refunded. To buy again, use another browser.' }, 409);
+    if (!show.date) return json({ error: 'not_ready', detail: 'This gig has changed. Reload the page.' }, 409); // no date, no tickets (tickets.js)
     if (kind === 'room' && !isPoint(blind)) return json({ error: 'no_blind', detail: 'Reload the page, then buy the ticket again.' }, 400);
     if (kind === 'room' && (await roomFull(show))) return json({ error: 'sold_out', detail: 'Sold out.' }, 409);
     try {

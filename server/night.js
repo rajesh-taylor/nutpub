@@ -1,14 +1,15 @@
 // The night itself: Show Time's stage buttons (doors, open, on, closed), and the gig page's one regular question (the tick):
 // the stage, the live light, the replay, the chat and what this phone holds.
 import { startReplay, endReplay, replayNow, replayFor as replayOf } from './replay.js';
-import { all, run, kv } from './db.js';
-import { current, showOf, calledOff, publicShow, opensAt, stageNow, pollEvery, gigOver, freeStatus } from './shows.js';
+import { one, all, run, kv } from './db.js';
+import { current, showOf, calledOff, publicShow, opensAt, stageNow, pollEvery, gigOver, freeStatus, ukDate } from './shows.js';
 import { liveNow, freeUntil } from './live.js';
 import { json, body, now } from './http.js';
 import { modOf, modSeen } from './mods.js';
 import { chatSince, topTippers } from './messages.js';
 import { heldBy } from './tickets.js';
-import { chatIsHushed } from './rules.js';
+import { chatIsHushed, endsTooSoon } from './rules.js';
+import { dayShort } from '../client/ticketview.js';
 
 // The replay as the gig page needs it: and whether this pass watches it free (a ticket at End night) or has bought it.
 const replayFor = async (show, c) => replayOf(await replayNow(show), c.req.headers.get('X-Pass'));
@@ -33,6 +34,14 @@ export function mountNight(route, crew) {
     // A free stream opens only once the artist has paid for it up front (upfront.js, session 35).
     if (['open', 'on'].includes(stage) && !(await freeStatus(await showOf(c))).covered) {
       return json({ error: 'unpaid_stream', detail: 'Pay for the free stream on 1 · Plan gig first.' }, 409);
+    }
+    if (stage === 'closed') { // never while people hold tickets for a night still to come (rules.js)
+      const { show, called } = await current(c);
+      const off = calledOff({ called });
+      const date = show.date || (off ? called.was : '');
+      if (endsTooSoon({ tickets: (await one('SELECT COUNT(*) AS n FROM tickets')).n, postponed: off === 'postponed', date, today: ukDate() })) {
+        return json({ error: 'too_soon', detail: off === 'postponed' ? 'This gig is postponed. See Plan gig.' : date ? `People have tickets for ${dayShort(date)}. End night works from that day.` : 'People have tickets, and this gig has no date. Set it on Plan gig.' }, 409);
+      }
     }
     await kv.set('stageAt', now()); // pages ask every 2 s for the next half hour: a rehearsal feels live
     // Show Time's step line: when each step began ("The show is on, since 19:05"). Going back drops the later ones.
