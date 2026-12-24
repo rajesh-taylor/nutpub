@@ -10,7 +10,9 @@
 // the dashboard), so every stage checks. DLEQ=0 can still turn it off, on a test-mint stage only (mint.js); a forged coin
 // then gets no further than Collect, where the mint refuses it, and nothing is marked collected until it's spent.
 // Session 72: each stage's own mint (mint.js), so the keys below are kept per mint.
-import { PaymentRequest, getTokenMetadata, getDecodedToken, hashToCurve, hasValidDleq, sumProofs } from '@cashu/cashu-ts';
+// Paid and given in one go (session fx04): the payment and what it buys (the route's `grant`) are one transaction. A signal
+// lost, or a Worker stopped, between the two would otherwise take the sats and give nothing.
+import { PaymentRequest, getTokenMetadata, getDecodedToken, getEncodedToken, hashToCurve, hasValidDleq, sumProofs, blindMessage, unblindSignature, pointFromHex } from '@cashu/cashu-ts';
 import { mintUrl, dleqOn } from './mint.js';
 import { one, sql, batch } from './db.js';
 import { showOf } from './shows.js';
@@ -120,26 +122,94 @@ function lockProblem(secret, pubkey, want) {
 }
 
 // One transaction, so two requests carrying the same token can't both pass: a secret seen before fails the whole
-// batch. Returns the payment's id, or false.
-async function record(token, proofs, sats, kind, pubkey) {
+// batch, and so does a grant that can't be given. Returns the payment's id, 'reused', or 'refused' (nothing kept then).
+async function record(token, proofs, sats, kind, pubkey, grant = []) {
   const at = now();
   try {
     const [first] = await batch([
       sql('INSERT INTO locked (token, sats, kind, pubkey, at) VALUES (?, ?, ?, ?, ?) RETURNING id', token, sats, kind, pubkey, at),
       ...proofs.map((p) => sql('INSERT INTO seen (secret, at) VALUES (?, ?)', p.secret, at)),
+      ...grant,
     ]);
     return first.results[0].id;
   } catch (e) {
-    if (/UNIQUE|constraint/i.test(String(e.message))) return false;
-    throw e;
+    if (!/UNIQUE|constraint/i.test(String(e.message))) throw e;
+    return (await used(proofs)) ? 'reused' : 'refused';
   }
 }
+const used = async (proofs) => !!(await one(`SELECT 1 AS x FROM seen WHERE secret IN (${proofs.map(() => '?').join(',')})`, ...proofs.map((p) => p.secret)));
 
-// price(c) -> sats; label(c) -> the request's description; lockTo(c) -> the owner's pubkey (null until their
-// takings page has been opened once); tags(c) -> extra NUT-11 tags the lock must carry (default none); kind: 'piece' |
-// 'tip' | 'ticket' | 'drink' | 'replay' (or a function of c); signed: false skips the NUT-12 check (no payment does
-// since session 72). On success: c.paid = sats locked to the owner, c.lockedId = the payment's id.
-export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed = true, owner = async (c) => (await showOf(c)).artist || 'the artist' }) {
+// Is this token good for `amount`, locked to `pubkey`, and unspent? { proofs, sats, took } or { no: [status, code, detail] }.
+async function check(token, { amount, pubkey, want = [], signed = true, kept = false }) {
+  const no = (...why) => ({ no: why });
+  const t0 = Date.now(); // session 73: wall time across the mint's answers (real on Cloudflare too; CPU alone isn't)
+  let meta;
+  try { meta = getTokenMetadata(token); } catch (e) { return no(400, 'bad_token', e.message); }
+  if (norm(meta.mint) !== mintUrl()) return no(400, 'wrong_mint', `${meta.mint} is not this show's mint`);
+  if ((meta.unit || 'sat') !== 'sat') return no(400, 'wrong_unit', meta.unit);
+  // Session 68: at most 64 coins (the database takes 100 values a question, and each coin costs CPU to check).
+  const coins = meta.incompleteProofs?.length ?? 0;
+  if (!coins || coins > MAX_COINS) return no(400, 'too_many_coins', `${coins} coins; ${MAX_COINS} at most`);
+  const asked = amount ?? Number(meta.amount); // null: whatever it holds (paid late, below)
+  if (Number(meta.amount) < asked) return no(400, 'too_little', `${meta.amount} < ${asked} sats`);
+  // Never more than asked, bar a sat a coin for the mint's fee: wallets lock exactly the amount (a swap), and with
+  // DLEQ=0 (see the top) a forged coin can't put a fortune in the chat or on Takings.
+  // kept: a phone sends again what it paid before (client/paying.js, fx04). The price may have come down since: it's still good.
+  if (!kept && Number(meta.amount) > asked + coins) return no(400, 'too_much', `${meta.amount} > ${asked} sats`);
+
+  let proofs, ids;
+  const decode = async (fresh) => {
+    ids = await keysetIds(fresh);
+    proofs = getDecodedToken(token, ids).proofs;
+    return proofs.every((p) => ids.includes(p.id));
+  };
+  try {
+    if (!(await decode(false).catch(() => false))) await decode(true); // new keys at the mint: its list once more
+  } catch (e) {
+    return no(400, 'unknown_keyset', e.message);
+  }
+  const stranger = proofs.find((p) => !ids.includes(p.id));
+  if (stranger) return no(400, 'unknown_keyset', `${String(stranger.id).slice(0, 70)} is not this mint's`);
+  for (const p of proofs) {
+    const why = lockProblem(p.secret, pubkey, want);
+    if (why) return no(400, why, LOCK[why]);
+  }
+  if (new Set(proofs.map((p) => p.secret)).size < proofs.length) return no(400, 'reused', 'the same coin twice');
+  if (await used(proofs)) return no(400, 'reused', 'token already used here');
+
+  const t1 = Date.now();
+  if (dleqOn() && signed) {
+    let why;
+    try { why = await unsigned(proofs); } catch (e) {
+      if (e.status) return no(400, 'mint_refused', String(e.message || e));
+      return no(502, 'mint_unreachable', String(e.message || e));
+    }
+    if (why) return no(400, why, SIGNED[why]);
+  }
+
+  // The mint's word that none of it is spent (or mid-spend) yet. Locked to its owner alone, the payer can't
+  // spend it after this, so unspent now means the owner's to collect.
+  const t2 = Date.now();
+  let states;
+  try {
+    states = await proofStatesAgain(proofs);
+  } catch (e) {
+    const msg = String(e.message || e);
+    if (e.status && e.status !== 429 && e.status < 500) return no(400, 'mint_refused', msg);
+    return no(502, 'mint_unreachable', msg);
+  }
+  const t3 = Date.now();
+  if (states.some((s) => s !== 'UNSPENT')) return no(400, 'reused', 'spent (or being spent) at the mint');
+  return { proofs, sats: Number(sumProofs(proofs)), took: `${proofs.length} coins · keys ${t2 - t1} ms, mint's unspent? ${t3 - t2} ms, ${t3 - t0} ms in all` };
+}
+
+// price(c) -> sats (null: whatever the token holds, for one paid late); label(c) -> the request's description; lockTo(c) ->
+// the owner's pubkey (null until their takings page has been opened once); tags(c) -> extra NUT-11 tags the lock must carry
+// (default none); kind: 'piece' | 'tip' | 'ticket' | 'drink' | 'replay' (or a function of c); signed: false skips the
+// NUT-12 check (no payment does since session 72). grant(c, sats) -> what it buys, as statements kept with the payment or
+// not at all; one that can't be given takes nothing, and refused(c) answers. On success: c.paid = sats locked to the
+// owner, c.lockedId = the payment's id.
+export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed = true, owner = async (c) => (await showOf(c)).artist || 'the artist', grant = () => [], refused = null }) {
   return async (c) => {
     const amount = await price(c);
     const pubkey = await lockTo(c);
@@ -157,71 +227,58 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed 
         { 'X-Cashu': pr.toEncodedCreqA(), 'Access-Control-Expose-Headers': 'X-Cashu' });
     }
 
-    const t0 = Date.now(); // session 73: wall time across the mint's answers (real on Cloudflare too; CPU alone isn't)
-    let meta;
-    try { meta = getTokenMetadata(token); } catch (e) { return refuse(c, 400, 'bad_token', e.message); }
-    if (norm(meta.mint) !== mintUrl()) return refuse(c, 400, 'wrong_mint', `${meta.mint} is not this show's mint`);
-    if ((meta.unit || 'sat') !== 'sat') return refuse(c, 400, 'wrong_unit', meta.unit);
-    // Session 68: at most 64 coins (the database takes 100 values a question, and each coin costs CPU to check).
-    const coins = meta.incompleteProofs?.length ?? 0;
-    if (!coins || coins > MAX_COINS) return refuse(c, 400, 'too_many_coins', `${coins} coins; ${MAX_COINS} at most`);
-    if (Number(meta.amount) < amount) return refuse(c, 400, 'too_little', `${meta.amount} < ${amount} sats`);
-    // Never more than asked, bar a sat a coin for the mint's fee: wallets lock exactly the amount (a swap), and with
-    // DLEQ=0 (see the top) a forged coin can't put a fortune in the chat or on Takings.
-    if (Number(meta.amount) > amount + coins) return refuse(c, 400, 'too_much', `${meta.amount} > ${amount} sats`);
-
-    let proofs, ids;
-    const decode = async (fresh) => {
-      ids = await keysetIds(fresh);
-      proofs = getDecodedToken(token, ids).proofs;
-      return proofs.every((p) => ids.includes(p.id));
-    };
-    try {
-      if (!(await decode(false).catch(() => false))) await decode(true); // new keys at the mint: its list once more
-    } catch (e) {
-      return refuse(c, 400, 'unknown_keyset', e.message);
-    }
-    const stranger = proofs.find((p) => !ids.includes(p.id));
-    if (stranger) return refuse(c, 400, 'unknown_keyset', `${String(stranger.id).slice(0, 70)} is not this mint's`);
-    for (const p of proofs) {
-      const why = lockProblem(p.secret, pubkey, want);
-      if (why) return refuse(c, 400, why, LOCK[why]);
-    }
-    if (await one(`SELECT 1 AS x FROM seen WHERE secret IN (${proofs.map(() => '?').join(',')})`, ...proofs.map((p) => p.secret))) {
-      return refuse(c, 400, 'reused', 'token already used here');
-    }
-
-    const t1 = Date.now();
-    if (dleqOn() && signed) {
-      let why;
-      try { why = await unsigned(proofs); } catch (e) {
-        if (e.status) return refuse(c, 400, 'mint_refused', String(e.message || e));
-        return refuse(c, 502, 'mint_unreachable', String(e.message || e));
-      }
-      if (why) return refuse(c, 400, why, SIGNED[why]);
-    }
-
-    // The mint's word that none of it is spent (or mid-spend) yet. Locked to its owner alone, the payer can't
-    // spend it after this, so unspent now means the owner's to collect.
-    const t2 = Date.now();
-    let states;
-    try {
-      states = await proofStatesAgain(proofs);
-    } catch (e) {
-      const msg = String(e.message || e);
-      if (e.status) return refuse(c, 400, 'mint_refused', msg);
-      return refuse(c, 502, 'mint_unreachable', msg);
-    }
-    const t3 = Date.now();
-    if (states.some((s) => s !== 'UNSPENT')) return refuse(c, 400, 'reused', 'spent (or being spent) at the mint');
-
-    const sats = Number(sumProofs(proofs));
+    const { no, proofs, sats, took } = await check(token, { amount, pubkey, want, signed, kept: !!c.req.headers.get('X-Kept') });
+    if (no) return refuse(c, ...no);
     const what = typeof kind === 'function' ? kind(c) : kind; // 'piece' or 'replay' on the set's sound (session 34)
-    const id = await record(token, proofs, sats, what, pubkey);
-    if (!id) return refuse(c, 400, 'reused', 'token already used here');
-    log(c, `paid ${sats} sats (${what}) · ${proofs.length} coins · keys ${t2 - t1} ms, mint's unspent? ${t3 - t2} ms, ${Date.now() - t0} ms in all`);
+    const id = await record(token, proofs, sats, what, pubkey, await grant(c, sats));
+    if (id === 'reused') return refuse(c, 400, 'reused', 'token already used here');
+    if (id === 'refused') return (refused && (await refused(c))) || refuse(c, 409, 'refused', 'nothing was taken');
+    log(c, `paid ${sats} sats (${what}) · ${took}`);
     c.paid = sats;
     c.lockedId = id;
+    c.took = true; // X-Paid on the answer (app.js): the phone crosses its note out (client/paying.js)
     return null;
   };
+}
+
+// ---- A payment the phone was about to make (places.js): its coins, told to us before the mint is asked for them. They're
+// locked to the owner's key, so knowing them spends nothing. If the phone is never heard from again the mint still says
+// whether it signed them (NUT-09), and then the payment is finished here as if the phone had sent it.
+// coins: [{ amount, id, secret, r }], r the blinding factor in hex. Null if they aren't a payment of `amount` to `pubkey`.
+export async function coinsFor(list, { amount, pubkey }) {
+  if (!Array.isArray(list) || !list.length || list.length > MAX_COINS || !pubkey) return null;
+  const coins = list.map((x) => ({ amount: Number(x?.amount), id: String(x?.id || ''), secret: String(x?.secret || ''), r: String(x?.r || '').toLowerCase() }));
+  if (new Set(coins.map((x) => x.secret)).size !== coins.length) return null;
+  if (coins.some((x) => !Number.isSafeInteger(x.amount) || x.amount < 1 || x.secret.length > 1000 || !/^(?!0+$)[0-9a-f]{64}$/.test(x.r) || lockProblem(x.secret, pubkey, []))) return null;
+  const sum = coins.reduce((n, x) => n + x.amount, 0);
+  if (sum < amount || sum > amount + coins.length) return null;
+  const known = async (fresh) => { const ids = await keysetIds(fresh); return coins.every((x) => ids.includes(x.id)); };
+  return (await known(false)) || (await known(true)) ? coins : null;
+}
+// Did the mint sign them? The token they make, or null: it never did, so nothing was paid. Throws if the mint can't say.
+export async function madeFrom(coins) {
+  const asked = coins.map((x) => ({ amount: x.amount, id: x.id, B_: blindMessage(utf8.encode(x.secret), BigInt(`0x${x.r}`)).B_.toHex(true) }));
+  const res = await fetch(`${mintUrl()}/v1/restore`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outputs: asked }), signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`mint said ${res.status}`);
+  const { outputs, signatures } = await res.json();
+  if (!Array.isArray(outputs) || !Array.isArray(signatures) || outputs.length !== signatures.length) throw new Error('the mint sent something odd');
+  if (!signatures.length) return null;
+  const proofs = [];
+  for (const [i, x] of coins.entries()) {
+    const sig = signatures[outputs.findIndex((o) => o.B_ === asked[i].B_)];
+    if (!sig || sig.id !== x.id || Number(sig.amount) !== x.amount) throw new Error('the mint signed only some of them');
+    const { keys } = await keysOf(x.id);
+    proofs.push({ id: x.id, amount: x.amount, secret: x.secret, C: unblindSignature(pointFromHex(sig.C_), BigInt(`0x${x.r}`), pointFromHex(keys[x.amount])).toHex(true),
+      ...(sig.dleq ? { dleq: { e: sig.dleq.e, s: sig.dleq.s, r: x.r } } : {}) });
+  }
+  return getEncodedToken({ mint: mintUrl(), unit: 'sat', proofs });
+}
+// That token, taken as the gate takes one: the payment's id, 'reused' (it came by itself meanwhile), 'refused', or throws.
+export async function takeMade(token, { amount, pubkey, kind, grant }) {
+  const { no, proofs, sats } = await check(token, { amount, pubkey });
+  if (no?.[1] === 'reused') return 'reused';
+  if (no) throw new Error(`${no[1]}: ${no[2] || ''}`);
+  return record(token, proofs, sats, kind, pubkey, grant(sats));
 }

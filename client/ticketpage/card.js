@@ -48,7 +48,7 @@ async function payTicket(pay) {
   try {
     await ensurePass();
     const B_ = kind === 'room' ? await blindFor(pass, KEEP) : null;
-    const out = await pay(pence, () => post('/api/card-ticket', { as: kind, blind: B_ }, cardHeaders()),
+    const out = await pay(pence, () => post('/api/card-ticket', { as: kind, blind: B_, pence }, cardHeaders()),
       (id) => post('/api/card-ticket/check', { id }, cardHeaders()),
       { tries: 8, made: (id) => { try { localStorage.setItem(CARD_KEY, JSON.stringify({ id, at: Date.now() })); } catch {} } });
     cardBusy(false);

@@ -12,7 +12,7 @@ import { priceText, gigStart, flagStart } from './ticketpage/gig.js';
 import { drawFree, getFree, freeStart } from './ticketpage/free.js';
 import { bought, keepTicket, boughtStart, receivedStart } from './ticketpage/bought.js';
 import { resumeCard, cardStart } from './ticketpage/card.js';
-import { bitcoinStart } from './ticketpage/bitcoin.js';
+import { bitcoinStart, resumeBitcoin } from './ticketpage/bitcoin.js';
 import { keepStart } from './ticketpage/keep.js';
 import { twoStart } from './ticketpage/two.js';
 
@@ -149,7 +149,7 @@ keepStart(); // the ticket in a passkey
 twoStart(); // somebody's ticket link on a phone that has a ticket
 
 render();
-if (!PREVIEW) resumeCard();
+if (!PREVIEW) { resumeCard(); resumeBitcoin(); }
 // Opened by the scan on a laptop's page (tp09): that was the asking. Once only: the address forgets it, so a reload, a
 // shared link or Back never takes a second ticket. Someone who has one already just sees it.
 if (linked.has('get')) {
@@ -159,7 +159,7 @@ if (linked.has('get')) {
 
 // ---- The gig as it is now (mo36a): each time the fan looks at an open page, and when the gig has been saved since, its
 // date, times, place and news are asked again; anything changed, and the page is loaded afresh. Not in the middle of paying.
-const factsOf = (i) => JSON.stringify([i.show?.date, i.show?.doors, i.show?.streams, i.show?.lastOrders, i.show?.venue, i.show?.town, i.show?.postcode, i.show?.meetup, i.called || null]);
+const factsOf = (i) => JSON.stringify([priceOf(i.show || {}, kind), i.show?.date, i.show?.doors, i.show?.streams, i.show?.lastOrders, i.show?.venue, i.show?.town, i.show?.postcode, i.show?.meetup, i.called || null]);
 let looked = Date.now();
 async function lookAgain() {
   if (PREVIEW || ['card', 'btc'].includes(view)) return false;
@@ -181,8 +181,9 @@ async function watchStage() {
     if (s?.now) setSkew(s.now - Date.now());
     if (s?.updated && info.updated && s.updated !== info.updated) { if (await lookAgain()) info.updated = s.updated; } // no answer: asked again next time
     // A free ticket's link stays this page all night (server/app.js ticketFirst): only its end changes it.
-    if (FREE) { const is = nightIsOver(show, s?.stage, ukTime(Date.now() + skew)); if (s && is !== over) { setOver(is); render(); } }
-    else if (s?.stage && s.stage !== 'doors' && location.pathname === path && !['card', 'btc'].includes(view)) return location.reload();
+    const is = nightIsOver(show, s?.stage, ukTime(Date.now() + skew));
+    if (s && is !== over && !['card', 'btc'].includes(view)) { setOver(is); render(); } // paying: the server's answer says it
+    if (FREE) {} else if (s?.stage && s.stage !== 'doors' && location.pathname === path && !['card', 'btc'].includes(view)) return location.reload();
     // Sold out: the artist may add tickets (Max. capacity in Plan gig); Pay comes back on this page, with a word.
     if (view === 'soldout') {
       const o = await fetch('/api/show/sold-out').then((r) => r.json()).catch(() => null);

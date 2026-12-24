@@ -64,3 +64,18 @@ export function mayNotWrite({ mod, comments, tipOnly, last, now, wait }) {
 }
 // After End night the chat, the tips and the goals are for the artist and their producer only (pr01, session 75).
 export const chatIsHushed = ({ stage, crew }) => stage === 'closed' && !crew;
+
+// ---- Prices while the show is on (session fx04): never up. show: a gig's settings (shows.js clean).
+const up = (was, now) => !!was && !!now && now > was;
+const PRICES = [['stream', 'perMinute'], ['ticket', 'price'], ['ticket', 'fiat'], ['online', 'price'], ['online', 'fiat'], ['tip', 'price'], ['replay', 'price'], ['replay', 'fiat']];
+export const pricesOf = ({ stream, ticket, online, tip, replay }) => ({ stream, ticket, online, tip, replay });
+// Would anybody watching or about to pay be asked for more? Fewer free minutes, a free stream or ticket turned paid, and a
+// stream sold another way are more too. Turning the stream off, or free, isn't. The first that is, so Plan gig can say so
+// beside it, or false.
+export function dearer(was, show) {
+  const price = PRICES.find(([a, b]) => up(was[a][b], show[a][b]));
+  if (price) return price.join('.');
+  if (was.ticket.on && was.ticket.free && show.ticket.on && !show.ticket.free) return 'ticket.free';
+  if (was.stream.mode !== 'off' && was.stream.mode !== show.stream.mode && !['off', 'free'].includes(show.stream.mode)) return 'stream.mode';
+  return was.stream.mode === 'pay' && show.stream.mode === 'pay' && (was.stream.freeMinutes || 0) > (show.stream.freeMinutes || 0) && 'stream.freeMinutes';
+}

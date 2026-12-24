@@ -30,6 +30,7 @@ body.board { padding: 0; text-align: left; background: #050914; font: 16px/1.45 
 .board .field.fixed::after { content: ""; position: absolute; right: 12px; bottom: 11px; width: 20px; height: 20px; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='4' y='10' width='16' height='11' rx='2' fill='%23d9953a'/%3E%3Cpath d='M8 10V7a4 4 0 0 1 8 0v3' fill='none' stroke='%23d9953a' stroke-width='2'/%3E%3C/svg%3E"); }
 .board .three input { height: 52px; } /* Safari draws date and time boxes taller than number boxes */
 .board .date-warn { margin: 0 0 12px; font-size: 14px; color: var(--cream); }
+.board .price-no { flex: 0 0 100%; scroll-margin: 16px; margin: 0 0 14px; font-size: 15px; font-weight: 600; color: var(--cream); } /* a price refused, right under it */
 .board .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
 .board .three { display: grid; grid-template-columns: 2.2fr 1.3fr 1fr 1fr 1fr; gap: 0 12px; align-items: end; } /* boxes in a line even when a name wraps */ /* venue, date, stream, ends, capacity: one line on a laptop */
 /* Cellar (session 46): each card shows on its own page; the header's tabs say which. */

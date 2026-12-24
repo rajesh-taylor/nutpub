@@ -6,7 +6,9 @@ import { PRICING, UPFRONT, FEE_PERCENT } from './config.js';
 import { getRate } from './rate.js';
 import { endReplay } from './replay.js';
 import { endPasses } from './crew.js';
-import { EXPECT_MAX, expectOf } from '../client/ticketview.js';
+import { settlePlaces } from './places.js';
+import { dearer, pricesOf } from './rules.js';
+import { EXPECT_MAX, expectOf, nightIsOver, ukTime } from '../client/ticketview.js';
 
 export const LANGUAGES = ['en', 'de', 'es', 'fr', 'pt'];
 
@@ -246,10 +248,11 @@ export async function dropOldKeys(at) { // the nightly clean-up (closing.js)
 // A finished gig clears itself when the artist gives the next one a date, or presses Finish gig on Takings: tickets,
 // chat and stage. Its one-line totals are kept first (Past gigs). Payments stay to collect.
 export async function clearGig() {
+  await settlePlaces({ all: true }); // a ticket paid for and never heard of is this gig's (places.js)
   const { called } = await currentShow();
   await keepGigLine((await kv.get('endedAt')) || undefined);
   await keepOldKey();
-  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM nutzaps'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom', 'called')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1'), ...endPasses()]);
+  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM places WHERE coins IS NULL'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM nutzaps'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom', 'called', 'pricesOn')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1'), ...endPasses()]);
   const at = now();
   if (calledOff({ called }) === 'cancelled' && called.was >= ukDate()) await kv.set('called', { state: 'next', was: called.was, line: '', at }); // whoever had a ticket still reads that the night is off
   await kv.set('nightStart', at); // Takings counts this gig from here
@@ -289,6 +292,21 @@ export async function nextGig() {
     await run("UPDATE shows SET settings = ?, updated = ? WHERE id = 'current'", JSON.stringify(show), now());
   }
   return currentShow();
+}
+
+// While the show is on, no price goes up (rules.js dearer), whoever saves it and however: Plan gig, a saved gig, a producer.
+// Plan gig saves as it's typed, so 45 is 4 for a moment: for two minutes after a price first comes down, it may go back to
+// what it was. The fan's own browser never pays more than the price it shows, whatever is saved here.
+const TYPING_MS = 2 * 60_000;
+async function neverDearer(was, show) {
+  const stage = await stageNow(was);
+  if (!['open', 'on'].includes(stage) || nightIsOver(was, stage, ukTime())) return;
+  const typed = await kv.get('pricesOn', null);
+  const typing = typed && Date.now() - typed.at < TYPING_MS;
+  const before = typing ? typed.prices : pricesOf(was);
+  const up = dearer(before, show);
+  if (up) throw Object.assign(new Error('prices can’t go up while the show is on.'), { extra: { dearer: up } });
+  if (!typing && dearer(show, before)) await kv.set('pricesOn', { at: Date.now(), prices: before });
 }
 
 // keep (session 55): a show producer's save. The artist's own fields stay as stored, whatever the page sent: the name
@@ -332,6 +350,7 @@ export async function saveShow(input, { keep = false } = {}) {
     show.artist = before.artist;
     show.page = before.page;
   }
+  await neverDearer(was.show, show);
   await run(`INSERT INTO shows (id, settings, updated) VALUES ('current', ?, ?)
              ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated = excluded.updated`, JSON.stringify(show), now());
   return currentShow();

@@ -112,7 +112,7 @@ export class Counts {
 
 // The day's numbers, in thenutpub.com's own database whichever stage they come from: kv 'held:<UK date>', { tickets: 3 }.
 // Kept 90 days.
-export const HELD = { ticketsWait: 'told to wait for a free ticket', tickets: 'refused a free ticket', practice: 'refused a practice gig', stream: 'refused a free stream', cards: 'told to press again to pay by card' };
+export const HELD = { ticketsWait: 'told to wait for a free ticket', tickets: 'refused a free ticket', practice: 'refused a practice gig', stream: 'refused a free stream', cards: 'told to press again to pay by card', places: 'told to press again to pay in Bitcoin' };
 const ukDay = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 export async function keepHeld(d1, held, at = Date.now()) {
   const day = `held:${ukDay(at)}`;
@@ -147,6 +147,8 @@ export async function startCard(c) { const who = whoIn(c); return (who && (await
 export async function startPractice(c) { const who = whoIn(c); return (who && (await ask(c, 'start', who, PRACTICE))) || { ok: true, closing: true }; }
 export async function notStarted(c) { const who = whoIn(c); if (who) await ask(c, 'notStarted', who); }
 export async function heldUp(c, what) { if (whoIn(c)) await ask(c, 'heldUp', what); }
+// A place kept while a ticket is paid for in Bitcoin (places.js): so many at once from one address, apart from the stream's.
+export async function holdPlace(c, until, most) { const who = whoIn(c); return (who && (await ask(c, 'sit', `place ${c.pass}`, `place ${who}`, until, most))) || YES; }
 export async function sitDown(c, until, most) { const who = whoIn(c); return (who && (await ask(c, 'sit', c.pass, who, until, most))) || YES; }
 
 // ---- What they read. seconds: rounded up to the ten.

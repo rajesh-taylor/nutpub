@@ -9,7 +9,7 @@
 //    browser also sends the note to the artist's relays, where any Nostr app can see it.
 import { getDecodedToken } from '@cashu/cashu-ts';
 import { mintUrl } from './mint.js';
-import { kv, run } from './db.js';
+import { kv, sql } from './db.js';
 import { keysetIds } from './gate.js';
 import { verifyEvent } from './nostr.js';
 import { json, body } from './http.js';
@@ -78,9 +78,10 @@ export const WHY = {
 };
 
 // Kept for Takings and the chat until the night's records go (closing.js): which tip was a Nutzap, from whom.
-export const recordNutzap = (locked, message, ev, name) => run(
-  'INSERT INTO nutzaps (locked, message, pubkey, name, event, at) VALUES (?, ?, ?, ?, ?, ?)',
-  locked, message, ev.pubkey, name || null, JSON.stringify(ev), new Date().toISOString());
+// Kept with its payment and its line in the chat, in the same transaction, right after them: the newest of each (fx04).
+export const nutzapSql = (ev, name) => sql(
+  'INSERT INTO nutzaps (locked, message, pubkey, name, event, at) VALUES ((SELECT MAX(id) FROM locked), (SELECT MAX(id) FROM messages), ?, ?, ?, ?)',
+  ev.pubkey, name || null, JSON.stringify(ev), new Date().toISOString());
 
 // Show Time's "Turn on Nutzaps": the artist's signed note, checked and kept; GET says whether it's on.
 export function mountNutzaps(route, admin, artistKey, crew = admin) { // crew: the artist or their producer (session 55)

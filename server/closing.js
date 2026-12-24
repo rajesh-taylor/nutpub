@@ -11,11 +11,12 @@ import { FEE_PERCENT } from './config.js';
 import { closeReplay } from './replay.js';
 import { cardMoney } from './stripe.js';
 import { midnightAfter } from './rules.js';
+import { settlePlaces } from './places.js';
 
 export const KEEP_DAYS = 7; // after a gig that happened
 export const KEEP_LONG = 30; // after a cancelled one, or one nobody said happened: its date gone, tickets out, End night never pressed and nobody let in (board room, 20 Dec)
 // Every table that points at a pass: a pass still named in one of them stays.
-const PASS_TABLES = ['paid', 'live_paid', 'replay_free', 'replay_bought', 'replay_pieces', 'watchers', 'tips', 'tickets', 'card_tickets', 'blinded', 'drinks', 'messages', 'nostr', 'passkeys'];
+const PASS_TABLES = ['paid', 'live_paid', 'replay_free', 'replay_bought', 'replay_pieces', 'watchers', 'tips', 'tickets', 'card_tickets', 'blinded', 'places', 'drinks', 'messages', 'nostr', 'passkeys'];
 const DAY = 86_400_000;
 
 // The night's records, all at once (the gig ended 7 days ago).
@@ -77,7 +78,8 @@ export async function closeNights(at = Date.now()) {
   // looks (an Undo doesn't start the days again). Never before its own day, whatever was pressed: until then nothing has
   // ended and nothing goes. A gig opened again, or a next gig, takes the stamp away.
   await dropOldKeys(at);
-  await batch(tidyDoor(at)); // the door phones' sessions (wn14e)
+  await batch([...tidyDoor(at), sql('DELETE FROM places WHERE coins IS NULL AND until < ?', at)]); // the door phones' sessions (wn14e); places nobody paid for (fx04)
+  await settlePlaces(); // and those whose phone went quiet while it paid
   // Postponed (plans.js): its tickets are kept, up to 90 days; then it cancels itself, and the 30 days start here.
   if (await cancelItself((await currentShow()).called, at)) done.push('cancelled itself');
   const settled = await currentShow();

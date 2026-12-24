@@ -1,7 +1,10 @@
 // The wallet in this browser (viewer.js): opened in the background, its balance, the test sats, and paying a 402 from it.
 import { openWallet, walletStep } from '../wallet.js';
-import { health, show, pass, modH } from '../viewer.js';
-import { $, T, KEEP, TOP_UP, say } from './base.js';
+import { payments } from '../paying.js';
+import { health, show, pass, modH, opened, nightOver, replay, setReplay, setDoor, render, words, meter, tipped } from '../viewer.js';
+import { $, T, KEEP, AS, TOP_UP, say, sats } from './base.js';
+import { received, W } from './received.js';
+import { myDoor } from './ticket.js';
 import { inFiat, fiat } from './money.js';
 
 // ---- The wallet (Coco, in this browser).
@@ -11,7 +14,6 @@ let realWallet = null;
 let walletReady = null; // set in walletStart()
 const wallet = {
   balance: () => walletReady.then((w) => w.balance()),
-  pay: (creq) => walletReady.then((w) => w.pay(creq)),
   topup: (n) => walletReady.then((w) => w.topup(n)),
   topupDone: (id) => walletReady.then((w) => w.topupDone(id)),
   on: (event, fn) => { walletReady.then((w) => w.on(event, fn)); },
@@ -40,28 +42,31 @@ async function fill() {
   for (let i = 0; i < 30 && !(await wallet.topupDone(id)); i += 1) await new Promise((r) => setTimeout(r, 1000));
   await balance();
 }
-// ---- NUT-24: ask; on a 402, pay the creqA from this wallet and ask again with the cashuB.
-// Safe retry (if on): a lost reply is asked for again with the same token, which the server answers without
-// charging twice.
-async function paidFetch(url, extra = {}) {
-  const headers = { 'X-Pass': pass, ...modH(), ...extra };
-  const res = await fetch(url, { headers });
-  if (res.status !== 402) return res;
-  const token = await wallet.pay(res.headers.get('X-Cashu'));
-  const tries = show.retry.on ? 10 : 1;
-  for (let i = 0; i < tries; i += 1) {
-    try {
-      const paid = await fetch(url, { headers: { ...headers, 'X-Cashu': token } });
-      if (i > 0) say(T.retried);
-      paid.paidWith = token;
-      return paid;
-    } catch (e) {
-      if (i === tries - 1) throw e;
-      say(T.retrying);
-      await new Promise((r) => setTimeout(r, 1500));
-    }
-  }
+// ---- NUT-24: ask; on a 402, pay the creqA from this wallet and ask again with the cashuB. Every payment is written down on
+// this phone first and sent until its answer comes, on the next visit too (paying.js). want.most: the price on the page.
+// Safe retry (if on): a lost reply is asked for again with the same token, which the server answers without charging twice.
+let pays = null;
+const kept = () => (pays ??= payments({ name: `nutpub${KEEP}`, wallet: () => walletReady, pass: () => pass, headers: modH,
+  live: () => opened && !nightOver, tries: () => (show.retry.on ? 10 : 1), trying: (done) => say(done ? T.retried : T.retrying), later: cameLater, late: cameLate, unpaid: () => { say(W.unpaid); balance().catch(() => {}); } }));
+const paidFetch = (want) => kept().pay(want).catch((e) => { if (e.code === 'dearer') dearer(want.what, e.asks); throw e; });
+// The artist put a price up since this page was drawn: nothing is paid, the page shows the new one, and the fan presses again.
+function dearer(what, asks) {
+  if (what === 'tip') show.tip.price = asks;
+  else if (what === 'replay') setReplay({ ...replay, price: asks, pence: null });
+  else if (what === 'minute') show.stream.perMinute = asks;
+  else if (what === 'piece') show.stream.perMinute = asks * 6;
+  else if (what === 'ticket') (AS === 'home' ? show.online : show.ticket).price = asks;
+  words(); meter(); render();
 }
+// Payments cut off by the signal that came through by themselves, said once.
+async function cameLater(e, res) {
+  const amount = sats(e.sats);
+  if (e.what === 'ticket') { setDoor(await myDoor()); render(); received({ stay: true, line: W.laterTicket(amount, AS) }); }
+  else if (e.what === 'replay') { setReplay({ ...replay, bought: true }); render(); received({ stay: true, line: W.laterReplay(amount) }); }
+  else if (e.what === 'tip') { tipped(res); received({ line: W.laterTip(amount, show.artist) }); }
+  balance().catch(() => {});
+}
+const cameLate = (e) => received({ line: e.what === 'tip' ? W.laterTip(sats(e.sats), show.artist) : W.late(sats(e.sats), show.artist) });
 const refusal = async (res) => {
   const body = await res.json().catch(() => ({}));
   if (body.error === 'not_ready') return `${T.notReady} ${body.detail || ''}`.trim();
@@ -113,4 +118,7 @@ export function walletStart() {
   };
 }
 
-export { wallet, balance, fill, paidFetch, refusal };
+const holdNutzap = (want, ms) => kept().hold(want, ms);
+// Run once the page is drawn: whatever was cut off before is sent again, now and until its answer comes.
+export const resumePaying = () => kept().watch();
+export { wallet, balance, fill, paidFetch, holdNutzap, refusal };

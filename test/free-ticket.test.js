@@ -207,7 +207,7 @@ test('the page’s views: get it, yours, all taken, over, not ready', () => {
   assert.equal(viewOf({ show, kind: 'room', door: { ticket: true, ticketKind: 'room' }, over: true }), 'over');
   assert.equal(viewOf({ show: clean(gig({ capacity: null })).show, kind: 'room' }), 'notyet');
   assert.deepEqual(waysOf({ show, kind: 'room', cardOk: true }), { bitcoin: false, card: false });
-  assert.equal(viewOf({ show: clean(gig({ ticket: { free: false, price: 100 } })).show, kind: 'room', over: true }), 'buy'); // a paid page as before
+  assert.equal(viewOf({ show: clean(gig({ ticket: { free: false, price: 100 } })).show, kind: 'room', over: true }), 'over'); // a paid page too, since fx04: nobody pays for a night that has been
 });
 
 test('the test strip (Test mint, Test sats) is on a paid gig’s ticket and door, never on a free one’s', async () => {

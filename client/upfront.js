@@ -2,6 +2,7 @@
 // wallet in this browser, locked to the NutPub's key (NUT-11). On the test mint the wallet fetches the test sats
 // first, so a judge presses once. Its own wallet: nothing left over mixes with the takings.
 import { openWallet } from './wallet.js';
+import { payments } from './paying.js';
 
 const URL_PAY = '/api/admin/free-stream/pay';
 export async function payUpfront(adminKey, say = () => {}) {
@@ -25,8 +26,8 @@ export async function payUpfront(adminKey, say = () => {}) {
     for (let i = 0; i < 30 && !(await w.topupDone(id)); i += 1) await new Promise((r) => setTimeout(r, 1000));
   }
   say('Paying…');
-  const token = await w.pay(ask.headers.get('X-Cashu'));
-  const paid = await fetch(URL_PAY, { headers: { ...headers, 'X-Cashu': token } });
+  // Written down first and sent until it's answered (paying.js): cut off half way, the next press sends the same payment.
+  const paid = await payments({ name: 'nutpub-artist', wallet: async () => w, headers: () => headers }).pay({ what: 'upfront', url: URL_PAY, most: amount });
   const body = await paid.json().catch(() => ({}));
   if (!paid.ok) throw new Error(body.detail || body.error || `Refused (${paid.status})`);
   return body;

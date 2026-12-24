@@ -14,8 +14,8 @@ import { qrOpen, myDoor, split, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKE
 import { lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
 import { nostrStart } from './viewer/nostr-sign-in.js';
 import { received, W } from './viewer/received.js';
-import { nightWords, todayWord, isFree } from './ticketview.js';
-import { wallet, balance, fill, paidFetch, refusal, walletStart } from './viewer/wallet.js';
+import { nightWords, todayWord, isFree, nightIsOver } from './ticketview.js';
+import { wallet, balance, fill, paidFetch, refusal, walletStart, resumePaying } from './viewer/wallet.js';
 import { body, tab, showTab, layoutStart1, layoutStart2, layoutStart3 } from './viewer/layout.js';
 import { cardHere, cardTicketBox, refundSaid, refundLine, cardStart1, cardStart2 } from './viewer/card.js';
 import { countdown } from './viewer/countdown.js';
@@ -273,6 +273,7 @@ function render() {
   const room = AS === 'room';
   const ticket = !!door.ticket;
   const closed = (stage === 'closed' && !TICKET_VIEW) || CLOSING_VIEW;
+  const been = closed || (!TICKET_VIEW && nightIsOver(show, stage, ukNow())); // no ticket is sold for a night that has been
   const s = split();
   body.dataset.stage = stage;
   // Full picture with the chat over it: the room once the set plays, and always at home.
@@ -282,7 +283,7 @@ function render() {
   const drinkHeld = room && ticket && !closed && !TICKET_VIEW && !!door.drink;
   // One screen: no drink card of its own and no full-window room view: the drink and the door live on the Ticket tab.
   $('closing').hidden = !closed;
-  $('door').hidden = closed || !room || !show.ticket.on || ticket;
+  $('door').hidden = been || !room || !show.ticket.on || ticket;
   $('inside').hidden = closed || !room || !ticket;
   $('drink-open').hidden = !drinkHeld || !!door.drink?.poured;
   // Bought ahead of the night: the page is only the confirmation (the photo, the receipt, the link). The tips, goals,
@@ -315,7 +316,7 @@ function render() {
   $('budget-box').hidden = !liveOn || !pays();
   $('live-badge').classList.toggle('on-air', liveOn); // the live light: glows while the artist's stream comes in
   // At home the whole ticket is a button beside the tips (board 2); the ticket box stays for the phone.
-  $('whole').hidden = AS !== 'home' || !online || !show.online?.price || ticket || closed || !!MOD; // a mod watches free (session 57)
+  $('whole').hidden = AS !== 'home' || !online || !show.online?.price || ticket || been || !!MOD; // a mod watches free (session 57)
   $('whole').textContent = `Watch online · ${sats(show.online?.price)}`;
   $('whole-card').hidden = true; // the old placeholder, never shown since card tickets work (83): only Pay by card's spot
   $('price-box').hidden = !pays();
@@ -454,7 +455,7 @@ $('buy').onclick = async () => {
   let line = '';
   try {
     // A venue ticket: made on this phone, only its blinded copy goes with the 402 (ticket.js).
-    let res = door.ticket ? null : AS === 'home' ? await paidFetch('/api/door/ticket?as=home') : await paidFetch('/api/door/ticket', { 'X-Blind': await blindFor(pass, KEEP) });
+    let res = door.ticket ? null : await paidFetch({ what: 'ticket', url: `/api/door/ticket${AS === 'home' ? '?as=home' : ''}`, most: due, keep: AS === 'home' ? {} : { 'X-Blind': await blindFor(pass, KEEP) } });
     if (res && !res.ok) throw new Error(await refusal(res));
     say('');
     // Payment received (session 82): what was paid, in sats, as on the button.
@@ -554,6 +555,7 @@ async function tick() {
 render();
 cardStart2();
 tidyKeys();
+if (!TICKET_VIEW && !PLAYER) resumePaying(); // a payment the signal cut off: sent again (paying.js)
 document.body.classList.add('ready'); // the page shows once it knows what to show (no flash of Doors before the ticket)
 tick().catch(() => {}).finally(nextTick);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick().catch(() => {}).finally(nextTick); });

@@ -192,6 +192,26 @@ async function run(engine) {
     await p.goto(`${at.origin}/cellar#k=${key}`); await p.reload(); await p.goto(`${at.origin}/api/health`); await p.goto(`${at.origin}/cellar#k=${key}`);
     await p.locator('#form:not([hidden])').waitFor();
     ok('a key never stays in the address', !p.url().includes(key), 'it does');
+
+    // A price put up while the show is on isn't saved, and that's said right under the price, in sight (Rajesh, 24 Dec: the
+    // line at the page's foot was never seen). It goes once the price is back.
+    const mid = new URL((await ask(SITE.host, 'POST', '/api/stages/judge', { gig: 'frankie' })).url); // a gig with prices, tonight
+    const midKey = { 'X-Admin': (await ask(mid.host, 'POST', '/api/handoff', { code: mid.hash.slice(3) })).key };
+    await ask(mid.host, 'POST', '/api/admin/stage', { stage: 'on' }, midKey);
+    const price = async () => { await p.waitForTimeout(1300); return (await ask(mid.host, 'GET', '/api/show', null, midKey)).show.ticket.fiat; };
+    const was30 = await price();
+    await p.goto(`${mid.origin}/setup#k=${midKey['X-Admin']}`); await p.locator('#plan-head:not([hidden])').waitFor(); await p.waitForTimeout(800);
+    for (const [width, height] of [[1280, 700], [860, 700], [412, 915]]) {
+      await p.setViewportSize({ width, height });
+      await retype('ticket.fiat', String(was30 + 10)); let is = await price();
+      const no = await p.evaluate(() => {
+        const e = document.getElementById('price-no'), r = e?.getBoundingClientRect(), box = document.querySelector('[data-path="ticket.fiat"]').getBoundingClientRect();
+        return e && { says: e.textContent, under: r.top - box.bottom, seen: r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth };
+      });
+      ok(`a price put up mid-show: not saved, said under it at ${width} × ${height}`, was30 > 0 && is === was30 && /^Not saved: prices can’t go up/.test(no?.says) && no.under >= 0 && no.under < 40 && no.seen, [was30, is, no]);
+      await retype('ticket.fiat', String(was30)); is = await price();
+      ok('the price back: saved, and the line goes', is === was30 && !(await p.locator('#price-no').count()), await p.locator('#status').innerText());
+    }
   } finally { await browser.close(); }
   console.log(`${bad ? '✕' : '✓'} ${engine}: Plan gig typed by hand, ${n} checks`);
   return bad;

@@ -74,7 +74,8 @@ export const ADDED_COLUMNS = [['messages', 'pence', 'INTEGER NOT NULL DEFAULT 0'
   ['door_in', 'scan', 'TEXT'], // wn14 Part B: a scan's own id
   ['crew', 'tonight', 'INTEGER']]; // wn14e: a Door pass for tonight
 // And a table Longy's D1 lacks (a stage runs schema.sql when it wakes): made here, so a deploy needs no step by hand.
-const ADDED_TABLES = ['CREATE TABLE IF NOT EXISTS door_log (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL, who TEXT, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID',
+const ADDED_TABLES = ['CREATE TABLE IF NOT EXISTS places (pass TEXT PRIMARY KEY, kind TEXT NOT NULL, sats INTEGER NOT NULL, until INTEGER NOT NULL, blind TEXT, gig TEXT NOT NULL, coins TEXT) WITHOUT ROWID', // fx04
+  'CREATE TABLE IF NOT EXISTS door_log (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL, who TEXT, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID',
   // Empty there (Longy's stage has no crew), but the nightly close and a new gig tidy it on every stage alike (wn14e).
   'CREATE TABLE IF NOT EXISTS crew (id INTEGER PRIMARY KEY, role TEXT NOT NULL, name TEXT NOT NULL, icon TEXT, invite TEXT UNIQUE, until INTEGER, who TEXT, npub TEXT, mod INTEGER, code TEXT, code_until INTEGER, created TEXT NOT NULL, tonight INTEGER)'];
 export async function addColumns(st) {
@@ -91,8 +92,9 @@ export const kv = {
     const row = await one('SELECT value FROM kv WHERE key = ?', key);
     return row ? JSON.parse(row.value) : fallbackValue;
   },
+  setSql: (key, value) => sql('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, JSON.stringify(value)),
   async set(key, value) {
-    await run('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, JSON.stringify(value));
+    await kv.setSql(key, value).run();
     return value;
   },
 };

@@ -72,7 +72,8 @@ export const replayFree = async (pass) => !!(await one('SELECT 1 AS x FROM repla
   || !!(await one('SELECT 1 AS x FROM tickets WHERE pass = ?', pass));
 // Has this pass bought the replay (or, with a ticket, been let in free: sats 0)? And has it watched its two times?
 export const replayBought = (pass) => one('SELECT sats, watched, until FROM replay_bought WHERE pass = ?', pass);
-const letIn = (pass, sats) => run('INSERT OR IGNORE INTO replay_bought (pass, sats, watched, until) VALUES (?, ?, 0, 0)', pass, sats);
+const letInSql = (pass, sats) => sql('INSERT OR IGNORE INTO replay_bought (pass, sats, watched, until) VALUES (?, ?, 0, 0)', pass, sats);
+const letIn = (pass, sats) => letInSql(pass, sats).run();
 // For the gig page: whether this pass watches free (a ticket) or has bought it.
 export async function replayFor(r, pass) {
   if (!r || !pass) return r;
@@ -115,11 +116,9 @@ export function mountReplay(route, pass) {
       c.price = r.price;
       return null;
     },
-    cashuGate((c) => c.price, async (c) => `${(await showOf(c)).title || 'The show'}: the replay, twice through`, { lockTo: artistKey, kind: 'replay' }),
-    async (c) => {
-      await letIn(c.pass, c.paid);
-      return json({ bought: true, paid: c.paid });
-    });
+    cashuGate((c) => c.price, async (c) => `${(await showOf(c)).title || 'The show'}: the replay, twice through`, { lockTo: artistKey, kind: 'replay',
+      grant: (c, sats) => [letInSql(c.pass, sats)] }),
+    async (c) => json({ bought: true, paid: c.paid }));
 
   route('GET', '/api/replay/token', pass, async (c) => {
     const r = await replayNow();

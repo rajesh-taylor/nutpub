@@ -4,15 +4,15 @@
 // The pieces ship with the site's files under /set-media/, which the Worker serves only through these routes.
 // Every 402 is locked to the artist's key (server/gate.js); the takings are in server/takings.js.
 import { ASSETS } from './config.js';
-import { one, run, stageDb } from './db.js';
+import { one, run, sql, stageDb } from './db.js';
 import { cashuGate } from './gate.js';
 import { showOf, piecePrice, freeStatus } from './shows.js';
 import { artistKey } from './takings.js';
 import { hasTicket } from './tickets.js';
-import { addMessage, tipMessage, noGuestLinks } from './messages.js';
+import { messageSql, tipMessage, noGuestLinks } from './messages.js';
 import { modOf, hasLink } from './mods.js';
 import { nostrOf, handle } from './nostr.js';
-import { nutzapInfo, checkNutzap, tokenProofs, recordNutzap, WHY } from './nutzap.js';
+import { nutzapInfo, checkNutzap, tokenProofs, nutzapSql, WHY } from './nutzap.js';
 import { MIN_TIP } from './chat.js';
 import { noBadWords, caught, extraWords, NOT_WELCOME } from './wordlist.js';
 import { json, body, randomHex, now } from './http.js';
@@ -103,11 +103,9 @@ export function mountSet(route) {
       if (!stream.perMinute) return json({ error: 'not_ready', detail: 'No price a minute set yet.' }, 409);
       return null;
     },
-    cashuGate(async (c) => piecePrice(await showOf(c)), async (c) => `${(await showOf(c)).title || 'The set'}: 10 seconds`, { lockTo: artistKey, kind: 'piece' }),
-    async (c) => {
-      await run('INSERT OR IGNORE INTO paid (pass, piece, sats, at) VALUES (?, ?, ?, ?)', c.pass, c.piece, c.paid, now());
-      return send(c, 'audio');
-    });
+    cashuGate(async (c) => piecePrice(await showOf(c)), async (c) => `${(await showOf(c)).title || 'The set'}: 10 seconds`, { lockTo: artistKey, kind: 'piece',
+      grant: (c, sats) => [sql('INSERT OR IGNORE INTO paid (pass, piece, sats, at) VALUES (?, ?, ?, ?)', c.pass, c.piece, sats, now())] }),
+    async (c) => send(c, 'audio'));
 
   // The picture for piece n: only for a pass that paid for that piece's sound.
   route('GET', /^\/api\/set\/video\/(?<n>\d+)$/, pass, piece, async (c) => {
@@ -122,16 +120,14 @@ export function mountSet(route) {
     return send(c, 'video');
   });
 
-  const thanks = async (c) => {
-    await run('INSERT INTO tips (pass, sats, at) VALUES (?, ?, ?)', c.pass, c.paid, now());
-    await addMessage(c.pass, tipMessage(c), c.paid, await modOf(c)); // in the live chat, highlighted, with or without words
-    return json({ tipped: c.paid, total: await tipped(c.pass) });
-  };
+  // A tip and its line in the chat, highlighted, with or without words: kept with the payment, or none of it (fx04).
+  const TIP = { lockTo: artistKey, kind: 'tip', grant: async (c, sats) => [sql('INSERT INTO tips (pass, sats, at) VALUES (?, ?, ?)', c.pass, sats, now()), await messageSql(c.pass, tipMessage(c), sats, await modOf(c))] };
+  const thanks = async (c) => json({ tipped: c.paid, total: await tipped(c.pass) });
 
   // The tip button: its own 402, at the label and price set on the setup page.
   route('GET', '/api/tip', pass, noGuestLinks(tipMessage), noBadWords(tipMessage),
     async (c) => ((await showOf(c)).tip.price ? null : json({ error: 'not_ready', detail: 'No tip price set yet.' }, 409)),
-    cashuGate(async (c) => (await showOf(c)).tip.price, async (c) => (await showOf(c)).tip.label || 'A tip', { lockTo: artistKey, kind: 'tip' }),
+    cashuGate(async (c) => (await showOf(c)).tip.price, async (c) => (await showOf(c)).tip.label || 'A tip', TIP),
     thanks);
 
   // Tip sats, your amount: the viewer picks the amount; a 402 of its own for exactly that.
@@ -143,7 +139,7 @@ export function mountSet(route) {
       c.amount = n;
       return null;
     },
-    cashuGate((c) => c.amount, (c) => `A tip of ${c.amount} sats`, { lockTo: artistKey, kind: 'tip' }),
+    cashuGate((c) => c.amount, (c) => `A tip of ${c.amount} sats`, TIP),
     thanks);
 
   // A Nutzap (NIP-61, server/nutzap.js): a tip of n sats with the fan's signed public note. First POST, no payment: the
@@ -171,12 +167,17 @@ export function mountSet(route) {
       if (caught(c.zap.content, await extraWords())) return json({ error: 'not_welcome', detail: NOT_WELCOME }, 400);
       return null;
     },
-    cashuGate((c) => c.amount, (c) => `A Nutzap of ${c.amount} sats`, { lockTo: artistKey, kind: 'tip' }),
-    async (c) => {
-      await run('INSERT INTO tips (pass, sats, at) VALUES (?, ?, ?)', c.pass, c.paid, now());
-      const id = await addMessage(c.pass, c.zap.content, c.paid, await modOf(c)); // a mod's Nutzap shows as the mod (session 55b)
-      await recordNutzap(c.lockedId, id, c.zap, handle(c.fan));
-      return json({ tipped: c.paid, total: await tipped(c.pass) });
-    });
+    cashuGate((c) => c.amount, (c) => `A Nutzap of ${c.amount} sats`, { ...TIP,
+      grant: async (c, sats) => [sql('INSERT INTO tips (pass, sats, at) VALUES (?, ?, ?)', c.pass, sats, now()),
+        await messageSql(c.pass, c.zap.content, sats, await modOf(c)), nutzapSql(c.zap, handle(c.fan))] }), // a mod's Nutzap shows as the mod (session 55b)
+    thanks);
+
+  // Paid, but the signal went before it got here, and what it was for has gone since (session fx04): a minute of a show
+  // that has ended, a replay past its days. The sats were locked to the artist when the fan's wallet made them, so nobody
+  // else can ever have them: kept here for the artist to collect, and the fan's page says where they went.
+  route('POST', '/api/late',
+    async (c) => { c.what = { minute: 'piece', piece: 'piece', replay: 'replay', tip: 'tip', ticket: 'ticket' }[c.url.searchParams.get('what')]; return c.what && c.req.headers.get('X-Cashu') ? null : json({ error: 'bad_payment' }, 400); },
+    cashuGate(() => null, () => '', { lockTo: artistKey, kind: (c) => c.what }),
+    async (c) => json({ late: true, sats: c.paid }));
   return pass;
 }

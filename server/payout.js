@@ -5,14 +5,22 @@
 // No encryption or signing here: plain HTTPS GETs, and the invoice's amount read from its human-readable part.
 
 export const LN_ADDRESS = /^[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/i; // name@wallet.example, as Plan gig saves it
-const PRIVATE_HOST = /^(localhost|.*\.local|.*\.internal|\d+\.\d+\.\d+\.\d+)$/i;
+// The public internet only: a name with a dot in it, never a number (however it's written) or a network's own name.
+const publicHost = (host) => /^(?=.{4,253}$)([a-z0-9-]+\.)+[a-z][a-z0-9-]*[a-z0-9]$/i.test(host) && !/(^|\.)(localhost|local|internal|lan|home|arpa|invalid|onion)$/i.test(host);
+// Where the invoice may come from (fx04): the address's own site, or the one a wallet is known to send its own from
+// (asked of each, 24 Dec 2026). Anywhere else, nothing is asked for.
+const SENDS_FROM = { 'walletofsatoshi.com': 'livingroomofsatoshi.com', 'zbd.gg': 'zebedee.io' };
+const within = (host, site) => host === site || host.endsWith(`.${site}`);
+const itsOwn = (from, host) => within(from, host) || within(host, from) || (!!SENDS_FROM[host] && within(from, SENDS_FROM[host]));
 
 const fail = (detail, status = 502) => Object.assign(new Error(detail), { status, detail });
 async function getJson(url) {
   let res;
-  try { res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000), redirect: 'follow' }); } catch {
+  // Never on to another address (fx04): Workers have no redirect: 'error', so one is seen here, and refused.
+  try { res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000), redirect: 'manual' }); } catch {
     throw fail('Your Lightning wallet’s server didn’t answer. Try again in a minute.');
   }
+  if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) throw fail('Your Lightning wallet’s server sent something odd. Try again, or check the address on Plan gig.');
   const data = await res.json().catch(() => null);
   if (!data) throw fail('Your Lightning wallet’s server sent something odd. Try again, or check the address on Plan gig.');
   if (String(data.status).toUpperCase() === 'ERROR') throw fail(`Your Lightning wallet says: ${String(data.reason || 'no').slice(0, 160)}`, 409);
@@ -35,11 +43,14 @@ export function invoiceMsat(invoice) {
 export async function invoiceFor(address, sats) {
   if (!LN_ADDRESS.test(address || '')) throw fail('Add your Lightning address on Plan gig first.', 409);
   const [name, host] = address.toLowerCase().split('@');
-  if (PRIVATE_HOST.test(host)) throw fail('That Lightning address isn’t on the public internet.', 409);
+  if (!publicHost(host)) throw fail('That Lightning address isn’t on the public internet.', 409);
   const meta = await getJson(`https://${host}/.well-known/lnurlp/${encodeURIComponent(name)}`);
   let callback;
   try { callback = new URL(meta.callback); } catch {}
   if (meta.tag !== 'payRequest' || callback?.protocol !== 'https:') throw fail('That Lightning address can’t take a payment.', 409);
+  if (callback.port || callback.username || callback.password || !publicHost(callback.hostname) || !itsOwn(callback.hostname, host)) {
+    throw fail(`Your Lightning wallet’s invoices come from another site, ${callback.hostname.slice(0, 80)}. Nothing was paid.`, 409);
+  }
   const min = Math.ceil(Number(meta.minSendable) / 1000) || 1;
   const max = Math.floor(Number(meta.maxSendable) / 1000) || 0;
   if (!Number.isSafeInteger(sats) || sats < min || (max && sats > max)) {

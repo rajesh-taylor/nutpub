@@ -57,6 +57,19 @@ async function didItHappen({ was, sold }) {
   }
   return api('PUT', '/api/admin/show', { ...show, happened: moved ? 'no' : 'yes' });
 }
+// A price that can't go up now (fx04): said right under it, and it stays until a save goes through. The line at the foot is
+// out of sight from here (Rajesh 24 Dec).
+function priceNo(path, text) {
+  const old = document.getElementById('price-no');
+  old?.remove();
+  const box = path && (form.querySelector(`[data-path="${path}"]:checked`) || form.querySelector(`[data-path="${path}"]`));
+  if (!box) return;
+  const p = Object.assign(document.createElement('p'), { id: 'price-no', className: 'price-no', textContent: text });
+  const row = box.closest('.price-row');
+  const cap = row?.querySelector('.cap'); // Max. capacity, on a line of its own in a narrow window: the price's line comes first
+  if (row) row.insertBefore(p, cap && cap.offsetTop > row.firstElementChild.offsetTop + 20 ? cap : null); else (box.closest('label') || box).after(p);
+  if (!old) p.scrollIntoView({ block: 'nearest' }); // the price at the window's foot: up just enough to read it, once
+}
 let autosave;
 let edits = 0; // counts what's typed or pressed, so a save's answer never overwrites something newer
 // Next gig moved to Takings as Finish gig (13 Nov): the money first, then the next gig.
@@ -110,9 +123,10 @@ export function pricesStart() {
         if (!res) return;
       }
       saved(res, edits !== at);
+      priceNo(null);
       // A new date after the gig has just cleared it: the page starts again for the next one.
       if (!$('next-gig').hidden && !(await api('GET', '/api/admin/sold')).over) location.reload();
-    } catch (err) { status(`Not saved: ${err.message}`, 'bad'); }
+    } catch (err) { status(`Not saved: ${err.message}`, 'bad'); priceNo(err.dearer, `Not saved: ${err.message}`); }
   });
   addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
   $('tpl-list').onchange = () => { $('tpl-load').click(); $('tpl-list').value = ''; };

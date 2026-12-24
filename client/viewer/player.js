@@ -83,7 +83,7 @@ let SCREEN; // set in playerStart3()
 async function renew(mine, first, rp = false) {
   if (!rp && pays() && !agreed && freeUntil && freeLeft() <= 0) { freeOver(); return null; } // nobody starts paying without saying so
   if (!rp && pays() && agreed && liveSpent + liveFees + show.stream.perMinute > budget()) { stop(T.budget(liveSpent + liveFees)); return null; }
-  const res = await paidFetch(rp ? '/api/replay/token' : `/api/live/token${first ? '?start=1' : ''}`, rp ? {} : { 'X-Screen': SCREEN, ...(pays() && !agreed ? { 'X-Free-Only': '1' } : {}) });
+  const res = await paidFetch({ what: rp ? 'replay' : 'minute', url: rp ? '/api/replay/token' : `/api/live/token${first ? '?start=1' : ''}`, most: rp ? 0 : minutePrice, extra: rp ? {} : { 'X-Screen': SCREEN, ...(pays() && !agreed ? { 'X-Free-Only': '1' } : {}) } });
   if (res.paidWith) {
     liveFees += wallet.lastFee;
     try { localStorage.setItem(`nutpub-fees${KEEP}`, liveFees); } catch {}
@@ -125,7 +125,9 @@ function askTicket() {
   $('keep-watching').textContent = `Watch online · ${reads(show.online?.price || 0)}`;
   $('free-over').hidden = false;
 }
+let minutePrice = 0; // the price on the page when Play was pressed: never more, without another press
 async function playLive(rp = false) {
+  minutePrice = show.stream.perMinute;
   if (freeLeft() <= 0) agreed = true; // Play with the free part over (or none) is a yes, as before free minutes
   $('free-over').hidden = true;
   const v = vids[0];
@@ -157,6 +159,7 @@ async function playLive(rp = false) {
       }
     } catch (e) {
       if (/insufficient|not enough|balance/i.test(e.message)) { stop(T.empty); break; }
+      if (e.code === 'dearer') { stop(e.message); break; }
       if (mine === run) say(T.retrying); // the network: the token has 20 s of slack, so try again soon
     }
     await new Promise((r) => setTimeout(r, Math.max(0, (reply?.every || 5) * 1000 - (Date.now() - at))));
@@ -167,7 +170,7 @@ async function buyReplay() {
   if (replay.bought) return true;
   say('');
   let res;
-  try { res = await paidFetch('/api/replay/buy'); } catch (e) { say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message); return false; }
+  try { res = await paidFetch({ what: 'replay', url: '/api/replay/buy', most: replay.price }); } catch (e) { say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message); return false; }
   if (!res.ok) { say(await refusal(res)); return false; }
   const b = await res.json();
   setReplay({ ...replay, bought: true });
@@ -191,6 +194,7 @@ async function play() {
   master.connect(ac.destination);
   const out = master;
   let startAt = ac.currentTime + 0.4;
+  const piecePrice = Math.ceil(show.stream.perMinute / 6); // as minutePrice
 
   while (playing && mine === run) {
     const wait = (startAt - ac.currentTime - BUY_AHEAD) * 1000;
@@ -199,7 +203,7 @@ async function play() {
 
     let res;
     try {
-      res = await paidFetch(`/api/set/audio/${next}`);
+      res = await paidFetch({ what: 'piece', url: `/api/set/audio/${next}`, most: piecePrice });
     } catch (e) {
       stop(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
       break;

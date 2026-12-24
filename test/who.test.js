@@ -15,12 +15,12 @@ const TABLE = {
     GET health · GET show · GET show/qr.svg · POST cue · POST handoff · POST pass · GET door/gig · POST door/word · GET door/front · POST door/open ·
     POST door/handoff · GET door/practice · POST door/lock · GET stage · GET fan-qr.svg · GET tick · GET show/photo · GET show/photo/<id><small> ·
     GET rate · GET door/ticket.pkpass · GET door/ticket.gwallet · POST passkey/challenge · POST passkey/check · POST recover · GET stage/passkey ·
-    POST stage/passkey · POST mod/invite · POST crew/handoff · POST card-tip/check · GET show/sold-out`, // anyone at all, a stranger too
+    POST stage/passkey · POST mod/invite · POST crew/handoff · POST card-tip/check · GET show/sold-out · POST late`, // anyone at all, a stranger too
   front: `
     POST speed · POST door/practice · POST crew/invite · POST crew · POST artist · POST artist/add · POST artist/add/check · POST stages ·
     POST stages/judge · GET stages/open · POST stages/back · POST join/invite · POST join/address · POST join`, // thenutpub.com only (on a stage, except where a line below says so: not found)
   fan: `
-    GET pass/me · GET set/audio/<n> · GET set/video/<n> · GET tip · GET tip/<sats> · POST nutzap/<sats> · GET door/ticket · POST door/free · GET door/me ·
+    GET pass/me · GET set/audio/<n> · GET set/video/<n> · GET tip · GET tip/<sats> · POST nutzap/<sats> · GET door/ticket · POST door/ticket/place · POST door/free · GET door/me ·
     POST message · GET live/token · GET replay/buy · GET replay/token · POST passkey · GET nostr · POST nostr · DELETE nostr · POST card-tip ·
     POST card-ticket · POST card-ticket/check`, // a phone with a pass
   mod: `

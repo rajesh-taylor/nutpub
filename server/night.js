@@ -8,6 +8,7 @@ import { json, body, now } from './http.js';
 import { modOf, modSeen } from './mods.js';
 import { chatSince, topTippers } from './messages.js';
 import { heldBy } from './tickets.js';
+import { stopCardPayments } from './cardticket.js';
 import { chatIsHushed, endsTooSoon, midnightAfter } from './rules.js';
 import { dayShort } from '../client/ticketview.js';
 
@@ -55,7 +56,7 @@ export function mountNight(route, crew) {
     else await run("DELETE FROM kv WHERE key = 'endedAt'");
     const out = await kv.set('stage', stage);
     // End night starts the replay (if the gig has one, replay.js); opening the night again ends it.
-    if (stage === 'closed') await startReplay(); else await endReplay();
+    if (stage === 'closed') { await startReplay(); await stopCardPayments(); } else await endReplay();
     return json({ stage: out });
   });
 

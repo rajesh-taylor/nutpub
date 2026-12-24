@@ -22,8 +22,12 @@ const W = {
   online: (amount) => `Watch online, ${amount}. The whole show plays here.`,
   replay: (amount, until) => `Replay, ${amount}. Watch it twice through${until ? `, until ${until}` : ''}.`,
   laterTicket: (amount, kind, drink = false) => `Your ${amount} ${kind === 'home' ? 'Watch online' : 'venue'} ticket${drink ? ' and drink' : ''} came through after you left.`,
+  laterReplay: (amount) => `Your ${amount} replay came through after you left. Press play.`,
+  late: (amount, artist) => `Your ${amount} reached ${artist || 'the artist'} too late to play. Nothing more is charged.`,
   laterTip: (amount, artist) => `Your ${amount} tip reached ${artist || 'the artist'} after you left.`,
   refund: (amount, drink = false) => `${amount} is going back to your card. This ticket${drink ? ' and drink' : ''} no longer work${drink ? '' : 's'}.`,
+  unpaid: 'The signal went too soon: nothing was paid. Press again.', // the page had said it was kept, and the mint never got it
+  dearer: (amount) => `The price is now ${amount}. Press again.`,
   fee: (n) => `The mint took ${satsWords(n)} as its fee.`,
 };
 

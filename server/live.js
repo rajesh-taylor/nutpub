@@ -7,7 +7,7 @@ import { kv, stageDb } from './db.js';
 import { UPFRONT } from './config.js';
 import { mintTest } from './mint.js';
 import { current, showOf, saveShow, stageNow, freeStatus } from './shows.js';
-import { one, all, run } from './db.js';
+import { one, all, run, sql } from './db.js';
 import { cashuGate } from './gate.js';
 import { artistKey } from './takings.js';
 import { hasTicket } from './tickets.js';
@@ -278,12 +278,11 @@ export function mountLive(route, admin, pass, crew = admin) { // crew: the artis
       return null;
     },
     cashuGate(async (c) => (await showOf(c)).stream.perMinute, async (c) => `${(await showOf(c)).title || 'The show'}: a minute live`,
-      { lockTo: artistKey, kind: 'piece' }),
+      { lockTo: artistKey, kind: 'piece',
+        grant: (c, sats) => [sql(`INSERT INTO live_paid (pass, until, sats) VALUES (?, ?, ?)
+          ON CONFLICT(pass) DO UPDATE SET until = excluded.until, sats = sats + excluded.sats`, c.pass, seconds() + MINUTE + SLACK, sats)] }),
     async (c) => {
-      const until = seconds() + MINUTE + SLACK;
-      await run(`INSERT INTO live_paid (pass, until, sats) VALUES (?, ?, ?)
-                 ON CONFLICT(pass) DO UPDATE SET until = excluded.until, sats = sats + excluded.sats`, c.pass, until, c.paid);
-      const { sats } = await one('SELECT sats FROM live_paid WHERE pass = ?', c.pass);
+      const { sats, until } = await one('SELECT sats, until FROM live_paid WHERE pass = ?', c.pass);
       return json({ url: await liveLink(await showOf(c), until), every: MINUTE, spent: sats, paid: c.paid });
     });
 

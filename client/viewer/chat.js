@@ -251,7 +251,7 @@ export function chatStart2() {
       $('say-send').textContent = '…'; // session 51: the mint can take a few seconds; the button says it's on its way
       try {
         const words = said();
-        const res = await paidFetch(`/api/tip/${n}`, words);
+        const res = await paidFetch({ what: 'tip', url: `/api/tip/${n}`, most: n, keep: words });
         if (res.ok) { sent(); tipped(res); box.value = ''; sayBox.amountIs(); paidTip(n, !!words['X-Message']); } else {
           const why = await res.clone().json().catch(() => ({})); // a word on the list: said under the box, where the words are (session 56)
           (why.error === 'not_welcome' ? thank : say)(await refusal(res));

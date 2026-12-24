@@ -1,6 +1,6 @@
 // The live chat: who may write, what goes in it and what each phone is sent of it. Moderators are mods.js, the mute list and
 // free comments chat.js, the word lists wordlist.js.
-import { one, all, run, kv } from './db.js';
+import { one, all, run, sql, kv } from './db.js';
 import { showOf } from './shows.js';
 import { json, body, now } from './http.js';
 import { modOf, hasLink, slowMode, slowBusy, noteBusy, pinned, SLOW, NORMAL } from './mods.js';
@@ -15,15 +15,19 @@ export const MOST_LETTERS = 120;
 const clip = (text) => String(text || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, MOST_LETTERS);
 // pence: a card tip's pounds (session 62b, stripe.js), put in the chat once Stripe says paid.
 export async function addMessage(pass, text, sats = 0, mod = null, as = null, pence = 0) {
+  if (!clip(text) && !sats && !pence) return null;
+  return (await (await messageSql(pass, text, sats, mod, as, pence)).run()).meta.last_row_id;
+}
+// The same line as a statement, so a tip's is kept with its payment (gate.js grant).
+export async function messageSql(pass, text, sats = 0, mod = null, as = null, pence = 0) {
   const t = clip(text);
-  if (!t && !sats && !pence) return null;
   // Signed in with Nostr: their name goes with the message (as: a scripted line's). A mod's line shows the name the
   // artist gave them; signed in with Nostr too (session 55b), it's purple like any Nostr name.
   const row = as ? null : await nostrOf(pass);
   const nostr = as || handle(row);
   // A phone the artist quietened, or a Nostr key on their mute list (session 55c, chat.js): shown to that phone only.
   const hidden = !as && !mod && (await hiddenFrom(pass, row?.pubkey)) ? 2 : 0;
-  return (await run('INSERT INTO messages (at, pass, sats, text, mod, mod_icon, nostr, deleted, pence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', now(), pass, sats, t, mod?.name ?? null, mod?.icon ?? null, nostr, hidden, pence)).meta.last_row_id;
+  return sql('INSERT INTO messages (at, pass, sats, text, mod, mod_icon, nostr, deleted, pence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', now(), pass, sats, t, mod?.name ?? null, mod?.icon ?? null, nostr, hidden, pence);
 }
 // Before a guest's words go out, with a tip or without: links are for the moderators.
 export const noGuestLinks = (text) => async (c) => (hasLink(await text(c)) && !(await modOf(c))

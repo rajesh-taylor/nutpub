@@ -210,6 +210,7 @@ export function viewOf({ show, door = {}, kind, cardOk = false, payable = true, 
   const free = kind === 'room' && isFree(show);
   if (free && over && !preview) return 'over'; // the gig's link stays here all night and after (wn15)
   if (!preview && door.ticket && (kind === 'home' ? door.ticketKind === 'home' : door.ticketKind === 'room')) return 'bought';
+  if (over && !preview) return 'over'; // nobody pays for a night that has been (fx04): the server says no too
   const { pence, sats } = priceOf(show, kind);
   const btc = sats > 0 && payable;
   const card = cardOk && pence > 0;

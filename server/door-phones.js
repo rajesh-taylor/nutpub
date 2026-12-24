@@ -24,7 +24,6 @@ const sha = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-2
 // how long ago) is awake again. A Door pass for tonight (crew.js) has no idle time: that helper couldn't open it again; it
 // ends at 6am, once the door has closed, or when the artist presses End.
 // Nothing here encrypts: the keys are random, the passkeys sign as everywhere else.
-export const MAX_DOOR = 4; // door helpers per stage
 const HEX64 = /^[0-9a-f]{64}$/;
 const CRED = /^[A-Za-z0-9_-]{16,256}$/;
 // A practice stage: a demo's (a gig card's on the home page), where the DOOR pass link still opens the door.

@@ -17,13 +17,15 @@
 // Session 81: Stripe's own note (webhook.js, stripe-events.js) lands the ticket too, so a fan who closes the tab
 // straight after paying has it waiting on their next visit; whichever comes first takes the note, the other finds the
 // ticket made. A refund the artist gives in Stripe stops the ticket (refunded, below).
-import { one, run, kv } from './db.js';
-import { current, currentShow, barCollab } from './shows.js';
+import { one, run, sql, batch, kv, all } from './db.js';
+import { current, currentShow, barCollab, calledOff, stageNow } from './shows.js';
 import { json, body, now, randomHex } from './http.js';
 import { stripe, stripeAccount, stageTag, cardTipsOn, fee, fees } from './stripe.js';
 import { isPoint } from './blind.js';
-import { startCard, heldUp, BUSY } from './limits.js';
-import { gigKey, keepSigned, signedFor, hasTicket } from './tickets.js';
+import { startCard, holdPlace, heldUp, BUSY } from './limits.js';
+import { gigKey, signedSql, signedFor, hasTicket } from './tickets.js';
+import { roomFull, placeOf, keepPlace, settlePlaces, ROOM_LEFT } from './places.js';
+import { FREE_WORDS, nightIsOver, ukTime } from '../client/ticketview.js';
 
 // A card ticket's price in pence, from the £ price the artist set in Plan gig; null where there's no card ticket.
 // room: the venue ticket (its one price); home: the Watch online ticket. £1 to £500.
@@ -42,7 +44,6 @@ export async function cardTicketsInfo(show) {
 }
 
 const KIND = (k) => (k === 'home' ? 'home' : 'room');
-export const roomFull = async (show) => !!show.capacity && (await one("SELECT COUNT(*) AS n FROM tickets WHERE kind = 'room'")).n >= show.capacity;
 const PI = /^pi_[A-Za-z0-9]{8,64}$/;
 
 // Back to the fan's card, the NutPub's fee with it. Asked once more if a second check gets here too: Stripe refuses a
@@ -78,6 +79,11 @@ export async function landTicket(pi, account) {
     return made ? madeAnswer(made, made.pass) : { status: 'unknown' };
   }
   if (!paidAsNoted(pi, note)) return { error: 'not_card_ticket', code: 400 };
+  // A Bitcoin payment of this phone's, still to be heard of, is finished first: one ticket, never two paid for (places.js).
+  if ((await placeOf(note.pass))?.coins) {
+    await settlePlaces({ pass: note.pass });
+    if ((await placeOf(note.pass))?.coins) return { status: 'retry', retry: true, code: 503 };
+  }
   // Paid. Take the note: only one check gets it.
   const took = await one('DELETE FROM kv WHERE key = ? RETURNING value', `cardTicket:${id}`);
   if (!took) return { status: 'unknown' };
@@ -86,30 +92,48 @@ export async function landTicket(pi, account) {
   const back = async (why, detail) => ({ status: 'refunded', refunded: await refund(id, account, why), detail });
   if (note.gig !== (await gigKey()).id) return back('new_night', 'This gig’s night has moved on. Your card has been refunded.');
   if (await hasTicket(pass) || (await one('SELECT 1 AS x FROM card_tickets WHERE pass = ?', pass))) return back('have_one', 'You already had a ticket. Your card has been refunded.');
-  if (note.kind === 'room' && (await roomFull(show))) return back('sold_out', 'Sold out just before your card went through. Your card has been refunded.');
+  const soldOut = () => back('sold_out', 'Sold out just before your card went through. Your card has been refunded.');
+  if (note.kind === 'room' && (await roomFull(show, pass))) return soldOut();
   try {
-    const f = fees(pi);
-    await run('INSERT INTO card_tickets (pi, pass, kind, pence, fee, stripe_fee, net, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      id, pass, note.kind, pi.amount, pi.application_fee_amount || 0, f.stripeFee ?? null, f.net ?? null, now());
-    await run('INSERT INTO tickets (pass, sats, at, kind, code) VALUES (?, 0, ?, ?, ?)', pass, now(), note.kind, randomHex(12));
-    if (note.kind === 'room') await keepSigned(pass, note.blind);
+    // The ticket and its record together, or neither. The last place is counted inside the statement, places being paid for
+    // in Bitcoin too (places.js), so two fans can't both have it: with none left `at` is empty, which the table refuses.
+    const f = fees(pi), cap = note.kind === 'room' ? show.capacity || null : null, at = now();
+    await batch([sql(`INSERT INTO tickets (pass, sats, at, kind, code) VALUES (?, 0, (SELECT ? WHERE ${ROOM_LEFT}), ?, ?)`, pass, at, cap, pass, Date.now(), cap, note.kind, randomHex(12)),
+      sql('INSERT INTO card_tickets (pi, pass, kind, pence, fee, stripe_fee, net, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        id, pass, note.kind, pi.amount, pi.application_fee_amount || 0, f.stripeFee ?? null, f.net ?? null, at),
+      ...(note.kind === 'room' ? [await signedSql(pass, note.blind)] : []), sql('DELETE FROM places WHERE pass = ?', pass)]);
   } catch (e) {
+    if (/NOT NULL/i.test(String(e.message))) return soldOut();
     // Something broke half way: the note goes back, so the next check tries again; the payment stays the artist's.
-    await run('DELETE FROM card_tickets WHERE pi = ? AND NOT EXISTS (SELECT 1 FROM tickets WHERE pass = ?)', id, pass).catch(() => {});
     await run('INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)', `cardTicket:${id}`, took.value).catch(() => {});
     console.log(`card ticket ${id}: ${String(e.message).slice(0, 160)}`);
     return { status: 'retry', retry: true, code: 503 };
   }
-  // Two fans for the last place at once: the later one goes back to the card.
-  if (note.kind === 'room' && show.capacity && (await one("SELECT COUNT(*) AS n FROM tickets WHERE kind = 'room'")).n > show.capacity) {
-    const last = await one("SELECT pass FROM tickets WHERE kind = 'room' ORDER BY at DESC, rowid DESC LIMIT 1");
-    if (last?.pass === pass) {
-      await run('DELETE FROM tickets WHERE pass = ?', pass); await run('DELETE FROM blinded WHERE pass = ?', pass);
-      await run('DELETE FROM card_tickets WHERE pi = ?', id);
-      return back('sold_out', 'Sold out just before your card went through. Your card has been refunded.');
-    }
-  }
   return { status: 'succeeded', in: true, pence: pi.amount, ...(note.kind === 'room' ? await signedFor(pass, note.blind) : {}) };
+}
+
+// End night (session fx04): a card payment started and not finished can't go through any more. Stripe is told to stop each
+// one; one already paid isn't stopped (Stripe refuses), and its ticket is made as it would have been.
+export async function stopCardPayments() {
+  const account = await stripeAccount();
+  if (!account) return;
+  const open = (await all("SELECT key FROM kv WHERE key LIKE 'cardTicket:%' AND json_extract(value, '$.at') > ? LIMIT 40", new Date(Date.now() - 3_600_000).toISOString())).map((r) => r.key.slice('cardTicket:'.length));
+  await Promise.all(open.map((id) => stripe('POST', `/v1/payment_intents/${id}/cancel`, { account }).catch(() => {})));
+}
+
+// The other way about (session fx04): this phone pressed Pay by Card, never heard the end of it, and now asks to pay in
+// Bitcoin. Stripe is asked first: paid, its ticket is made; not paid, that payment is stopped. Throws if Stripe can't say.
+export async function settleCards(pass) {
+  const open = await all("SELECT key FROM kv WHERE key LIKE 'cardTicket:%' AND json_extract(value, '$.pass') = ? LIMIT 5", pass);
+  const account = open.length ? await stripeAccount() : null;
+  if (!account) return;
+  for (const { key } of open) {
+    const id = key.slice('cardTicket:'.length);
+    const pi = await stripe('GET', `/v1/payment_intents/${id}?expand[]=latest_charge.balance_transaction`, { account });
+    if (pi.status === 'succeeded') { await landTicket(pi, account); continue; }
+    if (pi.status !== 'canceled') await stripe('POST', `/v1/payment_intents/${id}/cancel`, { account });
+    await run('DELETE FROM kv WHERE key = ?', key);
+  }
 }
 
 // A refund the artist gave in Stripe (Stripe's note; pi asked again by the NutPub, with its charge): kept for Takings
@@ -137,15 +161,27 @@ export function mountCardTickets(route, pass) {
     const pence = cardTicketPence(show, kind);
     const account = await stripeAccount();
     if (!pence || !account || !(await cardTipsOn())) return json({ error: 'not_ready', detail: 'No ticket by card on this gig.' }, 409);
+    if (b.pence && pence > Number(b.pence)) return json({ error: 'dearer', detail: FREE_WORDS.changed }, 409); // never more than the price the page showed (fx04)
     if (await hasTicket(c.pass)) return json({ error: 'have_one', detail: 'You already have a ticket.' }, 409);
     // Session 83: a card ticket refunded in full leaves its row (Takings keeps the refund), keyed by this browser: a
     // second one couldn't be kept, so it isn't sold here (the money would be taken with no ticket to give).
     if (await one('SELECT 1 AS x FROM card_tickets WHERE pass = ?', c.pass)) return json({ error: 'refunded_here', detail: 'This browser’s ticket was refunded. To buy again, use another browser.' }, 409);
     if (!show.date) return json({ error: 'not_ready', detail: 'This gig has changed. Reload the page.' }, 409); // no date, no tickets (tickets.js)
     if (kind === 'room' && !isPoint(blind)) return json({ error: 'no_blind', detail: 'Reload the page, then buy the ticket again.' }, 400);
-    if (kind === 'room' && (await roomFull(show))) return json({ error: 'sold_out', detail: 'Sold out.' }, 409);
+    // Nobody pays for a night that has been, or was called off (session fx04), nor twice: a Bitcoin payment this phone was
+    // cut off in the middle of is settled first (places.js).
+    if (calledOff(await current(c))) return json({ error: 'called', detail: FREE_WORDS.changed }, 409);
+    if (nightIsOver(show, await stageNow(show), ukTime())) return json({ error: 'over', detail: FREE_WORDS.over }, 409);
+    if ((await placeOf(c.pass))?.coins) {
+      await settlePlaces({ pass: c.pass });
+      if (await hasTicket(c.pass)) return json({ error: 'have_one', detail: 'You already have a ticket.' }, 409);
+      if ((await placeOf(c.pass))?.coins) return json({ error: 'paying', detail: 'Your Bitcoin payment is still going through.' }, 409);
+    }
+    if (kind === 'room' && (await roomFull(show, c.pass))) return json({ error: 'sold_out', detail: 'Sold out.' }, 409);
     const may = await startCard(c); // one internet address starts so many (limits.js)
     if (may.wait) { await heldUp(c, 'cards'); return json({ error: 'busy', detail: BUSY.card(may.wait) }, 429); }
+    const no = await keepPlace(c, { show, kind, blind }); // two minutes to pay: nobody is charged for a place somebody else is paying for
+    if (no) return no;
     try {
       const collab = kind === 'room' && barCollab(show); // a Bar collab's drink is in the one price (and a surprise: session 85c)
       const what = kind === 'room' ? 'Venue ticket' : 'Watch online ticket';
@@ -180,6 +216,7 @@ export function mountCardTickets(route, pass) {
     catch (e) { return json({ error: 'stripe', detail: e.message }, 502); }
     if (pi.status !== 'succeeded') return json({ status: pi.status }); // not paid (yet): the note stays for the next check
     const { code, retry, ...out } = await landTicket(pi, account);
+    if (out.in) await holdPlace(c, 0, null); // no place is kept for it any more (limits.js)
     return json(out, code || 200);
   });
 }

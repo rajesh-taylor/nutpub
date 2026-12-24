@@ -23,11 +23,11 @@ export function mountUpfront(route, admin, crew = admin) { // crew: the artist o
       return null;
     },
     cashuGate((c) => c.status.dueSats, async (c) => `${(await showOf(c)).title || 'The show'}: a free stream for ${c.status.viewers} viewers`,
-      { lockTo: () => NUTPUB_KEY, kind: 'upfront', owner: () => 'The NutPub' }),
-    async (c) => {
-      const s = c.status;
-      const was = (await kv.get('freePaid', null)) || { pence: 0, sats: 0 };
-      await kv.set('freePaid', { pence: was.pence + s.due, sats: was.sats + c.paid, viewers: s.viewers, minutes: s.minutes, at: now() });
-      return json({ ...(await freeStatus(await showOf(c))), paidNow: c.paid });
-    });
+      { lockTo: () => NUTPUB_KEY, kind: 'upfront', owner: () => 'The NutPub',
+        grant: async (c, sats) => { // kept with the payment, or neither (fx04)
+          const s = c.status;
+          const was = (await kv.get('freePaid', null)) || { pence: 0, sats: 0 };
+          return [kv.setSql('freePaid', { pence: was.pence + s.due, sats: was.sats + sats, viewers: s.viewers, minutes: s.minutes, at: now() })];
+        } }),
+    async (c) => json({ ...(await freeStatus(await showOf(c))), paidNow: c.paid }));
 }

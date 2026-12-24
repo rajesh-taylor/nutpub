@@ -12,7 +12,7 @@ const drain = async (req) => {
 export const chain = (...steps) => async (c) => {
   for (const step of steps) {
     const res = await step(c);
-    if (res) { await drain(c.req); return res; }
+    if (res) { await drain(c.req); if (c.took) res.headers.set('X-Paid', '1'); return res; }
   }
   await drain(c.req);
   return json({ error: 'not_found' }, 404);

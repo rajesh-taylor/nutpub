@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { kit, people, gig, day, PEOPLE as P, STAGE, blindOf, count, storage } from './stage-kit.js';
+import { artist } from './mint-kit.js';
 import { kv, run } from '../server/db.js';
 import { Counts, addressOf, half, keepHeld, HELD, TICKETS, CARDS, PRACTICE, BUSY, FRONT } from '../server/limits.js';
 import { takeSeat, VIEWER_LIMIT } from '../server/live.js';
@@ -332,7 +333,7 @@ test('each limit that holds somebody up is counted, by its own name, and nobody 
   await cards();
   for (let i = 0; i < 32; i += 1) await pay(PUB, i % 2);
   assert.deepEqual(k.stage.counts.held, { cards: 2 });
-  assert.deepEqual(Object.keys(HELD).sort(), ['cards', 'practice', 'stream', 'tickets', 'ticketsWait']);
+  assert.deepEqual(Object.keys(HELD).sort(), ['cards', 'places', 'practice', 'stream', 'tickets', 'ticketsWait']);
 });
 test('practice gigs refused are counted at the front door', async () => {
   const front = frontDoor();
@@ -363,4 +364,15 @@ test('a count that can’t be written holds nobody up', async (t) => {
   c.heldUp('tickets'); t.mock.timers.tick(5000); await null;
   c.heldUp('tickets');
   assert.deepEqual(c.held, { tickets: 1 });
+});
+test('a paid ticket’s last places: one address asking the price, always as somebody new, keeps half of them, and everybody else can still pay', async () => {
+  await k.on(async () => { await people(gig({ capacity: 10, date: day(5), ticket: { free: false, price: 1000 } })); await run('DELETE FROM places'); });
+  assert.equal((await k.call('PUT', '/api/admin/artist-key', P.artist, { pubkey: artist })).status, 200);
+  const price = async (ip) => k.call('GET', '/api/door/ticket', { ...(await person(ip)), 'X-Blind': await blindOf(blinds++ % 900) });
+  const all = []; for (let i = 0; i < 20; i += 1) all.push(await price(PUB));
+  assert.equal(all.filter((r) => r.status === 402).length, 5); assert.equal(all[19].error, 'busy'); assert.match(all[19].detail, /^Nothing was taken\./);
+  for (let i = 0; i < 5; i += 1) assert.equal((await price(`198.51.100.${i + 1}`)).status, 402);
+  assert.equal((await price('198.51.100.9')).error, 'sold_out');
+  later(2 * 60_000 + 1000);
+  assert.equal((await price('198.51.100.9')).status, 402, 'nobody paid: free again');
 });

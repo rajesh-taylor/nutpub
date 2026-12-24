@@ -66,3 +66,24 @@ test('refused: another amount, the address\'s limits, its own error, no https, n
   globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
   assert.match(await code('sam@wallet.example', 1234), /^502 .*didn’t answer/);
 });
+
+test('the invoice comes from the address\'s own site, or the one its wallet is known to use; nowhere else is even asked', async () => {
+  const code = async (address) => { try { await invoiceFor(address, 1234); return 'ok'; } catch (e) { return `${e.status} ${e.detail}`; } };
+  for (const callback of ['https://wallet.example/cb/sam', 'https://pay.wallet.example/cb/sam']) { wallet({ callback }); assert.equal(await code('sam@wallet.example'), 'ok', callback); }
+  for (const callback of ['https://evil.example/cb/sam', 'https://wallet.example.evil.com/cb/sam', 'https://notwallet.example/cb/sam', 'https://user:pw@wallet.example/cb/sam', 'https://wallet.example:8443/cb/sam',
+    'https://127.0.0.1/cb/sam', 'https://[::1]/cb/sam', 'https://2130706433/cb/sam', 'https://localhost/cb/sam', 'https://box.local/cb/sam', 'https://metadata.google.internal/cb/sam', 'http://wallet.example/cb/sam', 'javascript:1']) {
+    const asked = wallet({ callback });
+    assert.match(await code('sam@wallet.example'), /^409 /, callback); assert.equal(asked.length, 1, `${callback} was asked`);
+  }
+  for (const address of ['sam@127.0.0.1', 'sam@10.0.0.1.', 'sam@box.local', 'sam@db.internal', 'sam@router.lan']) { const asked = wallet(); assert.match(await code(address), /^409 /, address); assert.equal(asked.length, 0, address); }
+});
+test('sent on to another address: refused, at either step, and never followed', async () => {
+  for (const step of ['/.well-known/lnurlp/sam', '/cb/sam']) for (const status of [301, 302, 303, 307, 308]) {
+    const asked = wallet(), real = globalThis.fetch;
+    const how = [];
+    // Its body is a good answer: only being sent on is wrong with it.
+    globalThis.fetch = async (url, o) => { how.push(o?.redirect); const res = await real(url, o); return new URL(url).pathname === step ? new Response(await res.text(), { status, headers: { Location: 'https://evil.example/' } }) : res; };
+    await assert.rejects(invoiceFor('sam@wallet.example', 1234), (e) => e.status === 502, `${step} ${status}`);
+    assert.ok(how.length && how.every((h) => h === 'manual')); assert.ok(!asked.some((u) => u.includes('evil')));
+  }
+});

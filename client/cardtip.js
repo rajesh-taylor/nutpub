@@ -365,7 +365,7 @@ export function cardTicket({ spot, pence, kind, pk, account, headers = () => ({}
   pay.onclick = async () => {
     pay.disabled = true; note.textContent = 'Paying…';
     const B_ = kind === 'room' ? await blind() : null;
-    const out = await card.payWith(pence, () => post('/api/card-ticket', { as: kind, blind: B_ }, headers()), check,
+    const out = await card.payWith(pence, () => post('/api/card-ticket', { as: kind, blind: B_, pence }, headers()), check,
       { tries: 8, made: (id) => { try { localStorage.setItem(KEY, JSON.stringify({ id, at: Date.now() })); } catch {} } });
     pay.disabled = false;
     if (!out.in) { note.textContent = out.error; if (out.refunded) forget(); return; }

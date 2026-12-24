@@ -39,6 +39,10 @@ CREATE TABLE IF NOT EXISTS tips (pass TEXT, sats INTEGER NOT NULL, at TEXT NOT N
 -- secret: unused since session 57 (it held the old RFC 6238 time code's secret; the door QR is BIP-340 now). Added 11 Nov: totp-migration.sql
 CREATE TABLE IF NOT EXISTS tickets (pass TEXT PRIMARY KEY, sats INTEGER NOT NULL, at TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'room', code TEXT, checked_at TEXT, secret TEXT);
 CREATE UNIQUE INDEX IF NOT EXISTS tickets_code ON tickets (code);
+-- fx04: a place kept while a ticket is paid for in Bitcoin (server/places.js). until: ms. coins: the ones the phone is having
+-- made, locked to the artist (JSON), so the mint can say whether it paid. gig: the gig's key id. Gone once the ticket is made.
+CREATE TABLE IF NOT EXISTS places (pass TEXT PRIMARY KEY, kind TEXT NOT NULL, sats INTEGER NOT NULL, until INTEGER NOT NULL,
+  blind TEXT, gig TEXT NOT NULL, coins TEXT) WITHOUT ROWID;
 -- Tickets bought by card (session 80, server/cardticket.js): one row per Stripe payment, so one payment makes one ticket
 -- (pi: Stripe's payment id) and a browser holds one ticket (pass). The ticket itself is the row in tickets (sats 0);
 -- this keeps its pounds, the NutPub's 5% and Stripe's own figures for Takings. Cleared with the night's tickets.

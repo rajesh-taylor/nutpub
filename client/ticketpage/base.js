@@ -60,8 +60,8 @@ const KEEP = kind === 'home' ? '-home' : '';
 const { pence, sats } = priceOf(show, kind);
 // A free ticket (wn15): one press, and not a word about money on the page. over: the night has been.
 const FREE = kind === 'room' && isFree(show);
-let over = FREE && nightIsOver(show, firstStage.stage, ukTime());
-const setOver = (is) => { over = is; }; // the free ticket's press and the watch on the stage set it too
+let over = nightIsOver(show, firstStage.stage, ukTime());
+const setOver = (is) => { over = is; }; // a press and the watch on the stage set it too
 if (!FREE) healthP.then((h) => { $('tp-demo').hidden = !h?.mint?.test; }).catch(() => {}); // bt01: a demo says nothing is charged
 // tp07: the choice In the room or Watch online, on a gig that sells both (Rajesh's call b, 8 Dec).
 const BOTH = bothKinds(show);

@@ -2,8 +2,8 @@
 import { satsFrom } from '../../server/money.js';
 import { signer, sign, publish } from '../nostr.js';
 import { ask } from '../ask.js';
-import { tipped, show, zapTo, pass, health, modH } from '../viewer.js';
-import { paidFetch, refusal, balance, wallet } from './wallet.js';
+import { tipped, show, zapTo, health } from '../viewer.js';
+import { paidFetch, holdNutzap, refusal, balance, wallet } from './wallet.js';
 import { cardBox } from './card.js';
 import { T, say, $, sats } from './base.js';
 import { inFiat, rate, unit } from './money.js';
@@ -20,7 +20,7 @@ async function tip(button) {
   button.disabled = true;
   try {
     const words = said();
-    const res = await paidFetch('/api/tip', words);
+    const res = await paidFetch({ what: 'tip', url: '/api/tip', most: show.tip.price, keep: words });
     if (res.ok) { sent(); tipped(res); paidTip(show.tip.price, !!words['X-Message']); } else say(await refusal(res));
   } catch (e) {
     say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
@@ -51,17 +51,13 @@ async function nutzap(b, n) {
   const url = `/api/nutzap/${n}`;
   const text = $('say-text').value.trim();
   const words = said(); // read once: what's checked before paying is what's sent, whatever's typed while the fan signs
-  // Once paid, the sats are locked to the artist: with no note, or a note refused, they go as a plain tip (never lost).
-  const plainTip = async (token, why) => {
-    const res = await fetch(`/api/tip/${n}`, { headers: { 'X-Pass': pass, 'X-Cashu': token, ...words, ...modH() } });
-    if (res.ok) { sent(); tipped(res); received({ line: why(sats(n)), small: fees() }); } else say(await refusal(res));
-  };
+  // Once paid, the sats are locked to the artist: with no note, or a note refused, they go as a plain tip (never lost). Kept
+  // on this phone until then (paying.js): left for three minutes to sign, then it goes by itself, as a plain tip too.
   try {
     const s = await signer();
     if (!s) throw new Error('Sign in with Nostr again first.');
-    const ask = await fetch(url, { method: 'POST', headers: { 'X-Pass': pass, ...words, ...modH() } });
-    if (ask.status !== 402) { say(await refusal(ask)); return; }
-    const token = await wallet.pay(ask.headers.get('X-Cashu'));
+    const paid = await holdNutzap({ what: 'tip', url, method: 'POST', most: n, keep: words, note: { zap: true } }, 3 * 60_000);
+    if (paid.res) { say(await refusal(paid.res)); return; }
     const proofs = wallet.lastProofs.map(({ amount, id, secret, C, dleq }) => ({ amount: Number(amount), id, secret, C, ...(dleq ? { dleq } : {}) }));
     let event = null;
     say('Sign the Nutzap in your Nostr app…', true);
@@ -69,14 +65,11 @@ async function nutzap(b, n) {
       event = await sign(s, { kind: 9321, created_at: Math.floor(Date.now() / 1000), content: text,
         tags: [...proofs.map((p) => ['proof', JSON.stringify(p)]), ['u', health.mint.url], ['p', zapTo.pubkey], ['alt', `A Nutzap for ${show.artist || 'the artist'} at The NutPub`]] });
     } catch {}
-    if (!event) { await plainTip(token, W.plainZap); return; } // not signed
-    const res = await fetch(url, { method: 'POST', headers: { 'X-Pass': pass, 'X-Cashu': token, 'Content-Type': 'application/json', ...modH() }, body: JSON.stringify({ event }) });
-    if (res.ok) {
-      sent(); tipped(res);
-      publish(event, zapTo.relays).catch(() => {}); // in public, where any Nostr app can see it
-      received({ line: W.nutzap(sats(n), NUTZAPS().find((z) => z.sats === n)?.emoji), small: fees() });
-    } else if (res.status === 400) await plainTip(token, W.zapRefused); // the note didn't pass (signed too late, say)
-    else say(await refusal(res));
+    const res = await paid.send(event);
+    if (!res.ok) { say(await refusal(res)); return; }
+    sent(); tipped(res);
+    if (event && !res.plain) publish(event, zapTo.relays).catch(() => {}); // in public, where any Nostr app can see it
+    received({ line: !event ? W.plainZap(sats(n)) : res.plain ? W.zapRefused(sats(n)) : W.nutzap(sats(n), NUTZAPS().find((z) => z.sats === n)?.emoji), small: fees() });
   } catch (e) {
     say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
   } finally { for (const x of $('nutzap-btns').children) x.disabled = false; balance(); }
@@ -148,7 +141,7 @@ export function tipsStart2() {
     if (!n) return;
     $('own-pay').disabled = true;
     try {
-      const res = await paidFetch(`/api/tip/${n}`, said());
+      const res = await paidFetch({ what: 'tip', url: `/api/tip/${n}`, most: n, keep: said() });
       if (res.ok) {
         sent(); tipped(res); paidTip(n);
         ownForm(false);
