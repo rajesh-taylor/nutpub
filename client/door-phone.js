@@ -9,7 +9,7 @@ import { checkAlone } from './door-offline.js';
 import { scanAnswer, answerOf } from './door-words.js';
 
 export const IDLE_MS = 10 * 60_000; // no scan for 10 minutes: locked
-const KEY = 'nutpub-door-key'; // a door helper's door session (server/door.js)
+const KEY = 'nutpub-door-key'; // a door helper's door session (server/door-phones.js)
 const OPEN = 'nutpub-door-open'; // '1' while the door is open on this phone
 const AT = 'nutpub-door-at'; // when it was last used
 const SHUT = 'nutpub-door-shut'; // '1' once the site has been told it's locked: that session only takes late lists now

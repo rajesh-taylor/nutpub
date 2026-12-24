@@ -14,7 +14,7 @@ export const asks = (text, type, base) => {
   const find = { html: /(?:href|src)="(\/[^"]+\.(?:css|js)(?:\?[^"]*)?)"/g, css: /url\(\s*["']?([^"')]+)["']?\s*\)/g, js: /["'](\.{1,2}\/[\w./-]+\.js)["']/g }[type];
   return [...new Set([...text.matchAll(find)].map((m) => m[1]).filter((u) => /^\.{0,2}\//.test(u)).map((u) => new URL(u, base).href))];
 };
-const NOT = /door-look|\/wallet-|\/judge/; // drawings, and what a page with no signal can't use
+const NOT = /\/wallet-|\/judge/; // what a page with no signal can't use
 
 const scopeOf = (path) => path.replace(/\.html$/, '');
 let keeping = null;

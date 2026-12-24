@@ -72,7 +72,7 @@ export async function keepMoved(m) {
 export async function closeNights(at = Date.now()) {
   const cutoff = new Date(at - KEEP_DAYS * DAY).toISOString();
   const done = [];
-  // When the gig ended: stamped by End night (door.js), or here the first day its date has gone. A gig opened again,
+  // When the gig ended: stamped by End night (night.js), or here the first day its date has gone. A gig opened again,
   // or a next gig, takes the stamp away.
   await dropOldKeys(at);
   await batch(tidyDoor(at)); // the door phones' sessions (wn14e)

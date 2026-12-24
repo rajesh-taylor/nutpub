@@ -1,6 +1,6 @@
 // bt02, Check tickets at the door (wn14a; /practice on a demo stage of gig 'door'). The laptop shows a practice ticket's
 // door QR, made as a bought one is: the seed here, only the blinded ticket sent, signed blind by tonight's gig key, then
-// unblinded here (no payment: server/door.js). Beside it, the QR that makes the visitor's phone the door phone (the
+// unblinded here (no payment: server/door-phones.js). Beside it, the QR that makes the visitor's phone the door phone (the
 // demo's DOOR pass, which opens this stage's door only). Show a screenshot freezes a QR from two minutes ago: Try again.
 import { ticketFrom, unblind } from '../server/blind.js';
 import { stepAt, STEP } from '../server/totp.js';

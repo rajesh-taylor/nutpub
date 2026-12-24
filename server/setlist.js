@@ -11,7 +11,7 @@ import { usePhotos } from './photo.js';
 import { getRate } from './rate.js';
 import { satsFrom } from './money.js';
 import { seedMods } from './mods.js';
-import { addMessage } from './door.js';
+import { addMessage } from './messages.js';
 import { randomHex } from './http.js';
 
 const ukDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });

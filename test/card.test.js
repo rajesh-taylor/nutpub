@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { configure } from '../server/config.js';
 import { useDb, d1Stage, addColumns, kv, run, one, all } from '../server/db.js';
-import { addMessage } from '../server/door.js';
+import { addMessage } from '../server/messages.js';
 import { keepGigLine } from '../server/closing.js';
 import { clearGig } from '../server/shows.js';
 import { cardState, tipPence, fee, fees, stripeOn, demoOn, DEMO_ACCOUNT } from '../server/stripe.js';

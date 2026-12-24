@@ -66,7 +66,7 @@ export function stripeFields({ pk, account }, { express = false, look = LOOK } =
     const { error: wrong } = await group.submit();
     if (wrong) { failed(); return { error: wrong.message }; }
     const madeIt = await make().catch(() => ({}));
-    // A word on the list or a link: the server's own words (door.js, wordlist.js); nothing is charged.
+    // A word on the list or a link: the server's own words (messages.js, wordlist.js); nothing is charged.
     if (!madeIt.secret) { failed(); return { error: madeIt.detail || (/ /.test(madeIt.error || '') ? madeIt.error : 'That didn’t go through. Try again in a minute.'), refused: madeIt.error }; }
     const { error, paymentIntent } = await stripe.confirmPayment({ elements: group, clientSecret: madeIt.secret, redirect: 'if_required',
       confirmParams: { return_url: location.href } });

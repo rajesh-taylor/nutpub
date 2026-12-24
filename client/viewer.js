@@ -1,20 +1,23 @@
 // The viewer page: the set, 10 seconds at a time. Each piece's sound is bought just before it plays (NUT-24:
 // a 402, paid in the same request from this browser's own wallet); its picture comes with it. Stop paying and it
 // stops at once. "Free, with tips" shows play without a 402. The tip button is a 402 of its own.
-import { openWallet, walletStep } from './wallet.js';
 import { keepSeed, seedText, userIdOf, opens, blindFor } from './ticket.js';
 import { warm, openSealed } from './passkey.js';
 import { ask, PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW } from './viewer/base.js';
-import { rate, inFiat, fiat, SYMBOL, unit, saysSats, reads, moneyStart1, moneyStart2 } from './viewer/money.js';
-import { todoTip, todoPlace, todoDraw, TODO, todoMark, judgeBoxStart1, judgeBoxStart2, judgeBoxStart3, judgeBoxStart4 } from './viewer/judge-box.js';
-import { liveFees, unlockAudio, playing, readyLive, pays, stop, stoppedAt, next, play, nextPiece, playerStart1, playerStart2, playerStart3 } from './viewer/player.js';
-import { intoView, nutzapButton, tip, tipsStart1, tipsStart2 } from './viewer/tips.js';
+import { rate, inFiat, fiat, reads, moneyStart1, moneyStart2 } from './viewer/money.js';
+import { todoTip, todoDraw, todoMark, judgeBoxStart1, judgeBoxStart2, judgeBoxStart3, judgeBoxStart4 } from './viewer/judge-box.js';
+import { liveFees, unlockAudio, playing, readyLive, pays, stop, play, nextPiece, playerStart1, playerStart2, playerStart3 } from './viewer/player.js';
+import { nutzapButton, tip, tipsStart1, tipsStart2 } from './viewer/tips.js';
 import { qrOpen, myDoor, split, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, ticketTab, withTicket, pint, tidyKeys, ticketStart1, ticketStart2, ticketStart3, ticketStart4 } from './viewer/ticket.js';
-import { sent, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
-import { el, waiting, nostrStart } from './viewer/nostr-sign-in.js';
-import { received, W, pounds } from './viewer/received.js';
-import { refundLine as refundWords } from '../server/refund-line.js';
-import { nightWords, shotOf, todayWord, isFree } from './ticketview.js';
+import { lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
+import { nostrStart } from './viewer/nostr-sign-in.js';
+import { received, W } from './viewer/received.js';
+import { nightWords, todayWord, isFree } from './ticketview.js';
+import { wallet, balance, fill, paidFetch, refusal, walletStart } from './viewer/wallet.js';
+import { body, tab, showTab, layoutStart1, layoutStart2, layoutStart3 } from './viewer/layout.js';
+import { cardHere, cardTicketBox, refundSaid, refundLine, cardStart1, cardStart2 } from './viewer/card.js';
+import { countdown } from './viewer/countdown.js';
+import { replayLines, replayStart } from './viewer/replay.js';
 
 // ---- Settings, words and formats (viewer/base.js)
 
@@ -135,10 +138,6 @@ spentHere += liveSpentSoFar;
 // ---- The player (viewer/player.js)
 playerStart1();
 // What this browser has given tonight: minutes watched and tips. A free stream says so, and asks for a tip.
-// Card tips (session 62): pounds, not sats, so their own small line under the total. Only this browser knows them,
-// for tonight: forgotten after 18 hours, so the next gig starts at nothing.
-let cardHere = 0;
-try { const c = JSON.parse(localStorage.getItem(`nutpub-card${KEEP}`) || 'null'); if (c && Date.now() - c.at < 18 * 3600e3) cardHere = c.pence || 0; } catch {}
 const meter = () => {
   const given = (free ? 0 : spentHere + liveFees) + tippedHere + ticketHere;
   // In £, $ or €: one figure, card tips in it (the flags read the whole night). In sats: the card's pounds beside it,
@@ -162,112 +161,8 @@ let todoReady = false; // the first render: the door's state is known
 // ---- The judges' to-do box (viewer/judge-box.js)
 judgeBoxStart2();
 
-// ---- The wallet (Coco, in this browser).
-// Opened in the background: a browser with a long history can take seconds, and the page needn't wait for it.
-// Everything that uses the wallet waits for it instead; the balance shows "…" until then.
-let realWallet = null;
-const walletReady = openWallet(health.mint.url, `nutpub${KEEP}`).then((w) => (realWallet = w));
-const wallet = {
-  balance: () => walletReady.then((w) => w.balance()),
-  pay: (creq) => walletReady.then((w) => w.pay(creq)),
-  topup: (n) => walletReady.then((w) => w.topup(n)),
-  topupDone: (id) => walletReady.then((w) => w.topupDone(id)),
-  on: (event, fn) => { walletReady.then((w) => w.on(event, fn)); },
-  get lastFee() { return realWallet?.lastFee || 0; },
-  get lastProofs() { return realWallet?.lastProofs || []; },
-  forgettable: () => walletReady.then((w) => w.forgettable()),
-  forget: () => walletReady.then((w) => w.forget()),
-};
-// Every coin here checked against the mint's public keys, offline (session 78): a bad one is said once, in the console
-// and on the page; nothing is stopped, the fan can still move them.
-walletReady.then((w) => w.checkCoins()).then(({ checked, bad }) => {
-  if (!bad) return void (checked && console.info(`[wallet] ${checked} coins checked here against the mint's public keys: all signed`));
-  console.warn(`[wallet] ${bad} of ${checked} coins failed the mint's signature check (NUT-12)`);
-  say('Some coins here don’t match the mint’s public keys. Move your sats to your own wallet.');
-}).catch(() => {});
-const balance = async () => {
-  const have = await wallet.balance();
-  const n = have.toLocaleString('en-GB');
-  $('balance').classList.remove('opening');
-  $('balance').textContent = inFiat() ? fiat(have) : n;
-  const d = document.getElementById('door-balance'); // on the door's ticket box too: you see what you have before you pay
-  if (d) d.textContent = n;
-  $('tab-balance').textContent = $('strip-balance').textContent = inFiat() ? fiat(have) : n; // the Wallet tab, the full-screen strip
-};
-// Until the wallet answers, say so: an empty balance would look like lost sats.
-$('balance').classList.add('opening');
-$('balance').textContent = '';
-// If it never opens, say so: every wallet button waits for it, and a button that does nothing looks broken.
-const walletTrouble = (text) => { $('balance').classList.add('opening'); $('balance').textContent = text; };
-let walletFailed = false;
-walletReady.catch((e) => { // Safari with Block All Cookies, for one, refuses a site its storage
-  walletFailed = true;
-  // The error can come wrapped (Coco's own Error with "SecurityError ..." in its message), so read both.
-  const blocked = /SecurityError|security context|insecure/i.test(`${e.name} ${e.message}`);
-  walletTrouble(blocked ? (/iPhone|iPad/.test(navigator.userAgent)
-    ? 'This browser blocks the wallet. In Settings → Apps → Safari → Advanced, turn off Block All Cookies, then reload. Or use another browser.'
-    : 'This browser blocks the wallet: it may be set to block all cookies. Allow them for this site and reload, or use another browser.')
-    : `Your wallet didn't open: ${e.message}`);
-});
-setTimeout(() => { if (!realWallet && !walletFailed) walletTrouble(`Wallet stuck: ${walletStep.now}. Try reloading.`); }, 20_000);
-balance().catch(() => {});
-wallet.on('proofs:saved', balance);
-// On the test mint every wallet fills itself to 150,000 test sats when the page opens: nobody fiddles before the show.
-async function fill() {
-  const have = await wallet.balance();
-  if (!health.mint.test || have >= TOP_UP / 2) return;
-  const { id } = await wallet.topup(TOP_UP - have);
-  for (let i = 0; i < 30 && !(await wallet.topupDone(id)); i += 1) await new Promise((r) => setTimeout(r, 1000));
-  await balance();
-}
-// (Called once the stage is known, below: after the night, an emptied wallet stays empty. Rajesh 18 Nov: it refilled
-// to 150,000 when the fan came back from Cashu.me.)
-if (!show.wallet.on) { $('wallet-link').removeAttribute('href'); $('wallet-page').hidden = true; } // balance only
-$('topup').hidden = !health.mint.test;
-$('wallet-page').parentElement.classList.toggle('solo', !health.mint.test);
-$('play').disabled = $('big-play').disabled = false;
-$('tip').disabled = $('ov-tip').disabled = !show.tip.price;
-
-$('door-topup').onclick = () => $('topup').onclick();
-$('topup').onclick = async () => {
-  $('topup').disabled = true;
-  if (!realWallet) say('Your wallet is still opening. One moment…');
-  try {
-    const { id } = await wallet.topup(TOP_UP);
-    for (let i = 0; i < 30 && !(await wallet.topupDone(id)); i += 1) await new Promise((r) => setTimeout(r, 1000));
-    await balance();
-    say(`+${TOP_UP.toLocaleString('en-GB')} test sats.`, true);
-  } catch (e) { say(e.message); }
-  $('topup').disabled = false;
-};
-
-// ---- NUT-24: ask; on a 402, pay the creqA from this wallet and ask again with the cashuB.
-// Safe retry (if on): a lost reply is asked for again with the same token, which the server answers without
-// charging twice.
-async function paidFetch(url, extra = {}) {
-  const headers = { 'X-Pass': pass, ...modH(), ...extra };
-  const res = await fetch(url, { headers });
-  if (res.status !== 402) return res;
-  const token = await wallet.pay(res.headers.get('X-Cashu'));
-  const tries = show.retry.on ? 10 : 1;
-  for (let i = 0; i < tries; i += 1) {
-    try {
-      const paid = await fetch(url, { headers: { ...headers, 'X-Cashu': token } });
-      if (i > 0) say(T.retried);
-      paid.paidWith = token;
-      return paid;
-    } catch (e) {
-      if (i === tries - 1) throw e;
-      say(T.retrying);
-      await new Promise((r) => setTimeout(r, 1500));
-    }
-  }
-}
-const refusal = async (res) => {
-  const body = await res.json().catch(() => ({}));
-  if (body.error === 'not_ready') return `${T.notReady} ${body.detail || ''}`.trim();
-  return T.refused[body.error] || body.detail || body.error || `Refused (${res.status})`;
-};
+// ---- The wallet (viewer/wallet.js)
+walletStart();
 // ---- The player (viewer/player.js)
 playerStart2();
 
@@ -285,160 +180,14 @@ tipsStart1();
 tipsStart2();
 
 // ---- The night: the door, the welcome and the free drink, the stage (doors, open, on, closed), the live chat.
-const body = document.body;
-body.dataset.as = 'home'; // one look for both (15 Nov): the page's styles follow watching at home's
-body.classList.add('one');
-body.classList.toggle('poster-view', TICKET_VIEW); // Plan gig's phone: the tall photo, no player
-// The tabs (phones): Chat, Tip, Ticket, Wallet. The first render picks one: Ticket while the venue's page needs its
-// ticket or its door QR, Chat otherwise.
-let tab = null;
-function showTab(t) {
-  tab = t;
-  body.dataset.tab = t;
-  for (const b of $('tabs').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.tab === t);
-  if (t === 'ticket') $('tabs').querySelector('.nudge')?.classList.remove('nudge');
-  todoPlace();
-}
+// ---- The page's layout (viewer/layout.js)
+layoutStart1();
 // ---- The judges' to-do box (viewer/judge-box.js)
 judgeBoxStart3();
-// One wallet card holding all the money buttons, the stretch goal over it: the venue's page and watching at home
-// alike, since one screen (15 Nov).
-{
-  body.classList.add('wallet-card');
-  // Session 63b (Rajesh 26 Nov): on a laptop the chat ends at the first screen's bottom, so its comment box sits beside
-  // the whole player, as on a video site; scrolled, it stays in view (sticky). Measured from where the columns start
-  // (under the Judges strip), never from the chat itself, which moves once it sticks.
-  const main = document.querySelector('main');
-  const fitChat = () => {
-    if (!main) return;
-    const top = main.getBoundingClientRect().top + scrollY + parseFloat(getComputedStyle(main).paddingTop);
-    body.style.setProperty('--chat-h', `${Math.max(380, Math.round(innerHeight - top - 16))}px`);
-  };
-  fitChat();
-  addEventListener('resize', fitChat);
-  if (window.ResizeObserver) new ResizeObserver(fitChat).observe(document.body); // the Judges strip changing height
-  // The wallet card: the wallet, what this costs, what just happened, the stretch goal.
-  document.querySelector('.purse').append($('goal'));
-  // The show's line under the picture, as on a video site: the artist and the date.
-  const line = Object.assign(document.createElement('div'), { className: 'show-line' });
-  $('player').after(line);
-  // What just happened ("Stopped. Nothing more is charged.") on the same line, from the right.
-  line.append(document.querySelector('.masthead'), $('when'), $('status'));
-  // The balance is a figure, not a link; the buttons say what they do.
-  const sum = $('wallet-link');
-  sum.removeAttribute('href');
-  sum.firstElementChild.textContent = 'Wallet balance';
-  sum.lastElementChild.hidden = true;
-  $('wallet-page').textContent = 'My browser wallet';
-  $('topup').textContent = 'Add test sats';
-  // The Ticket tab (a card of its own on a laptop): the venue's ticket box and the night's door and drink, or how this
-  // page watches online: the Watch online ticket (a flat fee), the price a minute and the limit.
-  $('whole').classList.add('primary', 'wide');
-  $('tab-ticket').prepend($('door'), $('at-home'), $('inside'));
-  $('at-home').append($('door-home'));
-  $('tt-online').insertBefore($('whole'), $('tt-meter'));
-  $('tt-online').insertBefore($('whole-card'), $('tt-meter')); // session 81: Pay by card goes after it, so it moves too
-  $('tt-meter').append($('price-box'), $('budget-box'));
-  $('door-home').textContent = 'Watch online instead';
-  $('door-show').textContent = 'Full screen for the door';
-  // The picture, the gig's line, then the tabs.
-  line.after($('tabs'));
-  // All the goals met: a ₿ button by them goes to the sats in the comment box.
-  $('goal-more').onclick = () => { unlockAudio(); cardBox?.close(); intoView($('say')); $('say-sats').focus({ preventScroll: true }); };
-}
-// The Tip card: the stretch goal and the tip button. On a phone it's the Tip tab; on a laptop a card in the row under
-// the picture, after the ticket's cards (Rajesh 15 Nov: with no tip button there, tipping hid in the comment box).
-const PHONE = matchMedia('(max-width: 899px)');
-const bottomSpot = document.createComment('bottom');
-document.querySelector('.bottom').before(bottomSpot);
-function phoneMoves() {
-  // A laptop: the wallet card sits over the stretch goals (Rajesh 15 Nov: what I have, the goal, then the tip buttons).
-  if (PHONE.matches) bottomSpot.after(document.querySelector('.bottom')); else $('tab-ticket').append(document.querySelector('.bottom'));
-  $('tab-tip').prepend($('goal'));
-  $('tip-btns').prepend($('tip'));
-  $('tip-btns').append($('card-tip'));
-  if (PHONE.matches) $('tab-ticket').before($('tab-tip'));
-  else $('tab-ticket').append($('tab-tip'));
-}
-phoneMoves();
-PHONE.addEventListener('change', phoneMoves);
-// Tip by card (session 62): only when the artist connected Stripe in Cellar; otherwise the buttons stay as they were.
-// Session 62b: the comment box's ₿ | £ card switch (byCard, cardtip.js cardWords); every card tip goes in the chat once
-// Stripe says paid, so the chat asks again soon after.
-var byCard = null; // var: drawUnit can run before this line
-var cardBox = null; // the card box (cardtip.js): a sats button closes it (session 68)
-const cardPaid = (pence) => { cardHere += pence; try { localStorage.setItem(`nutpub-card${KEEP}`, JSON.stringify({ pence: cardHere, at: Date.now() })); } catch {} meter(); setTimeout(() => tick().catch(() => {}), 300); };
-const cardHeaders = () => ({ 'X-Pass': pass, ...modH() });
-// A ticket by card (session 80): on a gig whose artist switched it on in Plan gig. The same ticket as a sats one once
-// the NutPub has asked Stripe: saved with a passkey, the door QR. A payment made just before the tab closed: asked again.
-var cardTicketBox = null; // var, as byCard: render can run before this line
-var cardTicketPence = cardTipsOn && cardTicketsOn ? (AS === 'home' ? cardTicketsOn.home : cardTicketsOn.room) : null;
-// A card ticket the artist refunded in Stripe (session 81): said once in this browser, until Done (session 82). The
-// venue's ticket note keeps saying it.
-function refundSaid(detail, pence = door?.refundedPence) {
-  const SEEN = `nutpub-refund-seen${KEEP}`;
-  try { if (localStorage.getItem(SEEN)) return; localStorage.setItem(SEEN, '1'); } catch {}
-  received({ back: true, stay: true, line: pence ? W.refund(pounds(pence), false) : detail });
-}
-// The artist's refund policy (Cellar, session 82), one line under Pay and Pay by card while there's a ticket to buy.
-let refundEl = null;
-function refundLine(room, ticket) {
-  const at = room ? $('door') : $('whole');
-  const on = !!refundPolicy && !ticket && !nightOver && !at.hidden && !(room && door.soldOut); // Plan gig's phone too: the artist sees what fans read
-  if (!on) { if (refundEl) refundEl.hidden = true; return; }
-  if (!refundEl) refundEl = el('p', { className: 'refund-line' });
-  refundEl.textContent = refundWords(refundPolicy, { kind: room ? 'room' : 'home', date: show.date, today: ukNow().slice(0, 10) });
-  refundEl.hidden = false;
-  const after = $('card-ticket') && !$('card-ticket').hidden ? $('card-ticket') : room ? $('buy') : !$('whole-card').hidden ? $('whole-card') : $('whole');
-  const box = $('card-ticket')?.nextElementSibling?.classList.contains('card-ticket-box') ? $('card-ticket').nextElementSibling : null;
-  const spot = box && !box.hidden ? box : after;
-  if (spot.nextElementSibling !== refundEl) spot.after(refundEl);
-}
-// later: paid, then the tab closed before the page heard (found on the next visit). Payment received either way.
-async function cardTicketPaid(out, later = false) {
-  if (out.pence) cardPaid(out.pence);
-  door = await myDoor();
-  render();
-  const amount = pounds(out.pence || cardTicketPence);
-  // A Bar collab's drink is a surprise until the door (session 85c): not a word of it here.
-  received({ stay: true, line: later ? W.laterTicket(amount, AS, false) : AS === 'home' ? W.online(amount) : W.venue(amount, false, show.artist) });
-  if (AS === 'home' && door.ticket && !playing) play();
-}
-// The gig's two card tip amounts (Plan gig, session 82): whole pounds; £5 and £10 when the artist left them empty.
-const cardTipAmounts = (show.cardTip || []).filter((n) => Number.isInteger(n)).map((n) => n * 100);
-if (cardTipsOn) import('./cardtip.js').then(({ cardTips, cardWords, resumeTip }) => {
-  cardBox = cardTips({ row: $('tip-btns'), button: $('card-tip'), also: [$('goal-card')], ...cardTipsOn, artist: show.artist, headers: cardHeaders,
-    paid: cardPaid, keep: KEEP, ...(cardTipAmounts.length ? { amounts: cardTipAmounts } : {}) });
-  byCard = cardWords({ form: $('say'), text: $('say-text'), amount: $('say-sats'), unit: $('say-unit'), ...cardTipsOn, artist: show.artist,
-    headers: cardHeaders, fiat: () => (inFiat() ? SYMBOL[unit] : null), satsLook: () => saysSats(inFiat() ? unit : 'btc'), paid: cardPaid, sent, keep: KEEP });
-  resumeTip({ keep: KEEP, artist: show.artist }); // a card tip from a tab closed just after paying: said once
-});
-// Your amount (Rajesh 15 Nov, late): the comment box's sats field is a tip of any amount; this puts the cursor there.
-$('tip-own').onclick = () => {
-  unlockAudio();
-  cardBox?.close();
-  if (PHONE.matches) body.dataset.tab = 'tip'; // the Tip tab keeps the comment box under it
-  intoView($('say-sats'));
-  $('say-sats').focus({ preventScroll: true });
-};
-if (AS === 'home') for (const a of document.querySelectorAll('a[href="/wallet.html"]')) a.href = '/wallet.html?as=home'; // its own wallet
-// The gig's pictures (tp09): the phone's fills this page before the show and Cheers after it, the laptop's is the player's
-// cover, like a video's. A logo is shown whole on its own ground, never cropped. An example gig may have a Cheers photo of
-// its own (the old strip's).
-const INFO = { shelf: showShelf, photos: showPhotos, photo: showPhoto, pictures };
-const [PHONE_SHOT, WIDE_SHOT] = [shotOf(show, INFO, 'phone'), shotOf(show, INFO, 'laptop')];
-if (colours?.ground) document.documentElement.style.setProperty('--ground', colours.ground);
-const putShot = (el, s) => { el.src = s.url; el.style.objectPosition = s.focus; el.classList.toggle('logo', s.logo); };
-putShot($('welcome-photo'), PHONE_SHOT);
-const cheers = showShelf.find((p) => p.id === photoRoles.cheers);
-if (cheers) $('closing-photo').src = cheers.url; else putShot($('closing-photo'), PHONE_SHOT);
-let cover;
-const setCover = () => {
-  cover = WIDE_SHOT.url;
-  $('player').style.background = WIDE_SHOT.logo ? `${colours?.ground || '#000'} center / contain no-repeat url("${cover}")` : `#000 ${WIDE_SHOT.focus} / cover no-repeat url("${cover}")`;
-  if (playing) $('player').style.backgroundImage = 'none';
-};
-setCover();
+layoutStart2();
+// ---- By card (viewer/card.js)
+cardStart1();
+layoutStart3();
 // The words that come from the setup page: redrawn whenever it saves (the demo changes prices live).
 // UK time now, as "YYYY-MM-DDTHH:MM", to compare with the show's date and times.
 const ukNow = () => {
@@ -482,6 +231,7 @@ let shownAt = null;
 // ---- The ticket (viewer/ticket.js)
 ticketStart1();
 let door = TICKET_VIEW ? {} : await myDoor();
+const setDoor = (d) => { door = d; }; // a ticket by card (viewer/card.js) sets it too
 if (door.refunded) refundSaid(door.refunded); // a card ticket the artist refunded in Stripe (session 81)
 ticketHere = door.ticketSats || 0;
 meter();
@@ -665,62 +415,8 @@ function render() {
 // ---- The ticket (viewer/ticket.js)
 // ---- The judges' to-do box (viewer/judge-box.js)
 judgeBoxStart4();
-// The strip at the top (gigs 1 and 2, the page of its own): the one next thing, or the way back to Show Time.
-const FAN_STRIP = TODO && AS !== 'room' && top === self;
-const playAgainIn = () => Math.max(0, 10 - Math.floor((Date.now() - stoppedAt) / 1000));
-// A step's own button in the strip (gig 2's Seen it): ticks that step.
-$('fan-line').addEventListener('click', (e) => { const k = e.target.closest('[data-todo]')?.dataset.todo; if (k) todoMark(k); });
-// The replay's badge on the picture and its line on the closing card: free with a ticket, else the rate; or why it's gone.
-function replayLines(closed) {
-  const on = replaying();
-  body.classList.toggle('replaying', on);
-  // In the page under the picture while the replay's on (it's a screen of its own otherwise).
-  if (on && !closingSpot.isConnected) { $('closing').before(closingSpot); $('when').after($('closing')); }
-  if (!on && closingSpot.isConnected) closingSpot.replaceWith($('closing'));
-  $('replay-badge').hidden = !on;
-  if (on) $('replay-badge').textContent = `Replay · ${replay.days === 1 ? 'last day' : `${replay.days} days left`}`;
-  const gone = closed && !TICKET_VIEW && replay && replay.state !== 'on';
-  const line = $('replay-line');
-  line.hidden = !on && !gone;
-  line.classList.toggle('gone', !!gone);
-  const who = show.artist?.split(' ')[0] || 'The artist';
-  const until = on ? new Date(replay.until).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
-  line.textContent = gone ? (replay.state === 'deleted' ? `${who} deleted the recording.` : 'The recording has gone. Recordings are kept for 7 days after the gig.')
-    : !on ? '' : replay.free || door.ticket ? `Your ticket plays the replay free, twice through, until ${until}: press play.`
-      : replay.bought ? `Your replay: watch it twice through, until ${until}. Press play.`
-        // UK reg 37 (session 83): digital content keeps 14 days to cancel unless the fan agrees it starts at once.
-        : `Watch the replay: ${replayPrice()}, twice through, until ${until}. Press play to pay. It starts at once, so you can’t cancel it.`;
-  replayStrip();
-}
-const closingSpot = document.createComment('closing');
-// "£4 (8,228 sats)": the artist's pounds and the sats the 402 asks for.
-const replayPrice = () => `${replay.pence ? `£${(replay.pence / 100).toFixed(2).replace(/\.00$/, '')} ` : ''}(${replay.price.toLocaleString('en-GB')} sats)`.replace(/^\((.*)\)$/, '$1');
-// Gig 2's judges (session 34): one line for the replay, in the fan's strip at the top.
-function replayStrip() {
-  if (!FAN_STRIP || !replaying() || replay.free || door.ticket) return false;
-  body.classList.add('fan-strip');
-  $('fan-line').hidden = false;
-  $('fan-line-k').textContent = 'Judges · replay';
-  $('fan-line-story').textContent = 'The night’s over, but the replay runs for 7 days.';
-  $('fan-line-story').hidden = !!replay.bought;
-  $('fan-line-text').textContent = replay.bought ? 'Now press Move my sats: the rest is yours, take it home to Cashu.me, then close that tab. Then back to Show Time.'
-    : `Press play to watch it: ${replayPrice()}, paid once. It starts at once, so it can’t be cancelled.`;
-  return true;
-}
-function fanStrip(items) {
-  if (!FAN_STRIP || replayStrip()) return;
-  body.classList.toggle('fan-strip', items.length > 0);
-  $('fan-line').hidden = !items.length;
-  if (!items.length) return;
-  const at = items.findIndex((i) => !i.done);
-  $('fan-line-k').textContent = at < 0 ? 'Judges · all done' : `Judges · ${(items.base || 0) + at + 1} of ${items.total || items.length}`;
-  const next = items[at];
-  $('fan-line-story').textContent = next?.story || '';
-  $('fan-line-story').hidden = !next?.story;
-  if (!next) $('fan-line-text').textContent = 'All done here. Go back to the Show Time tab.'; // Show Time says what's next (gig 1: the TV page first; session 45)
-  else if (next.html) $('fan-line-text').innerHTML = next.html; // our own words and icon only
-  else $('fan-line-text').textContent = `${next.text}.`;
-}
+// ---- The replay and the strip at the top (viewer/replay.js)
+replayStart();
 // ---- The judges' to-do box (viewer/judge-box.js)
 // ---- The ticket (viewer/ticket.js)
 ticketStart3();
@@ -773,48 +469,6 @@ $('buy').onclick = async () => {
 };
 // ---- The ticket (viewer/ticket.js)
 
-// ---- The countdown to the start time, on the artist's picture: days, then hours, then minutes and seconds.
-let cdTimer = null;
-let cdShape = '';
-const pad = (v) => String(v).padStart(2, '0');
-function countdown() {
-  const box = $('countdown');
-  if (box.hidden) { clearInterval(cdTimer); cdTimer = null; return; }
-  cdTimer ??= setInterval(countdown, 250);
-  const left = opensAt ? Math.ceil(opensAt - (Date.now() + skew) / 1000) : null;
-  let units = null;
-  if (left > 0) {
-    const d = Math.floor(left / 86400), h = Math.floor(left / 3600) % 24, m = Math.floor(left / 60) % 60, sec = left % 60;
-    units = d ? [[d, d === 1 ? 'day' : 'days'], [pad(h), 'hrs'], [pad(m), 'min']]
-      : h ? [[pad(h), 'hrs'], [pad(m), 'min'], [pad(sec), 'sec']] : [[pad(m), 'min'], [pad(sec), 'sec']];
-  }
-  const shape = units ? units.map((u) => u[1]).join() : left === null ? 'soon' : 'now';
-  if (shape !== cdShape) { // a new layout: build it once, then only the numbers change
-    cdShape = shape;
-    const digits = $('cd-digits');
-    if (units) {
-      digits.replaceChildren(...units.flatMap(([, label], i) => {
-        const unit = Object.assign(document.createElement('span'), { className: 'cd-unit' });
-        unit.append(document.createElement('b'), Object.assign(document.createElement('small'), { textContent: label }));
-        return i ? [Object.assign(document.createElement('span'), { className: 'cd-sep', textContent: ':', ariaHidden: 'true' }), unit] : [unit];
-      }));
-    } else digits.replaceChildren(Object.assign(document.createElement('span'), { className: 'cd-soon', textContent: left === null ? 'Starting soon' : 'Starting now' }));
-    $('cd-label').hidden = !units;
-    $('cd-when').textContent = opensAt ? `${new Date(opensAt * 1000).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} your time` : '';
-  }
-  if (units) {
-    const bs = $('cd-digits').querySelectorAll('b');
-    units.forEach(([v], i) => {
-      if (bs[i].textContent === String(v)) return;
-      bs[i].textContent = v;
-      bs[i].classList.remove('tick'); void bs[i].offsetWidth; bs[i].classList.add('tick');
-    });
-    box.setAttribute('aria-label', `Live in ${units.map(([v, l]) => `${Number(v)} ${l}`).join(' ')}`);
-  } else box.setAttribute('aria-label', left === null ? 'Starting soon' : 'Starting now');
-  box.classList.toggle('final', left !== null && left > 0 && left <= 60);
-  box.classList.toggle('last10', left !== null && left > 0 && left <= 10);
-  box.classList.toggle('now', left !== null && left <= 0);
-}
 // ---- The live chat (viewer/chat.js)
 chatStart1();
 // ---- The ticket (viewer/ticket.js)
@@ -893,19 +547,10 @@ async function tick() {
   chat(now);
 }
 render();
-// Pay by card (session 80), once everything render() reads is in place.
-if (cardTicketPence) import('./cardtip.js').then(async ({ cardTicket }) => {
-  cardTicketBox = cardTicket({ spot: AS === 'home' ? $('whole-card') : $('buy'), pence: cardTicketPence, kind: AS === 'home' ? 'home' : 'room',
-    ...cardTipsOn, headers: cardHeaders, keep: KEEP, blind: () => blindFor(pass, KEEP), paid: cardTicketPaid });
-  render();
-  // Asked even with the ticket already here: Stripe's note may have made it while the tab was closed (session 81),
-  // and the fan hears so once (session 82).
-  const seen = await cardTicketBox.resume();
-  if (seen?.in) await cardTicketPaid(seen, true); else if (seen?.refunded) refundSaid(seen.detail, seen.pence); else if (seen?.detail) say(seen.detail);
-});
+cardStart2();
 tidyKeys();
 document.body.classList.add('ready'); // the page shows once it knows what to show (no flash of Doors before the ticket)
 tick().catch(() => {}).finally(nextTick);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick().catch(() => {}).finally(nextTick); });
 
-export { balance, meter, words, byCard, liveSpentSoFar, resumeAt, colours, cover, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, paidFetch, wallet, setReplay, replay, render, setFreeUntil, refusal, addSpent, replayLines, cues, pass, modH, showTab, body, judge, tab, tippedHere, stage, playAgainIn, todoReady, fanStrip, tipped, cardBox, zapTo, health, me, INVITE, noInvite, judgeGig, skew, ukNow, spentHere, ticketHere, gonePass, opened, tick };
+export { health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, judgeGig, spentHere, ticketHere, gonePass, zapTo };

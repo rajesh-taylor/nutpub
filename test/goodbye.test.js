@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
@@ -8,7 +8,7 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 // No "forget", no 7-day line about the night, no "All done".
 test('the fan’s goodbye: thanks and a signature, nothing to forget', () => {
   const page = read('public/index.html');
-  const js = read('client/viewer.js');
+  const js = ['client/viewer.js', ...readdirSync(new URL('../client/viewer', import.meta.url)).map((f) => `client/viewer/${f}`)].map(read).join('\n'); // and its parts (se27)
   assert.match(page, /<p class="thanks">Thanks for coming tonight\.<\/p>/);
   assert.match(page, /<p class="sign" id="sign"><\/p>/);
   // Rajesh 9 Dec (later): no Clear link and no Cashu.me line: less is more while the sats are moving.

@@ -4,7 +4,8 @@ import { seedFor, keepSeed, seedText, userIdOf, keepSealed, toOpen, signedTicket
 import { passkeysWork, makePasskey, checkPasskey, tidyPasskeys, handleOf, keepHandle } from '../passkey.js';
 import { nightOf, nightWords, todayWord, SHOW_AT } from '../ticketview.js';
 import { shortY } from '../../server/blind.js';
-import { show, colours, pass, judge, judgeGig, door, skew, stage, ukNow, online, MOD, free, spentHere, tippedHere, ticketHere, tab, showTab, render, gonePass } from '../viewer.js';
+import { show, colours, pass, judge, judgeGig, door, skew, stage, ukNow, online, MOD, free, spentHere, tippedHere, ticketHere, render, gonePass } from '../viewer.js';
+import { tab, showTab } from './layout.js';
 import { KEEP, AS, TICKET_VIEW, $, say } from './base.js';
 import { reads } from './money.js';
 import { IN_SHOW } from './judge-box.js';

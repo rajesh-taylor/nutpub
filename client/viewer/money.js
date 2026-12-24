@@ -1,6 +1,8 @@
 // The gig page's ₿ / £ / $ / € switch and today's rate: only the reading changes, every payment is in sats.
 import { money, satsFrom } from '../../server/money.js';
-import { balance, meter, words, byCard, render } from '../viewer.js';
+import { meter, words, render } from '../viewer.js';
+import { balance } from './wallet.js';
+import { byCard } from './card.js';
 import { sats, $ } from './base.js';
 import { MIN_TIP } from './tips.js';
 import { lastGoal, goal, feed, TIP_ONLY } from './chat.js';

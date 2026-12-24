@@ -1,0 +1,57 @@
+// A free ticket (ticketpage.js; wn15, tp09): one press on a phone; on a laptop the press shows one QR, and the scan is the asking.
+import { FREE_WORDS, expectOf, freeAfter } from '../ticketview.js';
+import { blindFor } from '../ticket.js';
+import { $, body, PREVIEW, onPhone, say, show, KEEP, FREE, pass, dropPass, ensurePass, myDoor, door, setDoor, setOver } from './base.js';
+import { view, render } from '../ticketpage.js';
+
+let scanning = false; // a laptop, Get my ticket pressed: the one QR, and what it does
+function drawFree() {
+  if (!FREE) return;
+  if (onPhone()) scanning = false; // the window made as narrow as a phone's: the button again
+  const on = scanning && view === 'buy';
+  body.classList.toggle('tp-free', view === 'buy');
+  body.classList.toggle('tp-qr', on);
+  $('tp-scanme').hidden = !on;
+  $('tp-expect').hidden = view !== 'buy' || on || !expectOf(show); // the QR takes its place
+  $('tp-after').textContent = freeAfter(onPhone());
+  $('tp-open').hidden = PREVIEW || (view === 'buy' && !on);
+}
+
+// ---- Get my ticket (wn15): a free ticket, given by the server with nothing to pay. Pressed again after a dropped signal,
+// the same browser gets the same ticket back.
+async function getFree() {
+  if (PREVIEW) return;
+  const b = $('get-free');
+  b.disabled = true;
+  b.classList.add('busy');
+  say('');
+  try {
+    let r = null;
+    for (let i = 0; i < 2 && !r?.ok; i += 1) { // a pass the server has forgotten: once more with a new one
+      if (r && r.status !== 403) break;
+      if (r) dropPass();
+      await ensurePass();
+      const res = await fetch('/api/door/free', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pass': pass }, body: JSON.stringify({ blind: await blindFor(pass, KEEP) }) });
+      r = { ok: res.ok, status: res.status, ...(await res.json().catch(() => ({}))) };
+    }
+    if (r.ok) setDoor(await myDoor());
+    else if (r.error === 'full') door.soldOut = true;
+    else if (r.error === 'over') setOver(true);
+    else return say(r.detail || FREE_WORDS.noSignal);
+    render();
+  } catch { say(FREE_WORDS.noSignal); } finally { b.disabled = false; b.classList.remove('busy'); }
+}
+export function freeStart() {
+  // On a phone the ticket opens here. On a laptop the press takes nothing yet: it shows the QR, and the scan is the asking.
+  $('get-free').onclick = () => {
+    if (PREVIEW) return;
+    if (onPhone()) { getFree(); return; }
+    scanning = true;
+    drawFree();
+    $('scan-h').focus({ preventScroll: true });
+    $('tp-row').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  $('get-here').onclick = getFree;
+}
+
+export { drawFree, getFree };

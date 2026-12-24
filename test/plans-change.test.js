@@ -14,7 +14,7 @@ import { closeNights } from '../server/closing.js';
 import { serve } from '../server/app.js';
 import { makeChallenge, b64u } from '../server/passkey.js';
 import { ticketFrom, unblind, doorProof } from '../server/blind.js';
-import { gigKey } from '../server/door.js';
+import { gigKey } from '../server/tickets.js';
 import { stepAt } from '../server/totp.js';
 import { calledNotice, insideWords, newsText, viewOf, chipsOf } from '../client/ticketview.js';
 import { ANSWERS, answerOf, STATE_WORDS } from '../client/door-words.js';

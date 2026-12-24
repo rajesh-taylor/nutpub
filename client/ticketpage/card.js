@@ -1,0 +1,96 @@
+// Pay by Card (ticketpage.js): Stripe's own form, the money straight to the artist's Stripe.
+import { pounds, waysOf } from '../ticketview.js';
+import { blindFor } from '../ticket.js';
+import { $, wait, post, stripeInfo, show, kind, KEEP, pence, cardOk, payable, artist, pass, ensurePass, door } from './base.js';
+import { refund } from './gig.js';
+import { landed, ticketWords } from './bought.js';
+import { view, setView, render } from '../ticketpage.js';
+
+// ---- Pay by card: Stripe's form in the NutPub's navy, full width (client/cardtip.js). One payment, one ticket.
+const CARD_KEY = `nutpub-cardticket${KEEP}`;
+let card = null;
+const cardHeaders = () => ({ 'X-Pass': pass });
+// Stripe's form and the wallet, made once, only when the fan presses Pay by Card (wn14e-b, Rajesh 20 Dec, for the
+// Privacy page: Stripe's script brings its own tracking, and a fan paying in Bitcoin never meets it). From 8 Dec until
+// then it was made as the page opened, so Pay by Card opened at once. Its script starts loading on the press itself
+// (pointerdown, above).
+let cardOpen = null, cardShown = false;
+const openCard = () => cardOpen || (cardOpen = (async () => {
+  $('card-wallets').hidden = false; // laid out (unseen) while Stripe looks for a wallet, so its buttons can measure
+  const { stripeFields, WARM } = await import('../cardtip.js');
+  card = stripeFields(stripeInfo, { express: true, look: WARM });
+  $('card-spot').replaceChildren(card.field);
+  $('card-wallet-spot').replaceChildren(card.wallet.field);
+  card.onWallet((pay) => payTicket(pay));
+  await card.ready;
+  card.amount(pence, { ticket: true });
+  // The wallet buttons and the card form show together, once (session 86: nothing jumps): Stripe says within a
+  // moment (about half a second) whether this browser has Apple Pay or Google Pay; past 2.5 s the card form shows alone.
+  const has = await Promise.race([card.wallet.ready, wait(2500).then(() => false)]);
+  const local = /(^|\.)localhost$/.test(location.hostname);
+  if (!has && local) $('card-wallet-spot').replaceChildren(Object.assign(document.createElement('p'), { className: 'tp-wallet-local', textContent: 'Apple Pay or Google Pay shows here on the stage’s own address.' }));
+  $('card-wallets').hidden = !has && !local;
+})().catch((e) => { card = null; cardOpen = null; throw e; }));
+// Paying: the amber button itself says so, with a spinner (session 85b), not a small line under it.
+const cardBusy = (on) => {
+  $('card-go').disabled = on;
+  $('card-go').classList.toggle('busy', on);
+  $('card-go').textContent = on ? 'Paying…' : `Pay ${pounds(pence)}`;
+};
+// One payment, one ticket, whichever way the card comes: the form (Pay £35) or Apple Pay / Google Pay (session 86).
+// pay: the card form's, or the wallet's (cardtip.js onWallet); the NutPub makes the payment and asks Stripe the same.
+let cardPaying = false;
+async function payTicket(pay) {
+  if (cardPaying) return;
+  cardPaying = true;
+  cardBusy(true);
+  $('card-note').textContent = '';
+  try {
+    await ensurePass();
+    const B_ = kind === 'room' ? await blindFor(pass, KEEP) : null;
+    const out = await pay(pence, () => post('/api/card-ticket', { as: kind, blind: B_ }, cardHeaders()),
+      (id) => post('/api/card-ticket/check', { id }, cardHeaders()),
+      { tries: 8, made: (id) => { try { localStorage.setItem(CARD_KEY, JSON.stringify({ id, at: Date.now() })); } catch {} } });
+    cardBusy(false);
+    if (!out.in) { $('card-note').textContent = out.error || 'That didn’t go through. Try again in a minute.'; return; }
+    try { localStorage.removeItem(CARD_KEY); } catch {}
+    $('card-note').textContent = '';
+    await landed(ticketWords(pounds(out.pence || pence)));
+  } finally { cardPaying = false; cardBusy(false); }
+}
+// Paid, then the tab closed before the page heard (Stripe's note landed it): said once, on the next visit.
+async function resumeCard() {
+  let held = null;
+  try { held = JSON.parse(localStorage.getItem(CARD_KEY) || 'null'); } catch {}
+  if (!held?.id || !pass) return;
+  if (Date.now() - held.at > 7 * 86400e3) { try { localStorage.removeItem(CARD_KEY); } catch {} return; }
+  const seen = await post('/api/card-ticket/check', { id: held.id }, cardHeaders()).catch(() => ({}));
+  if (seen.in || seen.status === 'refunded' || seen.error) { try { localStorage.removeItem(CARD_KEY); } catch {} }
+  if (seen.in && view !== 'bought') await landed(ticketWords(pounds(seen.pence || pence), true));
+}
+
+export function cardStart() {
+  $('pay-card').addEventListener('pointerdown', () => { import('../cardtip.js').then((m) => m.warmStripe()).catch(() => {}); }, { once: true });
+  $('pay-card').onclick = async () => {
+    $('pay-card').setAttribute('aria-pressed', 'true');
+    setView('card');
+    $('card-go').textContent = `Pay ${pounds(pence)}`;
+    $('card-words').textContent = `The money goes straight to ${artist}, through Stripe. ${refund}`;
+    $('card-back').textContent = waysOf({ show, kind, cardOk, payable, door }).bitcoin ? '← Pay in Bitcoin instead' : '← Back';
+    $('pay-card').setAttribute('aria-pressed', 'false');
+    if (cardShown) return;
+    $('card-note').textContent = 'Opening Stripe’s card form…';
+    $('tp-card').classList.add('opening');
+    try {
+      await openCard();
+      cardShown = true;
+      $('card-note').textContent = '';
+      $('card-go').disabled = false;
+    } catch { $('card-wallets').hidden = true; $('card-note').textContent = 'Stripe’s card form didn’t open. Try again in a minute.'; }
+    $('tp-card').classList.remove('opening');
+  };
+  $('card-go').onclick = () => payTicket((...a) => card.payWith(...a));
+  $('card-back').onclick = () => { if (waysOf({ show, kind, cardOk, payable, door }).bitcoin) $('pay-btc').onclick(); else render(); };
+}
+
+export { resumeCard };

@@ -1,7 +1,7 @@
 // A free-to-watch stream, paid for up front (session 35, agreed with Rajesh 19 Nov): no gig may lose us money. On
 // Plan gig the artist picks the most viewers at once; the price (shows.js freePence: by viewers and hours, plus the
 // spare hour) is one 402 from the artist's own wallet, locked to the NutPub's key (NUT-11), never to this server.
-// More viewers or a longer show later: the difference. Until it's paid the stream can't open (door.js, live.js).
+// More viewers or a longer show later: the difference. Until it's paid the stream can't open (night.js, live.js).
 import { kv } from './db.js';
 import { json, now } from './http.js';
 import { cashuGate } from './gate.js';

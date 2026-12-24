@@ -5,7 +5,7 @@
 // gig key signs it once Stripe says paid, so the door can't tell a card ticket from a sats one, nor which purchase it
 // came from. On for every gig once Stripe is connected in Cellar (tp04: How fans pay is set once, not per gig).
 // Session 83 (Rajesh 4 Dec), one price since 85c: a Bar collab's drink is the artist's offer, costed into the ticket,
-// nothing split out; the bar pours it once on the ticket's door QR (door.js), and the artist settles with the venue
+// nothing split out; the bar pours it once on the ticket's door QR (bar.js), and the artist settles with the venue
 // before the night.
 //
 // One payment, one ticket: the payment is made by the server when the fan presses Pay, with a note of what it's for
@@ -22,7 +22,7 @@ import { current, currentShow, barCollab } from './shows.js';
 import { json, body, now, randomHex } from './http.js';
 import { stripe, stripeAccount, stageTag, cardTipsOn, fee, fees } from './stripe.js';
 import { isPoint } from './blind.js';
-import { gigKey, keepSigned, signedFor, hasTicket } from './door.js';
+import { gigKey, keepSigned, signedFor, hasTicket } from './tickets.js';
 
 // A card ticket's price in pence, from the £ price the artist set in Plan gig; null where there's no card ticket.
 // room: the venue ticket (its one price); home: the Watch online ticket. £1 to £500.

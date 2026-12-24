@@ -1,6 +1,9 @@
 // The gig page's live chat: the stretch goal, links, the mod bar, the pinned line, the messages and sending one.
 import { ask } from '../ask.js';
-import { tipped, MOD, show, opened, stage, modH, free, tippedHere, body, tick, byCard, paidFetch, refusal, balance, pass } from '../viewer.js';
+import { tipped, MOD, show, opened, stage, modH, free, tippedHere, tick, pass } from '../viewer.js';
+import { paidFetch, refusal, balance } from './wallet.js';
+import { body } from './layout.js';
+import { byCard } from './card.js';
 import { $, STAGE_ID, say, AS, T } from './base.js';
 import { inFiat, fiat } from './money.js';
 import { IN_SHOW, homeHello, todoMark } from './judge-box.js';

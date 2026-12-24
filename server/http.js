@@ -29,6 +29,8 @@ export async function body(c, limit = 16 * 1024) {
   c.body = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
   return c.body;
 }
+export const list = (v) => (Array.isArray(v) ? v : []);
+export const str = (v) => (typeof v === 'string' ? v : ''); // a field from outside: text, or nothing
 
 // Two secrets compared in the same time whether they match or not (their SHA-256s, so length says nothing either).
 export async function same(a, b) {

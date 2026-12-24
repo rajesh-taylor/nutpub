@@ -3,7 +3,7 @@
 // drink in the one price, with no price of its own. Stripe is played here by a stand-in fetch (no network). Run: npm test
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { configure } from '../server/config.js';
 import { useDb, kv, run, one } from '../server/db.js';
@@ -14,6 +14,9 @@ import { mountDoor } from '../server/door.js';
 import { ticketFrom } from '../server/blind.js';
 import { ticketFirst, serve } from '../server/app.js';
 import { placeOf, clock, whenShort, timesLine, dayBefore, kindOf, priceOf, inTicket, homeLine, viewOf, waysOf, walletsFor, passkeyName, mapLink, feeLine, btcRefusal, SHOW_AT, posterPhoto, DEFAULT_PHOTO, btcLine, ticketSteps, icsOf } from '../client/ticketview.js';
+
+// The ticket page's script and its parts (se27), read as one.
+const ticketPage = ['client/ticketpage.js', ...readdirSync('client/ticketpage').map((f) => `client/ticketpage/${f}`)].map((f) => readFileSync(f, 'utf8')).join('\n');
 
 let db, routes, stripe, realFetch;
 const meta = (r) => ({ meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } });
@@ -133,7 +136,7 @@ test('a paid gig planned before Cellar is ever opened offers no Bitcoin button t
   assert.equal(viewOf({ show, kind: 'room', payable: false }), 'notyet');
   assert.equal(viewOf({ show, kind: 'room', payable: false, cardOk: true }), 'buy');
   assert.deepEqual(waysOf({ show, kind: 'room', payable: false, cardOk: true }), { bitcoin: false, card: true });
-  assert.match(readFileSync('client/ticketpage.js', 'utf8'), /const payable = PREVIEW \|\| !!info\.artistKey;/);
+  assert.match(ticketPage, /const payable = PREVIEW \|\| !!info\.artistKey;/);
 });
 
 // ---- Bar collab (dk01): the drink in the one price, no price of its own, a surprise until the door scan.
@@ -264,13 +267,13 @@ test('one photo per gig: the landscape one everywhere, cropped round one focus p
   assert.equal(posterPhoto({}, {}, '/old.jpg'), '/old.jpg');
   assert.equal(posterPhoto({}, {}), DEFAULT_PHOTO);
   // The page uses it for the hero, the small header while paying and the ticket's thumbnail: never a second shot.
-  const js = readFileSync('client/ticketpage.js', 'utf8');
+  const js = ticketPage;
   assert.match(js, /\['tp-photo', SHOT\.url\], \['tp-mini-photo', SHOT\.small\], \['tk-photo', SHOT\.small\]/); // part 3: the artist's pick (test/photos.test.js)
   assert.doesNotMatch(js, /pick\('tall'\)|PHONE\.matches \? 'tall'/);
 });
 
 test('the tries are gone: no ?look= switch, no tries stylesheet, Stripe in the warm panel', () => {
-  const js = readFileSync('client/ticketpage.js', 'utf8');
+  const js = ticketPage;
   assert.doesNotMatch(js, /TRY|look=|ticket-try|tryStripeLook/);
   assert.doesNotMatch(readFileSync('client/cardtip.js', 'utf8'), /tryStripeLook/);
   assert.throws(() => readFileSync('public/ticket-try.css'));
@@ -310,7 +313,7 @@ test('a bought ticket shows its door QR at once and says what to do next', () =>
   assert.deepEqual(ticketSteps({ show, kind: 'room', now: '2026-12-06T18:00', sealed: true }).lines, ['Open it with your passkey to show your door QR.']);
   assert.deepEqual(ticketSteps({ show: { ...show, door: { on: false } }, kind: 'room', now: '2026-12-06T18:00' }).lines, ['Save your ticket with a passkey.']);
   assert.deepEqual(ticketSteps({ show: { ...show, door: { on: false } }, kind: 'room', now: '2026-12-06T18:00', saved: true }).lines, ['Your ticket is saved in your passkey.']);
-  const js = readFileSync('client/ticketpage.js', 'utf8');
+  const js = ticketPage;
   assert.match(js, /const showQr = scan && !!door\.mine/); // no day-before wait on this page
   assert.doesNotMatch(js, /qrFrom|qrOpen/);
   // Watch online: when and where, then Watch now once it has started.
@@ -362,7 +365,7 @@ test('the bought ticket’s right column in Rajesh’s order, and its words (tp0
   assert.match(col, /id="keep-note">In case you lose your phone\.</);
   assert.match(col, /Ticket saved<\/p>\s*<p class="tp-small" id="saved-note" hidden>Open this page on any of your phones and your ticket is here\.</);
   assert.match(col, /<p class="tp-small tp-remind" id="wallet-note">Keep a reminder for the night\.<\/p>/);
-  const js = readFileSync('client/ticketpage.js', 'utf8');
+  const js = ticketPage;
   assert.match(js, /line\.replace\(\/ \(Your ticket is\|Both are\) below\\\.\$\/, ''\)/); // beside it on a laptop, not below
   const show = clean(gig({ date: '2026-12-28', doors: '19:30', streams: '20:00', lastOrders: '23:00', door: { on: true } })).show;
   const ics = icsOf({ show, kind: 'room', url: 'https://abc123.thenutpub.com/longy' });
@@ -375,7 +378,7 @@ test('the door QR’s frame (tp04; tp09): where to show it and THE NUTPU₿ in B
   const html = readFileSync('public/ticket.html', 'utf8');
   const css = readFileSync('public/ticket.css', 'utf8');
   const app = readFileSync('public/app.css', 'utf8');
-  const js = readFileSync('client/ticketpage.js', 'utf8');
+  const js = ticketPage;
   const frame = readFileSync('client/qframe.js', 'utf8');
   const FRAME = /<div class="qf[^"]*"[^>]*>\s*<div class="qf-code"><img [^>]*><\/div>\s*<span class="qf-foot"><b class="qf-say">Show at the door<\/b><span class="qf-sign">THE NUTPU<i>₿<\/i><\/span><\/span>\s*<svg class="qf-ring" aria-hidden="true"><rect class="qf-track"\/><rect class="qf-run"\/><\/svg>\s*<\/div>/g;
   assert.equal(html.match(FRAME)?.length, 1);
@@ -408,5 +411,5 @@ test('the door QR’s frame (tp04; tp09): where to show it and THE NUTPU₿ in B
 });
 
 test('the door QR is digits at level M on both ticket pages, so its squares are bigger (wn14c-test: 57 a side, not 77)', () => {
-  for (const f of ['client/ticketpage.js', 'client/viewer/ticket.js']) assert.match(readFileSync(f, 'utf8'), /qrArtSrc\(doorLink\(door\.mine, step\), \{[^}]*peanut: true[^}]*\}\)/); // level M is qrArt's own (test/qr-art.test.js)
+  for (const f of ['client/ticketpage/bought.js', 'client/viewer/ticket.js']) assert.match(readFileSync(f, 'utf8'), /qrArtSrc\(doorLink\(door\.mine, step\), \{[^}]*peanut: true[^}]*\}\)/); // level M is qrArt's own (test/qr-art.test.js)
 });

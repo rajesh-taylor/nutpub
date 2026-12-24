@@ -9,7 +9,7 @@ import { kv, one, all, run, siteUrl, stageDb } from './db.js';
 import { current } from './shows.js';
 import { STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, FEE_PERCENT } from './config.js';
 import { json, body, now } from './http.js';
-import { addMessage, noGuestLinks } from './door.js';
+import { addMessage, noGuestLinks } from './messages.js';
 import { noBadWords } from './wordlist.js';
 import { modOf } from './mods.js';
 import { walletDomain } from './wallets.js';
@@ -150,7 +150,7 @@ export const tipPence = (x) => (Number.isInteger(x) && x >= TIP_FLOOR_PENCE && x
 export const fee = (pence) => Math.round((pence * FEE_PERCENT) / 100);
 
 // The words with a card tip (session 62b, the comment box's £ card): the same checks as a sats comment's (links are
-// for the moderators; the slur list and the artist's own words), at most 140 characters (door.js clips them).
+// for the moderators; the slur list and the artist's own words), at most 140 characters (messages.js clips them).
 const cardText = async (c) => String((await body(c))?.text || '');
 
 export function mountStripe(route, admin, pass) {

@@ -45,7 +45,7 @@ export async function applyHidden() {
   if (people.size) for (const r of await all('SELECT pass, pubkey FROM nostr')) if (people.has(r.pubkey)) passes.add(r.pass);
   const list = JSON.stringify([...passes]);
   // Session 56: lines coming back (Undo, Stop) are older than fans' last line, so their chats would never ask for them
-  // again; the tick sends them for 2 minutes (door.js chatSince), and each chat puts them back in their place.
+  // again; the tick sends them for 2 minutes (messages.js chatSince), and each chat puts them back in their place.
   const back = await all('SELECT id FROM messages WHERE deleted = 2 AND pass NOT IN (SELECT value FROM json_each(?))', list);
   if (back.length) {
     const at = Date.now();

@@ -10,7 +10,7 @@ import { current, showOf, saveShow, stageNow, freeStatus } from './shows.js';
 import { one, all, run } from './db.js';
 import { cashuGate } from './gate.js';
 import { artistKey } from './takings.js';
-import { hasTicket } from './door.js';
+import { hasTicket } from './tickets.js';
 import { modOf } from './mods.js';
 import { json } from './http.js';
 import { closesAt } from './stages.js';

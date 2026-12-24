@@ -170,7 +170,7 @@ export function clean(input = {}) {
     door: { on: free || on(input.door?.on) || (['artist', 'venue'].includes(input.drink?.mode) && on(input.ticket?.on)), reentry: REENTRY.includes(input.door?.reentry) ? input.door.reentry : 'stamp' },
     poster: posterOf(input.poster),
     // Bar collab (session 85c, board dk01): a drink at the bar in the ticket's one price, agreed with the venue. No drink
-    // price and no coin: the bar scans the ticket's own door QR and pours once (door.js). reveal: when the fan's phone
+    // price and no coin: the bar scans the ticket's own door QR and pours once (bar.js). reveal: when the fan's phone
     // says so, 'door' (as soon as the door lets them in) or 'stage' (when the artist tells the room, from Show Time).
     // until: the time the drink runs out (the last song, say); '' is Ends. Older shows' drink price and QR time go.
     drink: { mode: !free && ['artist', 'venue'].includes(input.drink?.mode) ? 'artist' : 'off', reveal: input.drink?.reveal === 'stage' ? 'stage' : 'door', until: TIME.test(input.drink?.until) ? input.drink.until : '' }, // 'venue': before 29 Oct
@@ -259,7 +259,7 @@ export async function clearGig() {
 
 // A gig called off on its night and moved: its tickets stand (the same gig key signed them). Whoever was scanned in before
 // it was called off comes in again on the new night; a door phone that had no signal then and sends its scans now is late
-// for a night that didn't happen (doorFrom, server/door.js).
+// for a night that didn't happen (doorFrom, server/door-late.js).
 async function moveGig() {
   await kv.set('doorFrom', now());
   await batch([sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql("DELETE FROM kv WHERE key IN ('endedAt', 'drinkSaid')"), ...endPasses()]); // the drink is announced again, on the night

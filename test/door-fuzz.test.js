@@ -15,7 +15,7 @@ import { DatabaseSync } from 'node:sqlite';
 // different QR is checked once and its answer kept. Only the door's own imports of blind.js (the server's
 // and the phone's) are wrapped, only here.
 registerHooks?.({
-  resolve: (what, ctx, next) => ((what === './blind.js' && ctx.parentURL?.endsWith('/server/door.js')) || (what === '../server/blind.js' && ctx.parentURL?.endsWith('/client/door-offline.js')) ? { url: 'kept:blind', shortCircuit: true } : next(what, ctx)),
+  resolve: (what, ctx, next) => ((what === './blind.js' && /\/server\/(door-list|door-late|door-phones|tickets|bar)\.js$/.test(ctx.parentURL)) || (what === '../server/blind.js' && ctx.parentURL?.endsWith('/client/door-offline.js')) ? { url: 'kept:blind', shortCircuit: true } : next(what, ctx)),
   load: (url, ctx, next) => (url !== 'kept:blind' ? next(url, ctx) : { format: 'module', shortCircuit: true, source: `
     import { checkProof as real, readProof as read, freshProof as fresh } from ${JSON.stringify(new URL('../server/blind.js', import.meta.url).href)};
     export * from ${JSON.stringify(new URL('../server/blind.js', import.meta.url).href)};
@@ -39,7 +39,7 @@ const { configure } = await import('../server/config.js');
 const { sqliteStage, withStage, useDb, d1Stage, kv, run, one, all } = await import('../server/db.js');
 const { serve } = await import('../server/app.js');
 const { blank } = await import('../server/shows.js');
-const { AGAIN_MS } = await import('../server/door.js');
+const { AGAIN_MS } = await import('../server/rules.js');
 const { ticketFrom, signBlind, unblind, doorProof, makeGigKey, unb64u, b64u, readProof } = await import('../server/blind.js');
 const { stepAt } = await import('../server/totp.js');
 const { proofDigits, digitsProof } = await import('../server/doorqr.js');
@@ -48,7 +48,7 @@ const { checkAlone } = await import('../client/door-offline.js');
 const { doorPhone, readLine, readCount, ticketId } = await import('../client/door-phone.js');
 const { readMe } = await import('../client/kept-ticket.js');
 const { asks, mayReload } = await import('../client/keep-page.js');
-const { IDLE_MS } = await import('../server/door.js');
+const { IDLE_MS } = await import('../server/rules.js');
 
 const schema = readFileSync('schema.sql', 'utf8');
 const SETUP = 'a'.repeat(64);
@@ -140,7 +140,7 @@ const aloneAt = (proof) => { const k = `${proof}${stepAt(clock)}`; if (!alone.ha
 const ODD = ['null', 'true', '7', '-1', '1e400', '""', '"x"', '[]', '{}', '[[]]', '[null]', `"${'x'.repeat(5000)}"`, `"${'a'.repeat(32)}"`, `["${'a'.repeat(32)}"]`, `[["${'b'.repeat(32)}"]]`,
   '{"toString":1,"valueOf":1}', '{"length":3}', '"\\u0000"', '"\'; DROP TABLE door_in; --"', '"2026-12-20T20:00:00Z"'];
 const FIELDS = ['items', 'kind', 'which', 'undo', 'at', 'id', 'of', 'proof', 'word', 'blind', 'B_', 'code', 'challenge', 'ids'];
-const DOOR_ROUTES = [...readFileSync('server/door.js', 'utf8').matchAll(/route\('(GET|POST|DELETE|PUT)', '(\/api\/(?:admin\/)?(?:door|bar)[^']*)'/g)].map((m) => [m[1], m[2]]);
+const DOOR_ROUTES = [...['door', 'door-phones', 'door-late', 'tickets', 'bar'].map((f) => readFileSync(`server/${f}.js`, 'utf8')).join('\n').matchAll(/route\('(GET|POST|DELETE|PUT)', '(\/api\/(?:admin\/)?(?:door|bar)[^']*)'/g)].map((m) => [m[1], m[2]]);
 const JS_ERROR = /Cannot read|is not a function|is not iterable|Unexpected token|SQLITE|TypeError|RangeError|server_error|convert object/;
 
 test('every door route, with a door helper’s own session and the door on, sent the wrong thing: no 500, and the count still stands', async () => {

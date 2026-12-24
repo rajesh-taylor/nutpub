@@ -9,7 +9,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { useDb, kv, run, one } from '../server/db.js';
 import { chain } from '../server/http.js';
 import { blank, clearGig, clean } from '../server/shows.js';
-import { mountDoor, gigKey } from '../server/door.js';
+import { mountDoor } from '../server/door.js';
+import { gigKey } from '../server/tickets.js';
 import { ticketFrom, signBlind, unblind, doorProof, makeGigKey, shortY } from '../server/blind.js';
 import { stepAt } from '../server/totp.js';
 

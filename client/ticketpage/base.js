@@ -1,0 +1,127 @@
+// The ticket page's settings, before anything is drawn (ticketpage.js): the gig as the server filled it in, this browser's
+// pass, and what it holds. Every other part reads these; nothing here draws but the no-signal line.
+import { kindOf, priceOf, isFree, nightIsOver, ukTime, bothKinds, placeOf, nightOf } from '../ticketview.js';
+import { shortY } from '../../server/blind.js';
+import { keepSeed, toOpen, signedTicket } from '../ticket.js';
+import { keepMe, keptMe, keptSkew, dropMe } from '../kept-ticket.js';
+import { wasKept } from '../keep-page.js';
+
+const $ = (id) => document.getElementById(id);
+const body = document.body;
+const PREVIEW = top !== self; // Plan gig's phone: what a new fan sees, nothing to press
+const PHONE = matchMedia('(max-width: 760px)');
+const SIDEWAYS = matchMedia('(min-width: 761px) and (max-height: 500px) and (pointer: coarse)'); // a phone held sideways (tp09): the same page as upright, never a QR to scan with itself
+const onPhone = () => PHONE.matches || SIDEWAYS.matches;
+const say = (text) => { $('status').textContent = text || ''; };
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+// The first questions, asked again until answered (se24, as the player page's): pub Wi-Fi drops.
+let missing = 0;
+let offline = false; // this ticket is the kept one: the site hasn't answered
+function showSignal() {
+  $('no-signal').hidden = !missing || offline; // a ticket that works says so under its QR, where the fan looks (Rajesh, 20 Dec)
+}
+async function ask(url, opts) {
+  let missed = false;
+  for (let i = 0; ; i += 1) {
+    let r = null;
+    try { r = await fetch(url, opts); } catch {}
+    if (r && r.status < 500) { if (missed) { missing -= 1; showSignal(); } return r; }
+    if (!missed) { missed = true; missing += 1; showSignal(); }
+    await wait(([1, 2, 4, 8][i] ?? 15) * 1000);
+  }
+}
+const post = (path, data, headers = {}) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(data) })
+  .then(async (r) => ({ ok: r.ok, ...(await r.json().catch(() => ({}))) }));
+// UK time now, "YYYY-MM-DDTHH:MM", as the player page compares with the gig's date and times.
+const ukNow = () => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+};
+
+// The page arrives filled in (server/app.js ticketPage, session 85b): the gig and the stage's step inside it, so the
+// poster shows at once. The mint's address (only for Pay in Bitcoin) is asked for meanwhile, never waited on.
+let first = null;
+try { first = JSON.parse($('tp-first')?.textContent || 'null'); } catch {}
+const healthP = ask('/api/health').then((r) => r.json());
+const [info, firstStage] = first?.info ? [first.info, first.stage || {}] : await Promise.all([
+  ask('/api/show').then((r) => r.json()),
+  ask('/api/stage').then((r) => r.json()).catch(() => ({})),
+]);
+const { show, cardTips: stripeInfo = null, cardTickets: cardInfo = null, refunds = null, walletCards = {}, path = '/' } = info;
+// A moderator's link (#mod=… or #invite=…): the player page, where mods work (?live always opens it).
+if (/(^|[#&])(mod|invite)=/.test(location.hash)) { location.replace(`${path}?live${location.hash}`); await new Promise(() => {}); }
+
+const AS = new URLSearchParams(location.search).get('as') === 'home' ? 'home' : 'room';
+const kind = kindOf(show, AS);
+const KEEP = kind === 'home' ? '-home' : '';
+const { pence, sats } = priceOf(show, kind);
+// A free ticket (wn15): one press, and not a word about money on the page. over: the night has been.
+const FREE = kind === 'room' && isFree(show);
+let over = FREE && nightIsOver(show, firstStage.stage, ukTime());
+const setOver = (is) => { over = is; }; // the free ticket's press and the watch on the stage set it too
+if (!FREE) healthP.then((h) => { $('tp-demo').hidden = !h?.mint?.test; }).catch(() => {}); // bt01: a demo says nothing is charged
+// tp07: the choice In the room or Watch online, on a gig that sells both (Rajesh's call b, 8 Dec).
+const BOTH = bothKinds(show);
+// Postponed, cancelled or moved (mo36a; server/plans.js). OFF: nothing to get, and nothing to show at the door.
+const called = info.called || null;
+const OFF = ['postponed', 'cancelled'].includes(called?.state) ? called.state : '';
+const cardOk = !!(stripeInfo && cardInfo && cardInfo[kind]);
+const payable = PREVIEW || !!info.artistKey; // Plan gig's own phone always shows the price
+// A Bar collab's drink is a surprise (Rajesh, session 85): no word of it on this page until the door lets the fan in
+// (session 85c, nightOf): then, as the artist chose, at once or when they tell the room.
+const place = placeOf(show);
+const artist = show.artist || 'The artist';
+let skew = wasKept() ? keptSkew() : firstStage.now ? firstStage.now - Date.now() : 0; // kept: the page's own clock is from then
+const setSkew = (ms) => { skew = ms; };
+document.title = `${show.artist || 'The gig'} · Tickets · The NutPub`;
+
+// ---- This browser's pass: the same one the player page uses (nutpub-pass, or nutpub-pass-home for Watch online).
+// A ticket's link (#ticket=<pass>&seed=…, the player page's Save ticket) brings it to this browser too.
+const linked = new URLSearchParams(location.hash.slice(1));
+if (/^[\w-]{8,128}$/.test(linked.get('ticket') || '')) {
+  try { localStorage.setItem(`nutpub-pass${KEEP}`, linked.get('ticket')); } catch {}
+  if (/^[\w-]{43}$/.test(linked.get('seed') || '')) keepSeed(linked.get('ticket'), linked.get('seed'), KEEP);
+  history.replaceState(null, '', location.pathname + location.search);
+}
+let pass = null;
+try { pass = PREVIEW ? null : localStorage.getItem(`nutpub-pass${KEEP}`); } catch {}
+if (!/^[\w-]{8,128}$/.test(pass || '')) pass = null; // cut short or changed on the phone: as if there were none
+const dropPass = () => { pass = null; try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} };
+const setPass = (p) => { pass = p; };
+// A pass only once the fan presses Pay: looking at the page makes nothing.
+async function ensurePass() {
+  if (pass) return pass;
+  pass = (await ask('/api/pass', { method: 'POST' }).then((r) => r.json())).pass;
+  try { localStorage.setItem(`nutpub-pass${KEEP}`, pass); } catch {}
+  return pass;
+}
+// What this browser holds: its ticket (the venue ticket unblinded here, for the door QR), a sealed one to open.
+// No pass yet: nothing to ask (sold out comes inside the page). A pass the server doesn't know (403) is dropped: one
+// question, not two (session 85b).
+async function myDoor() {
+  if (!pass) return { soldOut: !!first?.soldOut };
+  // A room ticket opens with no signal (wn14e): this browser's last answer about it, until the site gives a new one.
+  const kept = kind === 'room' && !PREVIEW ? keptMe(pass) : null;
+  const me = { headers: { 'X-Pass': pass } };
+  let r = kept ? await fetch('/api/door/me', { ...me, signal: AbortSignal.timeout(wasKept() ? 1500 : 4000) }).catch(() => null) : await ask('/api/door/me', me);
+  let d = null;
+  if (r?.status === 403) d = await r.json().catch(() => null);
+  if (r?.status === 403 && (d?.error || !kept)) { dropPass(); dropMe(); return { soldOut: !!first?.soldOut }; }
+  d = r?.ok ? await r.json().catch(() => null) : null;
+  offline = !!kept && typeof d?.ticket !== 'boolean';
+  d = offline ? kept : d || {};
+  showSignal();
+  if (d.ticketKind === 'room') {
+    try { d.mine = await signedTicket(pass, d, KEEP); } catch { d.mine = null; }
+    d.sealed = d.mine ? null : toOpen(pass, KEEP);
+    d.night = nightOf({ show, door: d, short: d.mine ? shortY(d.mine.t.y) : null, now: ukNow() });
+  }
+  if (!offline && kind === 'room' && !PREVIEW) { if (d.ticketKind === 'room') keepMe(pass, d, d.mine ? shortY(d.mine.t.y) : null, skew); else dropMe(); }
+  return d;
+}
+let door = await myDoor();
+const setDoor = (d) => { door = d; };
+
+export { $, body, PREVIEW, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor };

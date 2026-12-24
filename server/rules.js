@@ -1,0 +1,54 @@
+// The rules of the night, with no server in them: given the facts, the answer. Whoever asks reads the facts first (door.js,
+// door-phones.js, tickets.js, bar.js, messages.js, night.js), so a test can try each rule thousands of times
+// (test/rules.test.js). Three things are never decided here: one ticket, one entry; the last place in the room; one drink a
+// ticket. Two phones may ask at the same moment, so each is one statement in the database (door-list.js, tickets.js, bar.js).
+export const ASLEEP_MS = 12 * 3_600_000;
+export const IDLE_MS = 12 * 60_000; // the phone's own lock is at 10 minutes: two minutes' grace for a slow clock
+export const AGAIN_MS = 30_000; // a second scan of a ticket just let in shows Come in again (the doorman's double scan)
+
+// What a scan answers. signed: by this gig's key. otherNight: by the key of another of this stage's nights. was: when this
+// ticket came in, or null. fresh: the QR is from now, not a picture of one. 'ok': may come in, once it's marked.
+export function scanAnswer({ signed, otherNight = null, was = null, fresh }) {
+  if (!signed) return otherNight ? 'night' : 'unknown';
+  if (was) return 'already';
+  return fresh ? 'ok' : 'stale';
+}
+// The doorman's double scan: the same ticket again within 30 s of letting it in says Come in again, counted once. Only
+// a fresh QR: a friend's screenshot of it is Already in.
+export const againNow = ({ result, fresh, at, now }) => result === 'already' && fresh && now - Date.parse(at) < AGAIN_MS;
+
+// Places left in the room: venue tickets only. No capacity set: no limit.
+export const isFull = (capacity, taken) => !!capacity && taken >= capacity;
+
+// Whether a door phone's session still opens the door. helper: its crew row, or none. closed: the door has closed for the
+// night. late: it's sending what it kept with no signal, which a sleeping session still may.
+// 'gone' (removed, or left too long) · 'ended' (tonight's pass is over) · 'locked' · 'asleep' · 'open'.
+export function doorPhoneIs({ helper, session, now, closed = false, late = false }) {
+  if (!helper) return 'gone';
+  if (helper.tonight) { if (now >= helper.tonight || closed) return 'ended'; }
+  else if (now - session.at > ASLEEP_MS) return 'gone';
+  if (session.locked) return 'locked';
+  return !helper.tonight && now - session.at > IDLE_MS && !late ? 'asleep' : 'open';
+}
+
+// Whether the bar may pour now: null, or the no with its words' facts.
+// on: a Bar collab on a gig with tickets. hours: barHours (shows.js). reveal, said: told on stage, and whether it has been.
+// sec: now, in seconds.
+export function barIsShut({ on, hours, reveal, said, sec }) {
+  if (!on) return { result: 'off' };
+  if (hours.opens && sec < hours.opens) return { result: 'early', opens: hours.opensAt };
+  if (hours.ends && sec >= hours.ends) return { result: 'closed', ends: hours.endsAt };
+  if (reveal === 'stage' && !said) return { result: 'wait' };
+  return null;
+}
+
+// Whether this phone may write a free message now: null, or why not. last: when its last one went out. wait: slow mode's
+// or the usual. Links and the word lists are checked before (messages.js noGuestLinks, wordlist.js).
+export function mayNotWrite({ mod, comments, tipOnly, last, now, wait }) {
+  if (comments === false) return 'comments_off';
+  if (mod) return null;
+  if (tipOnly) return 'tip_words';
+  return last && now - Date.parse(last) < wait ? 'too_soon' : null;
+}
+// After End night the chat, the tips and the goals are for the artist and their producer only (pr01, session 75).
+export const chatIsHushed = ({ stage, crew }) => stage === 'closed' && !crew;

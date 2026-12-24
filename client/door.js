@@ -1,6 +1,6 @@
 // The door phone (wn14a, look f from wn14b; /door.html). Screen 1 is the gig's own ticket page (the photo, the artist,
 // the day and times, the show's state) with one button, Start scanning tickets: a door helper presses their own passkey (they
-// were invited in Cellar, crew role 'door', server/door.js); the artist's or producer's own browser, or a demo's DOOR
+// were invited in Cellar, crew role 'door', server/door-phones.js); the artist's or producer's own browser, or a demo's DOOR
 // pass (#k=), opens it without one. Then Ready: the camera in the page reads each ticket's QR (client/scan.js) and the
 // answer fills the screen in one solid colour: Come in green, Already in and Try again cream, Sorry rust. Words:
 // client/door-words.js. The phone locks itself after 10 minutes with no scan, or 2 minutes put away.
@@ -18,12 +18,6 @@ import { doorEdge } from './colour.js';
 import { clock, dayShort, shotOf, todayWord, priceOf, pounds, satsText, isFree } from './ticketview.js';
 
 const root = document.getElementById('door');
-// wn14's looks on localhost or the home Wi-Fi only (?look=a…f&say=…): drawn with made-up numbers, no server.
-if (/^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)$/.test(location.hostname) && new URLSearchParams(location.search).get('look')) {
-  root.remove();
-  await (await import('./door-look.js')).drawLook();
-  await new Promise(() => {});
-}
 // One QR for the door and the bar (session 85c): a phone made the bar's scanner (its BAR pass) pours instead.
 try {
   if (new URLSearchParams(location.hash.slice(1)).get('k')) localStorage.setItem('nutpub-scan', 'door');

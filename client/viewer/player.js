@@ -1,5 +1,8 @@
 // The gig page's player: the sound and picture bought 10 seconds at a time, live video, stop, volume and full screen.
-import { liveSpentSoFar, resumeAt, cover, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, paidFetch, wallet, setReplay, replay, render, setFreeUntil, refusal, addSpent, meter, balance, replayLines, cues, pass, modH, showTab, body } from '../viewer.js';
+import { liveSpentSoFar, resumeAt, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, setReplay, replay, render, setFreeUntil, addSpent, meter, cues, pass, modH } from '../viewer.js';
+import { paidFetch, wallet, refusal, balance } from './wallet.js';
+import { cover, showTab, body } from './layout.js';
+import { replayLines } from './replay.js';
 import { KEEP, $, T, say, AS, BUY_AHEAD, PIECE, PLAYER, sats } from './base.js';
 import { received, W } from './received.js';
 import { reads } from './money.js';

@@ -1,6 +1,7 @@
 // The gig page's Nostr sign-in for the chat, and a moderator's invite.
 import { extension, signIn, signOut, whoAmI, connect, connected, signer } from '../nostr.js';
-import { me, MOD, pass, INVITE, showTab, show, noInvite } from '../viewer.js';
+import { me, MOD, pass, INVITE, show, noInvite } from '../viewer.js';
+import { showTab } from './layout.js';
 import { $, NOSTR_MOD, say, STAGE_ID, FRONT } from './base.js';
 import { nutzapButton } from './tips.js';
 

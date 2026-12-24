@@ -15,7 +15,7 @@ import { currentShow, gigNight } from './shows.js';
 import { MAX_MODS, iconOf, addInvitedMod, modCount, oneMain } from './mods.js';
 
 export const MAX_PRODUCERS = 2;
-export const MAX_DOOR = 4; // door helpers (wn14a): each opens the door phone with a passkey of their own (door.js)
+export const MAX_DOOR = 4; // door helpers (wn14a): each opens the door phone with a passkey of their own (door-phones.js)
 export const PASS_MS = 10 * 60_000; // a Door pass for tonight's QR: 10 minutes, once
 export const INVITE_MS = 7 * 86_400_000; // an invite works once, for 7 days
 export const CODE_MS = 5 * 60_000; // a sign-in code from Back to your gigs: 5 minutes, once
@@ -75,7 +75,7 @@ export async function crewCode(who, at = Date.now()) {
 }
 // ---- The end of a door helper's sessions (wn14e): taken away in Cellar, or a Door pass for tonight that's over. Each leaves
 // a line behind (kv 'doorEnded:<hash>', when it ended and their name), so the tickets that phone let in before then, with
-// no signal, still count when it sends them, and only those (door.js, /api/door/late). It opens nothing.
+// no signal, still count when it sends them, and only those (door-late.js, /api/door/late). It opens nothing.
 const keepEnd = (which, at, ...args) => [
   sql(`INSERT OR REPLACE INTO kv (key, value) SELECT 'doorEnded:' || substr(k.key, 6), json_object('at', ?, 'name', c.name) FROM kv k JOIN crew c ON c.id = json_extract(k.value, '$.crew') WHERE k.key LIKE 'door:%' AND c.role = 'door' AND ${which}`, at, ...args),
   sql(`DELETE FROM kv WHERE key LIKE 'door:%' AND json_extract(value, '$.crew') IN (SELECT c.id FROM crew c WHERE ${which})`, ...args)];
@@ -125,7 +125,7 @@ export function mountCrew(route, admin) {
     return json({ id: Number(id), role, name, ...(icon ? { icon } : {}), stage: stageDb().id, code, until });
   });
   // Door pass for tonight (wn14e): for a door helper whose phone has no passkeys. A one-time code, shown as a QR in Cellar,
-  // opens the door on the phone that scans it first (door.js, /api/door/pass) and nothing else, until 6am. Only on the
+  // opens the door on the phone that scans it first (door-phones.js, /api/door/pass) and nothing else, until 6am. Only on the
   // gig's own day. A row like any door helper's, so it's one of the four and End is Remove.
   route('POST', '/api/admin/crew/pass', onStage, admin, async (c) => {
     const name = nameOf((await body(c))?.name);
@@ -164,7 +164,7 @@ export function mountCrew(route, admin) {
     const code = String((await body(c))?.code || '');
     const gone = () => json({ error: 'handoff', detail: 'That sign-in has been used or has run out: try Go to your gigs again.' }, 403);
     if (!HEX32.test(code)) return gone();
-    const r = await one("UPDATE crew SET code = NULL, code_until = NULL WHERE code = ? AND code_until >= ? AND who IS NOT NULL AND role != 'door' RETURNING id, role, name", await sha(code), Date.now()); // a door helper's code opens the door phone only (door.js)
+    const r = await one("UPDATE crew SET code = NULL, code_until = NULL WHERE code = ? AND code_until >= ? AND who IS NOT NULL AND role != 'door' RETURNING id, role, name", await sha(code), Date.now()); // a door helper's code opens the door phone only (door-phones.js)
     if (!r) return gone();
     const key = randomHex(r.role === 'mod' ? 16 : 32); // a mod's is sent as X-Mod, the same length as a link's
     await run('INSERT INTO crew_keys (hash, crew, created) VALUES (?, ?, ?)', await sha(key), r.id, now());

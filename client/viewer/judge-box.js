@@ -1,5 +1,7 @@
 // The judges' to-do box on a judge's stage: what to try on this gig, ticked off as it's done.
-import { judge, MOD, pass, tab, showTab, body, tippedHere, show, door, stage, free, playAgainIn, todoReady, fanStrip, words } from '../viewer.js';
+import { judge, MOD, pass, tippedHere, show, door, stage, free, todoReady, words } from '../viewer.js';
+import { tab, showTab, body } from './layout.js';
+import { playAgainIn, fanStrip } from './replay.js';
 import { KEEP, $, sats, AS } from './base.js';
 import { playing, next } from './player.js';
 import { tip } from './tips.js';

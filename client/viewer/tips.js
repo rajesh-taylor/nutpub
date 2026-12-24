@@ -2,7 +2,9 @@
 import { satsFrom } from '../../server/money.js';
 import { signer, sign, publish } from '../nostr.js';
 import { ask } from '../ask.js';
-import { paidFetch, tipped, show, refusal, balance, cardBox, zapTo, pass, wallet, health, modH } from '../viewer.js';
+import { tipped, show, zapTo, pass, health, modH } from '../viewer.js';
+import { paidFetch, refusal, balance, wallet } from './wallet.js';
+import { cardBox } from './card.js';
 import { T, say, $, sats } from './base.js';
 import { inFiat, rate, unit } from './money.js';
 import { unlockAudio } from './player.js';

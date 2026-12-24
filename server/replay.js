@@ -55,7 +55,7 @@ export async function replayNow(show = null) {
   return { state, price: sats, pence, times: WATCH_TIMES, days: Math.max(0, Math.ceil(left / DAY)), until: r.until, recorded: r.recorded, start: r.start };
 }
 
-// The replay is what plays now: it's on, and no new gig has opened its stream (Start stream ends it, door.js).
+// The replay is what plays now: it's on, and no new gig has opened its stream (Start stream ends it, night.js).
 export async function replayPlaying(c) {
   const show = await showOf(c);
   const r = await replayNow(show);

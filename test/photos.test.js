@@ -149,7 +149,7 @@ test('every page crops the same shot round the same point', () => {
   assert.equal(phoneFocusOf({ poster: { tx: 32, ty: 35 } }), '32% 35%');
   // The ticket page, the player, the door phone, the poster, the live post and the page's own preload all ask the same place.
   const read = (f) => readFileSync(f, 'utf8');
-  for (const f of ['client/ticketpage.js', 'client/viewer.js', 'client/door.js', 'client/poster.js']) assert.match(read(f), /shotOf\(/, f);
+  for (const f of ['client/ticketpage/gig.js', 'client/viewer/layout.js', 'client/door.js', 'client/poster.js']) assert.match(read(f), /shotOf\(/, f);
   for (const f of ['server/nostrlive.js', 'server/app.js']) assert.match(read(f), /shotOf\(|gigPhoto\(/, f);
   assert.doesNotMatch(read('public/setup/photos.js') + read('public/setup/media.js'), /toBlob|createImageBitmap/); // no shrinking in the browser: the original goes whole
 });

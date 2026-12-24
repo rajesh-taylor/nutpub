@@ -11,7 +11,7 @@ import { useDb, kv, run, one } from '../server/db.js';
 import { blank, clean, saveShow, currentShow, saveTemplate, loadTemplate, clearGig, publicShow } from '../server/shows.js';
 import { serve, ticketFirst } from '../server/app.js';
 import { ticketFrom, unblind, doorProof } from '../server/blind.js';
-import { gigKey } from '../server/door.js';
+import { gigKey } from '../server/tickets.js';
 import { stepAt } from '../server/totp.js';
 import { keepGigLine } from '../server/closing.js';
 import { cardTicketPence } from '../server/cardticket.js';
