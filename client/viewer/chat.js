@@ -10,8 +10,10 @@ import { IN_SHOW, homeHello, todoMark } from './judge-box.js';
 import { next, unlockAudio } from './player.js';
 import { thank, satsIn, paidTip } from './tips.js';
 import { el } from './nostr-sign-in.js';
+import { wordsBox } from './words-box.js';
 
 let feed; // set in chatStart1()
+let sayBox = null; // the comment and its tip (words-box.js), set in chatStart1()
 let lastMsg = 0;
 // Short amounts for the goals: 25k, 4.2k, 1.5M.
 const short = (n) => (n < 1000 ? String(n) : n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`);
@@ -113,9 +115,10 @@ function tipWords(on) {
   if (on === TIP_ONLY) return;
   TIP_ONLY = on;
   $('tip-note').hidden = !on;
-  $('say-text').placeholder = on ? 'Your comment, with a tip' : 'Leave a comment';
-  if (!$('say-sats-box').classList.contains('fiat') && !$('say-sats-box').classList.contains('paycard')) $('say-sats').placeholder = on ? '21+ sats' : 'sats';
+  textHint();
 }
+// Full screen has no room for the note over the chat: there the box itself says a comment needs a tip.
+function textHint(full = body.classList.contains('full')) { $('say-text').placeholder = TIP_ONLY && full ? 'Your comment, with a tip' : 'Your comment'; }
 const TIP_FIRST = 'Add a tip to send it: 21 sats or more.';
 // Session 58 (Rajesh 23 Nov): gig 3's phone on Show Time holds its chat still until the fan's hello with a tip has gone:
 // nothing new comes in while they read and type. Held lines aren't lost: the next tick after asks from the same place.
@@ -196,7 +199,7 @@ var feedCatchUp = false; // var: the chat can draw before this line runs. Set by
 function sent() {
   feedCatchUp = true;
   if ($('say-text').value.trim()) todoMark('hello');
-  $('say-text').value = '';
+  sayBox.clear();
   // At once (session 73): the server has the line before it answers the tip. The 300 ms was left from 2 Nov, when
   // this ran as the tip was sent rather than after.
   tick().catch(() => {});
@@ -206,6 +209,7 @@ function sent() {
 export function chatStart1() {
   // ---- The live chat. Every message is set as text, never as HTML.
   feed = $('feed');
+  sayBox = wordsBox({ form: $('say'), text: $('say-text'), count: $('say-count'), amount: $('say-sats'), word: $('say-word'), send: $('say-send'), feed });
   WIDE_CARD = matchMedia('(min-width: 900px)');
   $('pin-btn').onclick = async () => {
     const text = await ask({ title: 'Pin a message', text: 'It sits over the chat for everyone. 140 characters; links work. Empty it to take it down.', field: { value: pinNow || '', maxLength: 140, label: 'The pinned message' }, yes: 'Pin it', no: 'Cancel' });
@@ -241,14 +245,14 @@ export function chatStart2() {
     if (byCard?.on()) { const why = byCard.send(); if (why) thank(why); return; } // £ card: Stripe's box, above
     const box = $('say-sats');
     const n = satsIn(box);
-    if (box.value.trim() && !n) { say(T.refused.too_small); box.focus(); return; }
+    if (box.value.trim() && !n) { thank(T.refused.too_small); box.focus(); return; }
     if (n) {
       $('say-send').disabled = $('say-free').disabled = true;
       $('say-send').textContent = '…'; // session 51: the mint can take a few seconds; the button says it's on its way
       try {
         const words = said();
         const res = await paidFetch(`/api/tip/${n}`, words);
-        if (res.ok) { sent(); tipped(res); box.value = ''; paidTip(n, !!words['X-Message']); } else {
+        if (res.ok) { sent(); tipped(res); box.value = ''; sayBox.amountIs(); paidTip(n, !!words['X-Message']); } else {
           const why = await res.clone().json().catch(() => ({})); // a word on the list: said under the box, where the words are (session 56)
           (why.error === 'not_welcome' ? thank : say)(await refusal(res));
         }
@@ -264,10 +268,10 @@ export function chatStart2() {
     if (!text) { if (show.comments === false) box.focus(); return; }
     if (TIP_ONLY) { thank(TIP_FIRST); box.focus(); return; } // nothing sent, nothing paid
     const r = await fetch('/api/message', { method: 'POST', headers: { 'X-Pass': pass, ...modH(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
-    if (r.ok) { $('say-text').value = ''; todoMark('hello'); tick().catch(() => {}); return; }
+    if (r.ok) { sayBox.clear(); todoMark('hello'); tick().catch(() => {}); return; }
     const why = await r.json().catch(() => ({}));
     if (why.error === 'tip_words') { tipWords(true); thank(TIP_FIRST); box.focus(); } else if (why.error === 'not_welcome') thank(why.detail); else say(why.detail || 'Not sent.');
   };
 }
 
-export { sent, lastMsg, chat, lastGoal, goal, feed, TIP_ONLY, said };
+export { sent, lastMsg, chat, lastGoal, goal, feed, sayBox, said, textHint };

@@ -188,11 +188,11 @@
       <div class="goal" id="goal" hidden><small class="goal-head">Stretch goals</small><b id="goal-sum"></b><i class="track" id="goal-track"><b id="goal-bar"></b></i><span class="goal-list" id="goal-label"></span><p class="goal-thanks" id="goal-thanks" hidden></p><span class="goal-more-row" id="goal-more-row" hidden><button type="button" class="coin btc goal-more" id="goal-more">Tip in ₿itcoin</button><button type="button" class="goal-card" id="goal-card" title="Card tips through Stripe: not wired up yet">Tip with Card</button></span></div>
       <ol class="feed" id="feed" aria-live="polite"></ol>
       <form class="say" id="say">
-        <!-- The comment and a tip in one box (Rajesh 14 Nov): words on the left, sats on the right; Enter sends both.
-             No sats: a free comment. Comments off: the sats alone. -->
+        <!-- The comment, and under it a tip to go with it (Rajesh 24 Dec; client/viewer/words-box.js): Enter sends both.
+             No sats: a free comment. Comments off: the tip alone. cardtip.js puts ₿ wallet | £ card before the amount. -->
         <span class="say-field">
-          <input id="say-text" maxlength="140" autocomplete="off" placeholder="Leave a comment" aria-label="A message for the artist">
-          <label class="say-sats" id="say-sats-box" for="say-sats"><button type="button" class="say-unit" id="say-unit" aria-label="Show amounts in pounds">₿</button><input id="say-sats" type="number" min="21" max="1000000" step="1" inputmode="numeric" placeholder="tip, sats" autocomplete="off" aria-label="A tip with it, in sats (21 or more). Empty: a free comment."></label>
+          <span class="say-words"><textarea id="say-text" rows="2" maxlength="120" autocomplete="off" enterkeyhint="send" placeholder="Your comment" aria-label="Your comment"></textarea><small class="say-count" id="say-count" aria-hidden="true"></small></span>
+          <label class="say-sats empty" id="say-sats-box" for="say-sats"><button type="button" class="say-unit" id="say-unit" aria-label="Show amounts in pounds">₿</button><input id="say-sats" type="text" inputmode="numeric" enterkeyhint="send" placeholder="Tip, 21+ sats" autocomplete="off" aria-label="A tip with it, in sats (21 or more). Empty: a free comment."><span class="say-word" id="say-word" aria-hidden="true">sats</span></label>
         </span>
         <span class="say-tools"><button class="coin send" id="say-send" aria-label="Send">➤</button></span>
           <span class="say-buttons"><button type="button" class="btn primary" id="say-tip">Send with a tip</button><button class="btn quiet" id="say-free">Send</button></span>

@@ -8,6 +8,7 @@ import { received, W } from './received.js';
 import { reads } from './money.js';
 import { TODO, todo, todoDraw, todoMark } from './judge-box.js';
 import { ownForm } from './tips.js';
+import { textHint } from './chat.js';
 import { el } from './nostr-sign-in.js';
 
 let agreed = false;   // said yes to paying: tapped Keep watching, or pressed Play once the free part was over
@@ -291,6 +292,7 @@ let ownSpot; // set in playerStart3()
 let parked; // set in playerStart3()
 function fullMoves(full) {
   $('strip').hidden = !full;
+  textHint(full);
   for (const id of ['drink-open', 'tip', 'say']) {
     const el = $(id);
     if (full && !parked.has(id)) { const mark = document.createComment(id); el.before(mark); parked.set(id, mark); $('strip').append(el); }

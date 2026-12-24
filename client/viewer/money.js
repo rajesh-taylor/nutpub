@@ -5,7 +5,7 @@ import { balance } from './wallet.js';
 import { byCard } from './card.js';
 import { sats, $ } from './base.js';
 import { MIN_TIP } from './tips.js';
-import { lastGoal, goal, feed, TIP_ONLY } from './chat.js';
+import { lastGoal, goal, feed, sayBox } from './chat.js';
 
 // ₿ / £ / $: what the page's figures read in, remembered in this browser. Only the reading changes: every payment is in sats.
 const SYMBOL = { gbp: '£', usd: '$', eur: '€' }; // € for display and tips (13 Nov); sats are what's paid
@@ -60,15 +60,14 @@ function drawUnit() {
 // switch then says which money: pounds of sats read "£ in sats", and £ card keeps its own look.
 function saysSats(mode) {
   const tipBox = $('say-sats');
-  const box = $('own-sats');
   tipBox.value = '';
   tipBox.setAttribute('aria-label', 'A tip with it, in sats (21 or more). Empty: a free comment.');
-  if (mode === 'btc') Object.assign(tipBox, { min: 21, max: 1_000_000, step: 1, inputMode: 'numeric', placeholder: TIP_ONLY ? '21+ sats' : 'sats' });
-  else { tipBox.removeAttribute('max'); Object.assign(tipBox, { min: box.min, step: 0.01, inputMode: 'decimal', placeholder: '0.00' }); }
+  Object.assign(tipBox, mode === 'btc' ? { inputMode: 'numeric', placeholder: 'Tip, 21+ sats' } : { inputMode: 'decimal', placeholder: '0.00' });
   $('say-unit').textContent = mode === 'btc' ? '₿' : SYMBOL[mode];
   $('say-unit').disabled = mode === 'btc' && !rate?.[lastFiat];
   $('say-unit').setAttribute('aria-label', `Show amounts in ${NAMES[mode === 'btc' ? lastFiat : 'btc']}`);
   $('say-sats-box').classList.toggle('fiat', mode !== 'btc');
+  sayBox?.amountIs(mode === 'btc' ? 'sats' : '');
   byCard?.redraw();
 }
 async function readRate() {

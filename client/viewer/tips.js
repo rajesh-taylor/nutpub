@@ -11,6 +11,7 @@ import { unlockAudio } from './player.js';
 import { said, sent } from './chat.js';
 import { nostrMe, el } from './nostr-sign-in.js';
 import { received, W } from './received.js';
+import { plain } from './words-box.js';
 
 // ---- The tip: one tap pays (the price is on the button). Off while paying, so a double tap pays once.
 async function tip(button) {
@@ -84,7 +85,7 @@ async function nutzap(b, n) {
 // screen, where the chat isn't on the picture, ₿ Tip in the bottom bar opens a box of its own on the picture.
 const MIN_TIP = 21; // the server's minimum too (server/set.js)
 // A box's amount in sats: it takes pounds, dollars or euros when the page reads in them.
-const satsIn = (box) => { const v = box.value; const n = inFiat() ? satsFrom(v, rate[unit]) : Number(v); return Number.isInteger(n) && n >= MIN_TIP && n <= 1_000_000 ? n : 0; };
+const satsIn = (box) => { const v = plain(box.value); const n = inFiat() ? satsFrom(v, rate[unit]) : Number(v); return Number.isInteger(n) && n >= MIN_TIP && n <= 1_000_000 ? n : 0; };
 const ownSats = () => satsIn($('own-sats'));
 const ownForm = (open) => {
   $('own-form').hidden = !open;

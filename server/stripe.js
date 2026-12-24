@@ -151,7 +151,7 @@ export const tipPence = (x) => (Number.isInteger(x) && x >= TIP_FLOOR_PENCE && x
 export const fee = (pence) => Math.round((pence * FEE_PERCENT) / 100);
 
 // The words with a card tip (session 62b, the comment box's £ card): the same checks as a sats comment's (links are
-// for the moderators; the slur list and the artist's own words), at most 140 characters (messages.js clips them).
+// for the moderators; the slur list and the artist's own words), at most 120 letters (messages.js clips them).
 const cardText = async (c) => String((await body(c))?.text || '');
 
 export function mountStripe(route, admin, pass) {

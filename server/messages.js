@@ -9,8 +9,10 @@ import { tipOnly, hiddenFrom, MIN_TIP, backSince } from './chat.js';
 import { noBadWords } from './wordlist.js';
 import { mayNotWrite } from './rules.js';
 
-// A message for the live chat: plain text, one line, 140 characters at most. Shown as text, never as HTML.
-const clip = (text) => String(text || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 140);
+// A message for the live chat: plain text, one paragraph, 120 letters at most (Rajesh 24 Dec: three lines of the comment box;
+// the pages stop there too). Shown as text, never as HTML.
+export const MOST_LETTERS = 120;
+const clip = (text) => String(text || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, MOST_LETTERS);
 // pence: a card tip's pounds (session 62b, stripe.js), put in the chat once Stripe says paid.
 export async function addMessage(pass, text, sats = 0, mod = null, as = null, pence = 0) {
   const t = clip(text);

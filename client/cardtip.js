@@ -4,6 +4,7 @@
 // live chat, tagged with its pounds (session 62b). Two places open the box: the tip row's By card, and the comment
 // box's £ card (with the fan's words).
 import { received, W, pounds } from './viewer/received.js';
+import { plain } from './viewer/words-box.js';
 const el = (tag, props = {}, ...kids) => { const x = Object.assign(document.createElement(tag), props); x.append(...kids); return x; };
 const post = (path, data, headers = {}) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(data) })
   .then(async (r) => ({ ok: r.ok, ...(await r.json().catch(() => ({}))) }));
@@ -208,24 +209,25 @@ export function cardTips({ row, button: oldButton, also = [], pk, account, artis
   return { close: () => { if (box && !box.hidden) close(); } };
 }
 
-// Words by card (session 62b, as drawn in "Below the Player"): the comment box gets a ₿ | £ card switch. £ card: the
+// Words by card (session 62b; the row as drawn 24 Dec): beside the comment's amount, a ₿ wallet | £ card switch. £ card: the
 // amount is pounds, £2 to £100, and ➤ opens Stripe's card box just above the comment box with the amount and the words,
 // both read from the comment box as the fan changes them. Nothing goes in the chat until Stripe says paid. ₿: the box
 // pays sats as before, and pounds shown for sats say so ("£ in sats"). Full screen keeps sats: the strip has no room.
 // Gives back { on, send, redraw } for the page's own comment box code (viewer.js).
-export function cardWords({ form, text, amount, unit, pk, account, artist, headers = () => ({}), fiat = () => null, satsLook, paid, sent, keep = '' }) {
+export function cardWords({ form, text, amount, unit, pk, account, artist, headers = () => ({}), fiat = () => null, satsLook, paid, sent, amountIs = () => {}, keep = '' }) {
   const who = artist || 'the artist';
   const holder = amount.closest('.say-sats');
   let mode = 'sats', box = null, card = null;
 
   const seg = el('span', { className: 'say-money', role: 'group' });
   seg.setAttribute('aria-label', 'Pay with');
-  const btc = button('₿', 'say-m');
+  const btc = button('', 'say-m');
+  btc.append(el('span', { className: 'say-b', textContent: '₿' }), ' wallet');
   const gbp = button('£ card', 'say-m');
   btc.setAttribute('aria-label', 'Pay in sats');
   gbp.setAttribute('aria-label', 'Pay in pounds by card');
   seg.append(btc, gbp);
-  holder.prepend(seg);
+  holder.before(seg);
   holder.classList.add('with-card');
   form.classList.add('with-card');
 
@@ -235,7 +237,7 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
   const pay = el('button', { type: 'button', className: 'btn primary' });
   const note = el('p', { className: 'card-note', role: 'status' });
   const badge = el('img', { src: '/badges/powered-by-stripe.svg', alt: 'Powered by Stripe', height: 22 });
-  const pence = () => toPence(amount.value);
+  const pence = () => toPence(plain(amount.value));
 
   // The box follows the comment box: its amount and its words, as typed.
   const fill = () => {
@@ -259,17 +261,17 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
     if (mode === 'card') {
       unit.textContent = '£'; unit.disabled = true;
       unit.setAttribute('aria-label', 'Pounds, by card');
-      amount.removeAttribute('max');
-      Object.assign(amount, { min: TIP_FLOOR, max: 100, step: 0.01, inputMode: 'decimal', placeholder: `${TIP_FLOOR}–100` });
+      Object.assign(amount, { inputMode: 'decimal', placeholder: `£${TIP_FLOOR} to £100` });
       amount.setAttribute('aria-label', `A tip by card, £${TIP_FLOOR} to £100`);
     } else {
       const f = fiat(); // £, $ or € when the page shows sats in money: then the field says it pays sats
       if (f) { amount.placeholder = 'in sats'; amount.setAttribute('aria-label', `A tip with it, in sats, typed in ${f}`); }
       if (box) box.hidden = true;
     }
+    amountIs(mode === 'card' ? '' : fiat() ? 'in sats' : 'sats');
   }
   const choose = (m) => (e) => {
-    e.preventDefault(); // inside the tip field's label
+    e.preventDefault();
     if (m === mode) return void amount.focus(); // this money already: the cursor in, and nothing typed is lost
     mode = m;
     amount.value = '';
@@ -294,7 +296,11 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
     } else { box.hidden = false; note.textContent = ''; }
     fill();
     await card.ready.catch(() => {});
-    box?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (!box) return;
+    // Stripe's fields come in over the next second or two: its Tip button stays in sight as the box grows.
+    const follow = new ResizeObserver(() => box?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    follow.observe(box);
+    setTimeout(() => follow.disconnect(), 5000);
   }
   shut.onclick = () => { box.hidden = true; amount.focus(); };
 
@@ -320,7 +326,7 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
     card.clear();
     const words = !!text.value.trim();
     sent?.(); // the page clears the words and the chat catches up to show them
-    text.value = ''; amount.value = '';
+    amount.value = ''; amountIs();
     box.hidden = true; note.textContent = '';
     received({ line: W.tip(pounds(out.pence), who, words) });
   };

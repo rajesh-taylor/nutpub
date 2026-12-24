@@ -6,7 +6,7 @@ import { $, AS, KEEP, say } from './base.js';
 import { inFiat, SYMBOL, unit, saysSats } from './money.js';
 import { playing, play } from './player.js';
 import { myDoor } from './ticket.js';
-import { sent } from './chat.js';
+import { sent, sayBox } from './chat.js';
 import { el } from './nostr-sign-in.js';
 import { blindFor } from '../ticket.js';
 
@@ -15,7 +15,7 @@ import { blindFor } from '../ticket.js';
 let cardHere = 0;
 try { const c = JSON.parse(localStorage.getItem(`nutpub-card${KEEP}`) || 'null'); if (c && Date.now() - c.at < 18 * 3600e3) cardHere = c.pence || 0; } catch {}
 // Tip by card (session 62): only when the artist connected Stripe in Cellar; otherwise the buttons stay as they were.
-// Session 62b: the comment box's ₿ | £ card switch (byCard, cardtip.js cardWords); every card tip goes in the chat once
+// Session 62b: the tip row's ₿ wallet | £ card switch (byCard, cardtip.js cardWords); every card tip goes in the chat once
 // Stripe says paid, so the chat asks again soon after.
 var byCard = null; // var: drawUnit can run before this line
 var cardBox = null; // the card box (cardtip.js): a sats button closes it (session 68)
@@ -64,7 +64,7 @@ export function cardStart1() {
     cardBox = cardTips({ row: $('tip-btns'), button: $('card-tip'), also: [$('goal-card')], ...cardTipsOn, artist: show.artist, headers: cardHeaders,
       paid: cardPaid, keep: KEEP, ...(cardTipAmounts.length ? { amounts: cardTipAmounts } : {}) });
     byCard = cardWords({ form: $('say'), text: $('say-text'), amount: $('say-sats'), unit: $('say-unit'), ...cardTipsOn, artist: show.artist,
-      headers: cardHeaders, fiat: () => (inFiat() ? SYMBOL[unit] : null), satsLook: () => saysSats(inFiat() ? unit : 'btc'), paid: cardPaid, sent, keep: KEEP });
+      headers: cardHeaders, fiat: () => (inFiat() ? SYMBOL[unit] : null), satsLook: () => saysSats(inFiat() ? unit : 'btc'), paid: cardPaid, sent, amountIs: (word) => sayBox?.amountIs(word), keep: KEEP });
     resumeTip({ keep: KEEP, artist: show.artist }); // a card tip from a tab closed just after paying: said once
   });
 }

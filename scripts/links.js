@@ -1,7 +1,8 @@
 // Links and presses on real phones and laptops (session fx03), in Chrome's engine and Safari's, on a practice stage of its
 // own on a running local server; npm run pages runs it. Somebody's ticket link on a phone that has a ticket asks first, and
 // neither ticket is lost; my own ticket moves from the laptop to the phone in one scan. A wrong sign-in link never signs the
-// artist out. Any press inside the tip box puts the cursor in it, and only ₿ and £ card change the money. No other site can
+// artist out. Any press inside the tip box puts the cursor in it, and only ₿ wallet and £ card change the money. A comment
+// stops at its letters, shows them all, and Enter sends it; a tip reads with its commas and pays the number shown. No other site can
 // show the pages inside its own; Show Time, Plan gig and the Mod page still show ours. Typed with real key presses.
 //   SITE=http://localhost:8841 node scripts/links.js        (ENGINES=webkit: one engine)
 import { existsSync } from 'node:fs';
@@ -70,18 +71,20 @@ async function run(engine) {
       for (const card of [false, true]) {
         if (card) await p.locator('.say-m').nth(1).click();
         const typed = card ? '12' : unit === 'btc' ? '210' : '3';
+        const more = card ? '125' : unit === 'btc' ? '2,105' : '35'; // a 5 after it: sats read with their comma
         const spots = await p.evaluate(() => { // a press every few pixels, all over the box, and what's under each
           const r = document.getElementById('say-sats-box').getBoundingClientRect(), out = [];
           for (let y = r.top + 1.5; y < r.bottom; y += (r.height - 3) / 3) for (let x = r.left + 1.5; x < r.right; x += 3.5) {
+            if (Math.min(x - r.left, r.right - x) < 4 && Math.min(y - r.top, r.bottom - y) < 4) continue; // outside its round corners
             const el = document.elementFromPoint(x, y);
-            if (el && document.getElementById('say-sats-box').contains(el)) out.push({ x: x - r.left, y: y - r.top, money: !!el.closest('.say-m') });
+            if (el && document.getElementById('say-sats-box').contains(el)) out.push({ x: x - r.left, y: y - r.top });
           }
           return out;
         });
         const seen = { lost: [], out: [], money: [] };
         await p.locator('#say-sats').click();
         await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.type(typed);
-        for (const s of spots.filter((q) => !q.money)) {
+        for (const s of spots) {
           const box = await p.locator('#say-sats-box').boundingBox(); // the page may have moved meanwhile
           await p.mouse.click(box.x + s.x, box.y + s.y);
           const is = await now();
@@ -91,19 +94,113 @@ async function run(engine) {
           if (is.v !== typed || is.at !== 'say-sats' || is.card !== card) { if (is.card !== card) await p.locator('.say-m').nth(card ? 1 : 0).click(); await p.locator('#say-sats').fill(''); await p.locator('#say-sats').click(); await p.keyboard.type(typed); }
         }
         const where = `tip box, ${size}, ${unit === 'btc' ? '₿' : '£'} ${card ? 'by card' : ''}`;
-        ok(`${where}: enough spots pressed`, spots.length > 60 && spots.some((q) => q.money), spots.length);
+        ok(`${where}: enough spots pressed`, spots.length > 60, spots.length);
         for (const k of ['lost', 'out', 'money']) ok(`${where}: ${{ lost: 'nothing typed is lost', out: 'the cursor is in the box', money: 'the money doesn’t change' }[k]}`, !seen[k].length, [seen[k].length, 'of', spots.length, seen[k].slice(0, 3)]);
         await p.keyboard.press('End'); await p.keyboard.type('5'); // still typing in it
-        ok(`${where}: typing goes on`, (await now()).v === `${typed}5`, await now());
+        ok(`${where}: typing goes on`, (await now()).v === more, await now());
         await p.locator('.say-m').nth(card ? 1 : 0).click(); // the money it has already
         const same = await now();
-        ok(`${where}: its own money pressed again changes nothing`, same.v === `${typed}5` && same.at === 'say-sats' && same.card === card, same);
+        ok(`${where}: its own money pressed again changes nothing`, same.v === more && same.at === 'say-sats' && same.card === card, same);
       }
       await p.locator('.say-m').nth(0).click();
       const back = await now();
       ok(`tip box, ${size}: ₿ goes back to sats, empty, the cursor in it`, !back.card && back.v === '' && back.at === 'say-sats', back);
       await p.context().close();
     }
+  }
+
+  // ---- The comment and its tip (session cb01): the letters stop, all of them in sight, Send never moves, Enter sends.
+  const WORDS = 'That second song took me straight back to the summer we drove down to Leigh in the van. Play it again? Cheers, Longy! And one more thing';
+  const box = (p) => p.evaluate(() => {
+    const g = (id) => document.getElementById(id), t = g('say-text'), s = g('say-send').getBoundingClientRect(), a = g('say-sats'), r = g('say-sats-box').getBoundingClientRect();
+    const word = g('say-word').getBoundingClientRect();
+    return { v: t.value, high: t.offsetHeight, cut: t.scrollHeight > t.clientHeight, count: g('say-count').textContent, lit: g('say-count').classList.contains('near'), at: document.activeElement?.id, send: [Math.round(s.left), Math.round(s.top)],
+      sats: a.value, word: word.width ? g('say-word').textContent : '', whole: a.scrollWidth <= a.clientWidth && (!word.width || word.right <= r.right), said: g('say-thanks').hidden ? '' : g('say-thanks').textContent, last: g('feed').lastElementChild?.textContent || '', wide: document.documentElement.scrollWidth <= innerWidth };
+  });
+  async function comment() {
+    const { at, key, show } = await stage('pickle');
+    const put = (change) => ask(at.host, 'PUT', '/api/admin/show', { ...show, ...change }, { 'X-Admin': key });
+    const url = `${at.origin}/${show.page}?live`;
+    const small = { ...PHONE, viewport: { width: 375, height: 812 } }, narrow = { ...LAPTOP, viewport: { width: 900, height: 800 } };
+    const ready = async (opts, before = async () => {}) => {
+      const p = await open(opts); await before(p); await p.goto(url); await p.locator('#unit').waitFor({ state: 'attached' }); await p.waitForTimeout(300); // the page's own code has run
+      if (!(await p.locator('#say-sats').isVisible())) for (const t of await p.locator('[data-tab="chat"]').all()) if (await t.isVisible()) await t.click();
+      await p.locator('#say-send').scrollIntoViewIfNeeded(); await p.waitForTimeout(500);
+      return p;
+    };
+    const type = async (p, id, words) => { await p.locator(id).click(); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.press('Backspace'); await p.keyboard.type(words); };
+    await put({ tipWords: false }); // a free comment goes
+    for (const [size, opts] of [['412 phone', PHONE], ['375 phone', small], ['laptop', LAPTOP], ['900 laptop', narrow]]) {
+      const p = await ready(opts); await p.locator('.say-money').waitFor();
+      const empty = await box(p);
+      ok(`comment, ${size}: two lines, no count yet`, empty.high === 82 && empty.count === '' && empty.wide, empty);
+      await type(p, '#say-text', 'Cheers');
+      const few = await box(p);
+      ok(`comment, ${size}: the count, quiet`, few.count === '6/120' && !few.lit && few.high === 82, few);
+      await p.keyboard.type(WORDS);
+      const full = await box(p);
+      ok(`comment, ${size}: stops at 120, every line in sight, the count lit`, full.v.length === 120 && full.count === '120/120' && full.lit && !full.cut && full.high >= 104 && full.wide, full);
+      ok(`comment, ${size}: Send stays where it was`, Math.abs(full.send[0] - empty.send[0]) < 2 && Math.abs(full.send[1] - empty.send[1]) < 2, [empty.send, full.send]);
+      const hello = `Hello from the ${size}, ${engine}`;
+      await type(p, '#say-text', hello); await p.keyboard.press('Enter');
+      await p.waitForFunction((t) => document.getElementById('feed').lastElementChild?.textContent.includes(t), hello).catch(() => {});
+      const gone = await box(p);
+      ok(`comment, ${size}: Enter sends it, and the box is two lines and empty again`, gone.last.includes(hello) && gone.v === '' && gone.count === '' && gone.high === 82 && gone.at === 'say-text', gone);
+      await type(p, '#say-sats', '1000000');
+      const lots = await box(p);
+      ok(`tip, ${size}: a million sats, whole`, lots.sats === '1,000,000' && lots.whole, lots);
+      await p.keyboard.type('0');
+      ok(`tip, ${size}: no more than a million`, (await box(p)).sats === '1,000,000', await box(p));
+      const asked = p.waitForRequest((r) => r.url().includes('/api/tip/')).then((r) => new URL(r.url()).pathname, () => 'nothing asked');
+      await type(p, '#say-sats', '2100');
+      const some = await box(p);
+      ok(`tip, ${size}: 2,100 sats`, some.sats === '2,100' && some.word === 'sats' && some.whole, some);
+      await p.keyboard.press('Enter');
+      ok(`tip, ${size}: Enter pays the number shown`, (await asked) === '/api/tip/2100', await asked);
+      await p.waitForFunction(() => !document.getElementById('say-send').disabled);
+      await type(p, '#say-sats', '20'); await p.keyboard.press('Enter');
+      ok(`tip, ${size}: 20 sats is too few, said by the box`, (await box(p)).said === 'Tips are 21 sats or more.', await box(p));
+      await p.locator('.say-m').nth(1).click(); await p.keyboard.type('2,5');
+      ok(`tip, ${size}: £2,5 is £2.50, not £25`, (await box(p)).sats === '2.5', await box(p));
+      await p.context().close();
+    }
+    // Stripe's box over the comment (a stand-in for Stripe's own fields, as tall and as late): the comment box never covers its Tip button.
+    for (const [size, opts] of [['412 phone', PHONE], ['375 phone', small], ['laptop', LAPTOP]]) {
+      const p = await ready(opts, (x) => x.route('https://js.stripe.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.Stripe = () => ({ elements: () => ({ create: () => ({ mount(el) { setTimeout(() => { el.style.height = "300px"; }, 800); }, on() {} }), update() {}, getElement() {} }) });' })));
+      await type(p, '#say-text', 'Cheers Longy'); await p.locator('.say-m').nth(1).click(); await p.keyboard.type('5'); await p.keyboard.press('Enter');
+      const pay = p.locator('.card-words .btn.primary');
+      await pay.waitFor(); await p.waitForTimeout(1800);
+      const seen = await pay.evaluate((b) => { const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { says: b.textContent, mine: hit === b, words: document.querySelector('.card-words-quote').textContent, top: Math.round(r.top), of: innerHeight }; });
+      ok(`card tip, ${size}: its button in sight, nothing over it`, seen.mine && seen.says === 'Tip £5' && seen.words === '“Cheers Longy”', seen);
+      await p.context().close();
+    }
+    // Lines pasted in: one paragraph. The middle of a figure: the cursor stays where it was.
+    const p = await ready(LAPTOP);
+    await p.locator('#say-text').click();
+    await p.evaluate(() => { const t = document.getElementById('say-text'); t.value = 'One\n\ntwo \r\nthree'; t.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' })); });
+    ok('comment: pasted lines are one paragraph', (await box(p)).v === 'One two three', (await box(p)).v);
+    await type(p, '#say-sats', '2100'); for (let i = 0; i < 4; i += 1) await p.keyboard.press('ArrowLeft');
+    await p.keyboard.type('555'); // the third would make it over a million
+    ok('tip: typing in the middle of a figure', (await box(p)).sats === '255,100', (await box(p)).sats);
+    await p.keyboard.press('Backspace');
+    ok('tip: the cursor stays where it was', (await box(p)).sats === '25,100', (await box(p)).sats);
+    await p.context().close();
+    // Comments need a tip: Enter without one asks for it, and nothing typed is lost.
+    await put({ tipWords: true });
+    const q = await ready(PHONE);
+    await type(q, '#say-text', 'Play it again'); await q.keyboard.press('Enter');
+    await q.waitForFunction(() => !document.getElementById('say-thanks').hidden).catch(() => {});
+    const held = await box(q);
+    ok('comment: a tip asked for first, the words kept', held.v === 'Play it again' && held.said.startsWith('Add a tip') && held.at === 'say-sats', held);
+    await q.context().close();
+    // No cards: ₿ is the switch to pounds and back. No comments: the tip alone.
+    await put({ tipWords: false, comments: false });
+    const plainPage = await ready(PHONE, (x) => x.route('**/api/show', async (r) => { const res = await r.fetch(); const d = await res.json(); d.cardTips = null; await r.fulfill({ response: res, json: d }); }));
+    const alone = await plainPage.evaluate(() => ({ words: !!document.getElementById('say-text').offsetParent, money: !!document.querySelector('.say-money'), sats: document.getElementById('say-sats-box').offsetWidth, row: document.getElementById('say').clientWidth }));
+    ok('no comments, no cards: the tip box fills the row', !alone.words && !alone.money && alone.sats === alone.row - 60, alone);
+    await type(plainPage, '#say-sats', '210');
+    ok('no comments, no cards: 210 sats', (await box(plainPage)).sats === '210' && (await box(plainPage)).word === 'sats', await box(plainPage));
+    await plainPage.context().close();
   }
 
   // ---- A ticket link on a paid gig's player page: its door QR's seed is kept too (bt01), and a phone with a ticket asks first.
@@ -206,7 +303,7 @@ async function run(engine) {
     await artist.goto(`${at.origin}/show`); await artist.waitForTimeout(1200);
     ok('Show Time shows ours', artist.frames().length > 1 && await artist.frames()[1].evaluate(() => document.body.children.length > 2).catch(() => false), artist.frames().map((f) => f.url()));
   }
-  try { await Promise.all([tipBox(), player(), links()]); } finally { await browser.close(); }
+  try { await Promise.all([tipBox(), comment(), player(), links()]); } finally { await browser.close(); }
   console.log(`${bad ? '✕' : '✓'} ${engine}: ticket links, sign-in links, the tip box and frames, ${n} checks${bad ? `, ${bad} failed` : ''}`);
   return bad;
 }
