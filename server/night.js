@@ -8,7 +8,7 @@ import { json, body, now } from './http.js';
 import { modOf, modSeen } from './mods.js';
 import { chatSince, topTippers } from './messages.js';
 import { heldBy } from './tickets.js';
-import { chatIsHushed, endsTooSoon } from './rules.js';
+import { chatIsHushed, endsTooSoon, midnightAfter } from './rules.js';
 import { dayShort } from '../client/ticketview.js';
 
 // The replay as the gig page needs it: and whether this pass watches it free (a ticket at End night) or has bought it.
@@ -50,7 +50,8 @@ export function mountNight(route, crew) {
     if (stage !== 'doors') times[stage] = now();
     await kv.set('stageTimes', times);
     // End night starts the 7 days the night's records are kept (closing.js); opening it again stops the clock.
-    if (stage === 'closed') { if (!(await kv.get('endedAt'))) await kv.set('endedAt', now()); }
+    // Pressed after the gig's day: they count from the midnight after its date, as the clean-up does.
+    if (stage === 'closed') { const { date } = (await current(c)).show; if (!(await kv.get('endedAt'))) await kv.set('endedAt', date && date < ukDate() ? midnightAfter(date) : now()); }
     else await run("DELETE FROM kv WHERE key = 'endedAt'");
     const out = await kv.set('stage', stage);
     // End night starts the replay (if the gig has one, replay.js); opening the night again ends it.

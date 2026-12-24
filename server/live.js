@@ -14,7 +14,7 @@ import { hasTicket } from './tickets.js';
 import { modOf } from './mods.js';
 import { json } from './http.js';
 import { closesAt } from './stages.js';
-import { sitDown, half, BUSY } from './limits.js';
+import { sitDown, half, heldUp, BUSY } from './limits.js';
 import { recordingDeleted } from './replay.js';
 
 let ACCOUNT = '';
@@ -181,7 +181,7 @@ export async function takeSeat(c, show, ticketed) {
     const { n } = await one('SELECT COUNT(*) AS n FROM watchers WHERE until > ?', t);
     const cap = free && UPFRONT ? (mintTest() ? Math.min(show.free?.viewers || VIEWER_LIMIT, VIEWER_LIMIT) : show.free?.viewers || 0) : VIEWER_LIMIT;
     if (n >= cap) return json({ error: 'full', detail: `Full. Up to ${cap} watch at once: try again in a minute.` }, 409);
-    if ((await sitDown(c, until, half(cap))).share) return json({ error: 'busy', detail: BUSY.stream }, 409); // half of them at most, from one address (limits.js)
+    if ((await sitDown(c, until, half(cap))).share) { await heldUp(c, 'stream'); return json({ error: 'busy', detail: BUSY.stream }, 409); } // half of them at most, from one address (limits.js)
   }
   await run(`INSERT INTO watchers (pass, screen, until) VALUES (?, ?, ?)
              ON CONFLICT(pass) DO UPDATE SET screen = excluded.screen, until = excluded.until`, c.pass, screen, t + SEAT);

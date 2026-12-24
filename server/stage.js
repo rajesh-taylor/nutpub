@@ -17,7 +17,7 @@ import { demoOn } from './stripe.js';
 import { onStripeEvent } from './stripe-events.js';
 import { currentShow, stageNow } from './shows.js';
 import { inviteInfo, joinCrew, crewCode } from './crew.js';
-import { Counts } from './limits.js';
+import { Counts, keepHeld } from './limits.js';
 
 // The stage's own id and setup key, in its kv table. Never 'stage': that's the gig's doors/open/on/closed.
 const SELF = 'stage-self';
@@ -26,12 +26,12 @@ export class Stage extends DurableObject {
   // What one internet address has taken (limits.js, fx02): in this object's memory only. A stage with nothing to do forgets
   // within seconds, so while there's something to remember a timer keeps it awake: ten minutes at a time (Cloudflare lets
   // one timer hold it for fifteen), an hour after the last at most.
-  counts = new Counts(undefined, () => this.stayAwake());
+  counts = new Counts(undefined, () => this.stayAwake(), (held, at) => keepHeld(this.env.DB, held, at));
   stayAwake() {
     this.awake ??= setTimeout(() => { this.awake = null; if (this.counts.any()) this.stayAwake(); }, 10 * 60_000);
   }
   // thenutpub.com's own counts: asked of the one object named FRONT, which was never a stage and stores nothing.
-  count(what, ...args) { return ['take', 'giveBack', 'start', 'notStarted', 'sit'].includes(what) ? this.counts[what](...args) : null; }
+  count(what, ...args) { return ['take', 'giveBack', 'start', 'notStarted', 'sit', 'heldUp'].includes(what) ? this.counts[what](...args) : null; }
 
   // This stage's database, or null if it was never made (any other <id>.thenutpub.com): nothing is written then.
   open() {

@@ -9,7 +9,7 @@ import { artistKey } from './takings.js';
 import { json, body, now, randomHex, str } from './http.js';
 import { isFree, FREE_WORDS, nightIsOver, ukTime } from '../client/ticketview.js';
 import { isFull, dayToCome } from './rules.js';
-import { takeTicket, ticketBack, half, BUSY } from './limits.js';
+import { takeTicket, ticketBack, half, heldUp, BUSY } from './limits.js';
 
 // A Bar collab's drink (session 85c): poured once per ticket, by the ticket's fingerprint (Y, as the door's list), so
 // the bar can't tell whose drink it pours either. The fan's phone finds its own in the list, as it does at the door.
@@ -107,6 +107,7 @@ export function mountTickets(route, pass) {
       // One internet address at a time (limits.js): before the gig's day, half the places at most.
       if (await roomFull(c)) return json({ error: 'full', detail: FREE_WORDS.full }, 409);
       const may = await takeTicket(c, dayToCome(show.date, ukDate()) ? half(show.capacity) : null);
+      if (may.share || may.wait) await heldUp(c, may.share ? 'tickets' : 'ticketsWait');
       if (may.share) return json({ error: 'busy', detail: BUSY.tickets }, 429);
       if (may.wait) return json({ error: 'soon', wait: may.wait, detail: BUSY.ticketSoon(may.wait) }, 429);
       const made = await run(`INSERT OR IGNORE INTO tickets (pass, sats, at, kind, code) SELECT ?, 0, ?, 'room', ?

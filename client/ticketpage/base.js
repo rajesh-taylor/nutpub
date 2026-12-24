@@ -2,7 +2,8 @@
 // pass, and what it holds. Every other part reads these; nothing here draws but the no-signal line.
 import { kindOf, priceOf, isFree, nightIsOver, ukTime, bothKinds, placeOf, nightOf } from '../ticketview.js';
 import { shortY } from '../../server/blind.js';
-import { keepSeed, toOpen, signedTicket } from '../ticket.js';
+import { toOpen, signedTicket } from '../ticket.js';
+import { linkOf, passHere, takeLink, isTicket } from '../two-tickets.js';
 import { keepMe, keptMe, keptSkew, dropMe } from '../kept-ticket.js';
 import { wasKept } from '../keep-page.js';
 
@@ -78,16 +79,18 @@ const setSkew = (ms) => { skew = ms; };
 document.title = `${show.artist || 'The gig'} · Tickets · The NutPub`;
 
 // ---- This browser's pass: the same one the player page uses (nutpub-pass, or nutpub-pass-home for Watch online).
-// A ticket's link (#ticket=<pass>&seed=…, the player page's Save ticket) brings it to this browser too.
+// A ticket's link (#ticket=<pass>&seed=…, the player page's Save ticket) brings it to this browser too. Somebody else's, on
+// a phone that has a ticket already: this one stays, and the page asks (ticketpage/two.js). The link waits in the address
+// until it's answered, so a reload asks again.
 const linked = new URLSearchParams(location.hash.slice(1));
-if (/^[\w-]{8,128}$/.test(linked.get('ticket') || '')) {
-  try { localStorage.setItem(`nutpub-pass${KEEP}`, linked.get('ticket')); } catch {}
-  if (/^[\w-]{43}$/.test(linked.get('seed') || '')) keepSeed(linked.get('ticket'), linked.get('seed'), KEEP);
-  history.replaceState(null, '', location.pathname + location.search);
+const linkHere = PREVIEW ? null : linkOf(location.hash);
+let asked = null;
+if (linkHere) {
+  const mine = passHere(KEEP);
+  if (mine && mine !== linkHere.pass && await isTicket(mine, ask, kind === 'room' ? keptMe(mine) : null)) asked = linkHere;
+  else { takeLink(linkHere, KEEP, false); history.replaceState(null, '', location.pathname + location.search); }
 }
-let pass = null;
-try { pass = PREVIEW ? null : localStorage.getItem(`nutpub-pass${KEEP}`); } catch {}
-if (!/^[\w-]{8,128}$/.test(pass || '')) pass = null; // cut short or changed on the phone: as if there were none
+let pass = PREVIEW ? null : passHere(KEEP); // cut short or changed on the phone: as if there were none
 const dropPass = () => { pass = null; try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} };
 const setPass = (p) => { pass = p; };
 // A pass only once the fan presses Pay: looking at the page makes nothing.
@@ -124,4 +127,4 @@ async function myDoor() {
 let door = await myDoor();
 const setDoor = (d) => { door = d; };
 
-export { $, body, PREVIEW, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor };
+export { $, body, PREVIEW, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor };

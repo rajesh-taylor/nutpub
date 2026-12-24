@@ -1116,7 +1116,7 @@ body .door-line .door-where { color: var(--smoke); font-size: 14px; }
 .say-sats { position: absolute; right: 4px; top: 4px; bottom: 4px; display: flex; align-items: center; gap: 3px; padding: 0 2px 0 8px; border-left: 1px solid rgb(239 227 200 / .2); cursor: text; }
 .say-unit { flex: none; margin: 0; padding: 4px 3px; border: 0; border-radius: 3px; background: none; font: 700 15px/1 var(--body); color: var(--btc); cursor: pointer; }
 .say-unit:hover:not(:disabled) { background: rgb(247 147 26 / .14); }
-.say-unit:disabled { cursor: text; }
+.say-unit:disabled, .say-sats.with-card .say-unit { cursor: text; pointer-events: none; } /* only a sign then: a press on it is a press in the box */
 .say-unit:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
 .say-sats.fiat .say-unit { color: var(--cream); }
 .say-sats input { width: 6.5ch; min-width: 0; padding: 0; border: 0; background: none; font: 15px var(--body); color: var(--amber); outline: none; }

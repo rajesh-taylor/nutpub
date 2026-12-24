@@ -337,6 +337,8 @@ body.tp {
 .nt-words { display: flex; flex-direction: column; gap: 10px; }
 .tp[data-view="called"] .tp-chips { display: none; } /* the ticket's own line says the room */
 #nt-kind { margin: 0; } #nt-kind[hidden] { display: none; }
+.two-acts { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+.two-acts .tp-go, .two-acts .tp-quiet { flex: 1 1 200px; width: auto; }
 .tp-notice[hidden], .tp-notice [hidden], .tp-row[hidden], .tp-keep[hidden] { display: none; }
 .tp-notice h2 { margin: 0; font-size: 46px; line-height: .95; letter-spacing: .05em; text-transform: uppercase; color: var(--paper); }
 .nt-words p { font-size: 17px; line-height: 1.4; }

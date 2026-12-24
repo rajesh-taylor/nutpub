@@ -16,7 +16,7 @@ import { one, all, run, sql, batch, stageDb } from './db.js';
 import { json, body, now } from './http.js';
 import { checkCreate, challengeOk, spend, site } from './passkey.js';
 import { ADDRESS, reservedWord } from './reserved.js';
-import { stageStub, stageLink, newLink, linkStage, checkArtist, nameOf, fail, old, newAddCode } from './stages.js';
+import { stageStub, stageLink, newLink, linkStage, checkArtist, usedKey, nameOf, fail, old, newAddCode } from './stages.js';
 import { REAL_MINT_URL } from './config.js';
 
 export const INVITE_MS = 7 * 86_400_000; // as a producer's invite (crew.js): once, for 7 days
@@ -122,6 +122,8 @@ export function mountJoin(route, admin) {
       if (!(await challengeOk(b?.challenge))) return old();
       try { made = await checkCreate(b, { ...site(c), challenge: b.challenge }); } catch (e) { return fail(e); }
       if (!(await spend(b.challenge))) return old();
+      const used = await usedKey(made);
+      if (used) return used;
       key = { id: made.id, name: nameOf(b.name), artist: made.id };
     }
     const at = Date.now();

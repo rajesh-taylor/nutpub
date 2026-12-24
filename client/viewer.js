@@ -1,7 +1,9 @@
 // The viewer page: the set, 10 seconds at a time. Each piece's sound is bought just before it plays (NUT-24:
 // a 402, paid in the same request from this browser's own wallet); its picture comes with it. Stop paying and it
 // stops at once. "Free, with tips" shows play without a 402. The tip button is a 402 of its own.
-import { keepSeed, seedText, userIdOf, opens, blindFor } from './ticket.js';
+import { seedText, userIdOf, opens, blindFor } from './ticket.js';
+import { linkOf, passHere, takeLink, isTicket } from './two-tickets.js';
+import { keptMe } from './kept-ticket.js';
 import { warm, openSealed } from './passkey.js';
 import { ask, PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW } from './viewer/base.js';
 import { rate, inFiat, fiat, reads, moneyStart1, moneyStart2 } from './viewer/money.js';
@@ -49,10 +51,9 @@ const modH = () => (MOD ? { 'X-Pass': pass, ...(MOD_KEY ? { 'X-Mod': MOD_KEY } :
 moneyStart1();
 
 // The first questions (se24, session 75): asked again until answered, so a dropped signal never leaves a blank page.
-const [health, { show, photo: showPhoto, photos: showPhotos = {}, shelf: showShelf = [], roles: photoRoles = {}, pictures, colours = null, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null }] = await Promise.all([
-  ask('/api/health').then((r) => r.json()),
-  ask('/api/show').then((r) => r.json()),
-]);
+// The mint's address comes with the gig, so a slow mint holds nothing up here: only the wallet waits for it.
+const { mint, show, photo: showPhoto, photos: showPhotos = {}, shelf: showShelf = [], roles: photoRoles = {}, pictures, colours = null, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null } = await ask('/api/show').then((r) => r.json());
+const health = { mint };
 document.title = `${show.artist || show.title || 'The show'} · The NutPub`;
 $('billing').textContent = show.title;
 const free = show.stream.mode === 'free';
@@ -63,7 +64,8 @@ document.body.dataset.rows = [5, 10].includes(show.chatRows) ? show.chatRows : 3
 // The setup page's phone (view=ticket) follows the same rule, and turns back when venue tickets are switched on again.
 const homeOnly = !show.ticket.on && show.stream.mode !== 'off';
 // Session 74: once the page moves on, nothing more runs here (it had made a fan pass for nothing, then thrown as it went).
-const moveTo = (to) => { location.replace(to); return new Promise(() => {}); };
+// A ticket link goes along: the page it moves to takes it, or asks (session fx03).
+const moveTo = (to) => { location.replace(to + (linkOf(location.hash) ? location.hash : '')); return new Promise(() => {}); };
 if (AS === 'room' && homeOnly) await moveTo(`${location.pathname}?as=home${TICKET_VIEW ? '&view=ticket' : PLAYER ? '&view=player' : ''}`);
 // A free room only night (wn15) has nothing to play or tip: fans belong on the ticket page, all night (a mod stays, for the chat).
 if (isFree(show) && !MOD && !PLAYER) await moveTo('/ticket');
@@ -94,13 +96,16 @@ tipLabel(sats(show.tip.price || 0));
 
 // ---- This phone's pass: what paid pieces are recorded against. Kept in this browser.
 // A saved ticket link (…#ticket=<pass>): this browser takes that pass, ticket and all. After the #, so it never reaches a server log.
-// Both read before the # is cleared (bt01: the seed was read after, so a venue ticket's link brought no door QR).
-const linkedPass = new URLSearchParams(location.hash.slice(1)).get('ticket');
-const linkedSeed = new URLSearchParams(location.hash.slice(1)).get('seed');
-const fromLink = /^[\w-]{8,128}$/.test(linkedPass || '') ? linkedPass : null;
-if (linkedPass) history.replaceState(null, '', location.pathname + location.search);
-if (fromLink) { try { localStorage.setItem(`nutpub-pass${KEEP}`, fromLink); } catch {} }
-if (fromLink && /^[\w-]{43}$/.test(linkedSeed || '')) keepSeed(fromLink, linkedSeed, KEEP);
+// Read before the # is cleared (bt01: the seed was read after, so a venue ticket's link brought no door QR).
+// Another ticket is here already: the ticket page asks first, and keeps both (two-tickets.js).
+const linked = linkOf(location.hash);
+const fromLink = linked?.pass || null;
+if (linked) {
+  const mine = passHere(KEEP);
+  if (mine && mine !== linked.pass && await isTicket(mine, ask, KEEP ? null : keptMe(mine))) await moveTo(`/ticket${AS === 'home' ? '?as=home' : ''}`);
+  takeLink(linked, KEEP, false);
+}
+if (/^#ticket=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
 async function getPass(fresh = false) {
   if (!fresh && fromLink) return fromLink;
   let id = null;

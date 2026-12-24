@@ -1,9 +1,12 @@
 // Plan gig and Cellar (setup.html): the fan's-page link by the tabs, a producer's chip, and Cellar's Artist passkey row
 // with Lock out other devices. Was inline in setup.html until session 69.
 // The private link's key (#k=) first: on a first visit setup.js hasn't kept it yet (session 67).
-let key = new URLSearchParams(location.hash.slice(1)).get('k');
-try { key ||= localStorage.getItem('nutpub-admin'); } catch {}
-const r = key && await fetch('/api/admin/setlist', { headers: { 'X-Admin': key } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+// A link with a wrong key: the one saved here still opens the page (setup/main.js).
+const linkKey = new URLSearchParams(location.hash.slice(1)).get('k');
+let kept = null;
+try { kept = localStorage.getItem('nutpub-admin'); } catch {}
+const setlistFor = (key) => fetch('/api/admin/setlist', { headers: { 'X-Admin': key } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+const r = (linkKey && await setlistFor(linkKey)) || (kept && kept !== linkKey && await setlistFor(kept)) || null;
 if (r?.path) { const a = document.getElementById('head-fan'); a.href = r.fan || r.path; a.hidden = false; }
 // A show producer (session 55): their chip by the tabs; the artist's own parts aren't drawn (app.css, data-artist).
 if (r?.role === 'producer') { document.body.dataset.crew = 'producer'; document.querySelector('.board-head .tabs').after(Object.assign(document.createElement('span'), { className: 'crew-chip', textContent: `Producer · ${r.crew || ''}`.trim() })); }

@@ -10,6 +10,7 @@ import { recordings, deleteRecording } from './live.js';
 import { FEE_PERCENT } from './config.js';
 import { closeReplay } from './replay.js';
 import { cardMoney } from './stripe.js';
+import { midnightAfter } from './rules.js';
 
 export const KEEP_DAYS = 7; // after a gig that happened
 export const KEEP_LONG = 30; // after a cancelled one, or one nobody said happened: its date gone, tickets out, End night never pressed and nobody let in (board room, 20 Dec)
@@ -87,7 +88,7 @@ export async function closeNights(at = Date.now()) {
   const { date } = settled.show;
   if (over && !calledOff(settled) && date) {
     if (ended && ukDate(Date.parse(ended)) < date) ended = null;
-    if (!ended && date < ukDate(at)) ended = await kv.set('endedAt', new Date(Date.parse(`${date}T00:00:00Z`) + DAY).toISOString());
+    if (!ended && date < ukDate(at)) ended = await kv.set('endedAt', midnightAfter(date));
   } else if (over && !ended) ended = await kv.set('endedAt', new Date(at).toISOString());
   const said = !calledOff(settled) && ((await kv.get('stage')) === 'closed' || !!(await one('SELECT 1 AS x FROM door_in LIMIT 1')) || !(await one('SELECT 1 AS x FROM tickets LIMIT 1')));
   if (ended && ended < (said ? cutoff : new Date(at - KEEP_LONG * DAY).toISOString()) && (await kv.get('clearedFor')) !== ended) {

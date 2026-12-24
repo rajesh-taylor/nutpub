@@ -270,7 +270,7 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
   }
   const choose = (m) => (e) => {
     e.preventDefault(); // inside the tip field's label
-    if (m === mode) return;
+    if (m === mode) return void amount.focus(); // this money already: the cursor in, and nothing typed is lost
     mode = m;
     amount.value = '';
     if (m === 'sats') satsLook?.(); // the page puts its own sats look back (₿ or £, its placeholder)

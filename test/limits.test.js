@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { kit, people, gig, day, PEOPLE as P, STAGE, blindOf, count, storage } from './stage-kit.js';
 import { kv, run } from '../server/db.js';
-import { Counts, addressOf, half, TICKETS, CARDS, PRACTICE, BUSY, FRONT } from '../server/limits.js';
+import { Counts, addressOf, half, keepHeld, HELD, TICKETS, CARDS, PRACTICE, BUSY, FRONT } from '../server/limits.js';
 import { takeSeat, VIEWER_LIMIT } from '../server/live.js';
 
 const PUB = '203.0.113.7';
@@ -280,7 +280,7 @@ test('no address is written down anywhere: not on the stage, not on the front do
   const kept = [rows(k.store.db), rows(k.front), [...k.photos.keys()].join(), lines.join('\n')].join('\n');
   assert.ok(kept.includes('stage made'));
   for (const ip of [PUB, v6, addressOf(v6), '2a02:c7f']) assert.ok(!kept.includes(ip), ip);
-  assert.match(readFileSync('public/privacy.html', 'utf8'), /The NutPub keeps no record of it\. It counts tickets from the same address for about an hour, so one person can’t take them all, and writes nothing down\./);
+  assert.match(readFileSync('public/privacy.html', 'utf8'), /The NutPub keeps no record of it\. It counts tickets from the same address for about an hour, so one person can’t take them all\. It writes no address down, only how many times that day somebody was held up\./);
 });
 test('localhost isn’t counted unless LIMITS=1; the live site always is', async () => {
   const local = async () => { let n = 0; for (let i = 0; i < 40; i += 1) if ((await k.call('POST', '/api/stages/judge', from(PUB), { gig: 'buy' }, 'front')).stage) n += 1; return n; };
@@ -311,4 +311,56 @@ test('a stage stays awake while it counts, ten minutes at a time, and lets go an
   assert.equal(st.count('kept'), null, 'only the counting can be asked');
   assert.equal(st.count('any'), null);
   assert.deepEqual(st.ctx.storage.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all(), [], 'and it stores nothing');
+});
+
+// ---- The day's number of people each limit held up: a number, and nothing else.
+const heldIn = (db) => Object.fromEntries(db.prepare("SELECT key, value FROM kv WHERE key LIKE 'held:%' ORDER BY key").all().map((r) => [r.key.slice(5), JSON.parse(r.value)]));
+test('each limit that holds somebody up is counted, by its own name, and nobody who was served', async () => {
+  const { counts } = k.stage;
+  await k.on(() => people(gig({ capacity: 20, date: day(9) })));
+  for (let i = 0; i < 10; i += 1) assert.equal((await ask(await person(PUB))).in, true);
+  assert.deepEqual(counts.held, {});
+  for (let i = 0; i < 3; i += 1) await ask(await person(PUB)); // half the places gone to this wifi
+  assert.deepEqual(counts.held, { tickets: 3 });
+  await k.on(() => people(gig({ capacity: 200 }))); // on the day: 15 at once, then they wait
+  counts.kept.clear(); counts.held = {};
+  for (let i = 0; i < 17; i += 1) await ask(await person(PUB));
+  assert.deepEqual(counts.held, { ticketsWait: 2 });
+  counts.held = {};
+  for (let i = 0; i < half(VIEWER_LIMIT) + 2; i += 1) await watch(`h${i}`, PUB, FREE(VIEWER_LIMIT));
+  assert.deepEqual(counts.held, { stream: 2 });
+  await cards();
+  for (let i = 0; i < 32; i += 1) await pay(PUB, i % 2);
+  assert.deepEqual(k.stage.counts.held, { cards: 2 });
+  assert.deepEqual(Object.keys(HELD).sort(), ['cards', 'practice', 'stream', 'tickets', 'ticketsWait']);
+});
+test('practice gigs refused are counted at the front door', async () => {
+  const front = frontDoor();
+  for (let i = 0; i < 33; i += 1) await practice(PUB);
+  assert.equal(front.counts.held.practice, 3);
+});
+test('written together, a few seconds after the first: a number a day in one database, kept 90 days, and no address in it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let writes = 0, last;
+  const c = new Counts(() => realNow(), undefined, (held, at) => { writes += 1; last = keepHeld(k.env.DB, held, at); return last; });
+  for (let i = 0; i < 1000; i += 1) c.heldUp('tickets');
+  c.heldUp('cards');
+  assert.equal(writes, 0);
+  t.mock.timers.tick(5000); await last;
+  assert.equal(writes, 1, 'a thousand refusals, one write');
+  c.heldUp('tickets'); t.mock.timers.tick(5000); await last;
+  assert.deepEqual(heldIn(k.front), { [day()]: { tickets: 1001, cards: 1 } });
+  await Promise.all([1, 2, 3].map(() => keepHeld(k.env.DB, { stream: 2 }))); // three stages at once
+  k.front.prepare("DELETE FROM kv WHERE key LIKE 'held:%'").run();
+  for (const at of ['2027-03-02', '2027-03-03', '2027-06-01']) await keepHeld(k.env.DB, { cards: 1 }, Date.parse(`${at}T12:00:00Z`)); // 91 and 90 days before the last
+  assert.deepEqual(Object.keys(heldIn(k.front)), ['2027-03-03', '2027-06-01']);
+  await keepHeld(k.env.DB, { stream: 1, "x') --": 5, [PUB]: 1 }, Date.parse('2027-12-01T12:00:00Z')); // months on: the old day goes, and only the limits' own names are written
+  assert.deepEqual(heldIn(k.front), { '2027-12-01': { stream: 1 } });
+});
+test('a count that can’t be written holds nobody up', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const c = new Counts(undefined, undefined, async () => { throw new Error('no database'); });
+  c.heldUp('tickets'); t.mock.timers.tick(5000); await null;
+  c.heldUp('tickets');
+  assert.deepEqual(c.held, { tickets: 1 });
 });

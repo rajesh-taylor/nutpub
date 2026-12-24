@@ -14,6 +14,7 @@ import { bought, keepTicket, boughtStart, receivedStart } from './ticketpage/bou
 import { resumeCard, cardStart } from './ticketpage/card.js';
 import { bitcoinStart } from './ticketpage/bitcoin.js';
 import { keepStart } from './ticketpage/keep.js';
+import { twoStart } from './ticketpage/two.js';
 
 // The gig, this browser's pass and what it holds (ticketpage/base.js), then the picture and the facts (ticketpage/gig.js), are
 // there before this file runs. Each part below starts at the very spot its lines stood in when it was one file (se27).
@@ -145,6 +146,7 @@ cardStart();
 bitcoinStart();
 freeStart();
 keepStart(); // the ticket in a passkey
+twoStart(); // somebody's ticket link on a phone that has a ticket
 
 render();
 if (!PREVIEW) resumeCard();

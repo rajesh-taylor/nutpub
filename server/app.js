@@ -46,6 +46,8 @@ const redirect = (to) => (c) => Response.redirect(new URL(to, c.url), 301);
 
 // ---- Pages. Every page links its CSS and JS with ?v=<this deploy>, so a new deploy is a new URL and phones fetch
 // it at once; on the test mint every page says so, first thing.
+// No other site can show a page inside its own (a press there could be a trick); Show Time, Plan gig and the Mod page show ours.
+const OURS = { 'Content-Security-Policy': "frame-ancestors 'self'", 'X-Frame-Options': 'SAMEORIGIN' };
 const page = (file) => async (c) => {
   const res = await ASSETS.fetch(new URL(`/${file}`, c.url));
   if (!res.ok) return null;
@@ -60,7 +62,7 @@ const page = (file) => async (c) => {
   if (mintTest() && !free) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`
     // Inside the setup page's frames the page already says so: only the phone keeps its own.
     + '<script>if (top !== self && !/^\\/[a-z0-9-]+$/.test(location.pathname)) document.currentScript.previousElementSibling.remove();</script>');
-  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });
+  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...OURS } });
 };
 route('GET', '/pocket.html', redirect('/wallet.html')); // its name before 6 Oct
 route('GET', '/takings.html', redirect('/takings')); // the artist-only page, before 3 · Takings
@@ -157,7 +159,7 @@ route('GET', '/api/show', async (c) => {
   const list = stageDb().id ? await kv.get('setlist', null) : null;
   const judge = !!list?.only && !['buy', 'door'].includes(list.at); // bt01's Buy a ticket and bt02's door practice: no Judges' list
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
-  return json({ ...now, called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
+  return json({ ...now, called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link. ?to=ticket: the ticket
 // page's own (its Or scan to buy on your phone, 8 Dec: after the start time the gig's link opens the night, not the
@@ -268,7 +270,7 @@ async function ticketPage(c) {
   const head = onPhone === onLaptop ? `<link rel="preload" as="image" href="${onPhone}" fetchpriority="high">`
     : `<link rel="preload" as="image" href="${onPhone}" media="(max-width: 760px)" fetchpriority="high">\n<link rel="preload" as="image" href="${onLaptop}" media="(min-width: 761px)" fetchpriority="high">`;
   let html = await res.text();
-  html = html.replace('</head>', `${head}\n</head>`).replace('<script type="module"', `<script type="application/json" id="tp-first">${first}</script>\n  <script type="module"`);
+  html = html.replace('</head>', () => `${head}\n</head>`).replace('<script type="module"', () => `<script type="application/json" id="tp-first">${first}</script>\n  <script type="module"`); // as functions: a $ in the artist's words is only a $
   return new Response(html, { headers: res.headers });
 }
 

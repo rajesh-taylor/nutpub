@@ -5,6 +5,8 @@
 // Counted in memory only, in the stage itself, and forgotten an hour after the last one: nothing is written down, as the
 // Privacy page says. thenutpub.com has no memory of its own (its stage is D1), so one Durable Object that stores nothing
 // counts for it (FRONT; stage.js, count). A limit never breaks a page: if the count can't be asked, nobody is held up.
+// One thing is written: how many times that day each limit held somebody up, a number and nothing else (keepHeld), so the
+// numbers above can be looked at again. npm run live-check reads it; no page does.
 import { stageDb } from './db.js';
 import { LIMITS } from './config.js';
 
@@ -30,7 +32,7 @@ export function addressOf(ip) {
 
 // The counts themselves. Every step is done in one go (no waiting inside), so two requests at once can't both have the last.
 export class Counts {
-  constructor(clock = () => Date.now(), awake = () => {}) { this.clock = clock; this.awake = awake; this.kept = new Map(); this.seats = new Map(); }
+  constructor(clock = () => Date.now(), awake = () => {}, write = null) { this.clock = clock; this.awake = awake; this.write = write; this.kept = new Map(); this.seats = new Map(); this.held = {}; this.writing = null; }
 
   // What's kept for one address and one job, or a new, empty note. Its hour starts again with each use.
   note(job, who) {
@@ -94,6 +96,29 @@ export class Counts {
     this.awake();
     return { ok: true };
   }
+
+  // Somebody was held up by this limit: one more. Written down together, five seconds after the first, so a script that's
+  // refused a thousand times makes one small write, not a thousand.
+  heldUp(what) {
+    this.held[what] = (this.held[what] || 0) + 1;
+    if (this.write) this.writing ??= setTimeout(() => this.writeHeld(), 5000);
+  }
+  async writeHeld() {
+    const { held } = this;
+    this.held = {}; this.writing = null;
+    try { await this.write(held, this.clock()); } catch (e) { console.log(`limits: the day's count not written: ${String(e.message || e).slice(0, 120)}`); }
+  }
+}
+
+// The day's numbers, in thenutpub.com's own database whichever stage they come from: kv 'held:<UK date>', { tickets: 3 }.
+// Kept 90 days.
+export const HELD = { ticketsWait: 'told to wait for a free ticket', tickets: 'refused a free ticket', practice: 'refused a practice gig', stream: 'refused a free stream', cards: 'told to press again to pay by card' };
+const ukDay = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+export async function keepHeld(d1, held, at = Date.now()) {
+  const day = `held:${ukDay(at)}`;
+  await d1.batch([...Object.entries(held).filter(([what]) => what in HELD).map(([what, n]) => d1.prepare(`INSERT INTO kv (key, value) VALUES (?1, json_object(?2, ?3))
+    ON CONFLICT(key) DO UPDATE SET value = json_set(value, '$.' || ?2, COALESCE(json_extract(value, '$.' || ?2), 0) + ?3)`).bind(day, what, n)),
+  d1.prepare("DELETE FROM kv WHERE key LIKE 'held:%' AND key < ?").bind(`held:${ukDay(at - 90 * 86_400_000)}`)]);
 }
 
 // ---- Asked by the routes. The visitor's address is Cloudflare's own word for it (a visitor can't set it). Localhost isn't
@@ -121,6 +146,7 @@ export async function ticketBack(c) { const who = whoIn(c); if (who) await ask(c
 export async function startCard(c) { const who = whoIn(c); return (who && (await ask(c, 'take', 'card', who, '', CARDS))) || YES; }
 export async function startPractice(c) { const who = whoIn(c); return (who && (await ask(c, 'start', who, PRACTICE))) || { ok: true, closing: true }; }
 export async function notStarted(c) { const who = whoIn(c); if (who) await ask(c, 'notStarted', who); }
+export async function heldUp(c, what) { if (whoIn(c)) await ask(c, 'heldUp', what); }
 export async function sitDown(c, until, most) { const who = whoIn(c); return (who && (await ask(c, 'sit', c.pass, who, until, most))) || YES; }
 
 // ---- What they read. seconds: rounded up to the ten.

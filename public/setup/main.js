@@ -26,10 +26,17 @@ if (!key && handoff) {
     if (r.ok) key = (await r.json()).key;
   } catch {}
 }
-try {
-  if (key) localStorage.setItem('nutpub-admin', key);
-  else key = localStorage.getItem('nutpub-admin');
-} catch {}
+let savedKey = null;
+try { savedKey = localStorage.getItem('nutpub-admin'); } catch {}
+// A link's key is tried before it takes the place of the one saved here: a wrong or old link signs nobody out. The right
+// one is saved and the page opened again, so every part of it reads the new key. No answer: the saved one stays.
+if (key && savedKey && key !== savedKey && !handoff) {
+  const opens = await fetch('/api/admin/setlist', { headers: { 'X-Admin': key } }).then((r) => r.ok).catch(() => false);
+  if (opens) { try { localStorage.setItem('nutpub-admin', key); } catch {} location.reload(); await new Promise(() => {}); }
+  key = savedKey;
+}
+try { if (key) localStorage.setItem('nutpub-admin', key); } catch {}
+key ||= savedKey;
 
 const $ = (id) => document.getElementById(id);
 const form = $('form');
@@ -508,7 +515,7 @@ $('locked').onsubmit = (e) => {
   e.preventDefault();
   const v = $('signin-link').value.trim();
   const k = new URLSearchParams(v.split('#')[1] || '').get('k') || v;
-  try { localStorage.setItem('nutpub-admin', k); } catch {}
+  location.hash = `k=${encodeURIComponent(k)}`; // as the link itself: tried before a key saved here is replaced
   location.reload();
 };
 

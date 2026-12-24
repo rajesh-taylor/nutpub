@@ -10,7 +10,7 @@ import { mountPhoto, photoInfo } from '../server/photo.js';
 import { clean, blank, posterOf } from '../server/shows.js';
 import { gigPhoto, focusOf, phoneFocusOf, DEFAULT_PHOTO } from '../client/ticketview.js';
 
-const JPEG = (n = 16) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...Array(n).fill(7)]);
+const JPEG = (n = 16) => new Uint8Array([0xff, 0xd8, 0xff, 0xda, 0, 2, ...Array(n).fill(7), 0xff, 0xd9]); // a picture and nothing else
 let store, routes, made;
 // A stand-in for Cloudflare's Images: says the photo is 8192 × 5464 and makes copies that say their size.
 const images = {

@@ -10,7 +10,7 @@ import { json, body, now, randomHex } from './http.js';
 import { checkCreate, checkGet, challengeOk, spend, site } from './passkey.js';
 import { ADDRESS, reservedWord } from './reserved.js';
 import { getRate } from './rate.js';
-import { startPractice, notStarted, BUSY } from './limits.js';
+import { startPractice, notStarted, heldUp, BUSY } from './limits.js';
 
 // While the stages run on the test mint (and the free plan), at most this many practice stages (kind 'demo') at once: 50
 // (Rajesh 19 Nov: the drop to 15 on 22 Nov would have shut judges out; 1 Dec: the timed drop to 15 on 1 Dec came while
@@ -24,10 +24,11 @@ const FULL = () => json({ error: 'full', detail: 'Every stage is taken for now: 
 // has only the places that are empty: it never closes somebody else's.
 async function room(c) {
   const may = await startPractice(c);
-  if (may.share) return json({ error: 'busy', detail: BUSY.practice }, 429);
+  const busy = async () => { await heldUp(c, 'practice'); return json({ error: 'busy', detail: BUSY.practice }, 429); };
+  if (may.share) return busy();
   if (!(await full()) || (may.closing && (await makeRoom(c.env)))) return null;
   await notStarted(c);
-  return may.closing ? FULL() : json({ error: 'busy', detail: BUSY.practice }, 429);
+  return may.closing ? FULL() : busy();
 }
 // Judge for yourself (/judge): the three gig cards, each a stage of its own holding just that gig (setlist.js).
 export const JUDGE_GIGS = ['longy', 'frankie', 'pickle', 'buy', 'door']; // three gigs (Rajesh 19 Nov): gig 4 folded into gig 3; bt01's Buy a ticket
@@ -104,6 +105,12 @@ export function stageLink(c, id, code, hash = 'h', path = '/') {
 }
 export const fail = (e) => json({ error: 'passkey', detail: String(e.message || e) }, 400);
 export const old = () => json({ error: 'old_challenge' }, 400);
+// A passkey already here with another key, or as another artist's: it isn't kept again, so nothing says it was. Its own, sent
+// again after a lost answer, is fine.
+export async function usedKey(k, artist = k.id) {
+  const had = await one('SELECT pubkey, COALESCE(artist, id) AS artist FROM artist_keys WHERE id = ?', k.id);
+  return had && (had.pubkey !== k.publicKey || had.artist !== artist) ? fail('used') : null;
+}
 const sha = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const CODE = /^[0-9a-f]{32}$/;
 
@@ -260,6 +267,8 @@ export function mountStageDoor(route) {
       let k;
       try { k = await checkCreate(b, { ...site(c), challenge: b.challenge }); } catch (e) { return fail(e); }
       if (!(await spend(b.challenge))) return old();
+      const used = await usedKey(k);
+      if (used) return used;
       ({ id } = k);
       artist = k.id;
       name = nameOf(b.name);
@@ -285,6 +294,8 @@ export function mountStageDoor(route) {
     if (!(await spend(b.challenge))) return old();
     const artist = add == null ? k.id : await takeAddCode(add);
     if (!artist) return ADD_GONE();
+    const used = await usedKey(k, artist);
+    if (used) return used;
     const key = { id: k.id, name: nameOf(b.name), artist };
     await run('INSERT OR IGNORE INTO artist_keys (id, name, pubkey, alg, count, synced, created, artist) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       k.id, key.name, k.publicKey, k.alg, k.count, k.synced ? 1 : 0, now(), artist);
@@ -319,6 +330,8 @@ export function mountStageDoor(route) {
     const no = await room(c);
     if (no) return no;
     if (!(await spend(b.challenge))) return old();
+    const used = await usedKey(k);
+    if (used) return used;
     const id = await newStage();
     const at = now();
     const key = { id: k.id, name: nameOf(b.name) };

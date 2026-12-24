@@ -238,3 +238,20 @@ test('a press that didn’t go through: no signal, or the site’s own words, ne
   assert.equal(whyNot(Object.assign(new Error('Conflict'), { status: 409, error: 'called', detail: 'This gig is cancelled. See Plan gig.' })), 'This gig is cancelled. See Plan gig.');
   assert.equal(whyNot(Object.assign(new Error('Internal Server Error'), { status: 500 })), 'That didn’t work. Try again in a moment.');
 });
+
+test('End night pressed days late: the 7 days count from the midnight after the gig’s date, not from the press', async () => {
+  await k.on(() => people(gig({ date: day(-3) })));
+  await k.on(() => run("INSERT INTO tickets (pass, sats, at, kind, code) VALUES ('late', 0, ?, 'room', 'c')", new Date().toISOString()));
+  assert.equal((await k.call('POST', '/api/admin/stage', P.artist, { stage: 'closed' })).status, 200);
+  assert.equal(await k.on(() => kv.get('endedAt')), `${day(-2)}T00:00:00.000Z`);
+  await k.on(() => closeNights(Date.parse(`${day(4)}T04:00:00Z`)));
+  assert.equal(await k.on(() => count('tickets')), 1, 'six days on: still there');
+  await k.on(() => closeNights(Date.parse(`${day(5)}T04:00:00Z`)));
+  assert.equal(await k.on(() => count('tickets')), 0, 'seven days on: gone');
+});
+test('End night on the night itself counts from the press', async () => {
+  await k.on(() => people(gig()));
+  const before = Date.now();
+  await k.call('POST', '/api/admin/stage', P.artist, { stage: 'closed' });
+  assert.ok(Date.parse(await k.on(() => kv.get('endedAt'))) >= before - 1000);
+});

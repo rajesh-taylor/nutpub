@@ -367,3 +367,33 @@ test('the front page and an artist’s stage say Sign in, never Back to your gig
   }
   assert.match(readFileSync('public/judge.html', 'utf8'), /'Been before\? ', el\('button', \{[^}]*textContent: 'Sign in'/);
 });
+
+test('a passkey already here never says it was kept again as somebody else’s, whichever way it comes', async () => {
+  const p = await phone();
+  const made = await make(p);
+  const other = await phone();
+  const as = async (id) => { // the same id, made with another key
+    const x = await other.create(await makeChallenge());
+    const ad = cat(await sha256(utf8.encode('thenutpub.com')), [0x5d], [0, 0, 0, 0], new Uint8Array(16), [0, 20], b64u.dec(id), [0xa0]);
+    return { ...x, id, authenticatorData: b64u.enc(ad) };
+  };
+  const rows = () => db.prepare('SELECT (SELECT COUNT(*) FROM artist_keys) AS keys, (SELECT COUNT(*) FROM artist_links) AS links, (SELECT COUNT(*) FROM stages) AS stages, (SELECT COUNT(*) FROM key_stages) AS gigs').get();
+  const before = rows();
+  for (const path of ['/api/artist', '/api/stages']) {
+    const r = await call('POST', path, { ...(await as(p.id)), name: 'Not theirs' });
+    assert.equal(r.status, 400, path); assert.equal(r.link, undefined, path);
+  }
+  assert.deepEqual(rows(), before, 'nothing kept, no link, no gig');
+  // Added from another device, for another artist: the same.
+  const q = await phone(); await make(q);
+  const { code: add } = await call('POST', '/api/artist/add', await q.get(await makeChallenge()));
+  const r = await call('POST', '/api/artist', { ...(await p.create(await makeChallenge())), add, name: 'Not theirs' });
+  assert.match(add, /./); assert.equal(r.status, 400); assert.equal(r.detail, 'used'); assert.equal(r.link, undefined);
+  // Its own passkey, sent again when the answer was lost: still says yes.
+  assert.match((await make(p)).link, /^[0-9a-f]{32}$/);
+  assert.match(made.link, /^[0-9a-f]{32}$/);
+  // The invites check the same, before an address or an invite is taken (join.js, crew in stages.js).
+  const join = readFileSync('server/join.js', 'utf8'), crew = readFileSync('server/stages.js', 'utf8');
+  assert.ok(join.indexOf('usedKey(made)') > 0 && join.indexOf('usedKey(made)') < join.indexOf('INSERT INTO stages'));
+  assert.equal(crew.split('await usedKey(').length - 1, 3);
+});

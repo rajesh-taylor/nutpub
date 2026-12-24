@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { placeOf, stageAt, partsOf, importsOf, readState, writeState, whyOf, ADVICE } from '../scripts/live-check.js';
+import { placeOf, stageAt, partsOf, importsOf, readState, writeState, whyOf, heldLines, ADVICE } from '../scripts/live-check.js';
 
 test('live check: thenutpub.com and its stages; a local stage goes to 127.0.0.1 with its name', () => {
   const site = placeOf('https://thenutpub.com');
@@ -37,4 +37,10 @@ test('live check: every problem says what it means and what to do, in plain word
   }
   assert.equal(whyOf(Object.assign(new Error('x'), { name: 'TimeoutError' })), 'no answer in 10 s');
   assert.equal(whyOf(new Error('fetch failed', { cause: { code: 'ENOTFOUND' } })), 'no answer (ENOTFOUND)');
+});
+
+test('live check: the limits\u2019 numbers, a line a day, the newest first', () => {
+  assert.deepEqual(heldLines([]), []);
+  assert.deepEqual(heldLines([{ key: 'held:2027-01-03', value: '{"tickets":2,"ticketsWait":15}' }, { key: 'held:2027-01-14', value: '{"cards":1}' }]),
+    ['Thu 14 Jan: 1 told to press again to pay by card', 'Sun 3 Jan: 15 told to wait for a free ticket, 2 refused a free ticket']);
 });

@@ -403,7 +403,7 @@ test('the door QR’s frame (tp04; tp09): where to show it and THE NUTPU₿ in B
   assert.match(viewer, /frameRun\(\$\(id\), part\)/);
   // bt01: a venue ticket's link opened on the gig page keeps its seed (it was read after the # was cleared)
   const gigPage = readFileSync('client/viewer.js', 'utf8');
-  assert.ok(gigPage.indexOf("const linkedSeed") > 0 && gigPage.indexOf("const linkedSeed") < gigPage.indexOf('if (linkedPass) history.replaceState'));
+  assert.ok(gigPage.indexOf('const linked = linkOf(location.hash)') > 0 && gigPage.indexOf('const linked = linkOf(location.hash)') < gigPage.indexOf("if (/^#ticket=/.test(location.hash)) history.replaceState")); // fx03: both read by two-tickets.js; in real browsers, scripts/links.js
   assert.match(js, /requestAnimationFrame\(barLoop\)/); // smooth, every frame
   // only the buttons are centred: the words under the QR and the notes read left to right
   assert.match(css, /\.tp-keep \.tp-small \{ text-align: left; \}/);

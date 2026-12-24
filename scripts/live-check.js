@@ -6,19 +6,23 @@
 //      artist's (only its public half is sent; the private half is thrown away, so the test sats paid stay where they are);
 //   3. gig 2: the gig page and every script it loads; a paid minute, 10 seconds at a time, every payment locked to the
 //      artist; coins not locked to the artist refused; a token used twice refused;
-//   4. gig 1: an agent buys the ticket over plain HTTP (the 402, a swap at the mint, the same request paid).
+//   4. gig 1: an agent buys the ticket over plain HTTP (the 402, a swap at the mint, the same request paid);
+//   5. how many times a day each limit held somebody up (server/limits.js), read from Cloudflare with this laptop's own
+//      wrangler sign-in: the numbers are on no page and at no address.
 // With a stage's address it only reads that stage (its page, its mint, the relays) and pays nothing: safe on a real
 // night's stage, whatever its mint.
 //   npm run live-check
 //   npm run live-check -- https://<your stage>.thenutpub.com
 //   SITE=http://localhost:8841 npm run live-check     (your own server)
 import { request } from 'node:http';
+import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Wallet, getEncodedToken, decodePaymentRequest, sumProofs } from '@cashu/cashu-ts';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
+import { HELD } from '../server/limits.js';
 
 export const RELAYS = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://purplepag.es']; // client/nostr.js
 export const REAL_MINT = process.env.REAL_MINT || 'https://mint.minibits.cash/Bitcoin';
@@ -299,6 +303,19 @@ async function agentTicket(s) {
   return `${Number(bill.amount).toLocaleString('en-GB')} test sats, 402 → paid → 200`;
 }
 
+// The limits' numbers, a line for each day somebody was held up, the newest first. rows: kv's 'held:<date>' rows.
+export function heldLines(rows) {
+  return rows.map(({ key, value }) => ({ day: key.slice(5), n: JSON.parse(value) })).sort((a, b) => b.day.localeCompare(a.day))
+    .map(({ day, n }) => `${new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}: ${Object.keys(HELD).filter((k) => n[k]).map((k) => `${n[k]} ${HELD[k]}`).join(', ')}`);
+}
+const HELD_DAYS = 30;
+const heldRows = () => new Promise((done) => {
+  const since = new Date(Date.now() - HELD_DAYS * 86_400_000).toISOString().slice(0, 10);
+  execFile('npx', ['wrangler', 'd1', 'execute', 'nutpub', '--remote', '--json', '--command', `SELECT key, value FROM kv WHERE key LIKE 'held:%' AND key >= 'held:${since}'`], { timeout: 25_000 }, (e, out) => {
+    try { done(JSON.parse(out)[0].results); } catch { done(null); }
+  });
+});
+
 async function main() {
   const started = Date.now();
   const arg = process.argv[2];
@@ -314,6 +331,7 @@ async function main() {
     await step('The relays answer', 'relays', relays, RELAY_SLOW);
   } else {
     await step(`${site.host}: the home page`, 'home', async () => { const r = await ask(site, '/'); must(r.status === 200, `answered ${r.status}`); });
+    const held = site.local ? null : heldRows(); // read meanwhile
     let health = {};
     await step('The test mint answers', 'mint', async () => { health = (await json(site, '/api/health')).out; must(health.mint?.ok, `the site says the mint: ${health.mint?.error || 'no answer'}`); return mintAnswers(health.mint.url); });
     await step('The real mint answers', 'realMint', () => mintAnswers(REAL_MINT));
@@ -336,6 +354,12 @@ async function main() {
       if (await step('Gig 2: the gig page and its scripts', 'page', () => gigPage(stages.frankie.stage))) await paidMinute(stages.frankie, health.mint?.url);
     }
     if (stages.longy) await step('Gig 1: an agent buys the Watch online ticket', 'ticket', () => agentTicket(stages.longy), MINT_SLOW);
+    if (held) { // numbers to look at, never a problem
+      const rows = await held;
+      const lines = rows && heldLines(rows);
+      console.log(`${grey('·')} The limits, last ${HELD_DAYS} days: ${!lines ? 'not read (npx wrangler login, then try again)' : lines.length ? 'who was held up' : 'nobody held up'}`);
+      for (const l of lines || []) console.log(`    ${l}`);
+    }
   }
 
   const took = secs(Date.now() - started);

@@ -26,7 +26,6 @@ async function paidFetch(url, extra = {}) {
     try { return await fetch(url, { headers: { ...headers, 'X-Cashu': token } }); } catch (e) { if (i >= 9) throw e; await wait(1500); }
   }
 }
-const refusal = async (res) => { const b = await res.json().catch(() => ({})); return b.detail || b.error || `Refused (${res.status})`; };
 // The server's no, with its code kept (sold out, not ready), so the page can say it in a fan's words.
 const refused = async (res) => { const b = await res.json().catch(() => ({})); return Object.assign(new Error(b.detail || b.error || `Refused (${res.status})`), { code: b.error }); };
 const ticketUrl = () => (kind === 'home' ? '/api/door/ticket?as=home' : '/api/door/ticket');

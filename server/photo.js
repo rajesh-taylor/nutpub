@@ -3,13 +3,15 @@
 // camera's details. Each upload gets two copies, made once by Cloudflare's Images (no new paid plan: its free monthly
 // allowance, and past it nothing is charged, the copies just aren't made): 2,560 px on the long side for screens (a
 // Retina laptop's widest strip is about 2,480 px) and 1,080 px for thumbnails, JPEG quality 90, the camera's details
-// dropped and the copyright kept; never enlarged. Without the copies the original is served. Fans load the copies.
+// dropped and the copyright kept; never enlarged. Fans load the copies. Without them, the original's own picture with nothing
+// else in it (photo-plain.js), so where it was taken is never sent.
 // Kept in Workers KV (never in git; the repo is public): 25 MB a photo is KV's most.
 // The next gig starts with the same three. The phone's also fills the gig page before the show and Cheers after it.
 // Before tp09 there was a film strip in Cellar, up to six photos, a gig picking its wide one: a stage from then shows the
 // ones it used (the phone's and the laptop's below) until the artist changes or removes them.
 import { kv, stageDb } from './db.js';
 import { json, now } from './http.js';
+import { plainPhoto } from './photo-plain.js';
 
 export const MAX = 25 * 1024 * 1024;
 export const takesPicture = (req, url) => req.method === 'PUT' && /^\/api\/admin\/(picture|photo)(\/|$)/.test(url.pathname);
@@ -211,9 +213,10 @@ export function mountPhoto(route, admin, photos, images = () => null, showNow = 
     if (!p) return json({ error: 'no_photo' }, 404);
     const copy = small && p.small ? '@small' : p.big ? '@big' : '';
     const bytes = p.shared ? await photos().get(p.shared + copy, 'arrayBuffer') : await store().get(named(id) + copy, 'arrayBuffer');
-    if (!bytes) return json({ error: 'no_photo' }, 404);
+    const sent = copy ? bytes : bytes && plainPhoto(bytes, p.type);
+    if (!sent) return json({ error: 'no_photo' }, 404);
     // The URL changes with every upload.
-    return new Response(bytes, { headers: { 'Content-Type': copy ? p.as || 'image/jpeg' : p.type, 'Cache-Control': 'public, max-age=31536000, immutable' } });
+    return new Response(sent, { headers: { 'Content-Type': copy ? p.as || 'image/jpeg' : p.type, 'Cache-Control': 'public, max-age=31536000, immutable' } });
   };
   const read = async (c) => {
     if (Number(c.req.headers.get('Content-Length')) > MAX) return { error: json({ error: 'too_big', detail: 'That photo is over 25 MB.' }, 413) };

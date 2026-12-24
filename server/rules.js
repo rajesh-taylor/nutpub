@@ -9,6 +9,8 @@ export const AGAIN_MS = 30_000; // a second scan of a ticket just let in shows C
 // Whether the gig's own day is still to come. date and today: UK "YYYY-MM-DD". From midnight on its date it isn't, nor after
 // the next midnight (a late night). A gig with no date has no day to wait for.
 export const dayToCome = (date, today) => !!date && today < date;
+// When a gig whose day has gone ended, for the days its records are kept: the midnight after its date. closing.js, night.js.
+export const midnightAfter = (date) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString();
 // End night, while people hold tickets for a night that hasn't been: postponed, no date, or its day still to come. It
 // waits, and so do Start stream and Start show (Show Time has no way back to before them): a closed night's tickets go
 // with the next gig's date, or a week later. date: a cancelled gig's is the one it had.

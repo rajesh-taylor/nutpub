@@ -92,8 +92,13 @@ export function mountPasskeys(route, pass) {
     let k;
     try { k = await checkCreate(b, { ...site(c), challenge: b.challenge }); } catch (e) { return fail(e); }
     if (!(await spend(b.challenge))) return old();
-    await run('INSERT OR IGNORE INTO passkeys (id, pass, pubkey, alg, count, synced, created) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    const put = await run('INSERT OR IGNORE INTO passkeys (id, pass, pubkey, alg, count, synced, created) VALUES (?, ?, ?, ?, ?, ?, ?)',
       k.id, c.pass, k.publicKey, k.alg, k.count, k.synced ? 1 : 0, now());
+    // Already here for another ticket: not kept, so never said to be, and that ticket's sealed copy is left alone.
+    if (put.meta.changes !== 1) {
+      const had = await one('SELECT pass, pubkey FROM passkeys WHERE id = ?', k.id);
+      if (had?.pass !== c.pass || had.pubkey !== k.publicKey) return json({ error: 'used' }, 409);
+    }
     if (b.sealed) await kv.set(`seal:${k.id}`, b.sealed);
     return json({ ok: true, synced: k.synced, sealed: !!b.sealed });
   });
