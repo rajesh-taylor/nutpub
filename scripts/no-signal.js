@@ -1,6 +1,6 @@
 // When things fail at the door (session wn14e-a): the door page and a fan's ticket page in Chrome's engine and Safari's, on
 // a running local server, with the site answering errors, not answering, and no signal at all; each page closed and opened
-// again like that. Real practice tickets on a demo's door stage, read by the page itself (a ticket's QR is a link it takes).
+// again like that; and finishing at the door (rh01b). Real practice tickets on a demo's door stage, read by the page itself (a ticket's QR is a link it takes).
 //   SITE=http://localhost:8841 npm run no-signal        (ENGINES=webkit: one engine)
 // Playwright as scripts/pages.js finds it. Localhost only.
 import { existsSync } from 'node:fs';
@@ -67,6 +67,13 @@ async function engineRun(engine) {
   // the saved pages, or Playwright's throwaway Safari loses them with the last page that used them (a phone keeps them on disk).
   const reopen = async (ctx, page, url) => { const spare = await ctx.newPage(); await spare.goto(new URL('/privacy', url).href); await spare.evaluate(async () => { window.held = await Promise.all((await caches.keys()).map((k) => caches.open(k).then(async (c) => [c, await c.keys()]))); }); await page.close(); await ctx.setOffline(true); const again = await ctx.newPage(); await again.goto(url, { waitUntil: 'load' }); return again; };
   const count = async (page) => Number(await page.locator('.cnt b').first().textContent());
+  // ☰ › Finish ticket scanning › Yes, finish, to the last screen; what it says there.
+  const sheet = (page, text) => page.locator('.sheet button', { hasText: text });
+  const finish = async (page) => { await page.locator('button[aria-label="Menu"]').click(); await sheet(page, 'Finish ticket scanning').click(); await sheet(page, 'Yes, finish').dblclick(); await page.locator('.dkf.done').waitFor({ timeout: 10_000 }); return page.locator('.dkf.done').innerText(); };
+  // Everything a page can keep on a phone, but the site's own list of gigs.
+  const leftOn = (page) => page.evaluate(async () => [...Object.keys(localStorage), ...Object.keys(sessionStorage), ...(await caches.keys()), ...(await navigator.serviceWorker.getRegistrations()).map((r) => r.scope)].filter((k) => !/gig/.test(k)));
+  // A Door pass's phone on this stage, its door open.
+  const passPhone = async (ctx, { host, admin }) => { ctx.setDefaultTimeout(12_000); const page = await ctx.newPage(); await page.clock.install(); const p = await ask(host, 'POST', '/api/admin/crew/pass', { name: 'Jo' }, admin); await page.goto(`http://${host}/door.html#p=${p.code}`, { waitUntil: 'load' }); await page.locator('.cnt').waitFor({ timeout: 10_000 }); return page; };
 
   await is('the site answering errors: a ticket is let in, and counted once when it’s back', async () => {
     const ctx = await browser.newContext(PHONE);
@@ -166,7 +173,7 @@ async function engineRun(engine) {
     return one !== 'COME IN' ? `it said ${one}` : !/1 to send/.test(waiting) ? `locked, it says “${waiting}”` : here !== 1 || site.inside !== 1 ? `${here} here, ${site.inside} on the site` : opened ? 'another key opened it' : '';
   });
 
-  await is('a Door pass for tonight: the QR opens the door, 11 minutes with no signal don’t lock it, and End stops it with nothing left behind', async () => {
+  await is('a Door pass for tonight: the QR opens the door, 11 minutes with no signal don’t lock it, and End stops it with nothing left behind and nothing to press', async () => {
     const { host, admin } = await freeStage();
     const ctx = await browser.newContext(PHONE);
     const page = await ctx.newPage();
@@ -178,6 +185,7 @@ async function engineRun(engine) {
     const other = await second.newPage();
     await other.goto(`http://${host}/door.html#p=${p.code}`, { waitUntil: 'load' });
     await other.getByText('That pass has run out').waitFor({ timeout: 8000 });
+    const dead = await other.locator('button').count();
     await second.close();
     const before = await freeTicket(host);
     await ctx.setOffline(true);
@@ -190,11 +198,113 @@ async function engineRun(engine) {
     await ctx.setOffline(false);
     await page.clock.fastForward(11_000);
     await page.getByText('off the door now').waitFor({ timeout: 25_000 });
+    const deadToo = await page.locator('button').count();
     const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('nutpub-door')));
     const site = await ask(host, 'GET', '/api/admin/door', null, admin);
     await ctx.close();
     // Playwright's clock runs ahead of the server's, so this ticket's own time is after the end: flagged, never hidden.
-    return one !== 'COME IN' ? `it said ${one}` : /Lock now/.test(menu) ? 'Lock now is offered' : left.length ? `left behind: ${left}` : site.came + site.flags.length !== 1 ? JSON.stringify(site) : '';
+    return one !== 'COME IN' ? `it said ${one}` : /Lock now/.test(menu) ? 'Lock now is offered' : dead || deadToo ? `a button that does nothing: ${dead} on a pass that has run out, ${deadToo} on one that was ended` : left.length ? `left behind: ${left}` : site.came + site.flags.length !== 1 ? JSON.stringify(site) : '';
+  });
+
+  // ---- Finishing (rh01b, Rajesh's solo run on 24 Dec): the end of one helper's shift, never of the gig.
+  await is('the last screen has the count and no dead button, stays put, and nothing is kept', async () => {
+    const stage = await freeStage();
+    const ctx = await browser.newContext(PHONE);
+    const page = await passPhone(ctx, stage);
+    for (let i = 0; i < 2; i++) if (await show(page, await freeTicket(stage.host)) !== 'COME IN') return 'a ticket wasn’t let in';
+    await page.getByRole('button', { name: 'One person out' }).click(); // two came in, one is inside: it says 2
+    const says = await finish(page);
+    const buttons = await page.locator('button').count();
+    const left = await leftOn(page);
+    await page.evaluate((h) => { location.hash = h; }, `b=${(await freeTicket(stage.host))()}`); // a ticket opened here by the camera app
+    await page.clock.fastForward(11 * 60_000);
+    await page.waitForTimeout(800);
+    const still = await page.locator('.dkf.done').count() && !(await page.locator('.ans').count());
+    const site = await ask(stage.host, 'GET', '/api/admin/door', null, stage.admin);
+    const { stage: goesOn } = await ask(stage.host, 'GET', '/api/stage');
+    await ctx.close();
+    return !/SCANNING\s+FINISHED\s+2\s*came in\s+Thanks for helping\.\s+This page can be closed now\./.test(says) ? `it says ${JSON.stringify(says)}` : buttons ? `${buttons} buttons` : left.length ? `left: ${left.join(', ')}` : !still ? 'it went back to another screen' : site.came !== 2 || site.inside !== 1 ? `${site.came} came in, ${site.inside} inside on the site` : goesOn === 'closed' ? 'the gig was closed too' : '';
+  });
+
+  if (engine === 'chromium') await is('a passkey helper can start again', async () => {
+    const { host, admin } = await freeStage();
+    const ctx = await browser.newContext(PHONE);
+    const page = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+    const inv = await ask(host, 'POST', '/api/admin/crew', { role: 'door', name: 'Sam' }, admin);
+    await page.goto(`http://${DEV}/crew#i=${inv.stage}.${inv.code}`, { waitUntil: 'load' });
+    await page.locator('#inv-make').click();
+    await page.waitForURL(/door\.html/, { timeout: 15_000 });
+    await page.locator('.cnt').waitFor({ timeout: 15_000 });
+    await show(page, await freeTicket(host));
+    await finish(page);
+    const buttons = await page.locator('button').allTextContents();
+    await page.getByRole('button', { name: 'Start again' }).click();
+    await page.locator('.cnt').waitFor({ timeout: 10_000 });
+    const one = await count(page);
+    const said = await show(page, await freeTicket(host));
+    // Opened again for real: closed with no signal, it still opens.
+    await kept(page, 'door');
+    const again = await reopen(ctx, page, `http://${host}/door.html`);
+    await again.locator('.cnt').waitFor({ timeout: 10_000 });
+    const two = await count(again);
+    await ctx.close();
+    return buttons.join() !== 'Start again' ? `its buttons: ${buttons}` : one !== 1 || two !== 2 ? `${one} inside, then ${two}` : said !== 'COME IN' ? `it said ${said}` : '';
+  });
+
+  await is('scans still waiting to be sent can’t be finished away', async () => {
+    const stage = await freeStage();
+    const ctx = await browser.newContext(PHONE);
+    const page = await passPhone(ctx, stage);
+    const [a, b] = [await freeTicket(stage.host), await freeTicket(stage.host)];
+    const menu = page.locator('button[aria-label="Menu"]');
+    // One comes in while Yes, finish is already on the screen.
+    await menu.click();
+    await sheet(page, 'Finish ticket scanning').click();
+    await ctx.setOffline(true);
+    if (await show(page, a) !== 'COME IN') return 'a ticket wasn’t let in';
+    await sheet(page, 'Yes, finish').click();
+    await page.locator('.band.cream').waitFor({ timeout: 8000 });
+    const back = !(await page.locator('.dkf.done').count());
+    // And with it waiting, the button is grey and says why.
+    await show(page, b);
+    await menu.click();
+    const f = sheet(page, 'Finish ticket scanning');
+    const [grey, why] = [await f.isDisabled(), await f.innerText()];
+    await sheet(page, 'Close').last().click();
+    await ctx.setOffline(false);
+    await page.clock.fastForward(11_000);
+    await page.waitForFunction(() => document.querySelector('.band.cream')?.hidden, null, { timeout: 15_000 });
+    const says = await finish(page);
+    const site = await ask(stage.host, 'GET', '/api/admin/door', null, stage.admin);
+    await ctx.close();
+    return !back ? 'it finished with one waiting' : !grey || !/Once everything’s sent/.test(why) ? `the button says ${why}, grey: ${grey}` : site.came !== 2 ? `${site.came} came in on the site` : !/\b2\s*came in/.test(says) ? `it says ${JSON.stringify(says)}` : '';
+  });
+
+  await is('a meetup’s door never says tonight, stage or artist, from the start to the last screen', async () => {
+    const stage = await freeStage({ meetup: true });
+    const ctx = await browser.newContext(PHONE);
+    const read = [];
+    const note = async (page) => read.push(await page.locator('body').innerText());
+    const start = await ctx.newPage();
+    await start.goto(`http://${stage.host}/door.html`, { waitUntil: 'load' });
+    await start.getByRole('button', { name: START }).waitFor();
+    await note(start);
+    await start.close();
+    const page = await passPhone(ctx, stage);
+    await note(page);
+    await page.locator('button[aria-label="Menu"]').click(); await note(page);
+    await sheet(page, 'Message the').click(); await note(page);
+    await sheet(page, 'Close').last().click();
+    await show(page, () => 'x'.repeat(222)).catch(() => {});
+    await page.locator('.tools .btn-quiet').click(); await note(page);
+    await page.getByRole('button', { name: 'Back to the door' }).click();
+    read.push(await finish(page));
+    await ctx.close();
+    const bad = read.map((t) => t.replace(/The answer shows here/g, '')).filter((t) => /tonight|\bstage\b|artist/i.test(t));
+    return bad.length ? JSON.stringify(bad[0]).slice(0, 300) : !/Starts \d/.test(read[0]) ? `the start screen says ${JSON.stringify(read[0]).slice(0, 200)}` : '';
   });
 
   // Rajesh's door run (mo36a): the Pixel showed Start for 2 seconds, then the scanner by itself.
@@ -244,7 +354,7 @@ async function engineRun(engine) {
     return errors.length ? errors.slice(0, 3).join(' | ') : '';
   });
 
-  await is('an old kept page gives way to the new one once there’s a signal; Clear this night leaves nothing', async () => {
+  await is('an old kept page gives way to the new one once there’s a signal; Finish ticket scanning leaves nothing', async () => {
     const { host, admin } = await freeStage();
     const ctx = await browser.newContext(PHONE);
     const page = await ctx.newPage();
@@ -272,11 +382,8 @@ async function engineRun(engine) {
     await ctx.setOffline(false);
     await again.waitForFunction(() => !/v=100$/.test(document.querySelector('script[type=module]')?.getAttribute('src') || 'v=100'), null, { timeout: 25_000 });
     await again.locator('.cnt').waitFor({ timeout: 10_000 });
-    await again.locator('button[aria-label="Menu"]').click();
-    await again.locator('.sheet button', { hasText: 'Clear this night' }).click();
-    await again.locator('.sheet button', { hasText: 'Yes, clear it' }).click();
-    await again.locator('#door .btn-quiet', { hasText: START }).waitFor({ timeout: 8000 }); // nothing left to press: Start goes quiet
-    const left = await again.evaluate(async () => [...Object.keys(localStorage), ...Object.keys(sessionStorage), ...(await caches.keys()), ...(await navigator.serviceWorker.getRegistrations()).map((r) => r.scope)].filter((k) => !/gig/.test(k)));
+    await finish(again);
+    const left = await leftOn(again);
     await ctx.close();
     return left.length ? `left: ${left.join(', ')}` : '';
   });
@@ -298,12 +405,12 @@ async function qrStep(page) {
 }
 // A free room only gig on a stage of its own, tonight.
 const DEV = `nutpub.${SITE.host}`; // development's thenutpub.com: a passkey made there opens <id>.nutpub.localhost
-async function freeStage() {
+async function freeStage(more = {}) {
   const r = await ask(SITE.host, 'POST', '/api/stages/judge', { gig: 'pickle' });
   const host = `${r.stage}.${DEV}`;
   const { key } = await ask(host, 'POST', '/api/handoff', { code: new URL(r.url).hash.slice(3) });
   const { show: s } = await ask(host, 'GET', '/api/show', null, { 'X-Admin': key });
-  const out = await ask(host, 'PUT', '/api/admin/show', { ...s, capacity: 20, ticket: { ...s.ticket, on: true, free: true }, stream: { ...s.stream, mode: 'off' }, drink: { ...s.drink, mode: 'off' }, door: { ...s.door, on: true } }, { 'X-Admin': key });
+  const out = await ask(host, 'PUT', '/api/admin/show', { ...s, ...more, capacity: 20, ticket: { ...s.ticket, on: true, free: true }, stream: { ...s.stream, mode: 'off' }, drink: { ...s.drink, mode: 'off' }, door: { ...s.door, on: true } }, { 'X-Admin': key });
   if (!out.show?.ticket?.free) throw new Error(`no free gig: ${JSON.stringify(out).slice(0, 200)}`);
   await ask(host, 'POST', '/api/admin/stage', { stage: 'doors' }, { 'X-Admin': key });
   return { host, admin: { 'X-Admin': key } };

@@ -14,9 +14,9 @@ const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const PAPER = [0xf2, 0xe5, 0xca];
 
 // ---- The page.
-test('four steps, in order: When and where, Tickets, Pictures, The door', () => {
+test('four steps, in order: The door comes before Pictures', () => { // rh01b, Rajesh 24 Dec
   const steps = [...html.matchAll(/<section class="panel wide step"[^>]*>\s*<h2>([^<]+)<\/h2>/g)].map((m) => m[1]);
-  assert.deepEqual(steps, ['When and where', 'Tickets', 'Pictures', 'The door']);
+  assert.deepEqual(steps, ['When and where', 'Tickets', 'The door', 'Pictures']);
   const at = (s) => { const i = html.indexOf(s); assert.ok(i > 0, s); return i; };
   assert.ok(at('id="plan-head"') < at('id="plans-card"') && at('id="plans-card"') < at('<h2>When and where</h2>')); // Gig or Meetup, then If plans change, on top
   assert.ok(at('<h2>Tickets</h2>') < at('name="night"') && at('name="night"') < at('<h2>Pictures</h2>')); // what kind of night is in Tickets

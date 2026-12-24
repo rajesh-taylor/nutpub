@@ -25,8 +25,9 @@ export const REENTRY = { stamp: 'Check their stamp.', wrist: 'Check their wristb
 export const CHECK_ID = 'CHECK ID · 18+'; // on Come in at an 18+ gig
 // A free ticket's door (session wn15): the same screens, with no word of money. The rest of the table stands as it is.
 const FREE_ANSWERS = { ...ANSWERS, buycode: { colour: 'check', mark: '↻', word: 'Ticket code', line: 'Get it on your phone, then show your ticket.', next: '' } };
-// A meetup (tp09) is as often in the daytime: today, never tonight, and never a gig.
-const byDay = (t) => t.replace(/this (gig|night)/g, 'this meetup').replace(/onight/g, 'oday');
+// A meetup (tp09) is as often in the daytime: today, never tonight, and never a gig; whoever runs it is the organiser, never
+// the artist (rh01b).
+const byDay = (t) => t.replace(/([Tt]h(?:is|e)) (gig|night)/g, '$1 meetup').replace(/onight/g, 'oday').replace(/([Tt]he) artist/g, '$1 organiser');
 const DAY_ANSWERS = [ANSWERS, FREE_ANSWERS].map((all) => Object.fromEntries(Object.entries(all).map(([k, a]) => [k, { ...a, word: byDay(a.word), line: byDay(a.line), next: byDay(a.next) }])));
 export const answersFor = (free, meetup = false) => (meetup ? DAY_ANSWERS[free ? 1 : 0] : free ? FREE_ANSWERS : ANSWERS);
 // The server's answer (POST /api/door/scan) → the table's.
@@ -36,6 +37,9 @@ export const answerOf = (result) => ({ in: 'in', back: 'back', already: 'already
 export const scanAnswer = (out, hereAt, now = Date.now()) => (out.again && !(now - hereAt < 60_000) ? 'other' : answerOf(out.result));
 // The show's state in words anyone at a venue gets (Rajesh, wn14); before doors, the doors time.
 export const STATE_WORDS = { before: (doors) => (doors ? `Doors ${doors}` : 'Doors soon'), doors: () => 'Doors open', live: () => 'Stage is live', ended: () => 'Show ended', closed: () => 'Door closed', postponed: () => 'Postponed', cancelled: () => 'Cancelled' };
+// A meetup has no stage and no show (rh01b).
+const DAY_STATES = { ...STATE_WORDS, live: () => 'Started', ended: () => 'Meetup ended' };
+export const statesFor = (meetup = false) => (meetup ? DAY_STATES : STATE_WORDS);
 // Each screen's other words, counted in the test too.
 export const SAY = {
   open: 'Start scanning tickets',
@@ -75,11 +79,17 @@ export const SAY = {
   ended: 'This phone is off the door now. Thanks for helping.',
   passGone: 'That pass has run out. Ask the artist for a new one.',
   seen: 'Seen by {artist}',
-  forget: 'Clear this night', // not Forget (Rajesh, 20 Dec: it sounds like a wasted night, or one best not spoken of)
-  forgetSay: 'Clears tonight off this phone.',
-  forgetWait: 'Once everything’s sent.',
-  forgetSure: 'All done here? The door closes on this phone.',
-  forgetYes: 'Yes, clear it',
+  // The end of this helper's shift, never of the gig (rh01b, Rajesh 24 Dec): the menu's button, then the last screen.
+  finish: 'Finish ticket scanning',
+  finishSay: 'Only on this phone. The gig carries on.',
+  finishWait: 'Once everything’s sent.',
+  finishSure: 'All done on this phone?',
+  finishYes: 'Yes, finish',
+  finished: 'Scanning finished',
+  cameIn: 'came in',
+  thanks: 'Thanks for helping.',
+  closePage: 'This page can be closed now.',
+  startAgain: 'Start again',
   drink: 'Drink on {artist} at the bar',
   drinkUntil: 'Until {until}',
   drinkIn: 'A drink on {artist} at the bar.',

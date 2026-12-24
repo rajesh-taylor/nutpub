@@ -22,8 +22,9 @@ test('every line about money, refunds and what a helper can’t see is still the
   assert.match(said(card('stream-card')), /Keep the key and the code private: anyone with them can stream as you\./);
 });
 
-test('the Door card is as it was at tp09, to the letter', () => {
-  assert.equal(createHash('sha256').update(card('door-card')).digest('hex'), '1832ed563fed957387b999b0414c799036d8a253dd434e09f6ea2fca2910b3c7');
+test('the Door card is as it was at tp09, to the letter, but for its name: Door phones', () => { // rh01b, Rajesh 24 Dec
+  assert.match(card('door-card'), /<h2>Door phones<\/h2>/);
+  assert.equal(createHash('sha256').update(card('door-card').replace('<h2>Door phones</h2>', '<h2>Door</h2>')).digest('hex'), '1832ed563fed957387b999b0414c799036d8a253dd434e09f6ea2fca2910b3c7');
 });
 
 test('one line a card: under 30 words before its first box, button or fold', () => {

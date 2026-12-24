@@ -26,7 +26,7 @@ export function drawPlans(res) {
   if ('called' in res) called = res.called;
   if (res.path) path = res.path;
   const state = off() ? called.state : '';
-  const stub = `${show.date} ${state} ${show.streams}`; // the stub under the tabs (gig-stub.js)
+  const stub = `${show.date} ${state} ${show.streams} ${!!show.meetup}`; // the stub under the tabs (gig-stub.js): Today at a meetup
   if (was !== null && was !== stub) dispatchEvent(new Event('gig-moved'));
   was = stub;
   document.body.dataset.called = state;

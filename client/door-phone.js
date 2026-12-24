@@ -253,7 +253,7 @@ export function doorPhone({ store, fetch, host, now = Date.now, changed = () => 
     try { if ((await ask('POST', '/api/door/lock', null, key)).ok && p.session === key) store.set(SHUT, '1'); } catch {}
     return r;
   };
-  // Forget this night: nothing of it left on this phone.
+  // Finish ticket scanning, or the morning after: nothing of the night left on this phone.
   p.forget = () => {
     for (const k of store.keys()) if (ALL.test(k)) store.set(k, null);
     Object.assign(p, { session: null, open: false, tonight: null, queue: [], counted: { inside: 0, came: 0, sold: 0, limit: null }, known: false });
@@ -267,7 +267,7 @@ export function doorPhone({ store, fetch, host, now = Date.now, changed = () => 
       && now() < Date.parse(`${g.show.date}T12:00:00Z`) + 18 * 3_600_000 ? g : null;
   };
   // The morning after (6am) with nothing left to send: the door phone clears the night itself the next time the page
-  // opens (wn14e-b, for the Privacy page), as Clear this night would. Scans still unsent keep it until they've gone.
+  // opens (wn14e-b, for the Privacy page), as Finish ticket scanning would. Scans still unsent keep it until they've gone.
   p.nightOver = () => {
     const g = obj(parse(store.get(GIG)));
     return !!g && is(/^\d{4}-\d{2}-\d{2}$/, g.show?.date) && now() >= Date.parse(`${g.show.date}T12:00:00Z`) + 18 * 3_600_000 && !readQueue().length;

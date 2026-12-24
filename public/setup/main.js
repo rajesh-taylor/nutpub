@@ -19,7 +19,7 @@ const hashArgs = new URLSearchParams(location.hash.slice(1));
 let key = hashArgs.get('k');
 // Sign in on your phone: the QR's one-time code (#h=), traded once for the key.
 const handoff = hashArgs.get('h');
-if (location.hash) history.replaceState(null, '', location.pathname);
+if (key || handoff) history.replaceState(null, '', location.pathname); // a key never stays in the address; a card's name (#door-card, #stripe) does, for the shelf
 if (!key && handoff) {
   try {
     const r = await fetch('/api/handoff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: handoff }) });

@@ -137,7 +137,7 @@
           <!-- Cellar: door helpers (wn14a): whoever checks tickets at the door, each with a passkey of their own that opens
                the door phone, and nothing else of yours. Shown on an artist's stage, not Longy's own. -->
           <section class="panel wide" id="door-card" data-room="cellar" data-artist hidden>
-            <h2>Door</h2>
+            <h2>Door phones</h2>
             <p class="switch-note">Whoever checks tickets at the door. Their own passkey opens the door phone, nothing else. Up to four.</p>
             <div class="mod-rows" id="door-rows"></div>
             <div class="mod-add"><label class="field">Name<input id="door-name" maxlength="24" placeholder="e.g. Sam" autocomplete="off"></label><button type="button" class="btn quiet" id="door-make">Invite to the door</button><button type="button" class="btn quiet" id="door-pass" hidden>Door pass for today</button></div>
@@ -173,7 +173,7 @@
             <p class="switch-note" id="refunds-note" role="status"></p>
           </section>
 
-          <!-- Plan gig's steps (session 85; four since tp09, Rajesh 23 Dec): When and where, Tickets, Pictures, The door; then
+          <!-- Plan gig's steps (session 85; four since tp09; the door before Pictures since rh01b, Rajesh 24 Dec): When and where, Tickets, The door, Pictures; then
                Extras, folded. The steps number themselves (setup.css), so one that isn't needed (the door on a stream only
                night) leaves no gap. -->
           <section class="panel wide step" data-room="night">
@@ -298,6 +298,25 @@
             <p class="switch-note" id="free-note"></p>
           </section>
 
+          <section class="panel wide step" id="door-step" data-room="night" data-night="room both">
+            <h2>The door</h2>
+            <div class="door-step">
+              <div id="door-switch"><label class="choice room-switch"><b>Scan tickets at the door</b><input type="checkbox" role="switch" data-path="door.on" id="door-on" aria-label="Scan tickets at the door"></label>
+                <p class="switch-note" id="door-why" hidden>On with a Bar collab.</p></div>
+              <!-- wn14 Part B: what the venue does already for people going out and back; the door phone's words follow it. -->
+              <div class="door-row" data-when="door.on"><span class="step-head">Going out and back in</span>
+                <div class="seg" role="radiogroup" aria-label="Going out and back in">
+                  <label><input type="radio" name="reentry" data-path="door.reentry" value="none"><span>No re-entry</span></label>
+                  <label><input type="radio" name="reentry" data-path="door.reentry" value="stamp"><span>Hand stamp</span></label>
+                  <label><input type="radio" name="reentry" data-path="door.reentry" value="wrist"><span>Wristband</span></label>
+                </div>
+              </div>
+              <!-- tp07: an 18+ night (the ticket page's 18+ chip); by the door since tp09, under Tickets on a stream only night. -->
+              <label class="choice inline plan-age" id="age-row"><input type="checkbox" data-path="age"> 18+ only</label>
+              <p class="door-set" id="door-set" data-artist data-when="door.on"><a href="/cellar#door-card">Set up the door phones in Cellar</a></p>
+            </div>
+          </section>
+
           <!-- Pictures (tp09, Rajesh 23 Dec; setup/photos.js): one tall for phones, one wide for laptops, one logo. One is enough:
                each page uses the one that fits it best, cropped round the face; a logo is never cropped. -->
           <section class="panel wide step" id="pictures" data-room="night">
@@ -336,25 +355,6 @@
               </figure>
             </div>
             <p class="pic-small" id="pic-small" role="status" hidden></p>
-          </section>
-
-          <section class="panel wide step" data-room="night" data-night="room both">
-            <h2>The door</h2>
-            <div class="door-step">
-              <div id="door-switch"><label class="choice room-switch"><b>Scan tickets at the door</b><input type="checkbox" role="switch" data-path="door.on" id="door-on" aria-label="Scan tickets at the door"></label>
-                <p class="switch-note" id="door-why" hidden>On with a Bar collab.</p></div>
-              <!-- wn14 Part B: what the venue does already for people going out and back; the door phone's words follow it. -->
-              <div class="door-row" data-when="door.on"><span class="step-head">Going out and back in</span>
-                <div class="seg" role="radiogroup" aria-label="Going out and back in">
-                  <label><input type="radio" name="reentry" data-path="door.reentry" value="none"><span>No re-entry</span></label>
-                  <label><input type="radio" name="reentry" data-path="door.reentry" value="stamp"><span>Hand stamp</span></label>
-                  <label><input type="radio" name="reentry" data-path="door.reentry" value="wrist"><span>Wristband</span></label>
-                </div>
-              </div>
-              <!-- tp07: an 18+ night (the ticket page's 18+ chip); by the door since tp09, under Tickets on a stream only night. -->
-              <label class="choice inline plan-age" id="age-row"><input type="checkbox" data-path="age"> 18+ only</label>
-              <p class="door-set" id="door-set" data-artist data-when="door.on"><a href="/cellar#door-card">Set up the door phones</a></p>
-            </div>
           </section>
 
           <!-- Extras, folded (session 84): goals, splits, tip buttons, the pinned message, List live on Nostr. -->

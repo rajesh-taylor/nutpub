@@ -93,6 +93,41 @@ async function run(engine) {
     await p.locator('#free-on').uncheck(); await field('ticket.fiat').click(); await type('5'); await field('venue').click(); s = await now();
     const fan = (await ask(at.host, 'GET', '/api/show')).show;
     ok('paid again: the box goes, and no fan sees the words', !(await field('description').isVisible()) && !s.ticket.free && fan.description === '', [s.ticket, fan.description]);
+
+    // The strip over the page on the day: Today at a meetup, Tonight at a gig, as soon as it's pressed (rh01b).
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+    await ask(at.host, 'PUT', '/api/admin/show', { ...(await saved()), date: today }, admin);
+    await p.reload(); await p.locator('#plan-head:not([hidden])').waitFor(); await p.waitForTimeout(800);
+    const strip = async (what) => { await p.locator('#plan-head').getByText(what, { exact: true }).click(); await p.waitForTimeout(1800); return p.locator('.gig-stub b').textContent(); };
+    const strips = [await strip('Meetup'), await strip('Gig')];
+    ok('the strip says Today at a meetup, Tonight at a gig', strips.join() === 'Today,Tonight', strips);
+
+    // Set up the door phones opens Cellar on that card, in sight; the way back from Stripe opens its own (rh01b).
+    const card = async (id) => { const c = p.locator(`#${id}`); await c.locator('.shelf-body').waitFor({ state: 'visible', timeout: 6000 }).catch(() => {}); await p.waitForTimeout(400); return { open: await c.locator('.shelf-body').isVisible(), seen: await c.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 100; }), name: await c.locator('.shelf-name').innerText() }; };
+    if (!(await p.locator('#door-on').isChecked())) await p.locator('#door-on').check();
+    await now();
+    await p.getByRole('link', { name: 'Set up the door phones' }).click();
+    await p.waitForURL(/\/cellar/);
+    const door = await card('door-card');
+    ok('Set up the door phones opens Door phones', door.open && door.seen && door.name === 'Door phones', door);
+    // It has jumped to another page: a way back on the card, to the step it came from; never on an ordinary visit.
+    const way = p.locator('#door-card').getByRole('link', { name: '← Back to Plan gig' });
+    ok('a way back to Plan gig on the card, in sight', (await way.count()) === 1 && await way.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight; }), await way.count());
+    if (await way.count()) {
+      await way.click(); await p.waitForURL(/\/setup/); await p.locator('#plan-head:not([hidden])').waitFor(); await p.waitForTimeout(1500);
+      const top = await p.locator('.step:has(#door-switch)').evaluate((e) => e.getBoundingClientRect().top);
+      ok('it goes back to The door', top > -20 && top < 700, top);
+    }
+    await p.goto(`${at.origin}/cellar`); await p.locator('#form:not([hidden])').waitFor(); await p.waitForTimeout(1200);
+    ok('no way back on an ordinary visit', !(await p.getByText('Back to Plan gig').count()), 'there is one');
+    await p.goto(`${at.origin}/api/health`);
+    await p.goto(`${at.origin}/cellar#stripe`);
+    await p.locator('#form:not([hidden])').waitFor();
+    await p.waitForTimeout(1500);
+    if (await p.locator('#stripe-card').isVisible()) { const s2 = await card('stripe-card'); ok('the way back from Stripe opens Card payments', s2.open && s2.seen, s2); } // hidden where the server has no Stripe keys
+    await p.goto(`${at.origin}/cellar#k=${key}`); await p.reload(); await p.goto(`${at.origin}/api/health`); await p.goto(`${at.origin}/cellar#k=${key}`);
+    await p.locator('#form:not([hidden])').waitFor();
+    ok('a key never stays in the address', !p.url().includes(key), 'it does');
   } finally { await browser.close(); }
   console.log(`${bad ? '✕' : '✓'} ${engine}: Plan gig typed by hand, ${n} checks`);
   return bad;

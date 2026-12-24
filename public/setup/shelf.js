@@ -67,9 +67,17 @@ function start(list) {
     c.head.setAttribute('aria-expanded', String(!shut));
     c.pm.textContent = shut ? '+' : '−';
   }
-  // From Stripe's pages (#stripe), or a link to a card (#keys-card): that one open.
+  // From Stripe's pages (#stripe), or a link to a card (#door-card, Plan gig's Set up the door phones): that one open, and
+  // brought into sight once, when the cards above it are filled in.
   const opened = location.hash === '#stripe' ? $('stripe-card') : (location.hash.length > 1 && $(location.hash.slice(1))) || null;
   if (opened?.classList.contains('shelf')) fold(opened, false);
+  // Come from Plan gig's own link: the page has jumped to Cellar, so the card has a way back, to the step it left (Rajesh, 24 Dec).
+  if (opened?.id === 'door-card') {
+    const back = Object.assign(document.createElement('p'), { className: 'door-set' });
+    back.append(Object.assign(document.createElement('a'), { href: '/setup#door-step', textContent: '← Back to Plan gig' }));
+    opened.querySelector('.shelf-body')?.prepend(back);
+  }
+  let toSee = opened;
   let nextDone = !!opened || room !== 'cellar';
   // Each card's state is known once the passkey's and the words' lines have said (their scripts ask the server).
   const known = () => !!$('keys-sum')?.dataset.state;
@@ -86,6 +94,7 @@ function start(list) {
   const refresh = () => {
     queued = false;
     const first = !form.hidden && !val('[data-path="date"]') && !document.body.dataset.called; // no gig planned yet
+    if (toSee && !form.hidden && !toSee.hidden && (room !== 'cellar' || known())) { const c = toSee; toSee = null; requestAnimationFrame(() => c.scrollIntoView({ block: 'start' })); }
     if (room === 'night') return;
     for (const c of cards) { const t = STATE[c.card.id]?.() || ''; c.state.textContent = t; c.state.classList.toggle('ok', t.startsWith('✓')); }
     if (crew()) { for (const c of cards) fold(c.card, false); document.body.classList.remove('first-run'); $('cellar-welcome').hidden = true; return; }
