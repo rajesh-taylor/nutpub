@@ -10,7 +10,8 @@ export const AGAIN_MS = 30_000; // a second scan of a ticket just let in shows C
 // the next midnight (a late night). A gig with no date has no day to wait for.
 export const dayToCome = (date, today) => !!date && today < date;
 // End night, while people hold tickets for a night that hasn't been: postponed, no date, or its day still to come. It
-// waits: a closed night's tickets go with the next gig's date, or a week later. date: a cancelled gig's is the one it had.
+// waits, and so do Start stream and Start show (Show Time has no way back to before them): a closed night's tickets go
+// with the next gig's date, or a week later. date: a cancelled gig's is the one it had.
 export const endsTooSoon = ({ tickets, postponed = false, date, today }) => tickets > 0 && (postponed || !date || dayToCome(date, today));
 
 // What a scan answers. signed: by this gig's key. otherNight: by the key of another of this stage's nights. early: this

@@ -35,12 +35,12 @@ export function mountNight(route, crew) {
     if (['open', 'on'].includes(stage) && !(await freeStatus(await showOf(c))).covered) {
       return json({ error: 'unpaid_stream', detail: 'Pay for the free stream on 1 · Plan gig first.' }, 409);
     }
-    if (stage === 'closed') { // never while people hold tickets for a night still to come (rules.js)
+    if (stage !== 'doors') { // never while people hold tickets for a night still to come (rules.js)
       const { show, called } = await current(c);
       const off = calledOff({ called });
       const date = show.date || (off ? called.was : '');
       if (endsTooSoon({ tickets: (await one('SELECT COUNT(*) AS n FROM tickets')).n, postponed: off === 'postponed', date, today: ukDate() })) {
-        return json({ error: 'too_soon', detail: off === 'postponed' ? 'This gig is postponed. See Plan gig.' : date ? `People have tickets for ${dayShort(date)}. End night works from that day.` : 'People have tickets, and this gig has no date. Set it on Plan gig.' }, 409);
+        return json({ error: 'too_soon', detail: off === 'postponed' ? 'This gig is postponed. See Plan gig.' : date ? `People have tickets for ${dayShort(date)}. ${{ open: 'Start stream', on: 'Start show', closed: 'End night' }[stage]} works from that day.` : 'People have tickets, and this gig has no date. Set it on Plan gig.' }, 409);
       }
     }
     await kv.set('stageAt', now()); // pages ask every 2 s for the next half hour: a rehearsal feels live

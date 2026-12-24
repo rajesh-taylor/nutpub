@@ -10,6 +10,7 @@ import { json, body, now, randomHex } from './http.js';
 import { checkCreate, checkGet, challengeOk, spend, site } from './passkey.js';
 import { ADDRESS, reservedWord } from './reserved.js';
 import { getRate } from './rate.js';
+import { startPractice, notStarted, BUSY } from './limits.js';
 
 // While the stages run on the test mint (and the free plan), at most this many practice stages (kind 'demo') at once: 50
 // (Rajesh 19 Nov: the drop to 15 on 22 Nov would have shut judges out; 1 Dec: the timed drop to 15 on 1 Dec came while
@@ -19,6 +20,15 @@ import { getRate } from './rate.js';
 export const maxStages = () => 50;
 const full = async () => (await one("SELECT COUNT(*) AS n FROM stages WHERE kind = 'demo'")).n >= maxStages();
 const FULL = () => json({ error: 'full', detail: 'Every stage is taken for now: try again tomorrow.' }, 409);
+// Room for one more: null, or the no. One internet address starts so many an hour (limits.js), and past its first few it
+// has only the places that are empty: it never closes somebody else's.
+async function room(c) {
+  const may = await startPractice(c);
+  if (may.share) return json({ error: 'busy', detail: BUSY.practice }, 429);
+  if (!(await full()) || (may.closing && (await makeRoom(c.env)))) return null;
+  await notStarted(c);
+  return may.closing ? FULL() : json({ error: 'busy', detail: BUSY.practice }, 429);
+}
 // Judge for yourself (/judge): the three gig cards, each a stage of its own holding just that gig (setlist.js).
 export const JUDGE_GIGS = ['longy', 'frankie', 'pickle', 'buy', 'door']; // three gigs (Rajesh 19 Nov): gig 4 folded into gig 3; bt01's Buy a ticket
 
@@ -306,7 +316,8 @@ export function mountStageDoor(route) {
     if (!(await challengeOk(b?.challenge))) return old();
     let k;
     try { k = await checkCreate(b, { ...site(c), challenge: b.challenge }); } catch (e) { return fail(e); }
-    if ((await full()) && !(await makeRoom(c.env))) return FULL();
+    const no = await room(c);
+    if (no) return no;
     if (!(await spend(b.challenge))) return old();
     const id = await newStage();
     const at = now();
@@ -330,7 +341,8 @@ export function mountStageDoor(route) {
     const t0 = Date.now(); // wn14a: how long a demo stage takes to make, in the log (Buy a ticket's press to its page)
     const sent = c.req.headers.get('X-Artist-Link');
     const key = await keyOfLink(sent);
-    if ((await full()) && !(await makeRoom(c.env))) return FULL();
+    const no = await room(c);
+    if (no) return no;
     const id = await newStage();
     await run('INSERT INTO stages (id, created) VALUES (?, ?)', id, now());
     const code = await stageStub(c.env, id).setup(id, gig, false, '', '', await getRate().catch(() => null));

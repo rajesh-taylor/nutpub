@@ -10,6 +10,7 @@
 // can't be sent again. The secret has this one job. Nothing here is encrypted.
 import { STRIPE_WEBHOOK_SECRET } from './config.js';
 import { stripe } from './stripe.js';
+import { bytesOf } from './http.js';
 
 export const TOLERANCE = 300; // seconds either side of now
 const MAX_BYTES = 256 * 1024;
@@ -49,9 +50,8 @@ const say = (status, text) => new Response(text, { status, headers: { 'Content-T
 export async function stripeWebhook(req, toStage, { secret = STRIPE_WEBHOOK_SECRET, nowSec } = {}) {
   if (req.method !== 'POST') return say(405, 'POST only');
   if (!secret) return say(503, 'No webhook here yet.');
-  if (Number(req.headers.get('content-length') || 0) > MAX_BYTES) return say(413, 'Too big.');
-  const raw = await req.text();
-  if (raw.length > MAX_BYTES) return say(413, 'Too big.');
+  let raw;
+  try { raw = new TextDecoder().decode(await bytesOf(req, MAX_BYTES)); } catch (e) { if (e.status === 413) return say(413, 'Too big.'); throw e; }
   if (!(await stripeSigned(secret, req.headers.get('stripe-signature'), raw, nowSec))) return say(400, 'Not signed by Stripe.');
   let ev;
   try { ev = JSON.parse(raw); } catch { return say(400, 'Not JSON.'); }

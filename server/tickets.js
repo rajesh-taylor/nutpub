@@ -4,11 +4,12 @@ import QRCode from 'qrcode';
 import { one, all, run, kv, siteUrl } from './db.js';
 import { cashuGate } from './gate.js';
 import { makeGigKey, signBlind, isPoint, shortY } from './blind.js';
-import { current, showOf, calledOff, ticketSplit, stageNow, barCollab } from './shows.js';
+import { current, showOf, calledOff, ticketSplit, stageNow, barCollab, ukDate } from './shows.js';
 import { artistKey } from './takings.js';
 import { json, body, now, randomHex, str } from './http.js';
 import { isFree, FREE_WORDS, nightIsOver, ukTime } from '../client/ticketview.js';
-import { isFull } from './rules.js';
+import { isFull, dayToCome } from './rules.js';
+import { takeTicket, ticketBack, half, BUSY } from './limits.js';
 
 // A Bar collab's drink (session 85c): poured once per ticket, by the ticket's fingerprint (Y, as the door's list), so
 // the bar can't tell whose drink it pours either. The fan's phone finds its own in the list, as it does at the door.
@@ -103,9 +104,17 @@ export function mountTickets(route, pass) {
       if (calledOff(await current(c))) return json({ error: 'called', detail: FREE_WORDS.changed }, 409);
       if (!show.date) return dated(c);
       if (nightIsOver(show, await stageNow(show), ukTime())) return json({ error: 'over', detail: FREE_WORDS.over }, 409);
+      // One internet address at a time (limits.js): before the gig's day, half the places at most.
+      if (await roomFull(c)) return json({ error: 'full', detail: FREE_WORDS.full }, 409);
+      const may = await takeTicket(c, dayToCome(show.date, ukDate()) ? half(show.capacity) : null);
+      if (may.share) return json({ error: 'busy', detail: BUSY.tickets }, 429);
+      if (may.wait) return json({ error: 'soon', wait: may.wait, detail: BUSY.ticketSoon(may.wait) }, 429);
       const made = await run(`INSERT OR IGNORE INTO tickets (pass, sats, at, kind, code) SELECT ?, 0, ?, 'room', ?
         WHERE (SELECT COUNT(*) FROM tickets WHERE kind = 'room') < ?`, c.pass, now(), randomHex(12), show.capacity);
-      if (made.meta.changes !== 1 && !(await hasTicket(c.pass))) return json({ error: 'full', detail: FREE_WORDS.full }, 409);
+      if (made.meta.changes !== 1) {
+        await ticketBack(c);
+        if (!(await hasTicket(c.pass))) return json({ error: 'full', detail: FREE_WORDS.full }, 409);
+      }
     }
     await keepSigned(c.pass, blind);
     return json({ in: true, ...(await signedFor(c.pass, blind)) });

@@ -13,6 +13,7 @@ import { addMessage, noGuestLinks } from './messages.js';
 import { noBadWords } from './wordlist.js';
 import { modOf } from './mods.js';
 import { walletDomain } from './wallets.js';
+import { startCard, BUSY } from './limits.js';
 
 const API = 'https://api.stripe.com';
 const V2_VERSION = '2026-11-18.endive'; // the version Stripe named when it refused v1 accounts (25 Nov 2026)
@@ -208,6 +209,8 @@ export function mountStripe(route, admin, pass) {
     if (!pence) return json({ error: 'A card tip is £2 to £100.' }, 400);
     const account = await stripeAccount();
     if (!(await cardTipsOn()) || !account) return json({ error: 'Card tips aren’t on for this gig.' }, 400);
+    const may = await startCard(c); // one internet address starts so many (limits.js)
+    if (may.wait) return json({ error: 'busy', detail: BUSY.card(may.wait) }, 429);
     try {
       const { show, path } = await current(c);
       const pi = await stripe('POST', '/v1/payment_intents', { account, form: {

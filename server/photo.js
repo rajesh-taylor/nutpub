@@ -12,6 +12,7 @@ import { kv, stageDb } from './db.js';
 import { json, now } from './http.js';
 
 export const MAX = 25 * 1024 * 1024;
+export const takesPicture = (req, url) => req.method === 'PUT' && /^\/api\/admin\/(picture|photo)(\/|$)/.test(url.pathname);
 const BIG = 2560;
 const SMALL = 1080;
 const starts = (b, bytes, at = 0) => bytes.every((x, i) => b[at + i] === x);

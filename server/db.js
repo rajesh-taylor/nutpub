@@ -4,6 +4,7 @@
 // so two stages served by one Worker never mix. Each module reads and writes its own tables through one/all/run/kv.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { ADMIN_KEY, SITE_URL } from './config.js';
+import { Counts } from './limits.js';
 
 const here = new AsyncLocalStorage();
 let fallback = null; // tests (and the cron for Longy) set one database for everything
@@ -36,7 +37,7 @@ export function siteUrl(c) {
 // A Durable Object's SQLite (ctx.storage.sql), dressed as D1: the same first/all/run/batch and the same results, so no
 // query changes. Its calls are synchronous; `batch` runs inside one transaction.
 const value = (v) => (v === undefined ? null : v === true ? 1 : v === false ? 0 : v);
-export function sqliteStage(storage, { id, adminKey: key = '', made = null, kept = false, who = '', mint = '' }) {
+export function sqliteStage(storage, { id, adminKey: key = '', made = null, kept = false, who = '', mint = '', counts = new Counts() }) {
   const exec = (text, args) => storage.sql.exec(text, ...args.map(value));
   const runNow = (text, args) => {
     const results = exec(text, args).toArray();
@@ -54,6 +55,7 @@ export function sqliteStage(storage, { id, adminKey: key = '', made = null, kept
     id, adminKey: key, made, prefix: `${id}:`, // made: when the stage was made (it closes STAGE_DAYS later)
     kept, // an invited artist's stage (session 70): never closes by itself, no example gigs
     who, // and the name their invite was made for
+    counts, // what one internet address has taken, in memory only (limits.js, fx02)
     mint, // session 72: its own mint (real sats), as its invite gave it; '' for the Worker's test mint (mint.js)
     prepare: (text) => statement(text),
     batch: async (list) => storage.transactionSync(() => list.map((st) => runNow(st.text, st.args))),

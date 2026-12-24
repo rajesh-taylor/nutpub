@@ -49,6 +49,21 @@ test('End night waits for the gig’s day while people hold tickets, whoever pre
   assert.equal((await k.call('PUT', '/api/admin/show', P.producer, gig({ date: day(30) }))).status, 200);
   assert.equal(await tickets(), 2, 'a new date keeps them');
 });
+test('Start show and Start stream wait for the gig’s day too while people hold tickets, and say which day', async () => {
+  for (const [stage, button] of [['on', 'Start show'], ['open', 'Start stream']]) for (const who of ['artist', 'producer']) {
+    await k.on(() => people(gig({ date: day(20) })));
+    assert.equal((await k.call('POST', '/api/admin/stage', P[who], { stage })).status, 200, `${button}, no tickets out: a rehearsal`);
+    await k.call('POST', '/api/admin/stage', P[who], { stage: 'doors' });
+    await take(1);
+    const no = await k.call('POST', '/api/admin/stage', P[who], { stage });
+    assert.deepEqual([no.status, no.error, no.detail], [409, 'too_soon', `People have tickets for ${dayShort(day(20))}. ${button} works from that day.`]);
+    assert.notEqual((await k.call('GET', '/api/stage')).stage, stage);
+    for (const today of [0, -1]) { // the day itself, and past midnight on a late night
+      await k.on(() => run("UPDATE shows SET settings = json_set(settings, '$.date', ?)", day(today)));
+      assert.equal((await k.call('POST', '/api/admin/stage', P[who], { stage })).status, 200, `${button}, day ${today}`);
+    }
+  }
+});
 test('End night works on the gig’s day, the morning after, and any day with no tickets out', async () => {
   for (const [date, taken] of [[day(0), 1], [day(-1), 1], [day(20), 0]]) {
     await k.on(() => people(gig({ date: day(0) })));

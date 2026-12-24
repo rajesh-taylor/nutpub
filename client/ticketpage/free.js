@@ -1,7 +1,7 @@
 // A free ticket (ticketpage.js; wn15, tp09): one press on a phone; on a laptop the press shows one QR, and the scan is the asking.
 import { FREE_WORDS, expectOf, freeAfter } from '../ticketview.js';
 import { blindFor } from '../ticket.js';
-import { $, body, PREVIEW, onPhone, say, show, KEEP, FREE, pass, dropPass, ensurePass, myDoor, door, setDoor, setOver } from './base.js';
+import { $, body, wait, PREVIEW, onPhone, say, show, KEEP, FREE, pass, dropPass, ensurePass, myDoor, door, setDoor, setOver } from './base.js';
 import { view, render } from '../ticketpage.js';
 
 let scanning = false; // a laptop, Get my ticket pressed: the one QR, and what it does
@@ -26,14 +26,17 @@ async function getFree() {
   b.classList.add('busy');
   say('');
   try {
-    let r = null;
-    for (let i = 0; i < 2 && !r?.ok; i += 1) { // a pass the server has forgotten: once more with a new one
-      if (r && r.status !== 403) break;
-      if (r) dropPass();
+    let r = null, forgotten = false;
+    for (;;) {
       await ensurePass();
       const res = await fetch('/api/door/free', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pass': pass }, body: JSON.stringify({ blind: await blindFor(pass, KEEP) }) });
       r = { ok: res.ok, status: res.status, ...(await res.json().catch(() => ({}))) };
+      if (r.error === 'soon') { say(r.detail); await wait(r.wait + 300); continue; } // lots of people at once: its turn comes by itself
+      if (r.status !== 403 || forgotten) break;
+      forgotten = true; // a pass the server has forgotten: once more with a new one
+      dropPass();
     }
+    say('');
     if (r.ok) setDoor(await myDoor());
     else if (r.error === 'full') door.soldOut = true;
     else if (r.error === 'over') setOver(true);

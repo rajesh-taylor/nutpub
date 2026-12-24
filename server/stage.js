@@ -17,11 +17,22 @@ import { demoOn } from './stripe.js';
 import { onStripeEvent } from './stripe-events.js';
 import { currentShow, stageNow } from './shows.js';
 import { inviteInfo, joinCrew, crewCode } from './crew.js';
+import { Counts } from './limits.js';
 
 // The stage's own id and setup key, in its kv table. Never 'stage': that's the gig's doors/open/on/closed.
 const SELF = 'stage-self';
 
 export class Stage extends DurableObject {
+  // What one internet address has taken (limits.js, fx02): in this object's memory only. A stage with nothing to do forgets
+  // within seconds, so while there's something to remember a timer keeps it awake: ten minutes at a time (Cloudflare lets
+  // one timer hold it for fifteen), an hour after the last at most.
+  counts = new Counts(undefined, () => this.stayAwake());
+  stayAwake() {
+    this.awake ??= setTimeout(() => { this.awake = null; if (this.counts.any()) this.stayAwake(); }, 10 * 60_000);
+  }
+  // thenutpub.com's own counts: asked of the one object named FRONT, which was never a stage and stores nothing.
+  count(what, ...args) { return ['take', 'giveBack', 'start', 'notStarted', 'sit'].includes(what) ? this.counts[what](...args) : null; }
+
   // This stage's database, or null if it was never made (any other <id>.thenutpub.com): nothing is written then.
   open() {
     if (this.db) return this.db;
@@ -46,7 +57,7 @@ export class Stage extends DurableObject {
       const cols = sql.exec(`PRAGMA table_info(${table})`).toArray();
       if (cols.length && !cols.some((r) => r.name === column)) sql.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     }
-    return (this.db = sqliteStage(this.ctx.storage, { id: self.id, adminKey: self.adminKey, made: self.made || null, kept: !!self.kept, who: self.who || '', mint: self.mint || '' }));
+    return (this.db = sqliteStage(this.ctx.storage, { id: self.id, adminKey: self.adminKey, made: self.made || null, kept: !!self.kept, who: self.who || '', mint: self.mint || '', counts: this.counts }));
   }
   ready() { configure(this.env); useStream(this.env); return this.open(); }
 

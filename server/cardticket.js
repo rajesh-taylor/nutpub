@@ -22,6 +22,7 @@ import { current, currentShow, barCollab } from './shows.js';
 import { json, body, now, randomHex } from './http.js';
 import { stripe, stripeAccount, stageTag, cardTipsOn, fee, fees } from './stripe.js';
 import { isPoint } from './blind.js';
+import { startCard, BUSY } from './limits.js';
 import { gigKey, keepSigned, signedFor, hasTicket } from './tickets.js';
 
 // A card ticket's price in pence, from the £ price the artist set in Plan gig; null where there's no card ticket.
@@ -143,6 +144,8 @@ export function mountCardTickets(route, pass) {
     if (!show.date) return json({ error: 'not_ready', detail: 'This gig has changed. Reload the page.' }, 409); // no date, no tickets (tickets.js)
     if (kind === 'room' && !isPoint(blind)) return json({ error: 'no_blind', detail: 'Reload the page, then buy the ticket again.' }, 400);
     if (kind === 'room' && (await roomFull(show))) return json({ error: 'sold_out', detail: 'Sold out.' }, 409);
+    const may = await startCard(c); // one internet address starts so many (limits.js)
+    if (may.wait) return json({ error: 'busy', detail: BUSY.card(may.wait) }, 429);
     try {
       const collab = kind === 'room' && barCollab(show); // a Bar collab's drink is in the one price (and a surprise: session 85c)
       const what = kind === 'room' ? 'Venue ticket' : 'Watch online ticket';

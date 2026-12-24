@@ -9,6 +9,8 @@ import { useStream } from './live.js';
 import { closeNights } from './closing.js';
 import { stageIdOf, stageStub, closeOldStages, isStageName } from './stages.js';
 import { stripeWebhook } from './webhook.js';
+import { fits, json } from './http.js';
+import { MAX, takesPicture } from './photo.js';
 import { onStripeEvent } from './stripe-events.js';
 
 export { Stage } from './stage.js';
@@ -22,7 +24,12 @@ export default {
     configure(env);
     const url = new URL(req.url);
     const id = stageIdOf(url.hostname);
-    if (id) return stageStub(env, id).fetch(req);
+    if (id) {
+      try { return await stageStub(env, id).fetch(await fits(req, takesPicture(req, url), MAX)); } catch (e) {
+        if (e.status === 413) return json({ error: 'too_big' }, 413);
+        throw e;
+      }
+    }
     // Any other name under thenutpub.com (the route *.thenutpub.com catches them all): www is the home page; the rest
     // (mint.thenutpub.com's tunnel, say) go on to their own server, untouched, as before the stages.
     const apex = SITE_URL && new URL(SITE_URL).hostname;
