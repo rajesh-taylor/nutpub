@@ -1,7 +1,7 @@
 // Pay by Card (ticketpage.js): Stripe's own form, the money straight to the artist's Stripe.
 import { pounds, waysOf } from '../ticketview.js';
 import { blindFor } from '../ticket.js';
-import { $, wait, post, stripeInfo, show, kind, KEEP, pence, cardOk, payable, artist, pass, ensurePass, door } from './base.js';
+import { $, say, wait, post, stripeInfo, show, kind, KEEP, pence, cardOk, payable, artist, pass, ensurePass, door } from './base.js';
 import { refund } from './gig.js';
 import { landed, ticketWords } from './bought.js';
 import { view, setView, render } from '../ticketpage.js';
@@ -66,6 +66,7 @@ async function resumeCard() {
   if (Date.now() - held.at > 7 * 86400e3) { try { localStorage.removeItem(CARD_KEY); } catch {} return; }
   const seen = await post('/api/card-ticket/check', { id: held.id }, cardHeaders()).catch(() => ({}));
   if (seen.in || seen.status === 'refunded' || seen.error) { try { localStorage.removeItem(CARD_KEY); } catch {} }
+  if (seen.status === 'refunded' && seen.detail) say(seen.detail); // said once: nobody is left wondering where the money went
   if (seen.in && view !== 'bought') await landed(ticketWords(pounds(seen.pence || pence), true));
 }
 

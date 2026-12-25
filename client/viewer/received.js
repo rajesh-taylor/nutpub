@@ -3,9 +3,11 @@
 // controls and the exit button stay free). It says what was
 // paid, how much and to whom. Tips go after 8 seconds (a second tip takes the first one's place); tickets and refunds
 // stay until Done. The tip itself still shows in the chat; this is the payer's alone. Mistakes stay by the button.
+// No signal comes here too (Rajesh's check, 25 Dec: it was by the artist's name, far from the button, gone in 10 seconds,
+// with the balance down and no word why), and stays until the payment is settled. The line under the picture is the video's.
 // No imports from the viewer: cardtip.js (its own chunk) shows it too.
 
-const HEAD = { paid: 'Payment received', back: 'Refunded' };
+const HEAD = { paid: 'Payment received', back: 'Refunded', cut: 'No signal', unpaid: 'Nothing was paid' };
 const whose = (name) => `${name}${/s$/i.test(name) ? '’' : '’s'}`; // The Pickles’ gig, Frankie Peroni’s gig
 const satsWords = (n) => `${Number(n).toLocaleString('en-GB')} sat${n === 1 ? '' : 's'}`;
 const pounds = (p) => `£${p % 100 ? (p / 100).toFixed(2) : p / 100}`;
@@ -27,6 +29,9 @@ const W = {
   laterTip: (amount, artist) => `Your ${amount} tip reached ${artist || 'the artist'} after you left.`,
   refund: (amount, drink = false) => `${amount} is going back to your card. This ticket${drink ? ' and drink' : ''} no longer work${drink ? '' : 's'}.`,
   unpaid: 'The signal went too soon: nothing was paid. Press again.', // the page had said it was kept, and the mint never got it
+  tooSoon: 'The signal went too soon. Press again.', // the same, under its own heading
+  safe: 'Your payment is safe, and gets checked when you’re back.',
+  none: 'Nothing was paid. Press again when you’re back.',
   dearer: (amount) => `The price is now ${amount}. Press again.`,
   fee: (n) => `The mint took ${satsWords(n)} as its fee.`,
 };
@@ -47,8 +52,9 @@ function strip() {
 const close = () => { clearTimeout(timer); const b = document.getElementById('received'); if (b) b.hidden = true; };
 
 // received({ line, small, stay, back, done }): line is one of W's; stay keeps it until Done; back is a refund (no tick).
+// head: HEAD.cut or HEAD.unpaid, for no signal (no tick either).
 // done: false (a ticket, Rajesh 8 Dec): no Done button, so the only press is Save ticket with a passkey.
-function received({ line, small = '', stay = false, back = false, done: withDone = true }) {
+function received({ line, small = '', stay = false, back = false, done: withDone = true, head = back ? HEAD.back : HEAD.paid }) {
   const box = strip();
   clearTimeout(timer);
   const tick = document.createElement('span');
@@ -58,7 +64,7 @@ function received({ line, small = '', stay = false, back = false, done: withDone
   const words = document.createElement('span');
   words.className = 'received-words';
   const b = document.createElement('b');
-  b.textContent = back ? HEAD.back : HEAD.paid;
+  b.textContent = head;
   const t = document.createElement('span');
   t.textContent = line;
   words.append(b, t);
@@ -68,10 +74,11 @@ function received({ line, small = '', stay = false, back = false, done: withDone
   done.className = 'btn quiet';
   done.textContent = 'Done';
   done.onclick = close;
-  box.classList.toggle('back', back);
-  box.replaceChildren(tick, words, ...(withDone ? [done] : []));
+  const plain = head === HEAD.cut || head === HEAD.unpaid;
+  box.classList.toggle('back', back || plain);
+  box.replaceChildren(...(plain ? [] : [tick]), words, ...(withDone ? [done] : []));
   box.hidden = false;
   if (!stay) timer = setTimeout(close, 8000);
 }
 
-export { received, W, whose, satsWords, pounds, HEAD };
+export { received, close, W, whose, satsWords, pounds, HEAD };

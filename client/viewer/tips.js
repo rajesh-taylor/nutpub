@@ -3,7 +3,7 @@ import { satsFrom } from '../../server/money.js';
 import { signer, sign, publish } from '../nostr.js';
 import { ask } from '../ask.js';
 import { tipped, show, zapTo, health } from '../viewer.js';
-import { paidFetch, holdNutzap, refusal, balance, wallet } from './wallet.js';
+import { paidFetch, holdNutzap, refusal, trouble, balance, wallet } from './wallet.js';
 import { cardBox } from './card.js';
 import { T, say, $, sats } from './base.js';
 import { inFiat, rate, unit } from './money.js';
@@ -23,7 +23,7 @@ async function tip(button) {
     const res = await paidFetch({ what: 'tip', url: '/api/tip', most: show.tip.price, keep: words });
     if (res.ok) { sent(); tipped(res); paidTip(show.tip.price, !!words['X-Message']); } else say(await refusal(res));
   } catch (e) {
-    say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
+    trouble(e);
   }
   button.disabled = false;
   balance();
@@ -71,7 +71,8 @@ async function nutzap(b, n) {
     if (event && !res.plain) publish(event, zapTo.relays).catch(() => {}); // in public, where any Nostr app can see it
     received({ line: !event ? W.plainZap(sats(n)) : res.plain ? W.zapRefused(sats(n)) : W.nutzap(sats(n), NUTZAPS().find((z) => z.sats === n)?.emoji), small: fees() });
   } catch (e) {
-    say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
+    if (e.code) say(''); // 'Sign the Nutzap…' goes
+    trouble(e);
   } finally { for (const x of $('nutzap-btns').children) x.disabled = false; balance(); }
 }
 // ---- Tip sats, your amount. Off full screen it's the comment box's sats field (words and tip go together); in full
@@ -147,7 +148,7 @@ export function tipsStart2() {
         ownForm(false);
       } else say(await refusal(res));
     } catch (err) {
-      say(/insufficient|not enough|balance/i.test(err.message) ? T.empty : err.message);
+      trouble(err);
     }
     $('own-pay').disabled = !ownSats();
     balance();

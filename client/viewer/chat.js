@@ -1,7 +1,7 @@
 // The gig page's live chat: the stretch goal, links, the mod bar, the pinned line, the messages and sending one.
 import { ask } from '../ask.js';
 import { tipped, MOD, show, opened, stage, modH, free, tippedHere, tick, pass } from '../viewer.js';
-import { paidFetch, refusal, balance } from './wallet.js';
+import { paidFetch, refusal, trouble, balance } from './wallet.js';
 import { body } from './layout.js';
 import { byCard } from './card.js';
 import { $, STAGE_ID, say, AS, T } from './base.js';
@@ -257,7 +257,7 @@ export function chatStart2() {
           (why.error === 'not_welcome' ? thank : say)(await refusal(res));
         }
       } catch (err) {
-        say(/insufficient|not enough|balance/i.test(err.message) ? T.empty : err.message);
+        trouble(err);
       }
       $('say-send').disabled = $('say-free').disabled = false;
       $('say-send').textContent = '➤';

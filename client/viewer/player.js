@@ -1,6 +1,6 @@
 // The gig page's player: the sound and picture bought 10 seconds at a time, live video, stop, volume and full screen.
 import { liveSpentSoFar, resumeAt, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, setReplay, replay, render, setFreeUntil, addSpent, meter, cues, pass, modH } from '../viewer.js';
-import { paidFetch, wallet, refusal, balance } from './wallet.js';
+import { paidFetch, wallet, refusal, trouble, balance } from './wallet.js';
 import { cover, showTab, body } from './layout.js';
 import { replayLines } from './replay.js';
 import { KEEP, $, T, say, AS, BUY_AHEAD, PIECE, PLAYER, sats } from './base.js';
@@ -78,6 +78,9 @@ const withToken = (url) => (replaying()
 // The viewer's limit for the night, kept in this browser. Tickets and free shows pay nothing, so have none.
 const pays = () => !free && !online && !door.ticket && !MOD; // a mod watches free
 const budget = () => Number($('budget').value) || 0;
+// No signal: the line under the picture says what it means for the video and the sats (Rajesh, 25 Dec). It stays until Play.
+const isCut = (e) => e.code === 'waiting' || e.code === 'nothing';
+const cutLine = (paying) => `No signal.${paying ? ' Nothing more is charged.' : ''} Press play when you’re back.`;
 let SCREEN; // set in playerStart3()
 // One token: free for a ticket or a free show, otherwise a 402. Returns its reply, or null with the picture stopped.
 async function renew(mine, first, rp = false) {
@@ -141,18 +144,21 @@ async function playLive(rp = false) {
   say('');
   let started = false;
   let off = 0;
+  let cut = false; // the last question had no answer: no signal
+  const paying = () => !rp && pays();
   while (playing && mine === run) {
     const at = Date.now();
     let reply = null;
     try {
       reply = await renew(mine, !started, rp);
       if (!reply) break;
+      if (cut) { cut = false; say(''); }
       off = reply.off ? off + 1 : 0;
       if (off >= 3) { stop(T.liveEnded); break; } // the artist has stopped
       if (reply.url && !started) {
         started = true;
         hls = new Hls({ lowLatencyMode: false, xhrSetup: (xhr, url) => xhr.open('GET', withToken(url)) });
-        hls.on(Hls.Events.ERROR, (_, e) => { if (e.fatal && mine === run) stop(T.liveLost); });
+        hls.on(Hls.Events.ERROR, (_, e) => { if (e.fatal && mine === run) stop(cut ? cutLine(paying()) : T.liveLost, cut); });
         hls.loadSource(reply.url);
         hls.attachMedia(v);
         v.play().then(() => v.classList.add('on')).catch(() => say(T.tapVideo));
@@ -160,7 +166,8 @@ async function playLive(rp = false) {
     } catch (e) {
       if (/insufficient|not enough|balance/i.test(e.message)) { stop(T.empty); break; }
       if (e.code === 'dearer') { stop(e.message); break; }
-      if (mine === run) say(T.retrying); // the network: the token has 20 s of slack, so try again soon
+      if (mine === run && isCut(e)) { cut = true; say(`No signal.${paying() ? ' Nothing more is charged.' : ''}`, false, Infinity); } // the token has 20 s of slack, so try again soon
+      else if (mine === run) say(T.retrying);
     }
     await new Promise((r) => setTimeout(r, Math.max(0, (reply?.every || 5) * 1000 - (Date.now() - at))));
   }
@@ -170,7 +177,7 @@ async function buyReplay() {
   if (replay.bought) return true;
   say('');
   let res;
-  try { res = await paidFetch({ what: 'replay', url: '/api/replay/buy', most: replay.price }); } catch (e) { say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message); return false; }
+  try { res = await paidFetch({ what: 'replay', url: '/api/replay/buy', most: replay.price }); } catch (e) { trouble(e); return false; }
   if (!res.ok) { say(await refusal(res)); return false; }
   const b = await res.json();
   setReplay({ ...replay, bought: true });
@@ -205,7 +212,7 @@ async function play() {
     try {
       res = await paidFetch({ what: 'piece', url: `/api/set/audio/${next}`, most: piecePrice });
     } catch (e) {
-      stop(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
+      if (isCut(e)) stop(cutLine(pays()), true); else stop(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
       break;
     }
     if (!res.ok) { stop(await refusal(res)); break; }
@@ -268,7 +275,7 @@ function level() {
   $('mute').setAttribute('aria-label', muted ? 'Sound on' : 'Mute');
   document.body.classList.toggle('muted', muted);
 }
-function stop(why) {
+function stop(why, stays = false) { // stays: the line is there until Play
   run += 1;
   const wasLive = document.body.classList.contains('live-video');
   if (master) {
@@ -282,7 +289,7 @@ function stop(why) {
   vids[0].muted = true;
   controls(false);
   document.body.classList.remove('live-video');
-  say(why || (!pays() ? '' : wasLive ? T.paused : T.stopped)); // Rajesh 19 Nov: not with a ticket that covers the show
+  say(why || (!pays() ? '' : wasLive ? T.paused : T.stopped), false, stays ? Infinity : 0); // Rajesh 19 Nov: not with a ticket that covers the show
 }
 // The venue's page with no ticket yet: the video comes with the venue ticket, or with watching online (the other page).
 // A free stream plays on the venue's page too, unless the door's checking tickets (session 36): then Play waits for one.

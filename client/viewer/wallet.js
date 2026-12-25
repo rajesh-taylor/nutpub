@@ -3,7 +3,7 @@ import { openWallet, walletStep } from '../wallet.js';
 import { payments } from '../paying.js';
 import { health, show, pass, modH, opened, nightOver, replay, setReplay, setDoor, render, words, meter, tipped } from '../viewer.js';
 import { $, T, KEEP, AS, TOP_UP, say, sats } from './base.js';
-import { received, W } from './received.js';
+import { received, close, W, HEAD } from './received.js';
 import { myDoor } from './ticket.js';
 import { inFiat, fiat } from './money.js';
 
@@ -47,7 +47,12 @@ async function fill() {
 // Safe retry (if on): a lost reply is asked for again with the same token, which the server answers without charging twice.
 let pays = null;
 const kept = () => (pays ??= payments({ name: `nutpub${KEEP}`, wallet: () => walletReady, pass: () => pass, headers: modH,
-  live: () => opened && !nightOver, tries: () => (show.retry.on ? 10 : 1), trying: (done) => say(done ? T.retried : T.retrying), later: cameLater, late: cameLate, unpaid: () => { say(W.unpaid); balance().catch(() => {}); } }));
+  live: () => opened && !nightOver, tries: () => (show.retry.on ? 10 : 1), trying: (done, e) => (e.what === 'piece' || e.what === 'minute' ? say(done ? T.retried : T.retrying) : done ? close() : cut(W.safe)), later: cameLater, late: cameLate, unpaid: () => { cut(W.tooSoon, HEAD.unpaid); balance().catch(() => {}); } }));
+// No signal, said where Payment received is, in sight of any button, until the payment is settled or Done.
+const cut = (line, head = HEAD.cut) => received({ line, head, stay: true });
+// Why a press didn't pay, for every button that pays but Play (its line is the video's, under the picture).
+const trouble = (e) => (e.code === 'waiting' ? cut(W.safe) : e.code === 'nothing' ? cut(W.none)
+  : say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message));
 const paidFetch = (want) => kept().pay(want).catch((e) => { if (e.code === 'dearer') dearer(want.what, e.asks); throw e; });
 // The artist put a price up since this page was drawn: nothing is paid, the page shows the new one, and the fan presses again.
 function dearer(what, asks) {
@@ -58,12 +63,13 @@ function dearer(what, asks) {
   else if (what === 'ticket') (AS === 'home' ? show.online : show.ticket).price = asks;
   words(); meter(); render();
 }
-// Payments cut off by the signal that came through by themselves, said once.
+// Payments cut off by the signal that came through by themselves, said once. here: the page stayed open, so nobody left.
+const here = (e) => e.at >= performance.timeOrigin;
 async function cameLater(e, res) {
   const amount = sats(e.sats);
-  if (e.what === 'ticket') { setDoor(await myDoor()); render(); received({ stay: true, line: W.laterTicket(amount, AS) }); }
-  else if (e.what === 'replay') { setReplay({ ...replay, bought: true }); render(); received({ stay: true, line: W.laterReplay(amount) }); }
-  else if (e.what === 'tip') { tipped(res); received({ line: W.laterTip(amount, show.artist) }); }
+  if (e.what === 'ticket') { setDoor(await myDoor()); render(); received({ stay: true, line: !here(e) ? W.laterTicket(amount, AS) : AS === 'home' ? W.online(amount) : W.venue(amount, false, show.artist) }); }
+  else if (e.what === 'replay') { setReplay({ ...replay, bought: true }); render(); received({ stay: true, line: here(e) ? W.replay(amount, '') : W.laterReplay(amount) }); }
+  else if (e.what === 'tip') { tipped(res); received({ line: here(e) ? W.tip(amount, show.artist) : W.laterTip(amount, show.artist) }); }
   balance().catch(() => {});
 }
 const cameLate = (e) => received({ line: e.what === 'tip' ? W.laterTip(sats(e.sats), show.artist) : W.late(sats(e.sats), show.artist) });
@@ -121,4 +127,4 @@ export function walletStart() {
 const holdNutzap = (want, ms) => kept().hold(want, ms);
 // Run once the page is drawn: whatever was cut off before is sent again, now and until its answer comes.
 export const resumePaying = () => kept().watch();
-export { wallet, balance, fill, paidFetch, holdNutzap, refusal };
+export { wallet, balance, fill, paidFetch, holdNutzap, refusal, trouble };

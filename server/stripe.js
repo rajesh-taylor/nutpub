@@ -34,7 +34,7 @@ export async function stripe(method, path, { json, form, account, idem } = {}) {
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
     console.log(`stripe ${method} ${path.split('?')[0]} ${r.status} ${String(data.error?.message || data.error?.code || '').slice(0, 200)}`);
-    throw Object.assign(new Error('Stripe didn’t answer as expected. Try again in a minute.'), { stripe: r.status });
+    throw Object.assign(new Error('Stripe didn’t answer as expected. Try again in a minute.'), { stripe: r.status, why: data.error?.code });
   }
   return data;
 }

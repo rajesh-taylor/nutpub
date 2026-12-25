@@ -15,7 +15,7 @@ import { lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
 import { nostrStart } from './viewer/nostr-sign-in.js';
 import { received, W } from './viewer/received.js';
 import { nightWords, todayWord, isFree, nightIsOver } from './ticketview.js';
-import { wallet, balance, fill, paidFetch, refusal, walletStart, resumePaying } from './viewer/wallet.js';
+import { wallet, balance, fill, paidFetch, refusal, trouble, walletStart, resumePaying } from './viewer/wallet.js';
 import { body, tab, showTab, layoutStart1, layoutStart2, layoutStart3 } from './viewer/layout.js';
 import { cardHere, cardTicketBox, refundSaid, refundLine, cardStart1, cardStart2 } from './viewer/card.js';
 import { countdown } from './viewer/countdown.js';
@@ -461,7 +461,8 @@ $('buy').onclick = async () => {
     // Payment received (session 82): what was paid, in sats, as on the button.
     line = AS === 'home' ? W.online(sats(show.online?.price || 0)) : W.venue(sats(s.total), false, show.artist);
   } catch (e) {
-    say(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
+    say(''); // 'Paying…' goes
+    trouble(e);
   }
   door = await myDoor();
   ticketHere = door.ticketSats || 0;

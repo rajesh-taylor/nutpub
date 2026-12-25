@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { W, HEAD, whose, pounds } from '../client/viewer/received.js';
+import { KEPT } from '../client/paying.js';
 import { refundLine, cleanRefunds } from '../server/refund-line.js';
 import { clean } from '../server/shows.js';
 
@@ -31,6 +32,9 @@ test('each payment says what, how much and to whom, in 15 words or fewer', () =>
     const head = k.startsWith('refund') ? HEAD.back : HEAD.paid;
     assert.ok(count(head, line) <= 15, `${k}: ${count(head, line)} words: ${line}`);
   }
+  // No signal, in the same place (25 Dec): said in full, never a promise that it goes through.
+  for (const [head, line] of [[HEAD.cut, W.safe], [HEAD.cut, W.none], [HEAD.unpaid, W.tooSoon]]) assert.ok(count(head, line) <= 15, `${head}: ${line}`);
+  assert.equal(KEPT, 'No signal. Your payment is safe, and gets checked when you’re back.');
   assert.equal(lines.tip, '2,100 sats sent. Thanks for supporting Frankie Peroni’s gig.'); // Rajesh's 3 Dec line
   assert.equal(lines.tipWords, '£5 sent with your words. Thanks for supporting Frankie Peroni’s gig.');
   assert.equal(lines.laterTicket, 'Your £20 Watch online ticket came through after you left.');

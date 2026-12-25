@@ -190,7 +190,7 @@ export async function openWallet(mintUrl, name = 'nutpub') {
       let why;
       try { await coco.ops.send.execute(op); } catch (e) { why = e; }
       const token = await this.made(op, at, why);
-      if (!token) throw Object.assign(why || new Error('The mint didn’t make the payment. Try again.'), { code: 'unpaid' });
+      if (!token) throw Object.assign(why || new Error('The payment didn’t go through. Try again.'), { code: 'unpaid' });
       return token;
     },
     // What became of it: the payment, or null: the mint never made it, so nothing was paid. Coco's own record first; one it

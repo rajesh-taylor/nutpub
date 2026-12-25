@@ -13,7 +13,8 @@
 // is given only after the server asks Stripe itself (never the page's word) and finds it paid, for that amount, on
 // this gig; the note is taken in one statement (DELETE … RETURNING), so two checks can't both make a ticket, and
 // card_tickets keys each ticket by Stripe's payment id. A payment the night can't honour (sold out meanwhile, a new
-// night, this browser already has a ticket) is refunded at once, the fee with it.
+// night, the night just ended, this browser already has a ticket) is refunded at once, the fee with it. The note then says
+// what became of it, so whoever asks next hears the same; a refund Stripe didn't answer is asked for again (fx04).
 // Session 81: Stripe's own note (webhook.js, stripe-events.js) lands the ticket too, so a fan who closes the tab
 // straight after paying has it waiting on their next visit; whichever comes first takes the note, the other finds the
 // ticket made. A refund the artist gives in Stripe stops the ticket (refunded, below).
@@ -46,11 +47,11 @@ export async function cardTicketsInfo(show) {
 const KIND = (k) => (k === 'home' ? 'home' : 'room');
 const PI = /^pi_[A-Za-z0-9]{8,64}$/;
 
-// Back to the fan's card, the NutPub's fee with it. Asked once more if a second check gets here too: Stripe refuses a
-// second refund of the same payment, which is fine.
+// Back to the fan's card, the NutPub's fee with it: true once Stripe has it. The key makes a second ask the same refund,
+// and one Stripe has already made counts as made. Stripe takes it from the artist's own balance and keeps its first fee.
 export async function refund(id, account, why) {
-  try { await stripe('POST', '/v1/refunds', { account, form: { payment_intent: id, refund_application_fee: 'true', 'metadata[nutpub]': why } }); return true; }
-  catch { return false; }
+  try { await stripe('POST', '/v1/refunds', { account, idem: `nutpub-refund-${id}`, form: { payment_intent: id, refund_application_fee: 'true', 'metadata[nutpub]': why } }); return true; }
+  catch (e) { return e.why === 'charge_already_refunded'; }
 }
 
 // Stripe's word on a payment, checked against the note: paid, in pounds, the same amount, a NutPub ticket of this kind,
@@ -78,9 +79,10 @@ export async function landTicket(pi, account) {
     const made = await one('SELECT kind, pence, refunded, pass FROM card_tickets WHERE pi = ?', id);
     return made ? madeAnswer(made, made.pass) : { status: 'unknown' };
   }
-  if (!paidAsNoted(pi, note)) return { error: 'not_card_ticket', code: 400 };
+  if (note.back) return { status: 'refunded', refunded: true, detail: note.back };
+  if (!note.owed && !paidAsNoted(pi, note)) return { error: 'not_card_ticket', code: 400 };
   // A Bitcoin payment of this phone's, still to be heard of, is finished first: one ticket, never two paid for (places.js).
-  if ((await placeOf(note.pass))?.coins) {
+  if (!note.owed && (await placeOf(note.pass))?.coins) {
     await settlePlaces({ pass: note.pass });
     if ((await placeOf(note.pass))?.coins) return { status: 'retry', retry: true, code: 503 };
   }
@@ -89,9 +91,17 @@ export async function landTicket(pi, account) {
   if (!took) return { status: 'unknown' };
   const { show } = await currentShow();
   const pass = note.pass;
-  const back = async (why, detail) => ({ status: 'refunded', refunded: await refund(id, account, why), detail });
+  // Never "refunded" before Stripe has said so: with no answer the note keeps what's owed, and the next check asks again.
+  const back = async (why, detail) => {
+    const done = await refund(id, account, why);
+    await kv.set(`cardTicket:${id}`, done ? { pass, back: detail, at: note.at } : { ...note, owed: { why, detail } });
+    return done ? { status: 'refunded', refunded: true, detail } : { status: 'retry', retry: true, code: 503 };
+  };
+  if (note.owed) return back(note.owed.why, note.owed.detail);
   if (note.gig !== (await gigKey()).id) return back('new_night', 'This gig’s night has moved on. Your card has been refunded.');
   if (await hasTicket(pass) || (await one('SELECT 1 AS x FROM card_tickets WHERE pass = ?', pass))) return back('have_one', 'You already had a ticket. Your card has been refunded.');
+  // Paid in the seconds around End night (Rajesh, 25 Dec): nobody pays for a night that's over.
+  if (nightIsOver(show, await stageNow(show), ukTime())) return back('over', 'The night had just ended. Your card has been refunded.');
   const soldOut = () => back('sold_out', 'Sold out just before your card went through. Your card has been refunded.');
   if (note.kind === 'room' && (await roomFull(show, pass))) return soldOut();
   try {
@@ -113,18 +123,18 @@ export async function landTicket(pi, account) {
 }
 
 // End night (session fx04): a card payment started and not finished can't go through any more. Stripe is told to stop each
-// one; one already paid isn't stopped (Stripe refuses), and its ticket is made as it would have been.
+// one; one already paid isn't stopped (Stripe refuses): it's refunded when it lands (landTicket).
 export async function stopCardPayments() {
   const account = await stripeAccount();
   if (!account) return;
-  const open = (await all("SELECT key FROM kv WHERE key LIKE 'cardTicket:%' AND json_extract(value, '$.at') > ? LIMIT 40", new Date(Date.now() - 3_600_000).toISOString())).map((r) => r.key.slice('cardTicket:'.length));
+  const open = (await all("SELECT key FROM kv WHERE key LIKE 'cardTicket:%' AND json_extract(value, '$.back') IS NULL AND json_extract(value, '$.at') > ? LIMIT 40", new Date(Date.now() - 3_600_000).toISOString())).map((r) => r.key.slice('cardTicket:'.length));
   await Promise.all(open.map((id) => stripe('POST', `/v1/payment_intents/${id}/cancel`, { account }).catch(() => {})));
 }
 
 // The other way about (session fx04): this phone pressed Pay by Card, never heard the end of it, and now asks to pay in
 // Bitcoin. Stripe is asked first: paid, its ticket is made; not paid, that payment is stopped. Throws if Stripe can't say.
 export async function settleCards(pass) {
-  const open = await all("SELECT key FROM kv WHERE key LIKE 'cardTicket:%' AND json_extract(value, '$.pass') = ? LIMIT 5", pass);
+  const open = await all("SELECT key FROM kv WHERE key LIKE 'cardTicket:%' AND json_extract(value, '$.back') IS NULL AND json_extract(value, '$.pass') = ? LIMIT 5", pass);
   const account = open.length ? await stripeAccount() : null;
   if (!account) return;
   for (const { key } of open) {
@@ -209,6 +219,7 @@ export function mountCardTickets(route, pass) {
     const note = noteRow ? JSON.parse(noteRow.value) : null;
     if (!note) return json({ status: 'unknown' }); // taken by a check a moment ago (the page asks again), or never made here
     if (note.pass !== c.pass) return json({ error: 'not_yours' }, 403);
+    if (note.back) return json({ status: 'refunded', refunded: true, detail: note.back }); // Stripe's own note got here first
     const account = await stripeAccount();
     if (!account) return json({ error: 'not_ready' }, 409);
     let pi;

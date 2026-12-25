@@ -10,6 +10,7 @@ import { kv, run, one, all } from '../server/db.js';
 import { roomFull, settlePlaces, ASKED_MS, PAYING_MS } from '../server/places.js';
 import { currentShow, saveShow } from '../server/shows.js';
 import { closeNights } from '../server/closing.js';
+import { onStripeEvent } from '../server/stripe-events.js';
 
 let k, m, n = 0;
 const PRICE = 1000;
@@ -228,13 +229,13 @@ const cards = async (over = {}, stage) => {
   k = kit({ STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_x', FEE_PERCENT: '5' }); m = mint(); globalThis.fetch = m.fetch;
   await open({ capacity: 1, date: day(1), ...over, ticket: { free: false, price: PRICE, fiat: 5, ...over.ticket } }, stage);
   await k.on(() => kv.set('stripe', { account: 'acct_test', on: true }));
-  const s = { pis: {}, refunds: [], cancelled: [], n: 0, down: false };
+  const s = { pis: {}, refunds: [], cancelled: [], keys: [], refuse: '', n: 0, down: false };
   globalThis.fetch = async (u, init = {}) => {
     const url = new URL(u); if (url.hostname !== 'api.stripe.com') return m.fetch(u, init);
     if (s.down) throw new TypeError('fetch failed');
     const form = Object.fromEntries(new URLSearchParams(init.body || '')), [, , , id, act] = url.pathname.split('/');
-    if (url.pathname === '/v1/refunds') { s.refunds.push(form); return Response.json({ id: 're_1' }); }
-    if (!id) { const pi = `pi_test${String(s.n += 1).padStart(8, '0')}`; s.pis[pi] = { id: pi, client_secret: `${pi}_s`, status: 'requires_payment_method', currency: 'gbp', amount: Number(form.amount), metadata: { nutpub: 'ticket', kind: form['metadata[kind]'] }, latest_charge: {} }; return Response.json(s.pis[pi]); }
+    if (url.pathname === '/v1/refunds') { s.keys.push(init.headers['Idempotency-Key']); if (s.refuse) return Response.json({ error: { code: s.refuse, message: 'no' } }, { status: s.refuse === 'down' ? 500 : 400 }); s.refunds.push(form); return Response.json({ id: 're_1' }); }
+    if (!id) { const pi = `pi_test${String(s.n += 1).padStart(8, '0')}`; s.pis[pi] = { id: pi, client_secret: `${pi}_s`, status: 'requires_payment_method', currency: 'gbp', amount: Number(form.amount), metadata: { nutpub: 'ticket', kind: form['metadata[kind]'], stage: form['metadata[stage]'] }, latest_charge: {} }; return Response.json(s.pis[pi]); }
     if (act === 'cancel') { if (s.pis[id].status === 'succeeded') return Response.json({ error: { message: 'paid' } }, { status: 400 }); s.pis[id].status = 'canceled'; s.cancelled.push(id); }
     return Response.json(s.pis[id]);
   };
@@ -275,13 +276,39 @@ test('by card: nobody pays once the night has ended, its date has gone or it was
   assert.equal(await no({}, 'doors', () => kv.set('called', { state: 'cancelled', at: Date.now(), was: {} })), 'called');
   assert.equal(await no({ ticket: { fiat: 6 } }), 'dearer');
 });
-test('End night stops the card payments not finished; one already paid still has its ticket', async () => {
+test('End night stops the card payments not finished; one already paid gets its money back, never a ticket', async () => {
   const s = await cards({ capacity: 5, date: day(0) }, 'on'); const [a, b] = [await s.buyer(), await s.buyer()];
   const [x, y] = [(await a.start()).id, (await b.start()).id];
   s.paid(y);
   await k.call('POST', '/api/admin/stage', P.artist, { stage: 'closed' });
   assert.deepEqual(s.cancelled, [x]);
-  assert.equal((await b.check(y)).in, true); assert.deepEqual(s.refunds, []);
+  const out = await b.check(y);
+  assert.deepEqual([out.status, out.refunded, out.in, out.detail], [200, true, undefined, 'The night had just ended. Your card has been refunded.']);
+  assert.deepEqual(s.refunds, [{ payment_intent: y, refund_application_fee: 'true', 'metadata[nutpub]': 'over' }]);
+  // Asked again (a reload, Stripe's note): the same answer, and never a second refund.
+  assert.equal((await b.check(y)).detail, out.detail);
+  assert.equal((await k.on(() => onStripeEvent({ type: 'payment_intent.succeeded', pi: y, account: 'acct_test' }))).detail, out.detail);
+  assert.equal(s.keys.length, 1); assert.equal(s.refunds.length, 1); assert.equal((await all4('tickets')).tickets, 0);
+});
+test('paid before End night and landed before it: its ticket, as ever', async () => {
+  const s = await cards({ capacity: 5, date: day(0) }, 'on'); const a = await s.buyer(); const x = (await a.start()).id;
+  s.paid(x); assert.equal((await a.check(x)).in, true);
+  await k.call('POST', '/api/admin/stage', P.artist, { stage: 'closed' });
+  assert.equal((await a.check(x)).in, true); assert.deepEqual(s.refunds, []);
+});
+test('a refund Stripe didn’t answer is never called refunded: it’s asked for again, the same one, until Stripe says yes', async () => {
+  for (const answer of ['', 'charge_already_refunded']) {
+    const s = await cards({ capacity: 5, date: day(0) }, 'on'); const a = await s.buyer(); const x = (await a.start()).id;
+    s.paid(x); await k.call('POST', '/api/admin/stage', P.artist, { stage: 'closed' });
+    s.refuse = 'down';
+    for (let i = 0; i < 3; i += 1) { const o = await a.check(x); assert.equal(o.status, 503); assert.equal(o.refunded, undefined); assert.equal(o.detail, undefined); }
+    s.refuse = answer; // back; or it had made the refund and only its answer was lost
+    if (answer) s.pis[x].latest_charge.amount_refunded = 500;
+    assert.equal((await a.check(x)).refunded, true);
+    assert.deepEqual([...new Set(s.keys)], [`nutpub-refund-${x}`], 'one key, so Stripe makes one refund'); assert.equal(s.refunds.length, answer ? 0 : 1);
+    assert.equal((await a.check(x)).refunded, true); assert.equal(s.keys.length, 4, 'then nothing more is asked');
+    assert.equal((await all4('tickets')).tickets, 0);
+  }
 });
 test('never twice, one way and then the other: a payment not heard of is settled before a second is asked for', async () => {
   // Bitcoin first, cut off; then Pay by Card.

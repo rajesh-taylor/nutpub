@@ -74,12 +74,12 @@ async function ask(url, opts) {
     await new Promise((ok) => setTimeout(ok, (WAITS[i] ?? 15) * 1000));
   }
 }
-const say = (text, shine = false, ms = 0) => { // ms: how long it stays (session 51: a thank-you, 8 s, not a shine's 30)
+const say = (text, shine = false, ms = 0) => { // ms: how long it stays (session 51: a thank-you, 8 s, not a shine's 30); Infinity: until the next one
   clearTimeout(sayTimer);
   $('status').classList.remove('fade');
   $('status').classList.toggle('shine', shine);
   $('status').textContent = text || '';
-  if (text && document.body.classList.contains('wallet-card')) {
+  if (text && ms !== Infinity && document.body.classList.contains('wallet-card')) {
     sayTimer = setTimeout(() => {
       $('status').classList.add('fade');
       sayTimer = setTimeout(() => { $('status').textContent = ''; $('status').classList.remove('fade', 'shine'); }, 800);

@@ -9,7 +9,7 @@
 // say whether the mint made the coins; token: the payment itself, once made. No key of a mod or the artist is ever in one.
 // No page in here, only its rules: test/paying.test.js cuts the signal at every step.
 
-import { W, satsWords } from './viewer/received.js';
+import { W, HEAD, satsWords } from './viewer/received.js';
 
 const KEPT_MS = 14 * 86400e3;  // after this, a no from the NutPub is the end of it; with no answer it's still kept
 const TIP_MS = 12 * 3600e3;    // an older tip goes to the artist without its words: another night's chat isn't its place
@@ -17,7 +17,7 @@ const NAMED_MS = 60_000;       // the coins are asked of the mint this soon afte
 const TRY_MS = 20_000;         // one question's most
 const AGAIN = Symbol('ask again');
 
-export const KEPT = 'No signal. Your payment is kept here, and goes through by itself when you’re back.';
+export const KEPT = `${HEAD.cut}. ${W.safe}`; // safe either way: it goes through, or nothing was paid and the page says so
 export const NOTHING = 'No signal. Press again.'; // nothing was paid
 const waiting = () => Object.assign(new Error(KEPT), { code: 'waiting' });
 const nothing = () => Object.assign(new Error(NOTHING), { code: 'nothing' });
@@ -46,7 +46,7 @@ export function oneAtATime(name) {
 // and never written down. only: the kinds this page looks after by itself. live(): the show is on, so a minute paid for can
 // still be watched. later(e, res): one that came through by itself. late(e): what it was for has gone; the artist has it.
 // unpaid(e): it never reached the mint, so nothing was paid after all (the page had said it was kept).
-// trying(done): asked again with the same payment. most, on each payment: the price the page showed.
+// trying(done, e): asked again with the same payment. most, on each payment: the price the page showed.
 export function payments({ name, wallet, pass = () => '', headers = () => ({}), only = null, live = () => false, later = () => {}, late: tooLate = () => {}, unpaid = () => {},
   trying = () => {}, tries = () => 10, store = globalThis.localStorage, ask = (...a) => fetch(...a), lock = oneAtATime(name), now = Date.now,
   wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), cap = 30_000 }) {
@@ -136,9 +136,9 @@ export function payments({ name, wallet, pass = () => '', headers = () => ({}), 
     for (let i = 0; ; i += 1) {
       const body = e.event ? JSON.stringify({ event: e.event }) : undefined;
       const res = await get(e.url, { method: e.method || 'GET', headers: { ...extra, ...e.extra, ...whose(e), 'X-Cashu': e.token, 'X-Kept': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body }).catch(() => null);
-      if (res && res.status < 500 && res.status !== 429) { if (i) trying(true); return answered(e, res); }
+      if (res && res.status < 500 && res.status !== 429) { if (i) trying(true, e); return answered(e, res); }
       if (i + 1 >= most) throw waiting();
-      trying(false);
+      trying(false, e);
       await wait(1500);
     }
   }
