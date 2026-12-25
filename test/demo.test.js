@@ -214,16 +214,16 @@ test('their night on the page (dg01d): their words, free, their picture as it is
   assert.ok(readFileSync('public/img/lent-mask.jpg').length > 100_000);
 });
 
-test('whose photos they are: a plain link search engines follow on the front page, and each picture named as Rajesh’s', () => {
-  const home = page('public/judge.html');
-  const link = home.match(/<a ([^>]+)>Photography by Rajesh Taylor<\/a>/)?.[1] || '';
+test('whose photos they are: one plain link search engines follow, on Support, and not on the front page', () => {
+  const link = page('public/support.html').match(/<a ([^>]+)>Photography by Rajesh Taylor<\/a>/)?.[1] || '';
   assert.match(link, /href="https:\/\/www\.rajeshtaylor\.com\/"/);
   assert.doesNotMatch(link, /nofollow|noreferrer|ugc|sponsored/);
-  assert.doesNotMatch(home, /name="robots"/);
-  const said = JSON.parse(home.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1])['@graph'];
-  const shown = [...home.matchAll(/<img src="(\/img\/card-[^"]+)"/g)].map((m) => `https://thenutpub.com${m[1]}`);
-  assert.deepEqual(said.map((i) => i.contentUrl).sort(), shown.sort()); // every photo on the page, and no other
-  for (const i of said) assert.deepEqual([i['@type'], i.creator.name, i.creator.url, i.creditText, i.copyrightNotice], ['ImageObject', 'Rajesh Taylor', 'https://www.rajeshtaylor.com/', 'Rajesh Taylor', '© Rajesh Taylor']);
+  assert.doesNotMatch(page('public/judge.html'), /rajeshtaylor\.com|Photography/);
+});
+
+test('the paper tickets print the night one way: the date, then the time under it; the last screen has no invite line', () => {
+  assert.match(page('client/paper.js'), /\[span\('pt-day', day\), time \? span\('pt-time', `Starts \$\{time\}`\) : null\]/);
+  assert.doesNotMatch(page('client/demo.js') + page('client/ticketpage/try.js'), /By invite|W\.invite/);
 });
 
 test('Longy at Peggy Sue’s (dg01d): a free night in a pub, room only, ready to take, on a demo’s stage', async () => {

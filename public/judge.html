@@ -75,7 +75,6 @@
     .small-print { margin-top: 2px !important; padding-top: 10px; border-top: 1px dashed rgb(26 20 8 / .4); font: 13px/1.5 var(--body); color: #4a3a1c; }
     .judge footer { padding-block: 56px calc(40px + env(safe-area-inset-bottom, 0px)); }
     .judge footer p { margin: 0; text-align: center; padding-top: 22px; border-top: 1px solid rgb(239 227 200 / .12); font: 500 12px/1 var(--body); letter-spacing: .04em; }
-    .judge footer p.photos { padding-top: 14px; border-top: 0; }
     .judge footer a { color: var(--smoke); text-decoration: none; }
     .judge footer a:hover { color: var(--cream); text-decoration: underline; }
     /* Supporting acts (from the old home page, 15 Nov): the laurels in the posters' colours, paper and rust, not gold. */
@@ -192,8 +191,6 @@
     @media (max-width: 700px) { .step0 .s0-title { font-size: 28px; letter-spacing: .04em; } .front-bar .intro-head { font-size: 28px; } .front-bar .intro-list { font-size: 16px; } }
     @media (max-width: 560px) { .front-bar .step0 { grid-template-columns: minmax(0, 1fr); } .step0 .s0-pass { display: none; } .step0 .s0-body { padding-top: 14px; } }
   </style>
-  <!-- Whose photos these are, for search engines (Rajesh, 25 Dec): the footer's link says it to people. -->
-  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "ImageObject", "contentUrl": "https://thenutpub.com/img/card-longy-wide.jpg", "caption": "Longy playing at Peggy Sue’s Music Bar, Leigh-on-Sea", "creator": {"@type": "Person", "name": "Rajesh Taylor", "url": "https://www.rajeshtaylor.com/", "jobTitle": "Photographer"}, "creditText": "Rajesh Taylor", "copyrightNotice": "© Rajesh Taylor"}, {"@type": "ImageObject", "contentUrl": "https://thenutpub.com/img/card-yours-wide.jpg", "caption": "Frankie Peroni and a fiddler on stage at The Fickle Pickle, Westcliff-on-Sea", "creator": {"@type": "Person", "name": "Rajesh Taylor", "url": "https://www.rajeshtaylor.com/", "jobTitle": "Photographer"}, "creditText": "Rajesh Taylor", "copyrightNotice": "© Rajesh Taylor"}, {"@type": "ImageObject", "contentUrl": "https://thenutpub.com/img/card-pickle-wide.jpg", "caption": "Longy playing a red guitar at The Fickle Pickle, Westcliff-on-Sea", "creator": {"@type": "Person", "name": "Rajesh Taylor", "url": "https://www.rajeshtaylor.com/", "jobTitle": "Photographer"}, "creditText": "Rajesh Taylor", "copyrightNotice": "© Rajesh Taylor"}]}</script>
 </head>
 <body class="judge">
   <!-- The laurel, drawn once: a leaf, a pair of leaves, a branch of pairs, two mirrored branches. -->
@@ -349,7 +346,7 @@
     </section>
   </main>
   <!-- Rajesh 21 Nov: the footer back (it was off from 20 Nov): who made it. -->
-  <footer><p><a href="https://refueler.io/labs/" target="_blank" rel="noreferrer noopener">A Refueler Labs project</a> · <a href="/support">Support</a> · <a href="/privacy">Privacy</a></p><p class="photos"><a href="https://www.rajeshtaylor.com/" target="_blank" rel="noopener">Photography by Rajesh Taylor</a></p></footer>
+  <footer><p><a href="https://refueler.io/labs/" target="_blank" rel="noreferrer noopener">A Refueler Labs project</a> · <a href="/support">Support</a> · <a href="/privacy">Privacy</a></p></footer>
   <script type="module">
     // Each card makes a stage of its own (POST /api/stages/judge) and opens it; this browser remembers it, so the card
     // then offers Open again (the stage's page still has its key in this browser) and Start fresh (a new stage).

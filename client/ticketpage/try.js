@@ -67,14 +67,15 @@ function pagePhone(saved = false) {
 }
 
 // ---- The last screen. It takes the page's place.
-const day = () => night(dayShort(show.date), clock(show.streams)); // as the phone page prints it (Rajesh, 25 Dec)
-// Each demo's own ticket, as the homepage has it (fp01): where its name breaks, its line, its logo or photo.
+const day = () => night(dayShort(show.date), clock(show.streams));
+// Each demo's own ticket, as the homepage has it (fp01): where its name breaks, its line (short, so it stays on the photo's
+// dark side; none under a name of three lines), its logo or photo.
 const wide = info.was?.pictures?.laptop;
 const LOOKS = {
-  bakers: { name: 'Pudding\nLane\nBakers', line: 'Bring a loaf', art: '/logos/pudding-lane-bakers.svg' },
+  bakers: { name: 'Pudding\nLane\nBakers', art: '/logos/pudding-lane-bakers.svg' },
   ravens: { look: 'raven', name: 'Late Night\nRavens', line: 'Support act: Ceremony of the Keys', sats: '39,000 sats', art: '/logos/late-night-ravens.svg' },
   ficklepickle: { look: 'gig', name: 'Longy', line: 'The Fickle Pickle', photo: wide?.small || wide?.url || '' },
-  peggysues: { look: 'gig', name: 'Longy', line: 'Peggy Sue’s Music Bar', photo: wide?.small || wide?.url || '' },
+  peggysues: { look: 'gig', name: 'Longy', line: 'Peggy Sue’s', photo: wide?.small || wide?.url || '' },
 };
 const quiet = (text, press) => el('button', { type: 'button', className: 'tp-link', textContent: text, onclick: press });
 const line = ([plain, bold]) => el('p', { className: 'try-who' }, `${plain} `, el('b', { textContent: bold }));
@@ -120,14 +121,14 @@ const sized = (e, text, room) => e.style.setProperty('font-size', `${nameSize(te
 // The demo's night: the torn ticket, and a blank one to write on.
 function both(torn, words) {
   const { look, name, line: under, sats, art, photo } = LOOKS[info.demo] || { name: show.artist, line: '' };
-  const theirsTorn = pile('', line(W.going), deck(paper({ look, photo, face: printed({ name, day: day(), lines: [under], big: priceText, sats, art }), stub: [admit(), inTick()] })), el('p', { className: 'try-under', textContent: FREE ? W.asked : W.straight(show.artist) }));
+  const theirsTorn = pile('', line(W.going), deck(paper({ look, photo, face: printed({ name, day: day(), lines: under ? [under] : [], big: priceText, sats, art }), stub: [admit(), inTick()] })), el('p', { className: 'try-under', textContent: FREE ? W.asked : W.straight(show.artist) }));
 
   const nm = el('textarea', { className: 'pt-name', rows: 2, maxLength: MOST, placeholder: W.name(show.meetup), value: words.name, autocomplete: 'off', spellcheck: false, enterKeyHint: 'next', ariaLabel: W.name(show.meetup) });
   const pl = el('input', { maxLength: MOST, placeholder: W.place, value: words.place, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go', ariaLabel: W.place });
   const caret = el('span', { className: 'pt-caret' });
   const press = el('button', { className: 'pt-go' }, W.seeIt[0], el('br'), W.seeIt[1]);
   const no = el('span', { className: 'pt-no', textContent: 'N° 001', ariaHidden: 'true' });
-  const form = paper({ tag: 'form', face: [caret, nm, el('span', { className: 'pt-bits' }, pl, el('span', { className: 'pt-print' }, day(), el('span', { className: 'pt-big', textContent: 'Free' })))], stub: [admit(), press, no] });
+  const form = paper({ tag: 'form', face: [caret, nm, el('span', { className: 'pt-bits' }, pl, el('span', { className: 'pt-print' }, el('span', {}, ...day()), el('span', { className: 'pt-big', textContent: 'Free' })))], stub: [admit(), press, no] });
   // Their picture, on the paper as Longy's is on his; a square one is a logo, printed at the right as the Bakers' is.
   const face = form.querySelector('.pt-b');
   const file = el('input', { type: 'file', accept: 'image/*', hidden: true });
@@ -182,7 +183,7 @@ function theirs(words) {
   const pick = (n) => { figs.forEach((f, i) => f.classList.toggle('on', i === n)); [...tabs.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === n))); };
   [W.page, W.ticket, W.doorSees].forEach(([name], n) => tabs.append(el('button', { type: 'button', textContent: name, onclick: () => { pick(n); refit?.(); } })));
   pick(0);
-  put(W.yours(show.meetup), [el('p', { className: 'try-note', textContent: W.invite }), tabs, phones, el('p', { className: 'try-links' }, quiet(W.change, () => both(false, words)), again())], true);
+  put(W.yours(show.meetup), [tabs, phones, el('p', { className: 'try-links' }, quiet(W.change, () => both(false, words)), again())], true);
   refit = () => { for (const box of phones.querySelectorAll('.try-page')) if (box.clientWidth) box.style.setProperty('--k', box.clientWidth / 412); };
   refit(); requestAnimationFrame(refit);
 }

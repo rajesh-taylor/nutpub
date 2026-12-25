@@ -196,7 +196,7 @@ GIGS.ravens = { photos: { logo: '/logos/late-night-ravens.png' },
     streams: '23:00', lastOrders: '03:00',
     ticket: { on: true, price: 39000, fiat: 15, locked: true }, door: { on: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
   } };
-// dg01b, Longy at The Fickle Pickle (fp01): £55, room only, with the photos of 24 Dec. `longy` is gig 1's name above, so its
+// dg01b, Longy at The Fickle Pickle (fp01): £60, room only, with the photos of 24 Dec. `longy` is gig 1's name above, so its
 // address is /try/ficklepickle.
 GIGS.ficklepickle = { photos: { tall1: '/img/longy-room-face.jpg', wide1: '/img/longy-room-wide.jpg' },
   colours: { edge: '#4f43db', eye: '#3526d9' },
@@ -204,7 +204,7 @@ GIGS.ficklepickle = { photos: { tall1: '/img/longy-room-face.jpg', wide1: '/img/
   show: {
     artist: 'Longy', page: 'longy', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', capacity: 120,
     streams: '20:00', lastOrders: '23:00',
-    ticket: { on: true, price: 140000, fiat: 55, locked: true }, door: { on: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
+    ticket: { on: true, price: 156000, fiat: 60, locked: true }, door: { on: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
     poster: { x: 59, y: 24, tx: 50, ty: 24 }, // his face in each picture
   } };
 // dg01d, Longy at Peggy Sue's: a free night in a pub, room only. What anybody invited can run first.

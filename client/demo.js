@@ -35,7 +35,6 @@ export const DEMO_WORDS = {
   lend: 'or use one of mine',
   another: 'Another picture',
   notPic: 'I can’t open that one. Try another.',
-  invite: 'By invite for now.', // no email there (Rajesh, 25 Dec): a full room pressing it would all write to him
   change: 'Change my ticket',
   code: 'Got an invite?', // quiet, at the top: an invited person's own link opens it by itself
   again: 'Start again',

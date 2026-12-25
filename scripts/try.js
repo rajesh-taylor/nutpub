@@ -84,9 +84,15 @@ async function walk(browser, engine, demo, size, stage) {
     need(!/@|mailto/.test(await p.locator('.try-end').innerHTML()), 'an email address on the last screen');
     need(new URL(await p.locator('.try-invite').getAttribute('href')).pathname === '/join', 'Got an invite? doesn’t open /join');
     need(!(await p.locator('.pt-go').isVisible()), 'See it shows before there’s a name');
-    // Both tickets print the night as the ticket page does, whole and clear of the price.
-    const days = await p.evaluate(() => [...document.querySelectorAll('.pt-day')].map((d) => { const r = d.getBoundingClientRect(); const big = d.closest('.pt-print')?.querySelector('.pt-big').getBoundingClientRect(); const face = d.closest('.pt-b').getBoundingClientRect(); return [d.innerText, r.right < face.right - 4 && (!big || r.right <= big.left - 6)]; }));
-    need(days.length === 2 && days.every(([t, clear]) => clear && /^\w{3} \d+ \w{3} · (Starts )?\d+(:\d\d)?[ap]m$/i.test(t.replace(/\s+/g, ' ').trim())), `the night on the tickets: ${JSON.stringify(days)}`);
+    // The night on both: the date, the time under it, nothing over the name, the price or the paper's foot. Measured in the
+    // paper's own pixels: it lies at an angle.
+    const days = await p.evaluate(() => [...document.querySelectorAll('.pt')].map((t) => {
+      const box = (q) => { const e = t.querySelector(q); let y = 0; for (let n = e; n && !n.matches('.pt-w'); n = n.offsetParent) y += n.offsetTop; return { top: y, foot: y + e.offsetHeight }; };
+      const [name, day, time, big] = ['.pt-name', '.pt-day', '.pt-time', '.pt-big'].map(box); const mine = t.matches('form');
+      const aside = mine ? t.querySelector('.pt-time').getBoundingClientRect().right < t.querySelector('.pt-big').getBoundingClientRect().left : time.foot <= big.top + 6; // its letters stand 5 px inside their box
+      return [t.querySelector('.pt-day').textContent, t.querySelector('.pt-time').textContent, (mine ? box('input') : day).top - name.foot, t.querySelector('.pt-w').offsetTop + big.foot - t.querySelector('.pt-b').offsetHeight, day.foot <= time.top + 1 && aside];
+    }));
+    need(days.length === 2 && days.every(([d, t, gap, foot, clear]) => clear && gap >= -1 && foot <= -5 && /^\w{3} \d+ \w{3}$/.test(d) && /^Starts \d+(:\d\d)?[ap]m$/.test(t)), `the night on the tickets: ${JSON.stringify(days)}`);
     // A reload stays at the end; nothing is lost but the words.
     await p.reload();
     await p.locator('.try-end h1').waitFor();

@@ -18,7 +18,7 @@ import { photoInfo } from '../server/photo.js';
 import { nightIsOver, isFree, ukTime, icsOf, supportLine, pounds, satsText } from '../client/ticketview.js';
 import { demoDay, DEMO_PAY } from '../client/demo.js';
 
-const PAID = { ravens: { pence: 1500, day: 6, date: 'Saturday' }, ficklepickle: { pence: 5500, day: 5, date: 'Friday' } };
+const PAID = { ravens: { pence: 1500, day: 6, date: 'Saturday' }, ficklepickle: { pence: 6000, day: 5, date: 'Friday' } };
 const page = (f) => readFileSync(f, 'utf8');
 const files = (more = {}) => {
   const photos = new Map();
@@ -82,13 +82,13 @@ test('both: ready to buy, room only, on their weekday weeks ahead, their own pic
   assert.notEqual(nobodysKey(), nobodysKey());
 });
 
-test('the prices are the homepage’s: £15 or 39,000 sats; £55 or 140,000 sats, both their own; the Bakers and Peggy Sue’s free', async () => {
+test('the prices are the homepage’s: £15 or 39,000 sats; £60 or 156,000 sats, both their own; the Bakers and Peggy Sue’s free', async () => {
   await start('ravens');
   const r = await k.on(() => showOf({}));
   assert.deepEqual([pounds(r.ticket.fiat * 100), satsText(r.ticket.price), r.ticket.locked], ['£15', '39,000 sats', true]);
   await start('ficklepickle');
   const l = await k.on(() => showOf({}));
-  assert.deepEqual([pounds(l.ticket.fiat * 100), satsText(l.ticket.price), l.ticket.locked], ['£55', '140,000 sats', true]);
+  assert.deepEqual([pounds(l.ticket.fiat * 100), satsText(l.ticket.price), l.ticket.locked], ['£60', '156,000 sats', true]);
   for (const gig of ['bakers', 'peggysues']) assert.equal(GIGS_FOR_TEST[gig].show.ticket.free, true, gig);
   assert.deepEqual([l.poster.x, l.poster.y, l.poster.tx, l.poster.ty], [59, 24, 50, 24]); // by his face
 });
