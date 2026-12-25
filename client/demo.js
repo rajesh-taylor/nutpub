@@ -14,12 +14,23 @@ export function demoDay(weekday, today = ukTime().slice(0, 10)) {
 
 export const DEMO_WORDS = {
   after: 'A demo: a made-up night. No email, no account.', // under Get my ticket
-  door: 'Check it in at the door',
+  door: 'Show at the door', // the words under the ticket's QR (Rajesh, 25 Dec: Check it in at the door doesn't read well)
   asIf: (date) => `Let’s say it’s ${dayLong(date)}.`, // the date is weeks away
-  phone: 'The door’s phone',
-  want: 'Want this for your night?',
-  invite: 'The NutPub is by invite for now.',
-  code: 'Got a code?', // the one button at the end. No email there (Rajesh, 25 Dec): a full room pressing it would all write to him
+  // The last screen (dg01c, Rajesh's pick of three, 25 Dec): the torn ticket for a fan, a blank one for whoever runs nights.
+  going: ['Going to one?', 'That’s all you do.'],
+  running: ['Running one?', 'Now make yours.'], // Rajesh's words
+  name: (meetup) => (meetup ? 'Your meetup' : 'Your night'),
+  place: 'Your place',
+  seeIt: ['See', 'it'],
+  yours: (meetup) => (meetup ? 'That’s your meetup.' : 'That’s your night.'),
+  page: 'Your page', // the two phones on their last screen: what people see, and what their door sees
+  doorSees: 'Your door',
+  invite: 'The NutPub is by invite for now.', // no email there (Rajesh, 25 Dec): a full room pressing it would all write to him
+  keep: 'Keep the picture',
+  kept: 'It’s in your downloads.',
+  notKept: 'That didn’t work. Press again.',
+  change: 'Change my ticket',
+  code: 'Got an invite?', // quiet, at the top: an invited person's own link opens it by itself
   again: 'Start again',
   noSignal: 'No signal. Press again.',
 };

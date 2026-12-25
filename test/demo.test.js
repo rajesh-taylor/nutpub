@@ -15,6 +15,7 @@ import { photoInfo } from '../server/photo.js';
 import { STAGE_DAYS } from '../server/stages.js';
 import { nightIsOver, viewOf, isFree, ukTime } from '../client/ticketview.js';
 import { demoDay, DEMO_WEEKS, DEMO_WORDS } from '../client/demo.js';
+import { written, letters, keepYours, yoursHere, putOn, MOST } from '../client/ticketpage/yours.js';
 
 const DAY = 86_400_000;
 const page = (f) => readFileSync(f, 'utf8');
@@ -156,14 +157,70 @@ test('the front page is as it was: no word of the demo on it yet', () => {
 
 // ---- The words.
 test('the demo’s words: short, no we, no money, no how; and no email address at the end', () => {
-  const said = Object.values(DEMO_WORDS).map((w) => (typeof w === 'function' ? w('2027-01-21') : w));
+  const said = [DEMO_WORDS.asIf('2027-01-21'), ...['name', 'yours'].flatMap((w) => [DEMO_WORDS[w](true), DEMO_WORDS[w](false)]),
+    ...Object.values(DEMO_WORDS).filter((w) => typeof w !== 'function').flatMap((w) => (Array.isArray(w) ? [w.join(' ')] : [w]))];
   for (const w of said) {
     assert.ok(w.split(/\s+/).length <= 10, w);
     assert.doesNotMatch(w, /\b(we|our|us)\b/i, w);
     assert.doesNotMatch(w, /£|sats|pay|price|card|cashu|bitcoin|mint|token|passkey|server/i, w);
   }
   assert.equal(DEMO_WORDS.asIf('2027-01-21'), 'Let’s say it’s Thursday 21 January.');
-  // The ending asks for a code and gives no email: a full room pressing it would all write to Rajesh (25 Dec).
-  for (const f of ['client/demo.js', 'client/ticketpage/try.js', 'public/try.html']) assert.doesNotMatch(page(f), /mailto:|@refueler|inviteMail/, f);
-  assert.match(page('client/ticketpage/try.js'), /className: 'tp-go', href: `\$\{site\(\)\}\/join`, textContent: W\.code/);
+  // Rajesh's pick, 25 Dec: the fan is done, whoever runs one makes theirs. A meetup's own word on a meetup's demo.
+  assert.deepEqual([DEMO_WORDS.going.join(' '), DEMO_WORDS.running.join(' ')], ['Going to one? That’s all you do.', 'Running one? Now make yours.']);
+  assert.deepEqual([DEMO_WORDS.name(true), DEMO_WORDS.name(false), DEMO_WORDS.yours(true), DEMO_WORDS.yours(false)], ['Your meetup', 'Your night', 'That’s your meetup.', 'That’s your night.']);
+  // The ending gives no email: a full room pressing it would all write to Rajesh (25 Dec). An invite is a small way in at the
+  // top, never the big press: almost nobody who finishes a demo has one.
+  for (const f of ['client/demo.js', 'client/paper.js', 'client/ticketpage/try.js', 'client/ticketpage/yours.js', 'public/try.html']) assert.doesNotMatch(page(f), /mailto:|@refueler|inviteMail/, f);
+  assert.match(page('client/ticketpage/try.js'), /className: 'try-invite', href: `\$\{site\(\)\}\/join`, textContent: W\.code/);
+});
+
+// ---- Now make yours (dg01c): the visitor's own name and place, on a demo's ticket page, in their own tab.
+const tab = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); }, size: () => m.size }; };
+test('what they write: tidied, held to what the ticket holds, and kept in this tab only', () => {
+  assert.deepEqual(written('  Thursday\n Night   Jazz ', ' The Old Cinema '), { name: 'Thursday Night Jazz', place: 'The Old Cinema' });
+  assert.equal(written('x'.repeat(90), '').name.length, MOST);
+  assert.deepEqual(written(undefined, 7), { name: '', place: '' });
+  globalThis.sessionStorage = tab();
+  try {
+    assert.equal(yoursHere(), null);
+    keepYours({ name: 'Jazz', place: '' });
+    assert.deepEqual(yoursHere(), { name: 'Jazz', place: '' });
+    for (const bad of ['{', 'null', '[]', '{"name":7}', '{"name":"   "}', '{"place":"Leigh"}']) { sessionStorage.setItem('nutpub-yours', bad); assert.equal(yoursHere(), null, bad); }
+    keepYours(null);
+    assert.equal(sessionStorage.size(), 0);
+  } finally { delete globalThis.sessionStorage; }
+  assert.equal(yoursHere(), null); // a browser that keeps nothing: the demo as it is
+});
+
+test('up to three first letters stand for their logo', () => {
+  for (const [name, is] of [['Thursday Night Jazz', 'TNJ'], ['The Old & New Folk Club', 'ONF'], ['The', 'T'], ['jazz', 'J'], ['“Loud” Club', 'LC'], ['Éire Nua', 'ÉN'], ['5 Rhythms', '5R'], ['東京 夜', '東夜'], ['🎷', '🎷'], ['🎷 Jazz', 'J']]) assert.equal(letters(name), is, name);
+});
+
+test('the demo is as it was until they write; opened again from its own address, it starts afresh', async () => {
+  globalThis.sessionStorage = tab();
+  try {
+    const info = () => ({ show: { artist: 'Pudding Lane Bakers', venue: 'The Burnt Crust', town: 'London', date: '2027-01-21', ticket: { free: true } }, pictures: { logo: { url: '/x' } } });
+    const as = info();
+    assert.equal(await putOn(as, false), null);
+    assert.deepEqual([as.show, as.pictures], [info().show, info().pictures]);
+    keepYours({ name: 'Jazz', place: '' });
+    assert.equal(await putOn(as, true), null); // #new
+    assert.equal(sessionStorage.size(), 0);
+    assert.deepEqual(as.show, info().show);
+  } finally { delete globalThis.sessionStorage; }
+});
+
+test('their words never go to the server, and only a demo’s page loads any of it', async () => {
+  // yours.js and paper.js ask nothing of anybody; try.js asks the demo's door one thing: is this ticket good.
+  for (const f of ['client/ticketpage/yours.js', 'client/paper.js']) assert.doesNotMatch(page(f), /fetch\(|post\(|sendBeacon|XMLHttpRequest|WebSocket|localStorage|innerHTML/, f);
+  const js = page('client/ticketpage/try.js');
+  assert.deepEqual(js.match(/\b(post|fetch|ask|sendBeacon)\(.*?\{.*?\}/g), ["post('/api/door/try', { proof: proofAt(door.mine, stepAt(Date.now() + skew)) }"]);
+  assert.doesNotMatch(js, /innerHTML/);
+  assert.match(page('client/ticketpage/base.js'), /const YOURS = info\.demo \? await import\('\.\/yours\.js'\)/);
+  for (const f of ['client/ticketpage.js', 'client/ticketpage/bought.js', 'client/ticketpage/gig.js', 'client/ticketpage/free.js', 'client/ticketpage/card.js', 'client/ticketpage/bitcoin.js']) assert.doesNotMatch(page(f), /yours\.js|paper\.js|YOURS/, f);
+  // The paper tickets' looks: on a demo's page, with this deploy's number; never on a real gig's.
+  await k.on(() => people(gig()));
+  assert.doesNotMatch(await (await k.raw('GET', '/ticket')).text(), /paper\.css|try\.css/);
+  await bakers();
+  assert.match(await (await k.raw('GET', '/ticket')).text(), /href="\/paper\.css\?v=[^"]+">\n<link rel="stylesheet" href="\/try\.css\?v=/);
 });

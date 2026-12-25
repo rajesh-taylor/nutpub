@@ -110,7 +110,7 @@ function render() {
       : door.refunded || '';
   $('tp-state').textContent = state;
   $('tp-state').hidden = !state;
-  $('tp-sats').textContent = $('tp-sats-top').textContent = pence && sats && ways.bitcoin ? `or ${satsText(sats)}` : '';
+  $('tp-sats').textContent = $('tp-sats-top').textContent = pence && sats && ways.bitcoin ? satsText(sats) : ''; // no "or" (Rajesh, 25 Dec): the two pays say it
   // Not on sold out (Rajesh, session 85b): that page answers from Sold out, with what's left (watching online). A fan's
   // ticket opens by itself on the phone they bought with, where its door QR lives.
   $('tp-find-row').hidden = PREVIEW || DEMO || !passkeysWork() || v !== 'buy';
@@ -163,7 +163,7 @@ if (linked.has('get')) {
 const factsOf = (i) => JSON.stringify([priceOf(i.show || {}, kind), i.show?.date, i.show?.doors, i.show?.streams, i.show?.lastOrders, i.show?.venue, i.show?.town, i.show?.postcode, i.show?.meetup, i.show?.support, i.called || null]);
 let looked = Date.now();
 async function lookAgain() {
-  if (PREVIEW || ['card', 'btc'].includes(view)) return false;
+  if (PREVIEW || DEMO || ['card', 'btc'].includes(view)) return false; // a demo's gig never changes, and a visitor may be writing on its ticket (dg01c)
   looked = Date.now();
   const now = await fetch('/api/show', { signal: AbortSignal.timeout(5000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (now?.show && factsOf(now) !== factsOf(info) && !['card', 'btc'].includes(view)) location.reload();

@@ -60,7 +60,9 @@ const page = (file) => async (c) => {
   const strip = `Test mint · Test sats${stripeOn() ? ' · Test Stripe' : ''}`;
   // Not on a free ticket's own pages (wn15): the ticket and its door are real, with no money in them to be a test.
   const free = ['ticket.html', 'door.html', 'poster.html'].includes(file) && isFree((await current(c)).show);
-  if (mintTest() && !free) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`
+  // Nor on a demo's (dg01c): it says itself, in plain words, that nothing is charged.
+  const demo = file === 'ticket.html' && !!(await tryNow());
+  if (mintTest() && !free && !demo) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`
     // Inside the setup page's frames the page already says so: only the phone keeps its own.
     + '<script>if (top !== self && !/^\\/[a-z0-9-]+$/.test(location.pathname)) document.currentScript.previousElementSibling.remove();</script>');
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...OURS } });
@@ -272,8 +274,10 @@ async function ticketPage(c) {
   const [onPhone, onLaptop] = ['phone', 'laptop'].map((w) => attr(shotOf(info.show, info, w).url));
   const head = onPhone === onLaptop ? `<link rel="preload" as="image" href="${onPhone}" fetchpriority="high">`
     : `<link rel="preload" as="image" href="${onPhone}" media="(max-width: 760px)" fetchpriority="high">\n<link rel="preload" as="image" href="${onLaptop}" media="(min-width: 761px)" fetchpriority="high">`;
+  // A demo's last screen (dg01c): its paper tickets. No other gig's page asks for them.
+  const paper = info.demo ? ['paper', 'try'].map((f) => `\n<link rel="stylesheet" href="/${f}.css?v=${VERSION}">`).join('') : '';
   let html = await res.text();
-  html = html.replace('</head>', () => `${head}\n</head>`).replace('<script type="module"', () => `<script type="application/json" id="tp-first">${first}</script>\n  <script type="module"`); // as functions: a $ in the artist's words is only a $
+  html = html.replace('</head>', () => `${head}${paper}\n</head>`).replace('<script type="module"', () => `<script type="application/json" id="tp-first">${first}</script>\n  <script type="module"`); // as functions: a $ in the artist's words is only a $
   return new Response(html, { headers: res.headers });
 }
 

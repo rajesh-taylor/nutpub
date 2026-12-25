@@ -162,6 +162,7 @@ body.tp {
 .tk-bottom p span { display: block; } /* the door QR's three short lines */
 .tk-qr { flex: none; display: flex; flex-direction: column; gap: var(--s2); }
 .tk-qr img { width: 260px; height: 260px; border-radius: var(--s2); background: var(--paper); display: block; }
+.tk-qr img:not([src]) { visibility: hidden; } /* not drawn yet: never a phone's broken-picture sign (dg01c) */
 .tk-open { padding: 0 var(--s4) var(--s4); }
 /* The night (session 85c): in at the door, the drink's reveal, the pour. */
 .tk-say { display: flex; flex-direction: column; gap: 6px; }
@@ -615,23 +616,13 @@ body.tp {
 .tp-side[data-view="bought"] .tp-main { margin-top: 0; padding-top: 14px; }
 
 /* ---- dg01a: a demo a stranger finishes alone (client/ticketpage/try.js, on a demo's stage only). Where a real ticket has Save
-   my ticket and the wallets: the one amber press, then the door's phone and the ask. The ticket itself isn't touched. */
+   my ticket and the wallets: the one amber press. The door's phone and the last screen are try.css's. The ticket itself isn't touched. */
 .tp-try .tp-keep > :not(.try, #received) { display: none; }
 /* dg01b: a paid demo. Pay by Card pays in the press; Pay in Bitcoin pays itself, so there's nothing to open, copy or scan. */
 .tp-try .tp-pay:disabled { cursor: default; opacity: .6; } .tp-try .tp-pay.busy { opacity: 1; background: var(--pressed); border-color: var(--paper); }
 .tp-try .btc-acts, .tp-try #btc-open, .tp-try #btc-copy, .tp-try #btc-scan { display: none; }
 .tp.tp-try .tp-after { display: block; } /* on a phone too: that it's a made-up night is said before the press */
-.try, .try-before, .try-ask { display: flex; flex-direction: column; gap: var(--s3); }
+.try, .try-before { display: flex; flex-direction: column; gap: var(--s3); }
 .try [hidden] { display: none; }
 .try { gap: var(--s5); scroll-margin: 16px; }
 .try p { margin: 0; }
-/* The door's phone: the colours of public/door.css's answers. */
-.try-phone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 18px 16px 20px; border: 5px solid #0b0d12; border-radius: 26px; background: #236b41; color: var(--cream); animation: try-in .22s ease-out; }
-.try-phone small { font-size: 14px; }
-.try-mark { width: 72px; height: 72px; border: 6px solid currentColor; border-radius: 50%; display: grid; place-items: center; font: 700 36px/1 var(--body); }
-.try-word { font-size: 60px; line-height: .9; letter-spacing: .04em; text-transform: uppercase; }
-.try-ask h2 { margin: 0; font-size: 34px; line-height: 1; }
-.try-links { display: flex; gap: 20px; }
-.try-links .tp-link { padding: 0; }
-@keyframes try-in { from { transform: scale(.94); opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { .try-phone { animation: none; } }
