@@ -36,7 +36,7 @@ import { mountStripe, cardTipsInfo, stripeOn } from './stripe.js';
 import { mountCardTickets, cardTicketsInfo } from './cardticket.js';
 import { roomFull } from './places.js';
 import { mountRefunds, refundsInfo } from './refunds.js';
-import { setlist, finished, again, cue, cueTimes } from './setlist.js';
+import { setlist, finished, again, cue, cueTimes, tryNow, FAN_DEMOS, TRY } from './setlist.js';
 import { keepMoved } from './closing.js';
 import { current, stageNow, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
 
@@ -92,6 +92,8 @@ route('GET', '/noticeboard', page('agents.html')); // its name from session 45 t
 route('GET', '/doors', redirect('/show')); // its own page for a day, 9 Nov
 route('GET', '/show', page('show.html'));
 route('GET', '/practice', (c) => (stageDb().id ? page('practice.html')(c) : Response.redirect(new URL('/', c.url), 302))); // bt02: the door practice (a demo stage)
+// dg01a: a demo's own address. The page makes the stage, never the link itself: a chat app looking at a link starts nothing.
+route('GET', /^\/try\/(?<demo>[a-z]+)$/, (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : TRY.includes(c.params.demo) ? page('try.html')(c) : null));
 route('GET', '/mod', page('mod.html')); // the Mod page (session 55e): a gig's moderators, signed in as now (passkey or Nostr)
 route('GET', '/takings', page('night-takings.html'));
 route('GET', '/ticket', (c) => ticketPage(c)); // session 85: the gig's ticket page, always here (the gig's link shows it until live)
@@ -158,9 +160,9 @@ route('GET', '/api/show', async (c) => {
   const [{ photo, photos, shelf, roles, pictures, colours }, artist] = await Promise.all([photoInfo(now.show), artistKey()]);
   // judge: a stage made by a gig card on /judge, where nothing asks for a passkey (Rajesh 14 Nov).
   const list = stageDb().id ? await kv.get('setlist', null) : null;
-  const judge = !!list?.only && !['buy', 'door'].includes(list.at); // bt01's Buy a ticket and bt02's door practice: no Judges' list
+  const judge = !!list?.only && !FAN_DEMOS[list.at]; // a fan's page only (bt01, bt02, dg01a): no Judges' list
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
-  return json({ ...now, called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
+  return json({ ...now, called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, demo: await tryNow(), cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link. ?to=ticket: the ticket
 // page's own (its Or scan to buy on your phone, 8 Dec: after the start time the gig's link opens the night, not the

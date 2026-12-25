@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c1611">
+  <meta name="robots" content="noindex">
+  <title>Demo · The NutPub</title>
+  <link rel="stylesheet" href="/app.css">
+  <style>
+    /* dg01a: a demo's own address (/try/bakers). A second or two on the ticket page's brown while its stage is made. */
+    body.try-page { min-height: 100svh; margin: 0; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; box-sizing: border-box; background: #1c1611; color: var(--cream); text-align: center; }
+    .try-page .test-banner { display: none; }
+    .try-page p { margin: 0; font-size: 18px; max-width: 30ch; }
+    .try-page button { min-height: 52px; padding: 0 28px; border: 0; border-radius: 12px; background: var(--amber); color: #1c1611; font: 600 17px/1 var(--body); cursor: pointer; }
+    .try-page [hidden] { display: none; }
+  </style>
+</head>
+<body class="try-page">
+  <p id="say" role="status">Opening the demo…</p>
+  <button type="button" id="again" hidden>Try again</button>
+  <script type="module">
+    // The visitor's own stage: the one this browser already has while it's open (7 days), else a new one. Kept in the same
+    // list as the front page's demo gigs. #new: the ticket page starts from the beginning each time it's opened from here.
+    const demo = location.pathname.split('/').pop();
+    const KEEP = 'nutpub-judge-stages';
+    const read = () => { try { return JSON.parse(localStorage.getItem(KEEP) || '{}') || {}; } catch { return {}; } };
+    const say = document.getElementById('say'); const again = document.getElementById('again');
+    const go = (id) => location.replace(`${location.protocol}//${id}.${location.host}/ticket#new`);
+    async function open() {
+      again.hidden = true;
+      say.textContent = 'Opening the demo…';
+      try {
+        const had = read()[demo];
+        if (/^[a-z][a-z0-9]{5}$/.test(had || '')) {
+          const r = await fetch(`/api/stages/open?ids=${had}`).then((x) => x.json()).catch(() => null);
+          if (r?.open?.includes(had)) return go(had);
+        }
+        const r = await fetch('/api/stages/judge', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gig: demo }) });
+        const out = await r.json().catch(() => ({}));
+        if (!r.ok || !out.stage) throw Object.assign(new Error(), { say: out.detail });
+        try { localStorage.setItem(KEEP, JSON.stringify({ ...read(), [demo]: out.stage })); } catch {}
+        go(out.stage);
+      } catch (e) {
+        say.textContent = e.say || 'No signal. Try again.';
+        again.hidden = false;
+        again.focus();
+      }
+    }
+    again.onclick = open;
+    open();
+  </script>
+</body>
+</html>

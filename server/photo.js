@@ -202,6 +202,8 @@ export async function usePhotos(env, files, colours = null) {
   if (await kv.get('photo-ids', null)) await kv.set('photo-ids', null);
   if (await kv.get('photo-roles', null)) await kv.set('photo-roles', null);
   if (await kv.get('pictures', null)) await kv.set('pictures', null);
+  const logo = files.logo ? await sharedPhoto(env, files.logo) : null; // dg01a: an example with a logo and no photo
+  if (logo) { await kv.set(named('logo'), { ...logo, at: now() }); await kv.set('pictures', { logo: 'logo' }); }
   if (colours) await keepColours(colours);
 }
 

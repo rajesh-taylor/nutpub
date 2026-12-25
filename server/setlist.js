@@ -13,6 +13,7 @@ import { satsFrom } from './money.js';
 import { seedMods } from './mods.js';
 import { addMessage } from './messages.js';
 import { randomHex } from './http.js';
+import { demoDay } from '../client/demo.js';
 
 const ukDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 const ukTime = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
@@ -173,7 +174,25 @@ GIGS.buy = { ...GIGS.pickle, show: { ...GIGS.pickle.show, ticket: { on: true, pr
 // bt02, Check tickets at the door (wn14a): gig 3's night with the door on, opened on the laptop's practice page
 // (/practice): a practice ticket there, and the visitor's phone made the door phone by the page's QR. No takings.
 GIGS.door = { ...GIGS.pickle, show: { ...GIGS.pickle.show, ticket: { on: true, price: null, fiat: 35, locked: false }, door: { ...GIGS.pickle.show.door, on: true }, drink: { mode: 'off' } } };
-export const ONLY = ['longy', 'frankie', 'pickle', 'buy', 'door']; // a stage holding just one gig (stages.js)
+// dg01a, Pudding Lane Bakers (fp01): a free event, its logo and no photo, room only. A made-up group in a made-up place. day:
+// a Thursday, a few weeks ahead (client/demo.js demoDay), so it's never past while its stage is open.
+GIGS.bakers = { photos: { logo: '/logos/pudding-lane-bakers.png' },
+  colours: { edge: '#7a2f1a', eye: '#9c381c', ground: '#7a2f1a' },
+  day: 4,
+  show: {
+    artist: 'Pudding Lane Bakers', page: 'pudding-lane-bakers', meetup: true, venue: 'The Burnt Crust, Pudding Lane', town: 'London', capacity: 40,
+    description: 'Bring a loaf. Take home somebody else’s.', streams: '19:00', lastOrders: '21:30',
+    ticket: { on: true, free: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
+  } };
+export const ONLY = ['longy', 'frankie', 'pickle', 'buy', 'door', 'bakers']; // a stage holding just one gig (stages.js)
+// The demos that open on a page for a fan or the door: no artist's side, no sign-in code, no Judges' list.
+export const FAN_DEMOS = { buy: '/ticket', door: '/practice', bakers: '/ticket' };
+// Those a stranger finishes alone (dg01a), opened at /try/<name>: which one this stage is, or null. Never an artist's own stage.
+export const TRY = ['bakers'];
+export async function tryNow() {
+  const list = stageDb()?.id && !stageDb().kept ? await kv.get('setlist', null) : null;
+  return list?.only && TRY.includes(list.at) ? list.at : null;
+}
 
 export const STEPS = ['longy', 'frankie', 'pickle', 'yours'];
 
@@ -190,7 +209,7 @@ async function open(step, env) {
   // The end (last orders: an unpoured drink goes to the artist then): the gig's hours from now, by midnight at the latest.
   // Every streamed gig needs one (session 35): the replay's lowest price and a free stream's cost count hours.
   const lastOrders = gig.lastOrders || (gig.drink?.mode === 'artist' || gig.stream?.mode !== 'off' ? lastOrdersIn(gig.hours || 3) : '');
-  const { show } = clean({ ...blank(), ...gig, date: ukDay(), streams: ukTime(), ...(lastOrders ? { lastOrders } : {}) });
+  const { show } = clean({ ...blank(), ...gig, date: ukDay(), streams: ukTime(), ...(GIGS[step].day == null ? {} : { date: demoDay(GIGS[step].day), streams: gig.streams }), ...(lastOrders ? { lastOrders } : {}) });
   await run(`INSERT INTO shows (id, settings, updated) VALUES ('current', ?, ?)
              ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated = excluded.updated`, JSON.stringify(show), new Date().toISOString());
   await usePhotos(env, GIGS[step].photos, GIGS[step].colours);

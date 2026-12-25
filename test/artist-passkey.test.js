@@ -352,7 +352,9 @@ test('Buy a ticket: a fresh stage of its own, opened on /ticket as a fan', async
   assert.equal(buy.drink.mode, 'off');
   assert.equal(GIGS_FOR_TEST.buy.photos, GIGS_FOR_TEST.pickle.photos); // the card's gig, the same photos
   const app = readFileSync('server/app.js', 'utf8');
-  assert.match(app, /const judge = !!list\?\.only && !\['buy', 'door'\]\.includes\(list\.at\);/);
+  assert.match(app, /const judge = !!list\?\.only && !FAN_DEMOS\[list\.at\];/);
+  const { FAN_DEMOS } = await import('../server/setlist.js');
+  assert.deepEqual(FAN_DEMOS, { buy: '/ticket', door: '/practice', bakers: '/ticket' }); // a fan's page or the door's only: no Judges' list (dg01a)
   const home = readFileSync('public/judge.html', 'utf8');
   assert.match(home, /textContent: 'Buy a ticket'/);
   assert.match(home, /'A demo: nothing is charged\.'/);

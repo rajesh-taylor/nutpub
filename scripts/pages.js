@@ -45,6 +45,7 @@ const PAGES = [
   { file: 'privacy.html', at: 'site', path: '/privacy', phone: true }, // session 85b: the ticket page's footer
   { file: 'support.html', at: 'site', path: '/support', phone: true },
   { file: 'join.html', at: 'site', path: '/join', phone: true },
+  { file: 'try.html', at: 'site', path: '/try/bakers', phone: true }, // dg01a: opens this profile's own demo, on to its ticket page
   { file: 'crew.html', at: 'site', path: '/crew' },
   { file: 'menu.html', at: 'site', path: '/menu' },
   { file: 'status.html', at: 'site', path: '/status.html' },

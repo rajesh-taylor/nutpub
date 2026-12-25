@@ -10,6 +10,7 @@ import { json, body, now, randomHex } from './http.js';
 import { checkCreate, checkGet, challengeOk, spend, site } from './passkey.js';
 import { ADDRESS, reservedWord } from './reserved.js';
 import { getRate } from './rate.js';
+import { ONLY, FAN_DEMOS } from './setlist.js';
 import { startPractice, notStarted, heldUp, BUSY } from './limits.js';
 
 // While the stages run on the test mint (and the free plan), at most this many practice stages (kind 'demo') at once: 50
@@ -31,7 +32,7 @@ async function room(c) {
   return may.closing ? FULL() : busy();
 }
 // Judge for yourself (/judge): the three gig cards, each a stage of its own holding just that gig (setlist.js).
-export const JUDGE_GIGS = ['longy', 'frankie', 'pickle', 'buy', 'door']; // three gigs (Rajesh 19 Nov): gig 4 folded into gig 3; bt01's Buy a ticket
+export const JUDGE_GIGS = ONLY; // three gigs (Rajesh 19 Nov): gig 4 folded into gig 3; and the demos with a fan's page only (FAN_DEMOS)
 
 // <id>.thenutpub.com (or <id>.localhost, or <id>.nutpub.localhost, in development): a practice stage's id is a letter, then five letters or digits
 // with at least one digit. Since session 70 an invited artist's stage has the address they picked (reserved.js); the
@@ -359,10 +360,8 @@ export function mountStageDoor(route) {
     const id = await newStage();
     await run('INSERT INTO stages (id, created) VALUES (?, ?)', id, now());
     const code = await stageStub(c.env, id).setup(id, gig, false, '', '', await getRate().catch(() => null));
-    // bt01: Buy a ticket is the fan's side only: the ticket page, no sign-in code, not joined to a passkey.
-    if (gig === 'buy') { console.log(`buy stage made: ${id} in ${Date.now() - t0} ms`); return json({ stage: id, url: stageLink(c, id, '').replace(/\/#h=$/, '/ticket') }); }
-    // bt02: Check tickets at the door opens the laptop's practice page: no sign-in code, not joined to a passkey.
-    if (gig === 'door') { console.log(`door stage made: ${id} in ${Date.now() - t0} ms`); return json({ stage: id, url: stageLink(c, id, '').replace(/\/#h=$/, '/practice') }); }
+    // The fan's side only (bt01, bt02, dg01a): its one page, no sign-in code, not joined to a passkey.
+    if (FAN_DEMOS[gig]) { console.log(`${gig} stage made: ${id} in ${Date.now() - t0} ms`); return json({ stage: id, url: stageLink(c, id, '').replace(/\/#h=$/, FAN_DEMOS[gig]) }); }
     if (key) await linkStage(c.env, key, id);
     console.log(`judge stage made: ${id} (${gig})${key ? ', with its passkey' : ''} in ${Date.now() - t0} ms`);
     return json({ stage: id, url: stageLink(c, id, code), linked: !!key, ...(key ? {} : { claim: await newClaim(id) }), ...(sent && !key ? { link: 'unknown' } : {}) });

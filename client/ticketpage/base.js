@@ -62,6 +62,8 @@ const { pence, sats } = priceOf(show, kind);
 const FREE = kind === 'room' && isFree(show);
 let over = nightIsOver(show, firstStage.stage, ukTime());
 const setOver = (is) => { over = is; }; // a press and the watch on the stage set it too
+// dg01a: a demo a stranger finishes alone (/try/bakers): the ticket shows on whatever they hold, then ticketpage/try.js.
+const DEMO = !!info.demo && !PREVIEW;
 if (!FREE) healthP.then((h) => { $('tp-demo').hidden = !h?.mint?.test; }).catch(() => {}); // bt01: a demo says nothing is charged
 // tp07: the choice In the room or Watch online, on a gig that sells both (Rajesh's call b, 8 Dec).
 const BOTH = bothKinds(show);
@@ -90,6 +92,8 @@ if (linkHere) {
   if (mine && mine !== linkHere.pass && await isTicket(mine, ask, kind === 'room' ? keptMe(mine) : null)) asked = linkHere;
   else { takeLink(linkHere, KEEP, false); history.replaceState(null, '', location.pathname + location.search); }
 }
+// Opened from its own address (public/try.html, #new): from the start, whatever this browser held. A reload goes on.
+if (DEMO && linked.has('new')) { try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} dropMe(); history.replaceState(null, '', location.pathname + location.search); }
 let pass = PREVIEW ? null : passHere(KEEP); // cut short or changed on the phone: as if there were none
 const dropPass = () => { pass = null; try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} };
 const setPass = (p) => { pass = p; };
@@ -127,4 +131,4 @@ async function myDoor() {
 let door = await myDoor();
 const setDoor = (d) => { door = d; };
 
-export { $, body, PREVIEW, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor };
+export { $, body, PREVIEW, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, DEMO, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor };

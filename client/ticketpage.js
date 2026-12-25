@@ -7,7 +7,7 @@
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
 import { clock, UK, priceOf, pounds, satsText, homeLine, viewOf, waysOf, FREE_WORDS, nightIsOver, ukTime, calledNotice } from './ticketview.js';
 import { passkeysWork } from './passkey.js';
-import { $, body, PREVIEW, PHONE, SIDEWAYS, onPhone, wait, ukNow, first, info, show, path, kind, pence, sats, FREE, over, setOver, BOTH, called, OFF, cardOk, payable, skew, setSkew, linked, door } from './ticketpage/base.js';
+import { $, body, PREVIEW, PHONE, SIDEWAYS, onPhone, wait, ukNow, first, info, show, path, kind, pence, sats, FREE, DEMO, over, setOver, BOTH, called, OFF, cardOk, payable, skew, setSkew, linked, door } from './ticketpage/base.js';
 import { priceText, gigStart, flagStart } from './ticketpage/gig.js';
 import { drawFree, getFree, freeStart } from './ticketpage/free.js';
 import { bought, keepTicket, boughtStart, receivedStart } from './ticketpage/bought.js';
@@ -48,6 +48,7 @@ function drawHome() {
 const turned = () => body.classList.toggle('tp-side', SIDEWAYS.matches);
 for (const m of [PHONE, SIDEWAYS]) m.addEventListener('change', () => { turned(); drawHome(); drawFree(); });
 turned();
+body.classList.toggle('tp-try', DEMO); // dg01a
 
 // ---- The views: buy, card, btc, bought (and sold out, not on sale yet, nothing to buy: buy's box with a line).
 let view = 'wait';
@@ -112,7 +113,7 @@ function render() {
   $('tp-sats').textContent = $('tp-sats-top').textContent = pence && sats && ways.bitcoin ? `or ${satsText(sats)}` : '';
   // Not on sold out (Rajesh, session 85b): that page answers from Sold out, with what's left (watching online). A fan's
   // ticket opens by itself on the phone they bought with, where its door QR lives.
-  $('tp-find-row').hidden = PREVIEW || !passkeysWork() || v !== 'buy';
+  $('tp-find-row').hidden = PREVIEW || DEMO || !passkeysWork() || v !== 'buy';
   $('tp-open').hidden = PREVIEW;
   // Sold out takes the price's place (said once, not under it too); a phone's top corner says it as well.
   if (v === 'soldout') { $('tp-pounds').textContent = $('tp-price-top').textContent = FREE ? FREE_WORDS.full : 'Sold out'; $('tp-sats').textContent = $('tp-sats-top').textContent = ''; $('tp-state').hidden = true; }

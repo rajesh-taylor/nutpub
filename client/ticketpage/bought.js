@@ -7,7 +7,7 @@ import { stepAt, STEP } from '../../server/totp.js';
 import { frameSay, frameRun } from '../qframe.js';
 import { dropMe } from '../kept-ticket.js';
 import { keepPage, dropPage, freshen, wasKept } from '../keep-page.js';
-import { $, body, PREVIEW, PHONE, offline, ukNow, show, walletCards, path, AS, kind, FREE, called, OFF, place, skew, myDoor, door, setDoor } from './base.js';
+import { $, body, PREVIEW, PHONE, offline, ukNow, show, walletCards, path, AS, kind, FREE, DEMO, called, OFF, place, skew, myDoor, door, setDoor } from './base.js';
 import { COLOURS, SHOT, nightDay, mapInto } from './gig.js';
 import { view, render } from '../ticketpage.js';
 
@@ -41,7 +41,7 @@ function bought() {
   const showQr = scan && !!door.mine && (!night.inAt || (!!night.drink && !night.drink.poured));
   $('tk-night').hidden = !night.inAt;
   $('tk-pint').toggleAttribute('hidden', !night.drink?.poured); // an svg: no .hidden of its own
-  $('tk-in').textContent = night.inAt ? `In, ${atClock(night.inAt)}` : '';
+  $('tk-in').textContent = !night.inAt ? '' : DEMO ? 'In' : `In, ${atClock(night.inAt)}`; // a demo's night is weeks away: no time beside its date
   $('tp-ticket').classList.toggle('in', !!night.inAt);
   $('tk-qr').hidden = !showQr;
   $('tk-open-row').hidden = !(scan && !door.mine && door.sealed);
@@ -65,7 +65,8 @@ function bought() {
   $('tk-big').hidden = !inside;
   $('tk-big').textContent = inside ? insideWords(show).big : '';
   $('tk-note').hidden = !note.length;
-  if (done) $('tp-keep').hidden = true;
+  if (done && !DEMO) $('tp-keep').hidden = true;
+  if (DEMO) import('./try.js').then((t) => t.drawTry()).catch(() => {}); // a demo's own next press, in the place of these
   $('keep').hidden = $('keep-note').hidden = !can || !!door.passkey || done;
   $('keep-done').hidden = $('saved-note').hidden = !door.passkey;
   // The phone's own wallet: Apple on an iPhone, Google on Android, both on a laptop. The card is the reminder (no QR:
@@ -125,7 +126,7 @@ function nightLines() {
 const nightGone = () => Date.now() > Date.parse(`${show.date}T12:00:00Z`) + 18 * 3_600_000;
 const PATHS = [location.pathname, '/ticket'];
 function keepTicket() {
-  if (PREVIEW || kind !== 'room' || AS === 'home' || (!show.date && !OFF)) return;
+  if (PREVIEW || DEMO || kind !== 'room' || AS === 'home' || (!show.date && !OFF)) return;
   if (OFF || nightGone() || (!offline && !door.ticket)) { dropMe(); if (wasKept() || navigator.serviceWorker?.controller) dropPage('ticket', PATHS); return; }
   if (!offline && view === 'bought' && show.door?.on) keepPage('ticket', { path: '/ticket', paths: PATHS, also: [SHOT.url, SHOT.small] });
 }

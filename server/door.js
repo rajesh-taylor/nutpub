@@ -12,6 +12,7 @@ import { gigLine, drinkLine, mountBar } from './bar.js';
 import { mountMessages, mountDelete } from './messages.js';
 import { mountNight, mountTick } from './night.js';
 import { againNow } from './rules.js';
+import { tryNow } from './setlist.js';
 import { dayShort } from '../client/ticketview.js';
 
 // ---- The door check: blind-signed tickets (session 39, blind.js). The phone makes its ticket and sends only a blinded
@@ -46,6 +47,13 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     if (out.result === 'ok') return json(await markIn(y, out.checks, { limit, scan: scanId(b) }));
     if (againNow({ result: out.result, fresh: out.checks.fresh, at: out.at, now: Date.now() })) return json({ ...out, result: 'in', again: true });
     return json(out);
+  });
+  // dg01a: a demo's own door, pressed on the ticket page itself, on a demo's stage only. The same three checks and the same
+  // list; only the day is let off, as the demo's night is weeks away (a real door says Not tonight).
+  route('POST', '/api/door/try', async (c) => {
+    if (!(await tryNow())) return json({ error: 'not_found' }, 404);
+    const { y, ...out } = await doorCheck(str((await body(c))?.proof), '');
+    return json(out.result === 'ok' ? await markIn(y, out.checks, { limit: (await showOf(c)).capacity }) : out);
   });
   // ---- Inside now (wn14 Part B). One out: a press, a count. Undo takes a press back.
   route('POST', '/api/door/out', doorman, async (c) => {

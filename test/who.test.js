@@ -17,7 +17,7 @@ const TABLE = {
     GET rate · GET door/ticket.pkpass · GET door/ticket.gwallet · POST passkey/challenge · POST passkey/check · POST recover · GET stage/passkey ·
     POST stage/passkey · POST mod/invite · POST crew/handoff · POST card-tip/check · GET show/sold-out · POST late`, // anyone at all, a stranger too
   front: `
-    POST speed · POST door/practice · POST crew/invite · POST crew · POST artist · POST artist/add · POST artist/add/check · POST stages ·
+    POST speed · POST door/practice · POST door/try · POST crew/invite · POST crew · POST artist · POST artist/add · POST artist/add/check · POST stages ·
     POST stages/judge · GET stages/open · POST stages/back · POST join/invite · POST join/address · POST join`, // thenutpub.com only (on a stage, except where a line below says so: not found)
   fan: `
     GET pass/me · GET set/audio/<n> · GET set/video/<n> · GET tip · GET tip/<sats> · POST nutzap/<sats> · GET door/ticket · POST door/ticket/place · POST door/free · GET door/me ·
