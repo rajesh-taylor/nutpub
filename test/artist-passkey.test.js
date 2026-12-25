@@ -354,7 +354,7 @@ test('Buy a ticket: a fresh stage of its own, opened on /ticket as a fan', async
   const app = readFileSync('server/app.js', 'utf8');
   assert.match(app, /const judge = !!list\?\.only && !FAN_DEMOS\[list\.at\];/);
   const { FAN_DEMOS } = await import('../server/setlist.js');
-  assert.deepEqual(FAN_DEMOS, { buy: '/ticket', door: '/practice', bakers: '/ticket', ravens: '/ticket', ficklepickle: '/ticket' }); // a fan's page or the door's only: no Judges' list (dg01a, dg01b)
+  assert.deepEqual(FAN_DEMOS, { buy: '/ticket', door: '/practice', bakers: '/ticket', ravens: '/ticket', ficklepickle: '/ticket', peggysues: '/ticket' }); // a fan's page or the door's only: no Judges' list (dg01a, dg01b, dg01d)
   const home = readFileSync('public/judge.html', 'utf8');
   assert.match(home, /textContent: 'Buy a ticket'/);
   assert.match(home, /'A demo: nothing is charged\.'/);

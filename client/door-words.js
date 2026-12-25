@@ -5,7 +5,7 @@
 // round the first screen and the scanner. {first}: when the ticket first came in ("at 9:14pm", Rajesh 20 Dec), or "earlier".
 // Tested: test/door-words.test.js (under 12 words, no "we", no clock time, only go pours, 18+ adds CHECK ID).
 export const ANSWERS = {
-  in: { colour: 'go', mark: '✓', word: 'Come in', line: '', next: '' },
+  in: { colour: 'go', mark: '✓', word: 'Come in', line: '', next: '', warm: 'Enjoy the night!' }, // dg01d (Rajesh, 25 Dec); at an 18+ gig CHECK ID stands there instead
   back: { colour: 'go', mark: '↺', word: 'Back in', line: 'First in {first}.', next: '' }, // by their stamp or wristband
   already: { colour: 'check', mark: '?', word: 'Already in', line: 'First in {first}.', next: '{reentry}' },
   other: { colour: 'check', mark: '?', word: 'Already in', line: 'Just scanned in on another door phone.', next: '' }, // within 30 s, at the other door phone: too soon to have been out, so no stamp and no Back in (Rajesh, 20 Dec)
@@ -28,7 +28,7 @@ const FREE_ANSWERS = { ...ANSWERS, buycode: { colour: 'check', mark: '↻', word
 // A meetup (tp09) is as often in the daytime: today, never tonight, and never a gig; whoever runs it is the organiser, never
 // the artist (rh01b).
 const byDay = (t) => t.replace(/([Tt]h(?:is|e)) (gig|night)/g, '$1 meetup').replace(/onight/g, 'oday').replace(/([Tt]he) artist/g, '$1 organiser');
-const DAY_ANSWERS = [ANSWERS, FREE_ANSWERS].map((all) => Object.fromEntries(Object.entries(all).map(([k, a]) => [k, { ...a, word: byDay(a.word), line: byDay(a.line), next: byDay(a.next) }])));
+const DAY_ANSWERS = [ANSWERS, FREE_ANSWERS].map((all) => Object.fromEntries(Object.entries(all).map(([k, a]) => [k, { ...a, word: byDay(a.word), line: byDay(a.line), next: byDay(a.next), ...(a.warm && { warm: 'Good to see you!' }) }])));
 export const answersFor = (free, meetup = false) => (meetup ? DAY_ANSWERS[free ? 1 : 0] : free ? FREE_ANSWERS : ANSWERS);
 // The server's answer (POST /api/door/scan) → the table's.
 export const answerOf = (result) => ({ in: 'in', back: 'back', already: 'already', night: 'night', full: 'full', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off', postponed: 'postponed', cancelled: 'cancelled' })[result] || 'nope';

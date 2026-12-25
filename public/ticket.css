@@ -43,6 +43,7 @@ body.tp {
 .tp-name h1 { margin: 0; font-size: clamp(72px, 9.2vw, 132px); line-height: .85; letter-spacing: .02em; overflow-wrap: anywhere; }
 .tp-name h1.long { font-size: clamp(44px, 5vw, 72px); line-height: .92; max-width: min(38%, 460px); overflow-wrap: break-word; text-wrap: balance; }
 .tp-facts { display: flex; gap: var(--s4) var(--s7); flex-wrap: wrap; padding-top: 6px; }
+@media (min-width: 761px) and (max-width: 1100px) { .tp-facts { column-gap: 40px; } } /* a whole address and the tags on one row in a laptop's window */
 .tp-when:has(.tp-day:empty):has(#tp-times:empty) { display: none; } /* no date yet: the venue starts at the edge */
 .tp-day, .tp-town { font-size: 28px; line-height: 1.1; }
 .tp-phone-day, .tp-phone-when, .tp-phone-where, .tp-price-top { display: none; }
@@ -186,8 +187,8 @@ body.tp {
 .tp-wallets { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
 .tp-wallets:not(:has(.tp-wallet:not([hidden]))) { display: none; }
 .tp-keep .tp-home { margin: auto 0 0; padding-top: var(--s5); }
-/* Payment received on a laptop (Rajesh, tp03): in the keep column's free space, under the tiles, not over the photo. */
-@media (min-width: 761px) { .tp-keep .received { position: static; inset: auto; width: auto; margin: 0; box-shadow: none; } }
+/* Payment received on a laptop: top right, as on the gig page (Rajesh, 25 Dec), from the narrowest window up. */
+@media (min-width: 761px) { .tp > .received { left: auto; right: 20px; top: 20px; bottom: auto; width: 400px; } }
 /* The wallet cards (tp04): reminders, quieter than Save my ticket: no fill, a hairline, smaller words. */
 .tp-keep .tp-wallet { background: transparent; border-color: var(--line); min-height: 44px; font-size: 14px; font-weight: 500; }
 .tp-keep .tp-wallets { gap: var(--s2); }
@@ -366,9 +367,12 @@ body.tp {
   .tp[data-view="called"] .tp-phone-day { font-size: 28px; } .tp[data-view="called"] .tp-phone-when, .tp[data-view="called"] .tp-phone-where { font-size: 16px; }
   .tp[data-view="called"] .tp-tags { margin-top: 8px; }
 }
-/* A ticket in an in-between window (a tablet, half a laptop): the saving goes below it, so the date has its room. */
+/* A ticket in an in-between window (a tablet, half a laptop): the saving is on it, under the address, so it's in sight and the
+   date has its room (dg01d; client/ticketpage/bought.js placeKeep). */
 @media (min-width: 761px) and (max-width: 1240px) {
   .tp-bought { grid-template-columns: minmax(0, 1fr); }
+  .tk-top > .tp-keep { width: 100%; max-width: 380px; gap: 8px; } .tp-try .tk-top > .tp-keep { display: none; }
+  .tk-top > .tp-keep .tp-wallets { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 4px; } .tk-top > .tp-keep .tp-remind { grid-column: 1 / -1; }
 }
 @media (min-width: 761px) and (max-width: 940px) {
   .tp[data-view="called"] .tp-notice { padding: var(--s5); gap: var(--s5); } .tp[data-view="called"] .tp-facts { max-width: 280px; padding-left: var(--s5); }
@@ -386,7 +390,7 @@ body.tp {
   background: radial-gradient(70% 55% at 78% 106%, rgb(217 151 57 / .55), rgb(217 151 57 / .16) 45%, transparent 75%); animation: tk-light 2.4s ease-out 1; }
 @keyframes tk-light { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .lit::after { animation: none; } }
-@media (min-width: 761px) { .tp-bought:has(> .tp-keep[hidden]) { grid-template-columns: minmax(0, 1fr); max-width: 900px; } .inside .tk-bottom { width: 420px; box-sizing: border-box; align-items: flex-start; } .inside .tk-bottom p.tk-big { font-size: 96px; } .inside .tk-say p { font-size: 18px; } }
+@media (min-width: 761px) { .tp-bought:has(.tp-keep[hidden]) { grid-template-columns: minmax(0, 1fr); max-width: 900px; } .inside .tk-bottom { width: 420px; box-sizing: border-box; align-items: flex-start; } .inside .tk-bottom p.tk-big { font-size: 96px; } .inside .tk-say p { font-size: 18px; } }
 @media (max-width: 760px) {
   .tp-notice h2 { font-size: 40px; letter-spacing: .04em; }
   .tp.tp-told:not([data-view="buy"]) .tp-hero { height: 240px; }
@@ -495,7 +499,7 @@ body.tp {
   .tp[data-view="buy"] .tp-pays { gap: 22px; }
 }
 @media (min-width: 1121px) {
-  .tp[data-view="buy"]:not(.tp-both) #tp-buy { display: grid; grid-template-columns: minmax(0, 1fr) 480px; gap: 10px 40px; align-content: center; align-items: start; }
+  .tp[data-view="buy"]:not(.tp-both) #tp-buy { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, 480px); gap: 10px 40px; align-content: center; align-items: start; }
   .tp[data-view="buy"]:not(.tp-both) .tp-box-top { grid-area: 1 / 1 / span 7 / 2; align-self: center; display: flex; flex-direction: column-reverse; justify-content: flex-end; align-items: flex-start; gap: 10px; }
   .tp[data-view="buy"]:not(.tp-both) #tp-buy > :not(.tp-box-top) { grid-column: 2; }
   .tp[data-view="buy"]:not(.tp-both) .tp-price .bb { font-size: 104px; line-height: .8; padding-top: .06em; }
@@ -626,3 +630,9 @@ body.tp {
 .try [hidden] { display: none; }
 .try { gap: var(--s5); scroll-margin: 16px; }
 .try p { margin: 0; }
+
+/* dg01d: the small print clear of the ways to pay (Rajesh, 25 Dec), and the ticket's name and sats on one line each. */
+@media (min-width: 761px) {
+  .tp[data-view="buy"] :is(.tp-kind, .tp-sats) { white-space: nowrap; }
+  .tp[data-view="buy"]:not(.tp-free) #tp-buy .tp-pays { margin-bottom: 18px; }
+}

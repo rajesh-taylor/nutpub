@@ -12,11 +12,13 @@ export function paper({ tag = 'div', look = '', photo = '', face = [], stub = []
   return el(tag, { className: `pt ${look}`.trim() }, span('pt-ss'), span('pt-sh'), ...edge, body, span('pt-s', ...stub));
 }
 // The face's words: the name big, up to two lines under it, the price; the logo at the right.
-export const printed = ({ name, lines = [], big = '', sats = '', art = '' }) => [
-  el('span', {}, span('pt-name', name), span('pt-bits', ...lines.flatMap((t) => [t || '\u00a0', el('br')]), span('pt-big', big),
+export const printed = ({ name, day = null, lines = [], big = '', sats = '', art = '' }) => [
+  el('span', {}, span('pt-name', name), span('pt-bits', day, ...lines.flatMap((t) => [t || '\u00a0', el('br')]), span('pt-big', big),
     sats ? el('br') : null, sats ? span('pt-sat', el('i', { textContent: '₿ ', ariaHidden: 'true' }), sats) : null)),
   art ? el('img', { className: 'pt-art', src: art, alt: '' }) : null,
 ];
+// FRI 15 JAN · STARTS 8PM, in the poster's letters, as on the ticket page; "Starts" goes where the paper is narrow.
+export const night = (day, time) => span('pt-day', day, time ? ' · ' : '', time ? span('pt-starts', 'Starts ') : null, time || '');
 export const admit = () => span('pt-admit', 'Admit one');
 export const inTick = () => span('pt-in', 'In'); // the door's own tick, on the torn stub
 

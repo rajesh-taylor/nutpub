@@ -15,7 +15,7 @@ import { photoInfo } from '../server/photo.js';
 import { STAGE_DAYS } from '../server/stages.js';
 import { nightIsOver, viewOf, isFree, ukTime } from '../client/ticketview.js';
 import { demoDay, DEMO_WEEKS, DEMO_WORDS } from '../client/demo.js';
-import { written, letters, keepYours, yoursHere, putOn, MOST } from '../client/ticketpage/yours.js';
+import { written, keepYours, yoursHere, putOn, picHere, dropPic, lend, MOST } from '../client/ticketpage/yours.js';
 
 const DAY = 86_400_000;
 const page = (f) => readFileSync(f, 'utf8');
@@ -131,6 +131,7 @@ test('a real gig’s ticket page loads none of it, and says nothing of a demo', 
   assert.match(bought, /if \(DEMO\) import\('\.\/try\.js'\)/);
   for (const f of ['client/ticketpage.js', 'client/ticketpage/base.js', 'client/ticketpage/free.js', 'client/ticketpage/gig.js']) assert.doesNotMatch(page(f), /try\.js'/, f);
   assert.match(page('client/ticketpage/base.js'), /const DEMO = !!info\.demo && !PREVIEW;/);
+  assert.match(page('client/ticketpage/base.js'), /const SAVED = PREVIEW && !!info\.demo && /); // the ticket in a frame (dg01d): a demo's only, never a real gig's
   await k.on(() => people(gig()));
   const html = await (await k.raw('GET', '/ticket')).text();
   assert.match(html, /"demo":null/);
@@ -192,8 +193,53 @@ test('what they write: tidied, held to what the ticket holds, and kept in this t
   assert.equal(yoursHere(), null); // a browser that keeps nothing: the demo as it is
 });
 
-test('up to three first letters stand for their logo', () => {
-  for (const [name, is] of [['Thursday Night Jazz', 'TNJ'], ['The Old & New Folk Club', 'ONF'], ['The', 'T'], ['jazz', 'J'], ['“Loud” Club', 'LC'], ['Éire Nua', 'ÉN'], ['5 Rhythms', '5R'], ['東京 夜', '東夜'], ['🎷', '🎷'], ['🎷 Jazz', 'J']]) assert.equal(letters(name), is, name);
+test('their night on the page (dg01d): their words, free, their picture as it is, or the one that’s lent; never the demo’s own', async () => {
+  globalThis.sessionStorage = tab();
+  globalThis.document = { body: { classList: { add() {} } } };
+  try {
+    const on = async () => { const info = { show: { artist: 'Longy', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', support: 'x', description: 'x', capacity: 120, poster: { x: 59, y: 24, tx: 50, ty: 24 }, ticket: { on: true, price: 140000, fiat: 55, locked: true } }, pictures: { phone: { url: '/a' }, laptop: { url: '/b' } }, colours: { edge: '#fff' } }; assert.ok(await putOn(info, false)); return info; };
+    keepYours({ name: 'Jazz', place: '' });
+    const a = await on();
+    assert.deepEqual([a.show.artist, a.show.town, a.show.postcode, a.show.support, a.show.description, isFree(a.show), a.show.ticket.price, a.show.ticket.fiat], ['Jazz', '', '', '', '', true, null, null]);
+    assert.doesNotMatch(JSON.stringify([a.show, a.pictures]), /Longy|Fickle|Westcliff|SS0/);
+    assert.deepEqual(a.pictures, { phone: { url: '/img/lent-mask.jpg', small: '/img/lent-mask.jpg', id: 'yours' } }); // none added: never a hole
+    assert.equal(a.was.pictures.phone.url, '/a'); // the demo's own, for its torn ticket
+    lend();
+    assert.deepEqual(picHere(), { url: '/img/lent-mask.jpg', lent: true, tall: true });
+    sessionStorage.setItem('nutpub-yours-pic', JSON.stringify({ url: 'data:image/jpeg;base64,x', logo: true, tall: false }));
+    assert.deepEqual((await on()).pictures, { logo: { url: 'data:image/jpeg;base64,x', small: 'data:image/jpeg;base64,x', id: 'yours' } }); // a square one is a logo, never cropped
+    dropPic();
+    assert.equal(picHere(), null);
+  } finally { delete globalThis.sessionStorage; delete globalThis.document; }
+  assert.ok(readFileSync('public/img/lent-mask.jpg').length > 100_000);
+});
+
+test('whose photos they are: a plain link search engines follow on the front page, and each picture named as Rajesh’s', () => {
+  const home = page('public/judge.html');
+  const link = home.match(/<a ([^>]+)>Photography by Rajesh Taylor<\/a>/)?.[1] || '';
+  assert.match(link, /href="https:\/\/www\.rajeshtaylor\.com\/"/);
+  assert.doesNotMatch(link, /nofollow|noreferrer|ugc|sponsored/);
+  assert.doesNotMatch(home, /name="robots"/);
+  const said = JSON.parse(home.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1])['@graph'];
+  const shown = [...home.matchAll(/<img src="(\/img\/card-[^"]+)"/g)].map((m) => `https://thenutpub.com${m[1]}`);
+  assert.deepEqual(said.map((i) => i.contentUrl).sort(), shown.sort()); // every photo on the page, and no other
+  for (const i of said) assert.deepEqual([i['@type'], i.creator.name, i.creator.url, i.creditText, i.copyrightNotice], ['ImageObject', 'Rajesh Taylor', 'https://www.rajeshtaylor.com/', 'Rajesh Taylor', '© Rajesh Taylor']);
+});
+
+test('Longy at Peggy Sue’s (dg01d): a free night in a pub, room only, ready to take, on a demo’s stage', async () => {
+  await k.on(() => setlist(k.env, 'peggysues'));
+  await k.on(async () => {
+    const { show, problems } = await currentShow();
+    assert.deepEqual(problems, []);
+    assert.deepEqual([show.artist, show.venue, isFree(show), !!show.meetup, show.stream.mode, show.door.on, show.streams, show.lastOrders], ['Longy', 'Peggy Sue’s Music Bar, 1063A London Road', true, false, 'off', true, '20:00', '22:30']);
+    assert.deepEqual([show.town, show.postcode], ['Leigh-on-Sea', 'SS9 3JP']); // a real bar, its whole address, as a ticket should have it
+    assert.deepEqual([show.poster.x, show.poster.y], [53, 16]); // the bar's sign whole, Longy as high as that lets him
+    assert.equal(show.date, demoDay(4));
+    const { pictures } = await photoInfo(show);
+    assert.ok(pictures.phone && pictures.laptop && !pictures.logo);
+  });
+  const s = await k.call('GET', '/api/show');
+  assert.deepEqual([s.demo, s.judge, viewOf({ show: s.show, kind: 'room', stage: s.stage, now: ukTime(), soldOut: false, ticket: null })], ['peggysues', false, 'buy']);
 });
 
 test('the demo is as it was until they write; opened again from its own address, it starts afresh', async () => {

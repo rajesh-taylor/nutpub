@@ -320,8 +320,13 @@ test('a bought ticket shows its door QR at once and says what to do next', () =>
   assert.deepEqual(ticketSteps({ show, kind: 'home', now: '2026-12-06T18:00' }).lines, ['You’re in.', 'The whole show plays on this page from 8pm \u{1F1EC}\u{1F1E7} on Mon 28 Dec.']);
   assert.deepEqual(ticketSteps({ show, kind: 'home', now: '2026-12-28T12:00' }).lines, ['You’re in.', 'The show starts on this page at 8pm \u{1F1EC}\u{1F1E7} today.']);
   assert.deepEqual(ticketSteps({ show, kind: 'home', now: '2026-12-28T20:01' }), { lines: ['It’s on now.'], watch: true });
-  // Payment received beside the ticket on a laptop.
-  assert.match(js, /\(PHONE\.matches \? \$\('tp-bought'\) : \$\('tp-keep'\)\)\.prepend\(r\)/); // first in the column on a laptop, above the ticket on a phone (tp04)
+  // Payment received: above the ticket on a phone; top right on a laptop, as on the gig page (dg01d).
+  assert.match(js, /if \(view === 'bought' && PHONE\.matches\) \$\('tp-bought'\)\.prepend\(r\);/);
+  const css = readFileSync('public/ticket.css', 'utf8');
+  assert.match(css, /@media \(min-width: 761px\) \{ \.tp > \.received \{ left: auto; right: 20px; top: 20px; bottom: auto;/);
+  // Save my ticket never falls below the ticket on a laptop: in a narrower window it's on the ticket itself (dg01d).
+  assert.match(js, /const NARROW = matchMedia\('\(min-width: 761px\) and \(max-width: 1240px\)'\);/);
+  assert.match(js, /\(NARROW\.matches && !SIDEWAYS\.matches \? document\.querySelector\('\.tk-top'\) : \$\('tp-bought'\)\)\.append\(\$\('tp-keep'\)\)/);
 });
 
 test('the test strip says Test Stripe too where Stripe is on (test keys only)', async () => {

@@ -135,6 +135,7 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf .ring { width: 200px; height: 200px; border-radius: 50%; border: 16px solid var(--c); display: grid; place-items: center; color: var(--c); font: 700 98px/1 var(--body); }
 .dkf .word { font-size: 120px; }
 .dkf .word.long { font-size: 96px; }
+.dkf .warm { font-size: 58px; }
 .dkf .why { font: 600 26px/1.25 var(--body); }
 .dkf .next { font: 400 21px/1.35 var(--body); }
 .dkf .id { padding: 12px 22px 8px; border: 3px solid var(--cream); border-radius: 12px; font: 400 44px/1 var(--poster); letter-spacing: .06em; }

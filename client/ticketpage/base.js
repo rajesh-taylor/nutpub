@@ -54,6 +54,11 @@ const { show, cardTips: stripeInfo = null, cardTickets: cardInfo = null, refunds
 // A moderator's link (#mod=… or #invite=…): the player page, where mods work (?live always opens it).
 if (/(^|[#&])(mod|invite)=/.test(location.hash)) { location.replace(`${path}?live${location.hash}`); await new Promise(() => {}); }
 
+// dg01c: Now make yours. On a demo only, the name, the place and the picture this visitor chose stand in for the demo's, in this
+// tab: here, and in the phones on the last screen (this page in a frame). SAVED (dg01d): the frame that shows the ticket itself, as it's kept.
+const YOURS = info.demo ? await import('./yours.js').then((y) => y.putOn(info, new URLSearchParams(location.hash.slice(1)).has('new'))).catch(() => null) : null;
+const SAVED = PREVIEW && !!info.demo && new URLSearchParams(location.search).has('saved');
+if (PREVIEW && info.demo) body.classList.add('tp-framed');
 const AS = new URLSearchParams(location.search).get('as') === 'home' ? 'home' : 'room';
 const kind = kindOf(show, AS);
 const KEEP = kind === 'home' ? '-home' : '';
@@ -65,10 +70,7 @@ const setOver = (is) => { over = is; }; // a press and the watch on the stage se
 // dg01a: a demo a stranger finishes alone (/try/bakers): the ticket shows on whatever they hold, then ticketpage/try.js.
 const DEMO = !!info.demo && !PREVIEW;
 const DEMO_CARD = DEMO && !!info.demoCard; // dg01b: Pay by Card there is one press, no form
-// dg01c: Now make yours. On a demo only, the name and the place this visitor wrote stand in for the demo's, in this tab: here,
-// and in the phone on the last screen (this page in a frame).
-const YOURS = info.demo ? await import('./yours.js').then((y) => y.putOn(info, new URLSearchParams(location.hash.slice(1)).has('new'))).catch(() => null) : null;
-if (!FREE) healthP.then((h) => { $('tp-demo').hidden = !h?.mint?.test; }).catch(() => {}); // bt01: a demo says nothing is charged
+if (!FREE && !DEMO) healthP.then((h) => { $('tp-demo').hidden = !h?.mint?.test; }).catch(() => {}); // bt01: a test stage says nothing is charged; a demo has its tag
 // tp07: the choice In the room or Watch online, on a gig that sells both (Rajesh's call b, 8 Dec).
 const BOTH = bothKinds(show);
 // Postponed, cancelled or moved (mo36a; server/plans.js). OFF: nothing to get, and nothing to show at the door.
@@ -98,7 +100,7 @@ if (linkHere) {
 }
 // Opened from its own address (public/try.html, #new): from the start, whatever this browser held. A reload goes on.
 if (DEMO && linked.has('new')) { try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} dropMe(); history.replaceState(null, '', location.pathname + location.search); }
-let pass = PREVIEW ? null : passHere(KEEP); // cut short or changed on the phone: as if there were none
+let pass = PREVIEW && !SAVED ? null : passHere(KEEP); // cut short or changed on the phone: as if there were none
 const dropPass = () => { pass = null; try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} };
 const setPass = (p) => { pass = p; };
 // A pass only once the fan presses Pay: looking at the page makes nothing.
@@ -124,6 +126,7 @@ async function myDoor() {
   offline = !!kept && typeof d?.ticket !== 'boolean';
   d = offline ? kept : d || {};
   showSignal();
+  if (SAVED) { d.inside = []; d.passkey = true; } // the ticket as it's kept, before the door
   if (d.ticketKind === 'room') {
     try { d.mine = await signedTicket(pass, d, KEEP); } catch { d.mine = null; }
     d.sealed = d.mine ? null : toOpen(pass, KEEP);
@@ -135,4 +138,4 @@ async function myDoor() {
 let door = await myDoor();
 const setDoor = (d) => { door = d; };
 
-export { $, body, PREVIEW, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, YOURS, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor };
+export { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, YOURS, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor };

@@ -1,7 +1,8 @@
 // The gig on the ticket page (ticketpage.js): the picture, the night, the place, the price, the chips, Share and Add to calendar.
 import { clock, UK, withUK, dayLong, dayShort, timesLine, supportLine, whenShort, pounds, satsText, inTicket, mapLink, chipsOf, icsOf, FREE_WORDS, expectOf, shotOf } from '../ticketview.js';
 import { refundLine } from '../../server/refund-line.js';
-import { $, body, PHONE, say, ukNow, info, show, refunds, kind, pence, sats, FREE, called, OFF, place } from './base.js';
+import { $, body, PHONE, say, ukNow, info, show, refunds, kind, pence, sats, FREE, called, OFF, place, DEMO } from './base.js';
+import { DEMO_WORDS } from '../demo.js';
 
 // ---- The picture (tp09): the phone's or the laptop's, whichever this screen is, cropped round its own focus point: the big
 // copy for the hero, the small one for the header while paying and the ticket's thumbnail. A logo is never cropped or
@@ -57,7 +58,7 @@ const priceText = FREE ? FREE_WORDS.price : pence ? pounds(pence) : sats ? satsT
 $('tp-price-top').textContent = $('tp-pounds').textContent = $('tp-mini-price').textContent = priceText;
 $('tp-mini-artist').textContent = show.artist || '';
 $('tp-mini-when').textContent = [dayShort(show.date), place.name].filter(Boolean).join(' · ');
-$('tp-kind').textContent = kind === 'home' ? 'Watch online' : 'Ticket for the room';
+$('tp-kind').textContent = kind === 'home' ? 'Watch online' : 'Venue ticket';
 for (const t of inTicket(show, kind)) $('tp-gets').append(Object.assign(document.createElement('li'), { textContent: t }));
 const refund = refundLine(refunds, { kind: kind || 'room', date: show.date, today: ukNow().slice(0, 10) });
 $('tp-refund').textContent = FREE ? '' : refund;
@@ -67,7 +68,7 @@ $('expect-words').textContent = expectOf(show);
 // ---- The chips under the photo, Share and Add to calendar (tp07; ds03 §2, §5).
 const PAGE = `${location.origin}${location.pathname}`;
 export function gigStart() {
-  for (const t of chipsOf(show)) $('tp-chips').append(Object.assign(document.createElement('li'), { textContent: t }));
+  for (const t of [...(DEMO ? [DEMO_WORDS.tag] : []), ...chipsOf(show)]) $('tp-chips').append(Object.assign(document.createElement('li'), { textContent: t }));
   $('tp-share').onclick = async () => {
     if (navigator.share) { try { await navigator.share({ title: `${show.artist || 'Gig'} · ${dayShort(show.date)}`, url: PAGE }); } catch {} return; }
     try { await navigator.clipboard.writeText(PAGE); say('Link copied.'); } catch { say(PAGE); }

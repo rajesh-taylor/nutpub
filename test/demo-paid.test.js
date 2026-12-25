@@ -82,16 +82,15 @@ test('both: ready to buy, room only, on their weekday weeks ahead, their own pic
   assert.notEqual(nobodysKey(), nobodysKey());
 });
 
-test('the prices are the homepage’s: £15 or 39,000 sats, its own; £55 at today’s rate; the Bakers free', async () => {
+test('the prices are the homepage’s: £15 or 39,000 sats; £55 or 140,000 sats, both their own; the Bakers and Peggy Sue’s free', async () => {
   await start('ravens');
   const r = await k.on(() => showOf({}));
   assert.deepEqual([pounds(r.ticket.fiat * 100), satsText(r.ticket.price), r.ticket.locked], ['£15', '39,000 sats', true]);
   await start('ficklepickle');
   const l = await k.on(() => showOf({}));
-  assert.deepEqual([pounds(l.ticket.fiat * 100), l.ticket.locked], ['£55', false]);
-  assert.ok(l.ticket.price > 0);
-  assert.equal(GIGS_FOR_TEST.bakers.show.ticket.free, true);
-  assert.deepEqual([l.poster.x, l.poster.y, l.poster.tx, l.poster.ty], [59, 24, 50, 40]); // by his face
+  assert.deepEqual([pounds(l.ticket.fiat * 100), satsText(l.ticket.price), l.ticket.locked], ['£55', '140,000 sats', true]);
+  for (const gig of ['bakers', 'peggysues']) assert.equal(GIGS_FOR_TEST[gig].show.ticket.free, true, gig);
+  assert.deepEqual([l.poster.x, l.poster.y, l.poster.tx, l.poster.ty], [59, 24, 50, 24]); // by his face
 });
 
 // ---- 11pm to 3am.

@@ -198,20 +198,31 @@ GIGS.ravens = { photos: { logo: '/logos/late-night-ravens.png' },
   } };
 // dg01b, Longy at The Fickle Pickle (fp01): £55, room only, with the photos of 24 Dec. `longy` is gig 1's name above, so its
 // address is /try/ficklepickle.
-GIGS.ficklepickle = { photos: { tall1: '/img/longy-room-tall.jpg', wide1: '/img/longy-room-wide.jpg' },
+GIGS.ficklepickle = { photos: { tall1: '/img/longy-room-face.jpg', wide1: '/img/longy-room-wide.jpg' },
   colours: { edge: '#4f43db', eye: '#3526d9' },
   day: 5,
   show: {
     artist: 'Longy', page: 'longy', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', capacity: 120,
     streams: '20:00', lastOrders: '23:00',
-    ticket: { on: true, price: null, fiat: 55, locked: false }, door: { on: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
-    poster: { x: 59, y: 24, tx: 50, ty: 40 }, // his face in each picture
+    ticket: { on: true, price: 140000, fiat: 55, locked: true }, door: { on: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
+    poster: { x: 59, y: 24, tx: 50, ty: 24 }, // his face in each picture
   } };
-export const ONLY = ['longy', 'frankie', 'pickle', 'buy', 'door', 'bakers', 'ravens', 'ficklepickle']; // a stage holding just one gig (stages.js)
+// dg01d, Longy at Peggy Sue's: a free night in a pub, room only. What anybody invited can run first.
+GIGS.peggysues = { photos: { tall1: '/img/longy-peggy-tall.jpg', wide1: '/img/longy-peggy-wide.jpg' },
+  colours: { edge: '#5643db', eye: '#3d26d9' },
+  day: 4,
+  show: {
+    artist: 'Longy', page: 'longy', venue: 'Peggy Sue’s Music Bar, 1063A London Road', town: 'Leigh-on-Sea', postcode: 'SS9 3JP', capacity: 100,
+    streams: '20:00', lastOrders: '22:30',
+    ticket: { on: true, free: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
+    poster: { x: 53, y: 16, tx: 45, ty: 30 }, // as high as he goes on a laptop with the bar's sign whole
+    description: 'Longy, a red guitar and two sets. Come early for a stool.',
+  } };
+export const ONLY = ['longy', 'frankie', 'pickle', 'buy', 'door', 'bakers', 'ravens', 'ficklepickle', 'peggysues']; // a stage holding just one gig (stages.js)
 // The demos that open on a page for a fan or the door: no artist's side, no sign-in code, no Judges' list.
-export const FAN_DEMOS = { buy: '/ticket', door: '/practice', bakers: '/ticket', ravens: '/ticket', ficklepickle: '/ticket' };
+export const FAN_DEMOS = { buy: '/ticket', door: '/practice', bakers: '/ticket', ravens: '/ticket', ficklepickle: '/ticket', peggysues: '/ticket' };
 // Those a stranger finishes alone (dg01a), opened at /try/<name>: which one this stage is, or null. Never an artist's own stage.
-export const TRY = ['bakers', 'ravens', 'ficklepickle'];
+export const TRY = ['bakers', 'ravens', 'ficklepickle', 'peggysues'];
 export async function tryNow() {
   const list = stageDb()?.id && !stageDb().kept ? await kv.get('setlist', null) : null;
   return list?.only && TRY.includes(list.at) ? list.at : null;

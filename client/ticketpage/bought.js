@@ -7,7 +7,8 @@ import { stepAt, STEP } from '../../server/totp.js';
 import { frameSay, frameRun } from '../qframe.js';
 import { dropMe } from '../kept-ticket.js';
 import { keepPage, dropPage, freshen, wasKept } from '../keep-page.js';
-import { $, body, PREVIEW, PHONE, offline, ukNow, show, walletCards, path, AS, kind, FREE, DEMO, called, OFF, place, skew, myDoor, door, setDoor } from './base.js';
+import { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, offline, ukNow, show, walletCards, path, AS, kind, FREE, DEMO, called, OFF, place, skew, myDoor, door, setDoor } from './base.js';
+import { DEMO_WORDS } from '../demo.js';
 import { COLOURS, SHOT, nightDay, mapInto } from './gig.js';
 import { view, render } from '../ticketpage.js';
 
@@ -20,7 +21,7 @@ function lines(el, text) {
 }
 function bought() {
   const room = kind === 'room';
-  $('tk-kind').textContent = room ? 'Your ticket · the room' : 'Your ticket · watch online';
+  $('tk-kind').textContent = room ? (DEMO ? DEMO_WORDS.kind : 'Your ticket · the room') : 'Your ticket · watch online';
   $('tk-artist').textContent = show.artist || '';
   $('tk-artist').classList.toggle('long', (show.artist || '').length > 12);
   // On the gig day the place leads (Rajesh, tp04: getting there is the job now): Tonight, then the venue big with its
@@ -74,7 +75,7 @@ function bought() {
   // The phone's own wallet: Apple on an iPhone, Google on Android, both on a laptop. The card is the reminder (no QR:
   // a card's QR can't change); the way in stays this page's QR. Only for a venue ticket with the door check on.
   const local = /(^|\.)localhost$/.test(location.hostname);
-  const wallets = room && show.door?.on && door.code && !done ? walletsFor(navigator.userAgent) : [];
+  const wallets = room && show.door?.on && door.code && !done ? walletsFor(SAVED ? 'iPhone' : navigator.userAgent) : [];
   $('wallet-apple').hidden = !(wallets.includes('apple') && (walletCards.apple || local));
   $('wallet-google').hidden = !(wallets.includes('google') && (walletCards.google || local));
   // A phone shows only its own wallet: plain words then. Android has two ways, so each says which.
@@ -173,17 +174,22 @@ const landed = async (line, small = '') => {
   received({ line: PHONE.matches ? line : line.replace(/ (Your ticket is|Both are) below\.$/, ''), small, stay: true, done: false });
   placeReceived();
 };
-// Payment received on a laptop (Rajesh, tp03): in the free space beside the ticket, not over the photo; first in the
-// column since tp04 (Rajesh 8 Dec: ticked, then Save my ticket, then the wallets). A phone keeps it pinned at the top.
+// Save my ticket is always in sight (dg01d): beside the ticket on a wide laptop; in a narrower window, on the ticket's own left
+// half, under the address. It fell below the ticket there, where nobody scrolls.
+const NARROW = matchMedia('(min-width: 761px) and (max-width: 1240px)');
+const placeKeep = () => (NARROW.matches && !SIDEWAYS.matches ? document.querySelector('.tk-top') : $('tp-bought')).append($('tp-keep'));
+// Payment received: top right on a laptop, as on the gig page (Rajesh, 25 Dec); on a phone, above the ticket.
 function placeReceived() {
   const r = $('received');
   if (!r) return;
   // tp04: on a phone it sits above the ticket and scrolls away with the page, never pinned over the QR.
-  if (view === 'bought') (PHONE.matches ? $('tp-bought') : $('tp-keep')).prepend(r);
+  if (view === 'bought' && PHONE.matches) $('tp-bought').prepend(r);
   else if (r.parentElement !== body) body.append(r);
 }
 export function receivedStart() {
   PHONE.addEventListener('change', placeReceived);
+  placeKeep();
+  for (const m of [NARROW, SIDEWAYS]) m.addEventListener('change', placeKeep);
 }
 const ticketWords = (amount, later = false) => (later ? W.laterTicket(amount, kind, false) : kind === 'home' ? W.online(amount) : W.venue(amount, false, show.artist));
 

@@ -46,7 +46,7 @@ test('Gig or Meetup is one press at the top, not a box at the foot of a step', (
 
 test('Pictures: one for phones, one for laptops, one logo; one is enough', () => {
   assert.deepEqual([...html.matchAll(/data-pic="(\w+)"/g)].map((m) => m[1]), ['phone', 'laptop', 'logo']);
-  assert.match(html, /<p class="pic-say" id="pic-say">One is enough\.<\/p>/);
+  assert.match(html, /<p class="pic-say"><span id="pic-say">One is enough\.<\/span><br>Just the picture, no words\. Your ticket says the rest\.<\/p>/); // dg01d: posters with words on them get covered in ours
   const box = (n) => html.slice(html.indexOf(`data-pic="${n}"`), html.indexOf('</figure>', html.indexOf(`data-pic="${n}"`)));
   for (const n of ['phone', 'laptop']) assert.match(box(n), /class="pic-ring"/);
   assert.doesNotMatch(box('logo'), /pic-ring/); // a logo has no face to tap: never cropped

@@ -36,6 +36,8 @@
 .pt-w > span { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
 .pt-name { font: 400 44px/.92 var(--pt-bebas); letter-spacing: .02em; text-transform: uppercase; white-space: pre-line; }
 .pt-bits { white-space: nowrap; }
+.pt-day { display: block; font: 400 24px/1.25 var(--pt-bebas); letter-spacing: .05em; text-transform: uppercase; } /* as on the ticket page */
+.pt-write .pt-day { flex: none; white-space: nowrap; }
 .pt-big { font: 400 46px/1 var(--pt-bebas); letter-spacing: .02em; }
 .pt-sat { font-size: 18px; line-height: 1.2; } .pt-sat i { font-style: normal; font-weight: 600; color: #f7931a; }
 .pt-art { width: 172px; height: 172px; align-self: center; filter: drop-shadow(0 1px 0 rgb(255 255 255 / .7)); }
@@ -85,8 +87,9 @@
   .pt-art { width: 96px; height: 96px; } .raven .pt-art { width: 96px; height: 96px; }
   .pt-go { width: 82px; margin-left: 7px; font-size: 26px; } .pt-in { width: 66px; height: 66px; font-size: 34px; }
   .pt-torn :is(.pt-s, .pt-se) { transform: translate(14px, 14px) rotate(5deg); }
-  .pt-write textarea.pt-name { height: 116px; }
+  .pt-day { font-size: 20px; } .pt-write textarea.pt-name { height: 116px; }
 }
+@media (min-width: 761px) and (max-width: 960px) { .pt-day { font-size: 18px; } .pt-write .pt-starts { display: none; } }
 @media (max-width: 760px) {
   .pt-pair { flex-direction: column; align-items: stretch; gap: 44px; } .pt-one .pt-pile { flex: none; width: 100%; }
   .pt-deck { height: 186px; } .pt { --w: 104px; font-size: 15px; } .pt-w { inset: 14px 16px 14px 30px; } .gig .pt-w { left: 16px; }
@@ -95,6 +98,7 @@
   .pt-admit { top: 18px; font-size: 16px; } .pt-no { bottom: 15px; font-size: 15px; } .pt-named .pt-no { display: none; }
   .pt-go { width: 80px; margin-left: 6px; padding: 13px 0 9px; font-size: 26px; } .pt-in { width: 58px; height: 58px; border-width: 4px; font-size: 30px; }
   .pt-torn :is(.pt-s, .pt-se) { transform: translate(8px, 12px) rotate(4deg); } .pt-torn .pt-ss { transform: translate(10px, 30px) rotate(4deg); }
+  .pt-day { font-size: 19px; } .pt-write .pt-starts { display: none; }
   .pt-write .pt-w { inset: 14px 16px 12px 22px; } .pt-write textarea.pt-name { height: 92px; } .pt-write .pt-caret { left: -9px; width: 4px; height: 46px; } .pt-write .pt-big { font-size: 32px; }
 }
 @media (max-width: 400px) { .pt .pt-w { left: 24px; } .pt .pt-art { width: 66px; height: 66px; } .pt-write input { font-size: 16px; } }

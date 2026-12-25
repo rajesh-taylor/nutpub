@@ -7,7 +7,7 @@
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
 import { clock, UK, priceOf, pounds, satsText, homeLine, viewOf, waysOf, FREE_WORDS, nightIsOver, ukTime, calledNotice } from './ticketview.js';
 import { passkeysWork } from './passkey.js';
-import { $, body, PREVIEW, PHONE, SIDEWAYS, onPhone, wait, ukNow, first, info, show, path, kind, pence, sats, FREE, DEMO, over, setOver, BOTH, called, OFF, cardOk, payable, skew, setSkew, linked, door } from './ticketpage/base.js';
+import { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, onPhone, wait, ukNow, first, info, show, path, kind, pence, sats, FREE, DEMO, over, setOver, BOTH, called, OFF, cardOk, payable, skew, setSkew, linked, door } from './ticketpage/base.js';
 import { priceText, gigStart, flagStart } from './ticketpage/gig.js';
 import { drawFree, getFree, freeStart } from './ticketpage/free.js';
 import { bought, keepTicket, boughtStart, receivedStart } from './ticketpage/bought.js';
@@ -90,7 +90,7 @@ function drawNotice(ticket) {
   for (const [id, text] of [['title', n.title], ['quote', n.quote && `“${n.quote}”`], ['line', n.line], ['small', n.small]]) { $(`nt-${id}`).textContent = text; $(`nt-${id}`).hidden = !text; }
 }
 function render() {
-  const v = viewOf({ show, door, kind, cardOk, payable, preview: PREVIEW, over, called });
+  const v = viewOf({ show, door, kind, cardOk, payable, preview: PREVIEW && !SAVED, over, called });
   drawNotice(v === 'bought');
   // Called off (Rajesh 22 Dec): one card for everyone, the news left, the night right; a ticket is only a line in it.
   if (OFF) { $('tp-notice').append(document.querySelector('.tp-facts')); $('nt-kind').hidden = v !== 'bought'; $('nt-kind').textContent = kind === 'room' ? 'Your ticket · the room' : 'Your ticket · watch online'; setTimeout(keepTicket, 0); return setView('called'); }
@@ -103,7 +103,7 @@ function render() {
   $('get-free').hidden = !FREE || v !== 'buy';
   $('tp-pays').hidden = v !== 'buy';
   $('tp-after').hidden = v !== 'buy';
-  $('tp-refund').hidden = FREE || v !== 'buy';
+  $('tp-refund').hidden = FREE || DEMO || v !== 'buy';
   $('tp-gets').hidden = $('tp-pounds').parentElement.hidden = v === 'none';
   const state = FREE && v === 'notyet' ? FREE_WORDS.notyet : v === 'soldout' ? 'Sold out.' : v === 'notyet' ? 'Tickets aren’t on sale yet.'
     : v === 'none' ? (show.stream?.mode === 'free' ? `Free to watch online${show.streams ? ` from ${clock(show.streams)} ${UK}` : ''}, on this page.` : show.stream?.mode === 'pay' ? `Watch online${show.streams ? ` from ${clock(show.streams)} ${UK}` : ''}, by the minute, on this page.` : 'Tickets aren’t on sale yet.')
