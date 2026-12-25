@@ -160,7 +160,7 @@ if (linked.has('get')) {
 
 // ---- The gig as it is now (mo36a): each time the fan looks at an open page, and when the gig has been saved since, its
 // date, times, place and news are asked again; anything changed, and the page is loaded afresh. Not in the middle of paying.
-const factsOf = (i) => JSON.stringify([priceOf(i.show || {}, kind), i.show?.date, i.show?.doors, i.show?.streams, i.show?.lastOrders, i.show?.venue, i.show?.town, i.show?.postcode, i.show?.meetup, i.called || null]);
+const factsOf = (i) => JSON.stringify([priceOf(i.show || {}, kind), i.show?.date, i.show?.doors, i.show?.streams, i.show?.lastOrders, i.show?.venue, i.show?.town, i.show?.postcode, i.show?.meetup, i.show?.support, i.called || null]);
 let looked = Date.now();
 async function lookAgain() {
   if (PREVIEW || ['card', 'btc'].includes(view)) return false;

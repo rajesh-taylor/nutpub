@@ -64,6 +64,7 @@ let over = nightIsOver(show, firstStage.stage, ukTime());
 const setOver = (is) => { over = is; }; // a press and the watch on the stage set it too
 // dg01a: a demo a stranger finishes alone (/try/bakers): the ticket shows on whatever they hold, then ticketpage/try.js.
 const DEMO = !!info.demo && !PREVIEW;
+const DEMO_CARD = DEMO && !!info.demoCard; // dg01b: Pay by Card there is one press, no form
 if (!FREE) healthP.then((h) => { $('tp-demo').hidden = !h?.mint?.test; }).catch(() => {}); // bt01: a demo says nothing is charged
 // tp07: the choice In the room or Watch online, on a gig that sells both (Rajesh's call b, 8 Dec).
 const BOTH = bothKinds(show);
@@ -131,4 +132,4 @@ async function myDoor() {
 let door = await myDoor();
 const setDoor = (d) => { door = d; };
 
-export { $, body, PREVIEW, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, DEMO, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor };
+export { $, body, PREVIEW, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor };

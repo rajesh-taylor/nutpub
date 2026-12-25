@@ -33,7 +33,7 @@ import { mountStageDoor, closesAt } from './stages.js';
 import { mountJoin } from './join.js';
 import { mountCrew, producerOf } from './crew.js';
 import { mountStripe, cardTipsInfo, stripeOn } from './stripe.js';
-import { mountCardTickets, cardTicketsInfo } from './cardticket.js';
+import { mountCardTickets, cardTicketsInfo, demoCard } from './cardticket.js';
 import { roomFull } from './places.js';
 import { mountRefunds, refundsInfo } from './refunds.js';
 import { setlist, finished, again, cue, cueTimes, tryNow, FAN_DEMOS, TRY } from './setlist.js';
@@ -162,7 +162,7 @@ route('GET', '/api/show', async (c) => {
   const list = stageDb().id ? await kv.get('setlist', null) : null;
   const judge = !!list?.only && !FAN_DEMOS[list.at]; // a fan's page only (bt01, bt02, dg01a): no Judges' list
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
-  return json({ ...now, called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, demo: await tryNow(), cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
+  return json({ ...now, called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, demo: await tryNow(), cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), demoCard: await demoCard(), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link. ?to=ticket: the ticket
 // page's own (its Or scan to buy on your phone, 8 Dec: after the start time the gig's link opens the night, not the

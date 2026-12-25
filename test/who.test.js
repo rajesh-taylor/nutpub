@@ -22,7 +22,7 @@ const TABLE = {
   fan: `
     GET pass/me · GET set/audio/<n> · GET set/video/<n> · GET tip · GET tip/<sats> · POST nutzap/<sats> · GET door/ticket · POST door/ticket/place · POST door/free · GET door/me ·
     POST message · GET live/token · GET replay/buy · GET replay/token · POST passkey · GET nostr · POST nostr · DELETE nostr · POST card-tip ·
-    POST card-ticket · POST card-ticket/check`, // a phone with a pass
+    POST card-ticket · POST card-ticket/check · POST card-ticket/demo`, // a phone with a pass
   mod: `
     GET mod/me · DELETE mod/me · POST mod/pin · DELETE mod/messages/<id> · POST mod/slow · GET mod/chat · DELETE mod/quiet/<id> · POST mod/quiet`, // this gig’s moderators
   door: `

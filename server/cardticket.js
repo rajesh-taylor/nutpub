@@ -21,7 +21,8 @@
 import { one, run, sql, batch, kv, all } from './db.js';
 import { current, currentShow, barCollab, calledOff, stageNow } from './shows.js';
 import { json, body, now, randomHex } from './http.js';
-import { stripe, stripeAccount, stageTag, cardTipsOn, fee, fees } from './stripe.js';
+import { stripe, stripeAccount, stageTag, cardTipsOn, testKey, DEMO_ACCOUNT, fee, fees } from './stripe.js';
+import { tryNow } from './setlist.js';
 import { isPoint } from './blind.js';
 import { startCard, holdPlace, heldUp, BUSY } from './limits.js';
 import { gigKey, signedSql, signedFor, hasTicket } from './tickets.js';
@@ -43,6 +44,13 @@ export async function cardTicketsInfo(show) {
   const room = cardTicketPence(show, 'room'), home = cardTicketPence(show, 'home');
   return room || home ? { room, home } : null;
 }
+
+// dg01b: a demo's own card. Pay by Card on a demo a stranger finishes alone (/try/ravens) pays in one press: Stripe's own
+// test card, by its name (docs.stripe.com/testing: pm_card_visa, never a number), confirmed as the payment is made. All
+// three or nothing: that demo's own stage (never an artist's), a test key, and the NutPub's demo account.
+export const demoCard = async () => testKey() && !!(await tryNow()) && (await cardTipsOn()) && (await stripeAccount()) === DEMO_ACCOUNT;
+const DEMO_CARD = { payment_method: 'pm_card_visa', confirm: 'true', 'automatic_payment_methods[allow_redirects]': 'never', 'expand[]': 'latest_charge.balance_transaction', 'metadata[demo]': 'card' };
+const ONE_PRESS_MS = 30_000; // one payment at a time for each phone; a press cut off half way frees itself
 
 const KIND = (k) => (k === 'home' ? 'home' : 'room');
 const PI = /^pi_[A-Za-z0-9]{8,64}$/;
@@ -161,9 +169,9 @@ export async function ticketRefunded(pi, feeBack) {
 }
 
 export function mountCardTickets(route, pass) {
-  // Pay by card, pressed: checked as a sats ticket is (on sale, not sold out, the blinded ticket for the venue), then the
-  // payment made on the artist's account. Stripe's box takes the card; nothing is charged here.
-  route('POST', '/api/card-ticket', pass, async (c) => {
+  // Pay by card, pressed: checked as a sats ticket is (on sale, not sold out, the blinded ticket for the venue), and a place
+  // kept. An answer to give (a Response), or what the payment is for.
+  const ready = async (c) => {
     const b = (await body(c)) || {};
     const kind = KIND(b.as);
     const blind = String(b.blind || '').toLowerCase();
@@ -191,20 +199,47 @@ export function mountCardTickets(route, pass) {
     const may = await startCard(c); // one internet address starts so many (limits.js)
     if (may.wait) { await heldUp(c, 'cards'); return json({ error: 'busy', detail: BUSY.card(may.wait) }, 429); }
     const no = await keepPlace(c, { show, kind, blind }); // two minutes to pay: nobody is charged for a place somebody else is paying for
-    if (no) return no;
+    return no || { kind, blind, show, path, pence, account };
+  };
+  // The payment made on the artist's account, and the note of what it's for.
+  const makePayment = async (c, { kind, blind, show, path, pence, account }, more = {}) => {
+    const collab = kind === 'room' && barCollab(show); // a Bar collab's drink is in the one price (and a surprise: session 85c)
+    const what = kind === 'room' ? 'Venue ticket' : 'Watch online ticket';
+    const pi = await stripe('POST', '/v1/payment_intents', { account, form: {
+      amount: String(pence), currency: 'gbp', application_fee_amount: String(fee(pence)),
+      'automatic_payment_methods[enabled]': 'true',
+      description: `${what}: ${String(show?.title || show?.artist || 'the show').slice(0, 60)}, on the NutPub`,
+      'metadata[nutpub]': 'ticket', 'metadata[kind]': kind, 'metadata[gig]': path, 'metadata[stage]': stageTag(),
+      ...(collab ? { 'metadata[drink]': 'collab' } : {}), ...more,
+    } });
+    await kv.set(`cardTicket:${pi.id}`, { pass: c.pass, kind, blind: kind === 'room' ? blind : null, pence, gig: (await gigKey()).id, at: now() });
+    return pi;
+  };
+  // Stripe's box takes the card; nothing is charged here.
+  route('POST', '/api/card-ticket', pass, async (c) => {
+    const it = await ready(c);
+    if (it instanceof Response) return it;
     try {
-      const collab = kind === 'room' && barCollab(show); // a Bar collab's drink is in the one price (and a surprise: session 85c)
-      const what = kind === 'room' ? 'Venue ticket' : 'Watch online ticket';
-      const pi = await stripe('POST', '/v1/payment_intents', { account, form: {
-        amount: String(pence), currency: 'gbp', application_fee_amount: String(fee(pence)),
-        'automatic_payment_methods[enabled]': 'true',
-        description: `${what}: ${String(show?.title || show?.artist || 'the show').slice(0, 60)}, on the NutPub`,
-        'metadata[nutpub]': 'ticket', 'metadata[kind]': kind, 'metadata[gig]': path, 'metadata[stage]': stageTag(),
-        ...(collab ? { 'metadata[drink]': 'collab' } : {}),
-      } });
-      await kv.set(`cardTicket:${pi.id}`, { pass: c.pass, kind, blind: kind === 'room' ? blind : null, pence, gig: (await gigKey()).id, at: now() });
-      return json({ secret: pi.client_secret, id: pi.id, pence });
+      const pi = await makePayment(c, it);
+      return json({ secret: pi.client_secret, id: pi.id, pence: it.pence });
     } catch (e) { return json({ error: 'stripe', detail: e.message }, 502); }
+  });
+  // dg01b: the demo card, on a demo's stage only. Paid and the ticket made in the one answer; if Stripe's own note got to
+  // the ticket first, the page asks /check as ever. Two presses at once: the second is told the first is on its way.
+  route('POST', '/api/card-ticket/demo', pass, async (c) => {
+    if (!(await demoCard())) return json({ error: 'not_found' }, 404);
+    const claim = `demoCard:${c.pass}`, at = Date.now();
+    const { meta } = await run('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE CAST(kv.value AS INTEGER) < ?', claim, String(at), at - ONE_PRESS_MS);
+    if (meta.changes !== 1) return json({ error: 'paying', detail: 'Your payment is still going through.' }, 409);
+    try {
+      const it = await ready(c);
+      if (it instanceof Response) return it;
+      const pi = await makePayment(c, it, DEMO_CARD);
+      if (pi.status !== 'succeeded') return json({ id: pi.id, status: pi.status });
+      const { code, retry, ...out } = await landTicket(pi, it.account);
+      if (out.in) await holdPlace(c, 0, null);
+      return json({ id: pi.id, ...out }, code || 200);
+    } catch (e) { return json({ error: 'stripe', detail: e.message }, 502); } finally { await run('DELETE FROM kv WHERE key = ? AND value = ?', claim, String(at)); }
   });
 
   // After Stripe's box says paid, and again on a later visit if the tab closed first: the server asks Stripe, then

@@ -1,5 +1,5 @@
 // The bought ticket (ticketpage.js): the card, the door QR, the night, the ticket kept for no signal, and Payment received.
-import { dayLong, dayShort, timesLine, atClock, walletsFor, ticketSteps, NO_SIGNAL_TICKET, nightWords, insideWords, todayWord, SHOW_AT } from '../ticketview.js';
+import { dayLong, dayShort, timesLine, supportLine, atClock, walletsFor, ticketSteps, NO_SIGNAL_TICKET, nightWords, insideWords, todayWord, SHOW_AT } from '../ticketview.js';
 import { received, W } from '../viewer/received.js';
 import { doorLink } from '../ticket.js';
 import { passkeysWork } from '../passkey.js';
@@ -29,6 +29,8 @@ function bought() {
   $('tp-ticket').classList.toggle('tonight', tonight);
   $('tk-when').textContent = tonight ? todayWord(show) : dayLong(nightDay);
   $('tk-times').textContent = called?.state === 'moved' ? [timesLine(show), `Was ${dayShort(called.was)}`].filter(Boolean).join('\n') : timesLine(show);
+  $('tk-support').textContent = supportLine(show);
+  $('tk-support').hidden = !supportLine(show);
   $('tk-place').textContent = room ? place.name : '';
   mapInto($('tk-address'), room ? place.full : '');
   $('tk-address').hidden = !room || !place.full;

@@ -51,6 +51,7 @@ export const blank = () => ({
   description: '',                      // optional: What to expect, on a free ticket's card (tp09)
   set: '',                              // the recorded clip that plays when nobody's live: '' the default, or a name under media/sets/ (frankie-1)
   artist: '',                           // not on the tag line; the buttons use it ("Tip Longy")
+  support: '',                          // dg01b: the support act, a line of its own under the times on the ticket page; no box in Plan gig yet
   venue: '',
   town: '',                             // session 85: the venue's town, its own line on the ticket page (the venue's name once only)
   postcode: '',                         // session 85 (Rajesh): the full address for fans going, as the ticket page may be all they get
@@ -118,6 +119,7 @@ export function clean(input = {}) {
     description: text(String(input.description ?? '').replace(/\s+/g, ' '), EXPECT_MAX), // one line, whatever was pasted
     set: /^[a-z0-9-]{1,40}$/.test(input.set) ? input.set : '',
     artist: text(input.artist, 60),
+    support: text(input.support, 60),
     // Empty: taken from the artist's name, once. After that it stays put, so links and posters keep working.
     page: pageName(input.page) || pageName(input.artist),
     lightning: LN_ADDRESS.test(text(input.lightning, 120)) ? text(input.lightning, 120).toLowerCase() : '',

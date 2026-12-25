@@ -18,6 +18,7 @@ import { startCard, heldUp, BUSY } from './limits.js';
 const API = 'https://api.stripe.com';
 const V2_VERSION = '2026-11-18.endive'; // the version Stripe named when it refused v1 accounts (25 Nov 2026)
 export const stripeOn = () => !!(STRIPE_SECRET_KEY && STRIPE_PUBLISHABLE_KEY);
+export const testKey = () => /^[rs]k_test_/.test(STRIPE_SECRET_KEY); // Stripe's test mode: no money moves
 
 // One call to Stripe. v2 takes JSON; v1 takes a form. `account`: on the artist's own account (a direct charge).
 // idem: Stripe's Idempotency-Key, so the same request sent twice is done once (session 81: the fee given back).

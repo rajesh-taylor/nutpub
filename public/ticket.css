@@ -43,7 +43,7 @@ body.tp {
 .tp-name h1 { margin: 0; font-size: clamp(72px, 9.2vw, 132px); line-height: .85; letter-spacing: .02em; overflow-wrap: anywhere; }
 .tp-name h1.long { font-size: clamp(44px, 5vw, 72px); line-height: .92; max-width: min(38%, 460px); overflow-wrap: break-word; text-wrap: balance; }
 .tp-facts { display: flex; gap: var(--s4) var(--s7); flex-wrap: wrap; padding-top: 6px; }
-.tp-when:has(.tp-day:empty):has(.tp-times:empty) { display: none; } /* no date yet: the venue starts at the edge */
+.tp-when:has(.tp-day:empty):has(#tp-times:empty) { display: none; } /* no date yet: the venue starts at the edge */
 .tp-day, .tp-town { font-size: 28px; line-height: 1.1; }
 .tp-phone-day, .tp-phone-when, .tp-phone-where, .tp-price-top { display: none; }
 .tp-row { display: flex; gap: var(--s6); align-items: center; }
@@ -149,7 +149,7 @@ body.tp {
 .tk-address[hidden] { display: none; }
 /* The gig day (tp04): Tonight small, the venue big in the date's place, its map link under it, then the times. */
 .tonight .tk-kind { order: 0; } .tonight .tk-artist { order: 1; } .tonight .tk-place { order: 2; }
-.tonight .tk-address { order: 3; } .tonight .tk-when { order: 4; } .tonight #tk-times { order: 5; } .tonight .tk-online { order: 6; }
+.tonight .tk-address { order: 3; } .tonight .tk-when { order: 4; } .tonight :is(#tk-times, #tk-support) { order: 5; } .tonight .tk-online { order: 6; }
 .tk-online { color: var(--smoke); }
 .tk-online[hidden] { display: none; }
 .tonight .tk-place { font-family: var(--poster); font-weight: 400; letter-spacing: .06em; font-size: 44px; line-height: 1; margin-top: 0; }
@@ -259,6 +259,7 @@ body.tp {
   .tp-day, .tp-times, .tp-where { display: none; }
   .tp-phone-day { display: block; font-size: 22px; line-height: 1.1; }
   .tp-phone-when { display: block; font-size: 14px; }
+  .tp-phone-support { display: block; } /* dg01b */
   .tp-phone-where { display: block; font-size: 14px; color: var(--smoke); }
   .tp-phone-where:empty { display: none; }
   .tp-price-top { grid-area: 1 / 2 / 3 / 3; display: flex; flex-direction: column; align-items: flex-end; gap: var(--s1); flex: none; }
@@ -615,7 +616,10 @@ body.tp {
 
 /* ---- dg01a: a demo a stranger finishes alone (client/ticketpage/try.js, on a demo's stage only). Where a real ticket has Save
    my ticket and the wallets: the one amber press, then the door's phone and the ask. The ticket itself isn't touched. */
-.tp-try .tp-keep > :not(.try) { display: none; }
+.tp-try .tp-keep > :not(.try, #received) { display: none; }
+/* dg01b: a paid demo. Pay by Card pays in the press; Pay in Bitcoin pays itself, so there's nothing to open, copy or scan. */
+.tp-try .tp-pay:disabled { cursor: default; opacity: .6; } .tp-try .tp-pay.busy { opacity: 1; background: var(--pressed); border-color: var(--paper); }
+.tp-try .btc-acts, .tp-try #btc-open, .tp-try #btc-copy, .tp-try #btc-scan { display: none; }
 .tp.tp-try .tp-after { display: block; } /* on a phone too: that it's a made-up night is said before the press */
 .try, .try-before, .try-ask { display: flex; flex-direction: column; gap: var(--s3); }
 .try [hidden] { display: none; }

@@ -53,6 +53,10 @@ export const fingerprint = (secret) => hashToCurve(utf8.encode(secret)).toHex(tr
 // The short form the door's list goes out in (the phone looks for its own there, so it never says which is its own).
 export const shortY = (y) => String(y).slice(2, 18);
 
+// A demo's key for Bitcoin payments (dg01b): test sats locked to a key whose private half is thrown away here, so a made-up
+// night's takings are nobody's. Never for a real gig: the artist's own browser makes theirs (Cellar).
+export const nobodysKey = () => hex(getPubKeyFromPrivKey(createRandomSecretKey()));
+
 // ---- Tonight's gig key: made by the server at New night; its private half never leaves the server.
 export function makeGigKey() {
   const priv = createRandomSecretKey();

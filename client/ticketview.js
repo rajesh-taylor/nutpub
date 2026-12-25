@@ -88,6 +88,8 @@ export const dayBefore = (date) => {
 // Doors 7:30pm · Starts 8pm · Ends 11pm 🇬🇧, with what's set: the flag says UK time, here too (Rajesh, session 85).
 export const withUK = (line) => (line ? `${line} ${UK}` : '');
 export const timesLine = (show) => withUK([show.doors && `Doors ${clock(show.doors)}`, show.streams && `Starts ${clock(show.streams)}`, show.lastOrders && `Ends ${clock(show.lastOrders)}`].filter(Boolean).join(' · '));
+// The support act, under the times (dg01b, Rajesh 25 Dec): "Support act: Ceremony of the Keys"; none, no line.
+export const supportLine = (show) => (show?.support ? `Support act: ${show.support}` : '');
 // The phone's first line: "Fri 11 Dec · Doors 7:30pm" (Starts when there are no doors).
 export const whenShort = (show) => [dayShort(show.date), show.doors ? `Doors ${clock(show.doors)}` : show.streams ? `Starts ${clock(show.streams)}` : ''].filter(Boolean).join(' · ');
 
@@ -362,7 +364,7 @@ export function chipsOf(show = {}) {
 // the venue for a room ticket, the page for Watch online.
 export function icsOf({ show = {}, kind = 'room', url = '', stamp = new Date() }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(show.date || '')) return '';
-  const at = (hhmm) => `${show.date.replaceAll('-', '')}T${hhmm.replace(':', '')}00`;
+  const at = (hhmm, day = show.date) => `${day.replaceAll('-', '')}T${hhmm.replace(':', '')}00`;
   const from = show.doors || show.streams || '';
   const place = placeOf(show);
   const esc = (s) => String(s).replace(/[\;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
@@ -371,7 +373,7 @@ export function icsOf({ show = {}, kind = 'room', url = '', stamp = new Date() }
     `UID:${show.date}-${String(url).replace(/^https?:\/\//, '').replace(/[^\w.-]/g, '-')}@thenutpub.com`,
     `DTSTAMP:${stamp.toISOString().replace(/[-:]|\.\d+/g, '')}`,
     from ? `DTSTART;TZID=Europe/London:${at(from)}` : `DTSTART;VALUE=DATE:${show.date.replaceAll('-', '')}`,
-    from && show.lastOrders && show.lastOrders > from && `DTEND;TZID=Europe/London:${at(show.lastOrders)}`,
+    from && show.lastOrders && show.lastOrders !== from && `DTEND;TZID=Europe/London:${at(show.lastOrders, show.lastOrders > from ? show.date : nextDay(show.date))}`, // an end past midnight is the next day's (dg01b)
     `SUMMARY:${esc(`${show.artist || 'Gig'}${room ? (place.name ? ` at ${place.name}` : '') : ' · Watch online'}`)}`,
     `LOCATION:${esc(room ? [place.name, place.full].filter(Boolean).join(', ') : url)}`,
     room && show.door?.on && url && `DESCRIPTION:${esc(`Your ticket: tap here at the door.\n${url}`)}`, // tp04: the event carries the ticket's page

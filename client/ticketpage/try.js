@@ -1,11 +1,11 @@
 // A demo's last steps (dg01a), on a demo's stage only: after Get my ticket, one press checks it in at the door, and the door's
-// phone shows what it said; then the one ask, an invite, in the visitor's own email or with a code. It stands where a real
+// phone shows what it said; then the one ask, an invite's code. It stands where a real
 // ticket has Save my ticket and the wallets. A real gig's page never loads this file. Words: client/demo.js.
-import { DEMO_WORDS as W, inviteMail } from '../demo.js';
+import { DEMO_WORDS as W } from '../demo.js';
 import { answersFor, answerOf } from '../door-words.js';
 import { proofAt } from '../ticket.js';
 import { stepAt } from '../../server/totp.js';
-import { $, show, skew, post, myDoor, door, setDoor, dropPass } from './base.js';
+import { $, show, skew, post, myDoor, door, setDoor, dropPass, FREE } from './base.js';
 import { render } from '../ticketpage.js';
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -21,16 +21,15 @@ const mark = el('b', { className: 'try-mark' });
 const word = el('span', { className: 'bb try-word' });
 const phone = el('div', { className: 'try-phone' }, el('small', { textContent: W.phone }), mark, word);
 phone.setAttribute('role', 'status');
-const mail = el('a', { className: 'tp-go', href: inviteMail(show.artist), textContent: W.ask });
+const code = el('a', { className: 'tp-go', href: `${site()}/join`, textContent: W.code });
 const again = el('button', { type: 'button', className: 'tp-link', textContent: W.again });
-const ask = el('div', { className: 'try-ask' }, el('h2', { className: 'bb', textContent: W.want }), el('p', { textContent: W.invite }), mail,
-  el('p', { className: 'tp-small', textContent: W.opens }),
-  el('p', { className: 'tp-small try-links' }, el('a', { className: 'tp-link', href: `${site()}/join`, textContent: W.code }), again));
+const ask = el('div', { className: 'try-ask' }, el('h2', { className: 'bb', textContent: W.want }), el('p', { textContent: W.invite }), code,
+  el('p', { className: 'tp-small try-links' }, again));
 const box = el('section', { className: 'try', id: 'try' }, before, phone, ask);
 $('tp-keep').append(box);
 
 function answer(key) {
-  const a = answersFor(true, !!show.meetup)[key];
+  const a = answersFor(FREE, !!show.meetup)[key];
   phone.dataset.colour = a.colour;
   mark.textContent = a.mark;
   word.textContent = a.word;
@@ -46,7 +45,7 @@ go.onclick = async () => {
   try {
     const out = await post('/api/door/try', { proof: proofAt(door.mine, stepAt(Date.now() + skew)) });
     if (!out.ok) throw new Error('down');
-    if (answerOf(out.result) !== 'in' && out.result !== 'already') { said.textContent = answersFor(true, !!show.meetup)[answerOf(out.result)].line || W.noSignal; return; }
+    if (answerOf(out.result) !== 'in' && out.result !== 'already') { said.textContent = answersFor(FREE, !!show.meetup)[answerOf(out.result)].line || W.noSignal; return; }
     setDoor(await myDoor());
     render();
     drawTry();

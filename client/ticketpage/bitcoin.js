@@ -3,7 +3,8 @@ import { satsText, waysOf, feeLine, btcRefusal, btcLine } from '../ticketview.js
 import { W } from '../viewer/received.js';
 import { payments, NOTHING } from '../paying.js';
 import { blindFor } from '../ticket.js';
-import { $, say, wait, healthP, show, kind, KEEP, sats, cardOk, payable, pass, ensurePass, myDoor, door, setDoor, setOver } from './base.js';
+import { DEMO_PAY } from '../demo.js';
+import { $, say, wait, healthP, show, DEMO, kind, KEEP, sats, cardOk, payable, pass, ensurePass, myDoor, door, setDoor, setOver } from './base.js';
 import { landed, ticketWords } from './bought.js';
 import { view, setView, render } from '../ticketpage.js';
 
@@ -55,7 +56,7 @@ export function bitcoinStart() {
     const mine = ++paying;
     setView('btc');
     $('btc-back').hidden = !waysOf({ show, kind, cardOk, payable, door }).card;
-    $('btc-line').textContent = btcLine(price);
+    $('btc-line').textContent = DEMO ? DEMO_PAY.sats : btcLine(price); // a demo's: nothing to open, copy or scan (ticket.css .tp-try)
     $('btc-fee').textContent = '';
     $('btc-error').hidden = true;
     $('btc-open').hidden = $('btc-scan').hidden = $('btc-qr-box').hidden = $('btc-copy').hidden = $('btc-wait').hidden = false;
@@ -87,7 +88,7 @@ export function bitcoinStart() {
         if (mine !== paying) return;
         // One amount, said whole (Rajesh, session 85b): the price, and the few sats the mint may take on top.
         const extra = need - have - price;
-        $('btc-line').textContent = btcLine(need - have);
+        if (!DEMO) $('btc-line').textContent = btcLine(need - have);
         $('btc-fee').textContent = feeLine(price, extra);
         $('btc-open').href = `lightning:${request}`;
         const { qrSvg } = await import('../qr.js');
@@ -95,7 +96,7 @@ export function bitcoinStart() {
         $('btc-copy').onclick = async () => { try { await navigator.clipboard.writeText(request); $('btc-copy').textContent = 'Copied ✓'; } catch {} };
         $('btc-copy').textContent = 'Copy';
         btcMaking(false);
-        $('btc-wait-text').textContent = 'Waiting for your payment…';
+        $('btc-wait-text').textContent = DEMO ? DEMO_PAY.paying : 'Waiting for your payment…';
         // Paid from the fan's own wallet: asked every 2 seconds while this screen is open (the mint keeps the invoice,
         // and this browser's wallet mints it even after a reload).
         while (mine === paying && view === 'btc' && !(await wallet.topupDone(id))) await wait(2000);

@@ -14,6 +14,8 @@ import { seedMods } from './mods.js';
 import { addMessage } from './messages.js';
 import { randomHex } from './http.js';
 import { demoDay } from '../client/demo.js';
+import { nobodysKey } from './blind.js';
+import { mintTest } from './mint.js';
 
 const ukDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 const ukTime = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
@@ -184,11 +186,32 @@ GIGS.bakers = { photos: { logo: '/logos/pudding-lane-bakers.png' },
     description: 'Bring a loaf. Take home somebody else’s.', streams: '19:00', lastOrders: '21:30',
     ticket: { on: true, free: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
   } };
-export const ONLY = ['longy', 'frankie', 'pickle', 'buy', 'door', 'bakers']; // a stage holding just one gig (stages.js)
+// dg01b, Late Night Ravens (fp01): a paid event with a logo and no photo, room only, from 11pm to 3am. £15 or 39,000 sats:
+// the sats are its own (Plan gig's lock), as the homepage says that very number. A made-up group in a made-up place.
+GIGS.ravens = { photos: { logo: '/logos/late-night-ravens.png' },
+  colours: { edge: '#435adb', eye: '#2642d9', ground: '#262a40' },
+  day: 6,
+  show: {
+    artist: 'Late Night Ravens', page: 'late-night-ravens', support: 'Ceremony of the Keys', venue: 'The Last Perch, Tower Hill', town: 'London', capacity: 120,
+    streams: '23:00', lastOrders: '03:00',
+    ticket: { on: true, price: 39000, fiat: 15, locked: true }, door: { on: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
+  } };
+// dg01b, Longy at The Fickle Pickle (fp01): £55, room only, with the photos of 24 Dec. `longy` is gig 1's name above, so its
+// address is /try/ficklepickle.
+GIGS.ficklepickle = { photos: { tall1: '/img/longy-room-tall.jpg', wide1: '/img/longy-room-wide.jpg' },
+  colours: { edge: '#4f43db', eye: '#3526d9' },
+  day: 5,
+  show: {
+    artist: 'Longy', page: 'longy', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', capacity: 120,
+    streams: '20:00', lastOrders: '23:00',
+    ticket: { on: true, price: null, fiat: 55, locked: false }, door: { on: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
+    poster: { x: 59, y: 24, tx: 50, ty: 40 }, // his face in each picture
+  } };
+export const ONLY = ['longy', 'frankie', 'pickle', 'buy', 'door', 'bakers', 'ravens', 'ficklepickle']; // a stage holding just one gig (stages.js)
 // The demos that open on a page for a fan or the door: no artist's side, no sign-in code, no Judges' list.
-export const FAN_DEMOS = { buy: '/ticket', door: '/practice', bakers: '/ticket' };
+export const FAN_DEMOS = { buy: '/ticket', door: '/practice', bakers: '/ticket', ravens: '/ticket', ficklepickle: '/ticket' };
 // Those a stranger finishes alone (dg01a), opened at /try/<name>: which one this stage is, or null. Never an artist's own stage.
-export const TRY = ['bakers'];
+export const TRY = ['bakers', 'ravens', 'ficklepickle'];
 export async function tryNow() {
   const list = stageDb()?.id && !stageDb().kept ? await kv.get('setlist', null) : null;
   return list?.only && TRY.includes(list.at) ? list.at : null;
@@ -213,6 +236,7 @@ async function open(step, env) {
   await run(`INSERT INTO shows (id, settings, updated) VALUES ('current', ?, ?)
              ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated = excluded.updated`, JSON.stringify(show), new Date().toISOString());
   await usePhotos(env, GIGS[step].photos, GIGS[step].colours);
+  if (TRY.includes(step) && show.ticket.price && mintTest()) await kv.set('artistKey', nobodysKey()); // Pay in Bitcoin on a demo (dg01b): nobody opens Cellar there to make one
   // The gig's chat: its pinned message and named mods, and the lines that come in by themselves as the set plays.
   if (!kept) { await kv.set('pin', GIGS[step].pin || ''); await seedMods(GIGS[step].mods); }
   await kv.set('cues', GIGS[step].cues || []);

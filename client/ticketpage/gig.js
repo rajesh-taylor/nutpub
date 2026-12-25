@@ -1,5 +1,5 @@
 // The gig on the ticket page (ticketpage.js): the picture, the night, the place, the price, the chips, Share and Add to calendar.
-import { clock, UK, withUK, dayLong, dayShort, timesLine, whenShort, pounds, satsText, inTicket, mapLink, chipsOf, icsOf, FREE_WORDS, expectOf, shotOf } from '../ticketview.js';
+import { clock, UK, withUK, dayLong, dayShort, timesLine, supportLine, whenShort, pounds, satsText, inTicket, mapLink, chipsOf, icsOf, FREE_WORDS, expectOf, shotOf } from '../ticketview.js';
 import { refundLine } from '../../server/refund-line.js';
 import { $, body, PHONE, say, ukNow, info, show, refunds, kind, pence, sats, FREE, called, OFF, place } from './base.js';
 
@@ -26,6 +26,9 @@ const nightDay = OFF === 'postponed' ? '' : show.date || called?.was || '';
 $('tp-day').textContent = OFF === 'postponed' ? TO_COME : dayLong(nightDay);
 const WAS = OFF === 'postponed' && called.was ? `Was ${dayShort(called.was)}` : '';
 $('tp-times').textContent = OFF ? WAS : timesLine(show);
+const SUPPORT = OFF ? '' : supportLine(show);
+$('tp-support').textContent = SUPPORT;
+$('tp-support').hidden = !SUPPORT;
 $('tp-town').textContent = place.name || place.town;
 // The address, a link to the phone's own map (mapLink).
 const MAP = mapLink(place, navigator.userAgent);
@@ -48,6 +51,7 @@ $('tp-phone-day').textContent = OFF ? (OFF === 'postponed' ? TO_COME : dayShort(
 // A room ticket's phone: the address on its own line, so the town once only (Starts 8pm · Ends 11pm, then the address).
 const roomWhere = kind === 'room' ? [place.name, place.full].filter(Boolean).join(', ') : '';
 $('tp-phone-when').textContent = OFF ? WAS : [withUK(phoneTimes), !roomWhere && place.town].filter(Boolean).join(' · ');
+if (SUPPORT) $('tp-phone-when').append(Object.assign(document.createElement('span'), { className: 'tp-phone-support', textContent: SUPPORT }));
 mapInto($('tp-phone-where'), place.postcode ? roomWhere.replace(place.postcode, place.postcode.replace(/ /g, '\u00a0')) : roomWhere); // wn15: the postcode never splits
 const priceText = FREE ? FREE_WORDS.price : pence ? pounds(pence) : sats ? satsText(sats) : '';
 $('tp-price-top').textContent = $('tp-pounds').textContent = $('tp-mini-price').textContent = priceText;

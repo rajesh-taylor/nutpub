@@ -1,7 +1,8 @@
 // Pay by Card (ticketpage.js): Stripe's own form, the money straight to the artist's Stripe.
 import { pounds, waysOf } from '../ticketview.js';
 import { blindFor } from '../ticket.js';
-import { $, say, wait, post, stripeInfo, show, kind, KEEP, pence, cardOk, payable, artist, pass, ensurePass, door } from './base.js';
+import { DEMO_PAY } from '../demo.js';
+import { $, say, wait, post, stripeInfo, show, kind, KEEP, DEMO_CARD, pence, cardOk, payable, artist, pass, ensurePass, myDoor, door, setDoor, setOver } from './base.js';
 import { refund } from './gig.js';
 import { landed, ticketWords } from './bought.js';
 import { view, setView, render } from '../ticketpage.js';
@@ -70,7 +71,35 @@ async function resumeCard() {
   if (seen.in && view !== 'bought') await landed(ticketWords(pounds(seen.pence || pence), true));
 }
 
+// dg01b: a demo's own card, on a demo's stage only (server/cardticket.js demoCard): one press on Pay by Card pays with Stripe's
+// test card. No form, no number, and Stripe's own script never loads.
+async function payDemo() {
+  if (cardPaying) return;
+  cardPaying = true;
+  const small = $('pay-card').querySelector('small');
+  const busy = (on) => { $('pay-card').disabled = $('pay-btc').disabled = on; $('pay-card').classList.toggle('busy', on); small.textContent = on ? DEMO_PAY.paying : DEMO_PAY.card; };
+  if (view !== 'buy') setView('buy'); // Pay by card instead, from the Bitcoin screen
+  busy(true);
+  say('');
+  try {
+    await ensurePass();
+    let out = await post('/api/card-ticket/demo', { as: kind, blind: kind === 'room' ? await blindFor(pass, KEEP) : null, pence }, cardHeaders());
+    // Stripe's own note got to the ticket first, or it's still being made: asked again, as a real payment is.
+    for (let i = 0; out.id && !out.in && !out.refunded && i < 8; i += 1) { await wait(1000); out = { id: out.id, ...(await post('/api/card-ticket/check', { id: out.id }, cardHeaders())) }; }
+    if (out.in) return await landed(ticketWords(pounds(out.pence || pence)));
+    if (out.error === 'have_one') { setDoor(await myDoor()); return render(); }
+    if (out.error === 'sold_out') { door.soldOut = true; return render(); }
+    if (out.error === 'over') { setOver(true); return render(); }
+    say(out.detail || 'That didn’t go through. Try again in a minute.');
+  } catch { say('No signal. Press again.'); } finally { cardPaying = false; busy(false); }
+}
+
 export function cardStart() {
+  if (DEMO_CARD) {
+    $('pay-card').querySelector('small').textContent = DEMO_PAY.card;
+    $('pay-card').onclick = payDemo;
+    return;
+  }
   $('pay-card').addEventListener('pointerdown', () => { import('../cardtip.js').then((m) => m.warmStripe()).catch(() => {}); }, { once: true });
   $('pay-card').onclick = async () => {
     $('pay-card').setAttribute('aria-pressed', 'true');

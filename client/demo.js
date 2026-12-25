@@ -12,7 +12,6 @@ export function demoDay(weekday, today = ukTime().slice(0, 10)) {
   return d.toISOString().slice(0, 10);
 }
 
-export const INVITE_TO = 'support@refueler.io';
 export const DEMO_WORDS = {
   after: 'A demo: a made-up night. No email, no account.', // under Get my ticket
   door: 'Check it in at the door',
@@ -20,12 +19,13 @@ export const DEMO_WORDS = {
   phone: 'The door’s phone',
   want: 'Want this for your night?',
   invite: 'The NutPub is by invite for now.',
-  ask: 'Ask for an invite',
-  opens: `Opens your email, to ${INVITE_TO}.`, // the address in words too: some computers open nothing
-  code: 'Got a code?',
+  code: 'Got a code?', // the one button at the end. No email there (Rajesh, 25 Dec): a full room pressing it would all write to him
   again: 'Start again',
   noSignal: 'No signal. Press again.',
 };
-// The email, in the visitor's own mail app: nothing is asked for on the page, and they press send.
-export const inviteMail = (name) => `mailto:${INVITE_TO}?subject=${encodeURIComponent('An invite to the NutPub')}&body=${encodeURIComponent([
-  'Hello,', '', `I tried the ${name} demo and I’d like an invite.`, '', 'What my night’s called:', 'Where, and when:', 'How many people:', 'Free or paid:', '', ''].join('\r\n'))}`;
+// A paid demo's two ways to pay (dg01b): neither asks for anything. Said on the button, and while it's being paid.
+export const DEMO_PAY = {
+  card: 'Demo card, nothing is charged', // under Pay by Card
+  paying: 'Paying…',
+  sats: 'A demo: test sats pay this for you.', // Pay in Bitcoin: the test mint pays its own invoice, in a few seconds
+};

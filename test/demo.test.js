@@ -14,7 +14,7 @@ import { stepAt } from '../server/totp.js';
 import { photoInfo } from '../server/photo.js';
 import { STAGE_DAYS } from '../server/stages.js';
 import { nightIsOver, viewOf, isFree, ukTime } from '../client/ticketview.js';
-import { demoDay, DEMO_WEEKS, DEMO_WORDS, INVITE_TO, inviteMail } from '../client/demo.js';
+import { demoDay, DEMO_WEEKS, DEMO_WORDS } from '../client/demo.js';
 
 const DAY = 86_400_000;
 const page = (f) => readFileSync(f, 'utf8');
@@ -155,7 +155,7 @@ test('the front page is as it was: no word of the demo on it yet', () => {
 });
 
 // ---- The words.
-test('the demo’s words: short, no we, no money, no how; the invite goes to support@refueler.io from their own email', () => {
+test('the demo’s words: short, no we, no money, no how; and no email address at the end', () => {
   const said = Object.values(DEMO_WORDS).map((w) => (typeof w === 'function' ? w('2027-01-21') : w));
   for (const w of said) {
     assert.ok(w.split(/\s+/).length <= 10, w);
@@ -163,9 +163,7 @@ test('the demo’s words: short, no we, no money, no how; the invite goes to sup
     assert.doesNotMatch(w, /£|sats|pay|price|card|cashu|bitcoin|mint|token|passkey|server/i, w);
   }
   assert.equal(DEMO_WORDS.asIf('2027-01-21'), 'Let’s say it’s Thursday 21 January.');
-  const mail = new URL(inviteMail('Pudding Lane Bakers'));
-  assert.deepEqual([mail.protocol, mail.pathname, INVITE_TO], ['mailto:', 'support@refueler.io', 'support@refueler.io']);
-  const text = decodeURIComponent(mail.search);
-  for (const w of ['An invite to the NutPub', 'Pudding Lane Bakers', 'What my night’s called:', 'Where, and when:', 'How many people:', 'Free or paid:']) assert.ok(text.includes(w), w);
-  assert.ok(!mail.search.includes('+')); // a mail app would show it as typed
+  // The ending asks for a code and gives no email: a full room pressing it would all write to Rajesh (25 Dec).
+  for (const f of ['client/demo.js', 'client/ticketpage/try.js', 'public/try.html']) assert.doesNotMatch(page(f), /mailto:|@refueler|inviteMail/, f);
+  assert.match(page('client/ticketpage/try.js'), /className: 'tp-go', href: `\$\{site\(\)\}\/join`, textContent: W\.code/);
 });
