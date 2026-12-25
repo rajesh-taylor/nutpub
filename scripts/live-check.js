@@ -191,13 +191,17 @@ async function gigPage(place) {
 
 // A kept test stage, still open and still ours, or a new one: its setup key traded from the one-time code, and a takings
 // key of this check's own (only the public half is sent).
+// A gig's date before today, UK time (no date: not gone).
+export const dayGone = (date, at = new Date()) => !!date && date < at.toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 async function stageFor(site, state, gig) {
   const kept = state[gig];
   if (kept) {
     const stage = stageAt(site, kept.id);
     const { out } = await json(site, `/api/stages/open?ids=${kept.id}`);
     const ours = out.open?.includes(kept.id) && (await ask(stage, '/api/admin/setlist', { headers: { 'X-Admin': kept.key } })).status === 200;
-    if (ours) return { ...kept, stage, fresh: false };
+    // Kept from a day that has gone: since fx04 it says Ended and sells nothing, rightly, so gig 1 starts on a new stage.
+    const over = ours && gig === 'longy' && dayGone((await json(stage, '/api/show')).out.show?.date);
+    if (ours && !over) return { ...kept, stage, fresh: false };
   }
   const { res, out } = await json(site, '/api/stages/judge', { method: 'POST', body: { gig } });
   must(res.status === 200 && out.url, `${res.status} ${out.detail || out.error || ''}`.trim());

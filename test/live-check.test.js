@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { placeOf, stageAt, partsOf, importsOf, readState, writeState, whyOf, heldLines, ADVICE } from '../scripts/live-check.js';
+import { placeOf, stageAt, partsOf, importsOf, readState, writeState, whyOf, heldLines, dayGone, ADVICE } from '../scripts/live-check.js';
 
 test('live check: thenutpub.com and its stages; a local stage goes to 127.0.0.1 with its name', () => {
   const site = placeOf('https://thenutpub.com');
@@ -43,4 +43,10 @@ test('live check: the limits\u2019 numbers, a line a day, the newest first', () 
   assert.deepEqual(heldLines([]), []);
   assert.deepEqual(heldLines([{ key: 'held:2027-01-03', value: '{"tickets":2,"ticketsWait":15}' }, { key: 'held:2027-01-14', value: '{"cards":1}' }]),
     ['Thu 14 Jan: 1 told to press again to pay by card', 'Sun 3 Jan: 15 told to wait for a free ticket, 2 refused a free ticket']);
+});
+
+test('a test gig kept from a day that has gone isn’t used again: it says Ended (UK days)', () => {
+  const at = new Date('2026-12-25T00:30:00Z');
+  assert.deepEqual(['2026-12-24', '2026-12-25', '2026-12-26', '', undefined].map((d) => dayGone(d, at)), [true, false, false, false, false]);
+  assert.equal(dayGone('2027-06-30', new Date('2027-06-30T23:30:00Z')), true, 'past midnight in London in summer');
 });
