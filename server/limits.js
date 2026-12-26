@@ -125,9 +125,10 @@ export async function keepHeld(d1, held, at = Date.now()) {
 // counted (the page checks start dozens of practice gigs) unless LIMITS=1.
 export const FRONT = 'the front door’s counts'; // never a stage's name: those have no spaces
 const HERE = /^(127\.0\.0\.1|\[::1\]|(.*\.)?localhost)$/;
+export const isHere = (host) => HERE.test(host); // this Mac, never the live site
 let told = false;
 const whoIn = (c) => {
-  if (HERE.test(c.url.hostname) && !LIMITS) return null;
+  if (isHere(c.url.hostname) && !LIMITS) return null;
   const who = addressOf(c.req.headers.get('CF-Connecting-IP'));
   if (!who && !told) { told = true; console.log('limits: no visitor address came with a request, so it wasn’t counted'); }
   return who;

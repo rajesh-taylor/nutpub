@@ -177,7 +177,10 @@ test('the last page’s words, and Your show’s: a still, with one of his own p
   assert.deepEqual([DEMO_WORDS.page, DEMO_WORDS.ticket, DEMO_WORDS.show, DEMO_WORDS.doorSees].map((w) => w.join(': ')), ['Your page: one link to send', 'Fan’s ticket: no app, no wallet needed', 'Your show: chat with fans, get tips', 'Your door: if you need one']);
   assert.deepEqual([DEMO_WORDS.back, DEMO_WORDS.watch, DEMO_WORDS.change], ['‹ Go back', 'Watch now', undefined]);
   assert.equal(SHOW_STILL.chat.length, 8);
-  assert.match(page('client/ticketpage/try.js'), /url\(\/img\/fp-32\.jpg\)/);
+  const js = page('client/ticketpage/try.js'); const still = js.slice(js.indexOf('function showPhone(')).split('\n}\n')[0];
+  assert.match(still, /url\(\/img\/longy-red-mic\.jpg\)/);
+  // dg01e4: the show page's own full screen on an upright phone: the two glasses on the goal's line, the bubble and the way out.
+  assert.match(still, /glass\('p1'\)/); assert.match(still, /pint\('p2'\)/); assert.deepEqual([SHOW_STILL.box, SHOW_STILL.tip, SHOW_STILL.live], ['Your comment', 'Tip', 'Live']);
 });
 
 test('Stripe too slow to answer: the fan reads a plain sentence, never the browser’s own', async () => {

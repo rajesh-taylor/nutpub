@@ -151,10 +151,18 @@ test('a one-tap tip works with and without a Nostr name', async () => {
   const c = await chat(plain);
   assert.deepEqual(c.messages.map((m) => [m.who.replace(/ .*/, ''), !!m.nostr, m.sats]), [['guest', false, 210], ['fan_fred', true, 210]]);
   // Signed in, and the artist takes Nutzaps: under that name. Otherwise a tip like any other.
-  assert.match(page('client/viewer/tiprow.js'), /if \(nostrMe && zapTo\) await nutzap\(b, n\); else await tipSats\(n\);/);
+  assert.match(page('client/viewer/tiprow.js'), /await during\(nostrMe && zapTo \? nutzap\(b, n\) : tipSats\(n\)\);\n  clearTip\(\);/);
   // And it leaves no amount behind in the box, ready to go with the next press (Rajesh 26 Dec: 13,000 was still there).
-  assert.match(page('client/viewer/tiprow.js'), /await tipSats\(n\);\n  clearTip\(\);/);
   assert.doesNotMatch(page('client/viewer/tiprow.js'), /tip\.price/); // ₿ wallet opens empty: no amount the fan didn't choose
+});
+test('₿ or £ is a switch: one side always lit, its own three amounts over it, and the amount empty on both', () => {
+  const js = page('client/viewer/tiprow.js');
+  assert.match(js, /const TAPS = \[300, 500, 1000\];/);
+  assert.match(js, /const list = inPounds \? TAPS\.map\([\s\S]{0,200}?: NUTZAPS\(\)\.map\(/); // £3, £5, £10, or the artist's own from Plan gig
+  assert.match(js, /pick\(card && !door\.ticketSats \? 'card' : 'sats'\); \/\/ as they paid/);
+  assert.match(js, /function pick\(to, value = ''\)/); assert.match(js, /onclick = \(\) => \{ if \(mode !== m\) pick\(m\); \}/); // a side pressed fills nothing in
+  assert.match(js, /if \(have < n\) return short\(\);/); assert.match(js, /\['Add sats', async/); // no sats: Add sats, there and then
+  assert.match(page('client/viewer/watch.js'), /'These sats are yours\. Move them to your own wallet before you go\.'/);
 });
 
 // ---- The wallet, and the chat's glide.

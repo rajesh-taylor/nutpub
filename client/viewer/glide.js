@@ -25,6 +25,8 @@ export function glide({ box, list, more }) {
   let timer = 0, lastIn = -GAP, down = true; // down: at the newest line
   const foot = () => Math.max(0, list.offsetHeight - box.clientHeight);
   const hold = () => { box.scrollTop = foot(); };
+  // Where a line's top is. A wide film on an upright phone turns the page on its side (full.js), and down is then to the left.
+  const topOf = (li) => { const at = li.getBoundingClientRect(); return document.body.classList.contains('turned') ? -at.right : at.top; };
   const draw = () => { list.style.transform = at.off ? `translate3d(0, ${at.off.toFixed(2)}px, 0)` : ''; };
   const frame = (t) => {
     at = step(at, Math.min(0.034, (t - before) / 1000 || 0.016));
@@ -35,13 +37,13 @@ export function glide({ box, list, more }) {
   function put(lines, moving) {
     const lifts = moving && down && !still.matches && !document.hidden && box.clientHeight > 0;
     const above = lifts && list.lastElementChild;
-    const was = above ? above.getBoundingClientRect().top : 0;
+    const was = above ? topOf(above) : 0;
     for (const li of lines) { if (lifts) li.classList.add('new'); list.append(li); }
     if (!down) { more.hidden = false; return; }
     while (list.children.length > KEPT && list.firstElementChild !== above) list.firstElementChild.remove();
     hold();
     if (!above) return;
-    at.off += was - above.getBoundingClientRect().top; // where the line above really was, to the fraction of a pixel: it starts from there
+    at.off += was - topOf(above); // where the line above really was, to the fraction of a pixel: it starts from there
     draw();
     if (!running) { running = true; before = performance.now(); requestAnimationFrame(frame); }
   }
@@ -67,6 +69,8 @@ export function glide({ box, list, more }) {
     first: (lines) => put(lines, false),
     later: (lines) => { waiting.push(...lines); next(); },
     mine: (li) => { if (!down) { down = true; more.hidden = true; } put([li], true); lastIn = performance.now(); },
+    // The list has been moved, into full screen or out of it: at the newest line, still.
+    settle: () => { at = { off: 0, v: 0 }; down = true; more.hidden = true; draw(); hold(); },
     drop: (id) => { const n = waiting.findIndex((li) => li.dataset.id === String(id)); if (n >= 0) waiting.splice(n, 1); },
   };
 }

@@ -58,7 +58,7 @@ export const DEMO_WORDS = {
   notPic: 'I can’t open that one. Try another.',
   back: '‹ Go back', // under their phones, on its own: the blank ticket again, their words still on it; under that, the demo's phones (one arrow: two mean "to the very start")
   code: 'Got an invite?', // quiet, at the top: an invited person's own link opens it by itself
-  again: 'Start again',
+  again: 'Back to Demo', // Rajesh's words
   noSignal: 'No signal. Press again.',
 };
 // Your show, the phone on the last screen (dg01e2; drawn in dg01e, picture 7): a still of a show under way. who, words, a tip.

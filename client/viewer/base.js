@@ -37,7 +37,7 @@ const T = {
   freeLeft: (m, n) => `Free for ${m} more minute${m === 1 ? '' : 's'}, then ${n} sats a minute`,
   full: 'Full screen', exitFull: 'Leave full screen',
   spent: (n) => `${Number(n).toLocaleString('en-GB')} sat${n === 1 ? '' : 's'}`,
-  stopped: 'Stopped. Nothing more is charged.',
+  stopped: 'Stopped. Nothing more is charged.', stopping: 'Stopping…',
   paused: 'Paused. Nothing more is charged. Press play to rejoin the show, live.',
   budget: (n) => `You’ve reached your limit: ${n} sats tonight. Raise it to keep watching.`,
   liveEnded: 'The stream has stopped.', liveLost: 'The picture stopped. Press play to rejoin.',

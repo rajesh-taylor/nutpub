@@ -236,7 +236,9 @@ test('an invited artist’s stage is never closed by the 7 days nor to make room
   assert.equal(kind('p0aaa1'), undefined);
   // The cap counts practice stages only.
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM stages WHERE kind = 'demo'").get().n, 2);
-  assert.equal(maxStages(), 50); // no date: 15 came too soon on 1 Dec (judging still on)
+  // No date: 15 came too soon on 1 Dec (judging still on). 500 is for our own checks, on localhost alone.
+  for (const host of ['thenutpub.com', 'sam.thenutpub.com', 'localhost.thenutpub.com', 'notlocalhost', undefined]) assert.equal(maxStages(host), 50, host);
+  for (const host of ['localhost', 'nutpub.localhost', '127.0.0.1']) assert.equal(maxStages(host), 500, host);
 });
 
 test('an invited artist’s address is a stage; the site’s own names under thenutpub.com are not', () => {

@@ -11,15 +11,15 @@ import { checkCreate, checkGet, challengeOk, spend, site } from './passkey.js';
 import { ADDRESS, reservedWord } from './reserved.js';
 import { getRate } from './rate.js';
 import { ONLY, FAN_DEMOS } from './setlist.js';
-import { startPractice, notStarted, heldUp, BUSY } from './limits.js';
+import { startPractice, notStarted, heldUp, isHere, BUSY } from './limits.js';
 
 // While the stages run on the test mint (and the free plan), at most this many practice stages (kind 'demo') at once: 50
 // (Rajesh 19 Nov: the drop to 15 on 22 Nov would have shut judges out; 1 Dec: the timed drop to 15 on 1 Dec came while
 // judging still ran, so 50 with no date: judges try on several devices and tabs). Past it, makeRoom closes the oldest
 // practice stage made over an hour ago. An invited artist's stage (kind 'artist', join.js, session 70) counts against its
-// own cap, never this one.
-export const maxStages = () => 50;
-const full = async () => (await one("SELECT COUNT(*) AS n FROM stages WHERE kind = 'demo'")).n >= maxStages();
+// own cap, never this one. On localhost 500 (Rajesh 26 Dec): the page checks open dozens at a time and ran out.
+export const maxStages = (host) => (isHere(host) ? 500 : 50);
+const full = async (c) => (await one("SELECT COUNT(*) AS n FROM stages WHERE kind = 'demo'")).n >= maxStages(c.url.hostname);
 const FULL = () => json({ error: 'full', detail: 'Every stage is taken for now: try again tomorrow.' }, 409);
 // Room for one more: null, or the no. One internet address starts so many an hour (limits.js), and past its first few it
 // has only the places that are empty: it never closes somebody else's.
@@ -27,7 +27,7 @@ async function room(c) {
   const may = await startPractice(c);
   const busy = async () => { await heldUp(c, 'practice'); return json({ error: 'busy', detail: BUSY.practice }, 429); };
   if (may.share) return busy();
-  if (!(await full()) || (may.closing && (await makeRoom(c.env)))) return null;
+  if (!(await full(c)) || (may.closing && (await makeRoom(c.env)))) return null;
   await notStarted(c);
   return may.closing ? FULL() : busy();
 }

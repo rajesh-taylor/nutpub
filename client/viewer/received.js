@@ -46,7 +46,6 @@ function strip() {
   box.setAttribute('role', 'status');
   box.setAttribute('aria-live', 'polite');
   box.hidden = true;
-  document.body.append(box);
   return box;
 }
 const close = () => { clearTimeout(timer); const b = document.getElementById('received'); if (b) b.hidden = true; };
@@ -56,6 +55,8 @@ const close = () => { clearTimeout(timer); const b = document.getElementById('re
 // done: false (a ticket, Rajesh 8 Dec): no Done button, so the only press is Save ticket with a passkey.
 function received({ line, small = '', stay = false, back = false, done: withDone = true, head = back ? HEAD.back : HEAD.paid }) {
   const box = strip();
+  const over = document.querySelector('.full .w-over'); // the new show page in full screen (dg01e4): over the comment row, on the film
+  if (box.parentElement !== (over || document.body)) (over || document.body).append(box);
   clearTimeout(timer);
   const tick = document.createElement('span');
   tick.className = 'received-tick';
@@ -78,7 +79,10 @@ function received({ line, small = '', stay = false, back = false, done: withDone
   box.classList.toggle('back', back || plain);
   box.replaceChildren(...(plain ? [] : [tick]), words, ...(withDone ? [done] : []));
   box.hidden = false;
-  if (!stay) timer = setTimeout(close, 8000);
+  if (over) document.body.style.setProperty('--thanks', `${box.offsetHeight}px`); // the comments make room for it
+  const quick = !!over && !stay && !plain; // a thank-you on the film: short, and gone by itself
+  box.classList.toggle('quick', quick);
+  if (!stay) timer = setTimeout(close, quick ? 4000 : 8000);
 }
 
 export { received, close, W, whose, satsWords, pounds, HEAD };

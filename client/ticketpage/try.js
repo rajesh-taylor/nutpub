@@ -13,6 +13,7 @@ import { proofAt } from '../ticket.js';
 import { stepAt } from '../../server/totp.js';
 import { dayShort, clock } from '../ticketview.js';
 import { el, paper, night, admit, nameSize } from '../paper.js';
+import { glass, pint } from '../viewer/pints.js';
 import { keepYours, written, pound, MOST, keepPic, forget, picHere, lend } from './yours.js';
 import { $, body, PHONE, info, show, skew, post, myDoor, door, setDoor, forgetDemo, FREE, BOTH, kind, path, YOURS } from './base.js';
 import { render } from '../ticketpage.js';
@@ -63,12 +64,27 @@ addEventListener('message', (e) => {
   }
   if (e.data?.nutpub === 'cut') { leave(); said.textContent = W.noSignal; ready(); } // it stopped by itself: back on the ticket, to press again
 });
+// Pressed before the show has loaded: it opens as soon as it's there. A browser starts sound, and Safari a second video, only from
+// a press, so this one is used for both now (viewer/player.js); too early even for that, it opens with Play waiting in its ring.
+let early = null;
+function warm() {
+  const vids = frame.contentDocument?.querySelectorAll('#player video') || [];
+  for (const v of vids) { v.play().catch(() => {}); v.pause(); }
+  if (!vids.length) return false;
+  try {
+    const sound = new (window.AudioContext || window.webkitAudioContext)();
+    sound.resume().catch(() => {});
+    frame.contentWindow.nutpubSound = sound;
+  } catch { return false; }
+  return true;
+}
 function watch() {
-  go.disabled = !loaded; // still loading: it starts as soon as it's there
-  if (!loaded) return;
+  go.disabled = !loaded;
+  if (!loaded) { early ??= warm(); return; }
   frame.inert = false;
   body.classList.add('tp-watching');
-  frame.contentWindow.nutpubPlay();
+  if (early !== false) frame.contentWindow.nutpubPlay();
+  early = null;
   frame.focus();
 }
 go.onclick = async () => {
@@ -98,20 +114,22 @@ function inPhone(name) {
   const a = answersFor(true, !!show.meetup).in;
   return doorFrame(W.doorSees[0], `<div class="dkf ans ${a.colour}"><p class="gigtop">${safe(name)}</p><div class="body"><div class="ring">${a.mark}</div><p class="poster word">${safe(a.word.toUpperCase())}</p><p class="poster warm">${safe(a.warm.toUpperCase())}</p></div></div>`);
 }
-// The show (dg01e2): a still of one under way, one of Rajesh's own photos of Longy with the chat down its right side, on theirs
-// too (Rajesh, 26 Dec).
+// The show (dg01e2, dg01e4): a still of one under way, in the show page's own full screen on a phone held upright (public/watch.css):
+// one of Rajesh's own photos of Longy, on theirs too (Rajesh, 26 Dec), the comments up its right side, the two goals on one line.
 function showPhone(name) {
   const s = SHOW_STILL;
-  const line = ([who, text, tip, kind = '']) => `<li><b>${safe(who)}${tip ? ` <i class="${kind}">${safe(tip)}</i>` : ''}</b>${safe(text)}</li>`;
+  const line = ([who, text, tip, kind = '']) => `<li><p class="${kind === 'btc' ? 'n' : ''}"><span>${safe(who)}</span>${tip ? `<b class="${kind}">${safe(tip)}</b>` : ''}</p>${safe(text)}</li>`;
+  const icon = (d) => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+  const beer = (part) => `--off:${part ? Math.round((1 - part) * 206) : 262}px`; // as level() in client/viewer/pints.js
   return doorFrame(W.show[0], `<style>
-    body.dp{margin:0;background:#050914}.ys{position:relative;height:100vh;overflow:hidden;color:#f2e5ca;font:400 14.5px/1.3 var(--body);text-align:left;background:linear-gradient(rgb(5 9 20/.62),transparent 15%,transparent 48%,rgb(5 9 20/.86) 88%),#050914 url(/img/fp-32.jpg) 46% 30%/auto 104%}
-    .ys p,.ys ul{margin:0;padding:0}.yt{position:absolute;left:14px;right:14px;top:22px;display:flex;align-items:center;gap:10px}.yt strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 25px/1.1 var(--poster);letter-spacing:.03em}.yt em{flex:none;padding:5px 8px 4px;border-radius:4px;background:#e4572e;font:600 13px/1 var(--body);color:#fff}.yt span{flex:none;margin-left:auto;display:flex;gap:20px}.yt svg{width:23px;height:23px;fill:none;stroke:#f2e5ca;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-    .yc{position:absolute;right:12px;bottom:146px;width:170px;display:grid;gap:13px;list-style:none;text-shadow:0 1px 4px rgb(0 0 0/.95),0 0 12px rgb(0 0 0/.75)}.yc b{display:block;font-weight:400;font-size:13.5px;color:#d5ccb9}.yc i{margin-left:5px;font-style:normal;font-weight:600;color:#86cbb0}.yc i.btc{color:#f7931a}
-    .yg{position:absolute;left:14px;right:14px;bottom:88px}.yg p{display:flex;justify-content:space-between;margin-right:46px;font:400 21px/1.2 var(--poster);letter-spacing:.04em}.yg u{display:block;height:9px;margin:6px 46px 0 0;border-radius:5px;background:linear-gradient(90deg,#d99539 calc(var(--at)*100%),rgb(242 229 202/.22) 0)}.yg svg{position:absolute;right:2px;bottom:-4px;width:28px;height:44px}
-    .yb{position:absolute;left:14px;right:14px;bottom:22px;display:flex;gap:10px}.yb span{flex:1;height:48px;padding:0 18px;border:1px solid rgb(242 229 202/.4);border-radius:24px;background:rgb(5 9 20/.55);font:400 16px/48px var(--body);color:#d5ccb9}.yb span+span{flex:none;width:86px;padding:0;text-align:center;font-weight:600;color:#f2e5ca}.yb i{font-style:normal;color:#f7931a}
-    </style><div class="ys"><div class="yt"><strong>${safe(name)}</strong><em>${s.live}</em><span><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4 4v-4H4z"/></svg><svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></span></div>
+    body.dp{margin:0;background:#000}.ys{position:relative;height:100vh;overflow:hidden;color:#f2e5ca;font:400 15.5px/1.28 var(--body);text-align:left;background:linear-gradient(rgb(3 6 12/.72),transparent 14%),linear-gradient(transparent 60%,rgb(3 6 12/.9) 86%),linear-gradient(90deg,transparent 40%,rgb(3 6 12/.5) 82%),#000 url(/img/longy-red-mic.jpg) 74% 30%/auto 104%}
+    .ys p,.ys ul{margin:0;padding:0}.yt{position:absolute;left:16px;right:10px;top:8px;height:44px;display:flex;align-items:center;gap:10px}.yt strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 30px/1.1 var(--poster);letter-spacing:.05em}.yt em{flex:none;padding:6px 9px;border-radius:4px;background:#e2603f;font:600 14px/1 var(--body);color:#fff}.yt span{flex:none;margin-left:auto;display:flex}.yt svg{width:24px;height:24px;margin:10px;fill:none;stroke:#f2e5ca;stroke-width:2}
+    .yc{position:absolute;right:14px;top:15%;bottom:170px;width:41%;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;overflow:hidden;list-style:none;color:#fff8ea;text-shadow:0 1px 3px #000;mask:linear-gradient(transparent 3%,rgb(0 0 0/.72) 15%,#000 27%)}.yc p{display:flex;align-items:center;gap:8px;min-height:18px;font:500 13.5px/1.2 var(--body);color:#d6cdbd}.yc .n{color:#cdb8f6}.yc span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.yc b{flex:none;font-weight:600;color:#86cbb0}.yc b.btc{color:#ffa53b}
+    .yg{position:absolute;left:16px;right:16px;bottom:82px;text-shadow:0 1px 3px #000}.yg p{display:flex;justify-content:space-between;margin-bottom:3px;font:400 22px/1.1 var(--poster);letter-spacing:.04em}.yg div{position:relative;height:34px}.yg .gls{position:absolute;bottom:0;overflow:visible}.yg .beer{transform:translateY(var(--off))}.yg :is(.cap,.bub,.dome,.dr,.pud){opacity:0}.yg .p1{left:50%;height:23px;transform:translate(-50%,2.1%) scaleX(1.1)}.yg .p2{right:-5px;height:42px;opacity:.65;transform:translateY(3.4%)}.yg u{display:block;height:10px;border-radius:5px;background:#04070e;box-shadow:inset 0 0 0 1px rgb(242 229 202/.12);overflow:hidden}.yg i{display:block;height:100%;border-radius:5px;background:linear-gradient(rgb(255 240 200/.3),transparent 50%),linear-gradient(90deg,#a8691b,#e3ab47)}
+    .yb{position:absolute;left:16px;right:16px;bottom:20px;display:flex;gap:8px}.yb span{flex:1;height:48px;padding:0 18px;box-sizing:border-box;border:1px solid rgb(242 229 202/.4);border-radius:24px;background:rgb(4 7 14/.5);font:400 16px/46px var(--body);color:#d6cdbd}.yb span+span{flex:none;font-weight:600;color:#f2e5ca}.yb i{font:400 1.32em/.8 var(--poster);position:relative;top:1.5px;color:#f7931a}
+    </style><div class="ys"><div class="yt"><strong>${safe(name)}</strong><em>${s.live}</em><span>${icon('M4 5h16v11H10l-5 4v-4H4z')}${icon('M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5')}</span></div>
     <ul class="yc">${s.chat.map(line).join('')}</ul>
-    <div class="yg"><p><span>${s.goal}</span><span>${s.far}</span></p><u style="--at:${s.part}"></u><svg viewBox="0 0 28 44"><path d="M4 13 6.4 40Q14 42.500 21.600 40L24 13Z" fill="#d99539"/><path d="M2 3 5 41Q14 44 23 41L26 3" fill="none" stroke="#f2e5ca" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 8H25L24 14H4Z" fill="#f2e5ca"/></svg></div>
+    <div class="yg"><p><span>${s.goal}</span><span>${s.far}</span></p><div>${glass('p1').replace('<svg ', `<svg style="${beer(s.part)}" `)}${pint('p2').replace('<svg ', `<svg style="${beer(0)}" `)}</div><u><i style="width:${s.part * 50}%"></i></u></div>
     <div class="yb"><span>${s.box}</span><span><i>₿</i> ${s.tip}</span></div></div>`);
 }
 // The page, on a phone: this same ticket page, with their words or the demo's own (?own), in a frame, for looking at only (as

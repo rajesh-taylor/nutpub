@@ -90,7 +90,7 @@ test('the prices are the homepage’s: £15 or 39,000 sats; £60 or 156,000 sats
   const l = await k.on(() => showOf({}));
   assert.deepEqual([pounds(l.ticket.fiat * 100), satsText(l.ticket.price), l.ticket.locked], ['£60', '156,000 sats', true]);
   for (const gig of ['bakers', 'peggysues']) assert.equal(GIGS_FOR_TEST[gig].show.ticket.free, true, gig);
-  assert.deepEqual([l.poster.x, l.poster.y, l.poster.tx, l.poster.ty], [59, 24, 50, 24]); // by his face
+  assert.deepEqual([l.poster.x, l.poster.y, l.poster.tx, l.poster.ty], [51, 26, 48, 33]); // by his face
 });
 
 // ---- 11pm to 3am.

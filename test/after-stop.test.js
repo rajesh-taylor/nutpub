@@ -1,0 +1,101 @@
+// The new show page after Stop, and full screen (dg01e4): Stop never charges after it says so, Play calls the ten seconds off,
+// the last page opens after the sats are moved and with none to move, and how full screen is set out. Run: npm test
+import { test, describe, mock, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { wayOn, WAIT } from '../client/viewer/wayon.js';
+import { till } from '../client/viewer/till.js';
+import { fullLook, FOOT } from '../client/viewer/fulllook.js';
+
+const page = (f) => readFileSync(f, 'utf8');
+const settle = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+
+// ---- Stop.
+test('Stop never charges after it says so: "Stopping…" stays until the ten seconds on their way are answered and counted', async () => {
+  const owed = till(); const said = []; let spent = 0; let answer;
+  const paying = owed.pay(() => new Promise((ok) => { answer = ok; }), async () => { await null; spent += 10; });
+  // Stop, as player.js does it.
+  assert.equal(owed.busy(), true); said.push(['Stopping…', spent]);
+  const done = owed.clear().then(() => said.push(['Stopped. Nothing more is charged.', spent]));
+  await new Promise((ok) => { setTimeout(ok, 20); });
+  assert.equal(said.length, 1, 'said it was stopped while it was still paying');
+  answer({ paidWith: true }); await paying; await done;
+  assert.deepEqual(said, [['Stopping…', 0], ['Stopped. Nothing more is charged.', 10]]);
+  assert.equal(owed.busy(), false);
+});
+test('Stop with nothing being paid says so at once; a payment refused, or cut off, never leaves it at "Stopping…"', async () => {
+  const owed = till(); let spent = 0;
+  assert.equal(owed.busy(), false); await owed.clear();
+  await owed.pay(async () => ({ ok: false }), () => { spent += 10; }); assert.equal(spent, 0); // refused: nothing to count
+  const cut = owed.pay(async () => { await null; throw new Error('no signal'); }, () => { spent += 10; });
+  const clear = owed.clear();
+  await assert.rejects(cut, /no signal/); await clear;
+  assert.deepEqual([spent, owed.busy()], [0, false]);
+});
+test('the player buys through it, ten seconds or a minute, and a run that was stopped buys no more', () => {
+  const js = page('client/viewer/player.js');
+  // Every payment but the replay's own Buy, which nothing is playing under.
+  assert.deepEqual(js.split('\n').filter((l) => l.includes('paidFetch({') && !l.includes('owed.pay(')).map((l) => /url: '([^']+)'/.exec(l)?.[1]), ['/api/replay/buy']);
+  assert.equal(js.match(/owed\.pay\(\(\) => paidFetch\(/g).length, 2);
+  assert.match(js, /if \(still\) owed\.clear\(\)\.then\(\(\) => \{ if \(at === run\) now\(line, 'stopped'\); \}\);/);
+  const loop = js.slice(js.indexOf('async function play()'), js.indexOf("what: 'piece'"));
+  assert.match(loop, /if \(!playing \|\| mine !== run\) break;/); // looked at right before each ten seconds is bought
+});
+
+// ---- The ten seconds.
+describe('after Stop', () => {
+  beforeEach(() => mock.timers.enable({ apis: ['setTimeout'] }));
+  afterEach(() => mock.timers.reset());
+  const way = (more) => { let gone = 0; const w = wayOn({ go: () => { gone += 1; }, ...more }); return { ...w, gone: () => gone }; };
+  const wait = (ms) => mock.timers.tick(ms);
+
+  test('nothing pressed: the last page by itself, once, ten seconds after Stop, sats or no sats', () => {
+    const w = way(); wait(WAIT * 3); assert.equal(w.gone(), 0, 'still playing');
+    w.stopped(); wait(WAIT - 1); assert.equal(w.gone(), 0); wait(1); assert.equal(w.gone(), 1); wait(WAIT * 5); assert.equal(w.gone(), 1);
+  });
+  test('Play calls the ten seconds off, and pressing things while it plays doesn’t start them', () => {
+    const w = way(); w.stopped(); wait(WAIT - 500); w.playing(); w.pressed(); wait(WAIT * 9); assert.equal(w.gone(), 0);
+    w.stopped(); wait(WAIT); assert.equal(w.gone(), 1); // stopped again: from the start
+  });
+  test('every press starts them again', () => {
+    const w = way(); w.stopped();
+    for (let i = 0; i < 6; i++) { wait(WAIT - 100); w.pressed(); }
+    assert.equal(w.gone(), 0); wait(WAIT); assert.equal(w.gone(), 1);
+  });
+  test('they never run while sats are being added, tipped or moved, two at once included', async () => {
+    const w = way(); w.stopped(); const ends = [];
+    const jobs = [0, 1].map(() => w.during(new Promise((ok) => { ends.push(ok); })));
+    w.pressed(); wait(WAIT * 4); assert.equal(w.gone(), 0);
+    ends[0](7); assert.equal(await jobs[0], 7); await settle(); wait(WAIT * 4); assert.equal(w.gone(), 0, 'one still on its way');
+    ends[1](); await jobs[1]; await settle(); wait(WAIT - 1); assert.equal(w.gone(), 0); wait(1); assert.equal(w.gone(), 1);
+    const x = way(); x.stopped(); await assert.rejects(x.during(Promise.reject(new Error('no')))); wait(WAIT); assert.equal(x.gone(), 1, 'one that failed holds nothing up');
+  });
+  test('the sats moved: the last page soon after, not ten seconds later; and never while it plays', () => {
+    const w = way(); w.stopped(); w.moved(); wait(1000); assert.equal(w.gone(), 0, 'no time to read it'); wait(2000); assert.equal(w.gone(), 1);
+    const x = way(); x.moved(); wait(WAIT * 3); assert.equal(x.gone(), 0);
+  });
+  test('something open on the page: it waits another ten seconds', () => {
+    let open = true; const w = way({ busy: () => open }); w.stopped(); wait(WAIT * 2); assert.equal(w.gone(), 0); open = false; wait(WAIT); assert.equal(w.gone(), 1);
+  });
+});
+
+// ---- Full screen.
+test('full screen: a laptop’s strip, a phone on its side, a wide film turned on an upright phone, an upright one filling it', () => {
+  const wide = 1.893, tall = 9 / 16;
+  for (const [w, h] of [[915, 412], [844, 390], [667, 375]]) assert.deepEqual(fullLook({ w, h, ratio: wide }), { look: 'side', turned: false, clear: false }, `${w}`);
+  for (const [w, h] of [[412, 915], [375, 667]]) {
+    assert.deepEqual(fullLook({ w, h, ratio: wide }), { look: 'side', turned: true, clear: false });
+    assert.deepEqual(fullLook({ w, h, ratio: tall }), { look: 'up', turned: false, clear: false });
+  }
+  for (const [w, h, clear] of [[1280, 800, true], [1000, 800, true], [850, 800, true], [1920, 1080, false]]) assert.deepEqual(fullLook({ w, h, ratio: wide }), { look: 'lap', turned: false, clear }, `${w}`);
+  assert.equal(fullLook({ w: 1200, h: 600 + FOOT, ratio: 2 }).clear, true); assert.equal(fullLook({ w: 1200, h: 599 + FOOT, ratio: 2 }).clear, false);
+});
+
+// ---- Only the demos, until sp01.
+test('a real gig’s page has none of it: no full screen of the new kind, no ten seconds', () => {
+  const js = page('client/viewer/player.js');
+  assert.match(js, /if \(WATCH\) fullIs\(full\); else fullMoves\(full\);/);
+  assert.match(js, /if \(!WATCH \|\| wasLive \|\| ended\) v\.classList\.remove\('on'\)/);
+  assert.match(js, /TRY\?\.stopped\(\)/); assert.match(js, /TRY\?\.playing\(\)/);
+  assert.doesNotMatch(js + page('client/viewer.js') + page('client/viewer/watch.js'), /^import .*wayon/m); // only viewer/try.js has it, and only a demo loads that
+});

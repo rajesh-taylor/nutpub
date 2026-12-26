@@ -3,7 +3,7 @@
 // phones, with nothing to fill in. Make your own ticket: a night of their own written with real keys and a picture added or borrowed, then
 // the same phones with their words: their page, a ticket to it, and their door. Longy at The Fickle Pickle sells two: Watch online is bought, watched and stopped, its two
 // prices written, or the one for home left empty. No sound is ever played. It checks: what they wrote or added never leaves the browser; one amber press at most; nothing sideways; a reload stays where it
-// was; Go back keeps their words, Start again begins afresh; no email address, and /join is the small way in at the top.
+// was; Go back keeps their words, Back to Demo begins afresh; no email address, and /join is the small way in at the top.
 //   SITE=http://localhost:8841 node scripts/try.js        (ENGINES=webkit: one engine; SHOTS=<folder>: pictures of each step)
 import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -85,6 +85,33 @@ async function walk(browser, engine, demo, size, stage) {
   };
   const h1 = async () => (await p.locator('.try-end h1').textContent()).replace(/\s+/g, ' ').trim();
   const tap = (sel) => (SIZES[size].hasTouch ? p.locator(sel).tap() : p.locator(sel).click());
+  // Full screen and Stop (dg01e4). A phone: a tip in sats from full screen with an empty wallet, then the sats moved, and the last
+  // page. A laptop's window, with no sats: Play calls the ten seconds off, and stopped again they run out by themselves.
+  const after = async (f, name) => {
+    const phone = !!SIZES[size].hasTouch; const go = (sel) => (phone ? f.locator(sel).tap() : f.locator(sel).click()).catch((e) => { throw new Error(`${sel}: ${/<[^\n]*(intercepts|not visible|outside)[^\n]*/.exec(e.message)?.[0] || e.message.split('\n')[0]}`); });
+    const has = (c) => f.locator('body').evaluate((e, x) => e.classList.contains(x), c);
+    const over = f.locator('.w-over');
+    await go('#full'); await over.waitFor();
+    need(await has('turned') === phone && await over.locator('#say').count() === 1 && await over.locator('.w-goal').count() === 1, `${name}: full screen isn’t set out`);
+    await go('.f-talk'); need(await has('hush'), `${name}: the bubble doesn’t hide the comments`); await go('.f-talk'); need(!(await has('hush')), `${name}: the bubble doesn’t bring them back`);
+    await go('.f-tip'); need(await f.locator('.taps').innerText().then((t) => /£3\s+£5\s+£10/.test(t)), `${name}: £ doesn’t have its three`);
+    if (phone) {
+      await go('.seg [data-m="sats"]'); need(/21[\s\S]*210[\s\S]*2,100/.test(await f.locator('.taps').innerText()), `${name}: ₿ doesn’t have the artist’s own three`);
+      await go('.taps button >> nth=0'); await f.locator('#say-thanks .linkish').waitFor(); await go('#say-thanks .linkish');
+      await f.locator('#say-thanks', { hasText: 'added' }).waitFor(); await go('.taps button >> nth=0');
+      await f.locator('.received').waitFor(); await looks(`${name}-full`);
+    } else { await go('.f-back'); need(!(await has('tipping')), `${name}: ‹ doesn’t go back to the comment`); }
+    await go('#full'); need(!(await has('full')) && await f.locator('.w-side #say, #chat #say').count() > 0, `${name}: out of full screen the comment box isn’t back`);
+    await go('#play'); await f.locator('body.stopped').waitFor();
+    need(await f.locator('.w-stopped').innerText().then((t) => /^stopped$/i.test(t.trim())), `${name}: Stop says ${await f.locator('.w-stopped').innerText()}`);
+    await looks(`${name}-stopped`);
+    if (phone) {
+      need(/These sats are yours/.test(await f.locator('.w-purse').innerText()), `${name}: the sats left aren’t spoken of`);
+      await go('.w-btns .btn.primary'); return;
+    }
+    await go('#big-play'); await p.waitForTimeout(11_000); need(await p.locator('.try-end h1').count() === 0 && await has('playing'), `${name}: Play didn’t call the ten seconds off`);
+    await go('#play');
+  };
   // To the door, on whichever night the page holds.
   const through = async (name) => {
     await p.locator(DEMOS[demo].get).waitFor();
@@ -110,7 +137,7 @@ async function walk(browser, engine, demo, size, stage) {
       await p.keyboard.press('Enter');
       await f.locator('#feed li', { hasText: 'From my sofa' }).waitFor();
       need(await f.locator('#feed li', { hasText: 'left by' }).count() === 0, `${name}: somebody else’s words in the chat`);
-      await f.locator('#play').click();
+      await after(f, name);
     } else await tap('.try-before .tp-go');
     await p.locator('.try-end h1').waitFor();
     need(!(await p.locator('.tp-main').isVisible()), `${name}: the ticket page still shows under the last screen`);
@@ -128,7 +155,7 @@ async function walk(browser, engine, demo, size, stage) {
       const page = await its.locator('body').evaluate((e) => e.textContent);
       need(!/mabel|quince/i.test(page) && (!D.two || (/£60/.test(page) && /£10/.test(page))), `${when}: not the demo’s own page`);
       need((await p.locator('.try-phones figcaption b').allTextContents()).join() === (D.two ? 'The page,Fan’s ticket,The show,The door' : 'The page,Fan’s ticket,The door'), `${when}: the names over the phones`);
-      need((await p.locator('.try-on').innerText()) === 'Make your own ticket' && (await p.locator('.try-links').innerText()).trim() === 'Start again', `${when}: the ways on`);
+      need((await p.locator('.try-on').innerText()) === 'Make your own ticket' && (await p.locator('.try-links').innerText()).trim() === 'Back to Demo', `${when}: the ways on`);
     };
     await through('1-demo');
     // A room's ticket has a screen of its own first: the ticket with its line going round, what it does, and one press on. Watch
@@ -254,7 +281,7 @@ async function walk(browser, engine, demo, size, stage) {
     await p.reload();
     await theirs('a reload');
     // Go back, alone under the phones, keeps them; back once more is the demo's own night,
-    // theirs still kept; Start again drops them; so does the demo's own address.
+    // theirs still kept; Back to Demo drops them; so does the demo's own address.
     need((await p.locator('.try-links').innerText()).trim() === '‹ Go back', `under the phones: ${await p.locator('.try-links').innerText()}`);
     await tap('.try-links button');
     need(await p.locator('.pt-write .pt-name').inputValue() === NAME && await p.locator('.pt-place').inputValue() === PLACE, 'Go back lost them');
@@ -267,14 +294,14 @@ async function walk(browser, engine, demo, size, stage) {
     need(await p.locator('.pt-write .pt-name').inputValue() === NAME, 'the demo’s own night lost them');
     await tap('.try-links button');
     await demos('and again');
-    // Start again loads the page afresh: the new one, never the one going. A load that never connected is opened again, as above.
+    // Back to Demo loads the page afresh: the new one, never the one going. A load that never connected is opened again, as above.
     let lost = '';
     p.on('requestfailed', (r) => { if (r.isNavigationRequest() && r.frame() === p.mainFrame() && LOST.test(r.failure()?.errorText)) lost = r.failure().errorText; });
     const here = p.url();
     await tap('.try-links button');
     const afresh = () => p.waitForFunction((n) => { const t = document.getElementById('tp-artist')?.textContent; return !document.querySelector('.try-end') && t && t !== n; }, NAME, { timeout: 8000 });
-    await afresh().catch(async (e) => { if (!lost) throw e; console.log(`  ${at}: Start again never connected (${lost}), opened again`); await p.waitForTimeout(1500); await p.goto(here); await afresh(); });
-    need(await p.evaluate(() => sessionStorage.length) === 0, 'Start again kept their words');
+    await afresh().catch(async (e) => { if (!lost) throw e; console.log(`  ${at}: Back to Demo never connected (${lost}), opened again`); await p.waitForTimeout(1500); await p.goto(here); await afresh(); });
+    need(await p.evaluate(() => sessionStorage.length) === 0, 'Back to Demo kept their words');
   } catch (e) { bad(String(e.message || e).split('\n')[0].slice(0, 220)); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${demo}-${size}-${engine}-FAILED.png` }).catch(() => {}); }
   await ctx.close();
 }

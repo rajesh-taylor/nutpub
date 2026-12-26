@@ -109,9 +109,10 @@ const GIGS = {
   // Gig 3, Longy at The Fickle Pickle: the fan's night (agreed 16 Nov). Bought weeks ahead on the fan's phone from the
   // gig poster's QR: a £35 venue ticket with a pint on Longy in it (Bar collab, session 85c: the bar scans the door QR). The stream is free with tips (the venue ticket plays it too). The judge types Longy's two
   // stretch goals on Plan gig, so they start empty. His 1080p clip from the night (media/sets/longy-2).
-  pickle: { photos: { tall1: '/img/pickle-tall.jpg', wide1: '/img/pickle-wide.jpg', wide2: '/img/pickle-cheers.jpg' },
-    colours: { edge: '#db4355', eye: '#ad1f30' },
-    poster: { tx: 48, ty: 31 },
+  // Its photos: the black shirt night (Rajesh, 26 Dec); the red T-shirt ones went to his demo, below. One picture, one gig.
+  pickle: { photos: { tall1: '/img/longy-room-face.jpg', wide1: '/img/longy-room-wide.jpg', wide2: '/img/longy-room-wide.jpg' },
+    colours: { edge: '#4f43db', eye: '#3526d9' },
+    poster: { x: 59, y: 24, tx: 50, ty: 24 },
     show: {
       artist: 'Longy', page: 'longy', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', capacity: 120,
       // Gigs 3 and 4 folded into one (Rajesh 19 Nov): the night at the venue. The judge types the ticket's price, exactly
@@ -199,8 +200,9 @@ GIGS.ravens = { photos: { logo: '/logos/late-night-ravens.png' },
 // dg01b, Longy at The Fickle Pickle (fp01): £60 or 156,000 sats, with the photos of 24 Dec. `longy` is gig 1's name above, so
 // its address is /try/ficklepickle. dg01e2: Watch online too, £10 or 26,000 sats (a pound is 2,600 sats on every demo): the 90
 // seconds of his own set that gig 1 plays, and a chat that comes in as it goes.
-GIGS.ficklepickle = { photos: { tall1: '/img/longy-room-face.jpg', wide1: '/img/longy-room-wide.jpg' },
-  colours: { edge: '#4f43db', eye: '#3526d9' },
+// Rajesh, 26 Dec: his red T-shirt photos, from the night his 90 seconds were filmed: upright on a phone, singing on a laptop.
+GIGS.ficklepickle = { photos: { tall1: '/img/pickle-tall.jpg', wide1: '/img/longy-red-wide.jpg' },
+  colours: { edge: '#db4356', eye: '#ad1f31' },
   day: 5,
   show: {
     artist: 'Longy', page: 'longy', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', capacity: 120,
@@ -212,7 +214,7 @@ GIGS.ficklepickle = { photos: { tall1: '/img/longy-room-face.jpg', wide1: '/img/
     goals: [{ label: 'One more song', at: 52000 }, { label: 'His new song', at: 104000 }],
     tip: { label: 'Tip Longy', price: 13000 },
     nutzaps: [{ sats: 21, emoji: '⚡' }, { sats: 210, emoji: '🎸' }, { sats: 2100, emoji: '🎤' }],
-    poster: { x: 59, y: 24, tx: 50, ty: 24 }, // his face in each picture
+    poster: { x: 51, y: 26, tx: 48, ty: 33 }, // his face in each picture
   },
   pin: 'Live at The Fickle Pickle tonight. Cheers for coming!',
   // The crowd (dg01e3): its tips fill the glasses, unlike every other gig's scripted ones. to: tips whatever is missing up to
