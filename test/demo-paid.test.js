@@ -61,14 +61,14 @@ beforeEach(() => { realFetch = globalThis.fetch; });
 afterEach(() => { globalThis.fetch = realFetch; mock.timers.reset(); });
 
 // ---- The two gigs.
-test('both: ready to buy, room only, on their weekday weeks ahead, their own pictures, and Pay in Bitcoin has a key nobody holds', async () => {
+test('both: ready to buy, the Ravens in the room only and Longy’s online too, on their weekday weeks ahead, their own pictures, and Pay in Bitcoin has a key nobody holds', async () => {
   for (const [name, is] of Object.entries(PAID)) {
     await start(name);
     await k.on(async () => {
       const { show, problems } = await currentShow();
       assert.deepEqual(problems, [], name);
       assert.equal(isFree(show), false);
-      assert.deepEqual([show.date, show.stream.mode, show.door.on, show.ticket.on], [demoDay(is.day), 'off', true, true]);
+      assert.deepEqual([show.date, show.stream.mode, show.door.on, show.ticket.on], [demoDay(is.day), name === 'ravens' ? 'off' : 'ticket', true, true]);
       assert.equal(new Date(`${show.date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }), is.date);
       const { photo, pictures } = await photoInfo(show);
       assert.equal(!!pictures.logo, name === 'ravens');
@@ -209,7 +209,7 @@ test('the page: the demo card needs the server’s word, brings no Stripe script
   const card = page('client/ticketpage/card.js');
   const mine = card.slice(card.indexOf('async function payDemo'), card.indexOf('export function cardStart'));
   assert.doesNotMatch(mine, /openCard|cardtip|stripeFields/);
-  assert.match(card, /export function cardStart\(\) \{\n  if \(DEMO_CARD\) \{[^}]*payDemo;\n    return;\n/);
+  assert.match(card, /export function cardStart\(\) \{\n  if \(DEMO_CARD\) \{[\s\S]*?payDemo;\n    return;\n/);
   assert.equal(DEMO_PAY.card, 'Demo card, nothing is charged');
   for (const w of Object.values(DEMO_PAY)) { assert.ok(w.split(' ').length <= 9, w); assert.doesNotMatch(w, /\b(we|our|us|token|mint|server|cashu)\b/i, w); }
   // No card number anywhere the site runs from.

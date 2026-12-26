@@ -1,6 +1,6 @@
 // The gig page's live chat: the stretch goal, links, the mod bar, the pinned line, the messages and sending one.
 import { ask } from '../ask.js';
-import { tipped, MOD, show, opened, stage, modH, free, tippedHere, tick, pass } from '../viewer.js';
+import { TRY, tipped, MOD, show, opened, stage, modH, free, tippedHere, tick, pass } from '../viewer.js';
 import { paidFetch, refusal, trouble, balance } from './wallet.js';
 import { body } from './layout.js';
 import { byCard } from './card.js';
@@ -193,12 +193,14 @@ function tipAboveKeyboard() {
 // The words stay in the box until the tip has gone through, so a failed tip loses nothing.
 function said() {
   const text = $('say-text').value.trim();
+  if (TRY) return {}; // a demo: what a visitor writes is never sent (viewer/try.js draws it)
   return text ? { 'X-Message': encodeURIComponent(text) } : {};
 }
 var feedCatchUp = false; // var: the chat can draw before this line runs. Set by a send: the chat scrolls to the newest line once, even with the box still focused
 function sent() {
   feedCatchUp = true;
   if ($('say-text').value.trim()) todoMark('hello');
+  TRY?.says($('say-text').value.trim());
   sayBox.clear();
   // At once (session 73): the server has the line before it answers the tip. The 300 ms was left from 2 Nov, when
   // this ran as the tip was sent rather than after.
@@ -266,6 +268,7 @@ export function chatStart2() {
     }
     const text = $('say-text').value.trim();
     if (!text) { if (show.comments === false) box.focus(); return; }
+    if (TRY) return TRY.wrote(text);
     if (TIP_ONLY) { thank(TIP_FIRST); box.focus(); return; } // nothing sent, nothing paid
     const r = await fetch('/api/message', { method: 'POST', headers: { 'X-Pass': pass, ...modH(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
     if (r.ok) { sayBox.clear(); todoMark('hello'); tick().catch(() => {}); return; }

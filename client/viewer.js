@@ -11,7 +11,7 @@ import { todoTip, todoDraw, todoMark, judgeBoxStart1, judgeBoxStart2, judgeBoxSt
 import { liveFees, unlockAudio, playing, readyLive, pays, stop, play, nextPiece, playerStart1, playerStart2, playerStart3 } from './viewer/player.js';
 import { nutzapButton, tip, tipsStart1, tipsStart2 } from './viewer/tips.js';
 import { qrOpen, myDoor, split, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, ticketTab, withTicket, pint, tidyKeys, ticketStart1, ticketStart2, ticketStart3, ticketStart4 } from './viewer/ticket.js';
-import { lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
+import { feed, sayBox, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
 import { nostrStart } from './viewer/nostr-sign-in.js';
 import { received, W } from './viewer/received.js';
 import { nightWords, todayWord, isFree, nightIsOver } from './ticketview.js';
@@ -52,7 +52,11 @@ moneyStart1();
 
 // The first questions (se24, session 75): asked again until answered, so a dropped signal never leaves a blank page.
 // The mint's address comes with the gig, so a slow mint holds nothing up here: only the wallet waits for it.
-const { mint, show, photo: showPhoto, photos: showPhotos = {}, shelf: showShelf = [], roles: photoRoles = {}, pictures, colours = null, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null } = await ask('/api/show').then((r) => r.json());
+const SHOW_INFO = await ask('/api/show').then((r) => r.json());
+// A demo's show (dg01e2; viewer/try.js), or null: every other gig. No Stripe form on one: its card is the demo's own.
+const TRY = SHOW_INFO.demo ? await import('./viewer/try.js') : null;
+if (TRY) { SHOW_INFO.cardTips = null; document.body.classList.add('show-try'); await fetch('/api/try/show', { method: 'POST' }).catch(() => {}); } // its chat from the start
+const { mint, show, photo: showPhoto, photos: showPhotos = {}, shelf: showShelf = [], roles: photoRoles = {}, pictures, colours = null, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null } = SHOW_INFO;
 const health = { mint };
 document.title = `${show.artist || show.title || 'The show'} · The NutPub`;
 $('billing').textContent = show.title;
@@ -246,6 +250,7 @@ let opened = false;
 let opensAt = null;
 let skew = 0; // the server's clock less this phone's, so every countdown ends together
 function takeStage(s) {
+  if (TRY) { opened = true; return 'on'; } // weeks away, and on
   opened = s.stage === 'open' || s.stage === 'on';
   nightOver = s.stage === 'closed';
   opensAt = s.opensAt || null;
@@ -512,7 +517,7 @@ async function tick() {
   }
   if (shownAt && now.show) { Object.assign(show, now.show); words(); }
   shownAt = now.updated;
-  tickEvery = now.every || 2;
+  tickEvery = TRY ? 1.5 : now.every || 2;
   const next = takeStage(now);
   liveOn = !!now.live && (opened || !!MOD);
   whenLine();
@@ -557,8 +562,9 @@ render();
 cardStart2();
 tidyKeys();
 if (!TICKET_VIEW && !PLAYER) resumePaying(); // a payment the signal cut off: sent again (paying.js)
+TRY?.start({ play: () => { nextPiece(0); play(); }, chat: feed, box: sayBox });
 document.body.classList.add('ready'); // the page shows once it knows what to show (no flash of Doors before the ticket)
 tick().catch(() => {}).finally(nextTick);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick().catch(() => {}).finally(nextTick); });
 
-export { health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, judgeGig, spentHere, ticketHere, gonePass, zapTo };
+export { TRY, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, judgeGig, spentHere, ticketHere, gonePass, zapTo };

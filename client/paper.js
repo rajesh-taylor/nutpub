@@ -1,5 +1,6 @@
 // The paper ticket (dg01c; drawn in fp01, 25 Dec): a thick card ticket with a stub that lifts, on a dark table. public/paper.css
-// draws it; this makes its pieces. The end of a demo has it now (ticketpage/try.js), the homepage next (fd01). Words are
+// draws it; this makes its pieces. The blank one is at the end of a demo (ticketpage/try.js); the printed ones are for
+// the homepage next (fd01). Words are
 // always set as text: a visitor writes on one.
 export const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
 const span = (cls, ...kids) => el('span', { className: cls }, ...kids);
@@ -20,7 +21,7 @@ export const printed = ({ name, day = null, lines = [], big = '', sats = '', art
 // The night, the same on every ticket: the date in the poster's letters, the time small under it, as on the ticket page, so
 // neither runs across a photo (Rajesh, 25 Dec).
 export const night = (day, time) => [span('pt-day', day), time ? span('pt-time', `Starts ${time}`) : null];
-export const admit = () => span('pt-admit', 'Admit one');
+export const admit = (words = 'Admit one') => span('pt-admit', words);
 export const inTick = () => span('pt-in', 'In'); // the door's own tick, on the torn stub
 
 // The biggest letters that fit a width in two lines, never breaking a word (one far too long breaks, at the smallest).

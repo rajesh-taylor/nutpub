@@ -8,11 +8,14 @@ export const MOST = 48; // letters, for each: what the ticket holds in two lines
 const tidy = (s) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, MOST).trim() : '');
 const NAVY = '#1f3350'; const GROUND = '#1c1611';
 
-export const written = (name, place) => ({ name: tidy(name), place: tidy(place) });
+// The two prices on Longy's blank ticket (dg01e2), in whole pounds, three figures at most; '' when there's none.
+export const pound = (s) => String(s ?? '').replace(/\D/g, '').replace(/^0+/, '').slice(0, 3);
+export const written = (name, place, room, home) => ({ name: tidy(name), place: tidy(place), room: pound(room), home: pound(home) });
 export function keepYours(w) { try { if (w) sessionStorage.setItem(KEEP, JSON.stringify(w)); else sessionStorage.removeItem(KEEP); } catch {} }
 export function yoursHere() {
-  try { const w = JSON.parse(sessionStorage.getItem(KEEP) || 'null'); const mine = written(w?.name, w?.place); return mine.name ? mine : null; } catch { return null; }
+  try { const w = JSON.parse(sessionStorage.getItem(KEEP) || 'null'); const mine = written(w?.name, w?.place, w?.room, w?.home); return mine.name ? mine : null; } catch { return null; }
 }
+export const forget = () => { keepYours(null); dropPic(); };
 // ---- The picture (dg01d): a photo or a logo they add, or one of Rajesh's.
 const PIC = 'nutpub-yours-pic';
 export const picHere = () => { try { return JSON.parse(sessionStorage.getItem(PIC) || 'null'); } catch { return null; } };
@@ -28,24 +31,33 @@ export async function keepPic(file) {
     const x = c.getContext('2d');
     x.fillStyle = GROUND; x.fillRect(0, 0, c.width, c.height); // under a logo with no ground of its own
     x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
-    try { sessionStorage.setItem(PIC, JSON.stringify({ url: c.toDataURL('image/jpeg', quality), logo: ratio > 0.9 && ratio < 1.11, tall: ratio <= 0.9 })); return; } catch { /* full */ }
+    try { sessionStorage.setItem(PIC, JSON.stringify({ url: c.toDataURL('image/jpeg', quality), logo: ratio > 0.9 && ratio < 1.11, tall: ratio <= 0.9, ratio })); return; } catch { /* full */ }
   }
   throw new Error('no room');
 }
-// One of Rajesh's own, with nobody in it, for whoever has no picture to hand: the mask on Peggy Sue's wall.
-const LENT = { url: '/img/lent-mask.jpg', lent: true, tall: true };
-export const lend = () => { try { sessionStorage.setItem(PIC, JSON.stringify(LENT)); } catch {} };
-// The demo's gig, as this visitor's: their name and place, free, no support act, no line about it.
-// was: the demo's own pictures, for its ticket on the last screen. fresh: opened again from the demo's own address.
-export async function putOn(info, fresh) {
-  if (fresh) { keepYours(null); dropPic(); }
+// One of Rajesh's own, for whoever has no picture to hand. Never the same one on two demos (his, 26 Dec): a new one goes in here
+// under its demo's name, tall if it's taller than it's wide. look: a class of its own in try.css, if it needs placing.
+const MASK = { url: '/img/lent-mask.jpg', lent: true, tall: true, look: 'pt-mask' }; // the mask on Peggy Sue's wall
+const LENT = { ficklepickle: MASK };
+const lentFor = (demo) => LENT[demo] || MASK; // the mask stands in until the others have their own
+export const lend = (demo) => { try { sessionStorage.setItem(PIC, JSON.stringify(lentFor(demo))); } catch {} };
+// The demo's gig as this visitor's, in the phones on the last screen: their name and place, no support act, no line about it.
+// Free, unless the demo sells both tickets (Longy at The Fickle Pickle): then the prices they wrote, in sats at the demo's own
+// pound, worked out here. No price for home: a night in a room only. Neither: free, as the others are.
+export function putOn(info) {
   const mine = yoursHere();
-  info.was = { pictures: info.pictures };
   if (!mine) return null;
+  const { ticket, stream, online } = info.show;
+  const both = stream?.mode === 'ticket' && ticket?.fiat > 0;
+  const priced = (t, fiat) => Object.assign(t, { fiat: Number(fiat), price: Math.round(Number(fiat) * (t.price / t.fiat)) });
+  const room = both && mine.room;
+  if (room) priced(ticket, room);
+  if (room && mine.home) priced(online, mine.home);
+  else if (stream) stream.mode = 'off';
   Object.assign(info.show, { artist: mine.name, venue: mine.place || 'Your address here', town: '', postcode: '', support: '', description: '' });
-  Object.assign(info.show.ticket, { free: true, price: null, fiat: null, locked: false }); // what anybody invited can run now
+  if (!room) Object.assign(ticket, { free: true, price: null, fiat: null, locked: false }); // what anybody invited can run now
   info.show.capacity ||= 100;
-  const { url, logo } = picHere() || LENT; // never a hole on the finished page
+  const { url, logo } = picHere() || lentFor(info.demo); // never a hole on the finished page
   info.show.poster = { ...info.show.poster, tx: 50, ty: 24 };
   info.pictures = logo ? { logo: { url, small: url, id: 'yours' } } : { phone: { url, small: url, id: 'yours' } };
   info.colours = { ...info.colours, edge: NAVY, eye: NAVY, ground: GROUND };

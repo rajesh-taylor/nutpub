@@ -15,30 +15,52 @@ export function demoDay(weekday, today = ukTime().slice(0, 10)) {
 export const DEMO_WORDS = {
   after: 'No email, no account.', // under Get my ticket: the Demo tag says the rest
   door: 'Show at the door', // the words under the ticket's QR (Rajesh, 25 Dec: Check it in at the door doesn't read well)
+  watch: 'Watch now', // Watch online (dg01e2): the show, at once
   asIf: (date) => `Let’s say it’s ${dayLong(date)}.`, // the date is weeks away
-  // The last screen (dg01c, Rajesh's pick of three, 25 Dec): the torn ticket for a fan, a blank one for whoever runs nights.
-  asked: 'No name. No email. No account.', // under the torn ticket on a free demo: they've just done it
-  straight: (who) => `Paid straight to ${who}.`, // the same place on a paid one
-  tag: 'Demo', kind: 'Demo · venue ticket', // a real artist in a real place: nobody should turn up
-  going: ['Going to one?', 'That’s all you do.'],
-  running: ['Running one?', 'Now make yours.'], // Rajesh's words
+  tag: 'Demo', kind: 'Demo · venue ticket', kindHome: 'Demo · watch online', // a real artist in a real place: nobody should turn up
+  you: 'You', // their own line in the show's chat: it stays in the browser
+  // The ticket on a screen of its own (dg01e2, Rajesh's idea, 26 Dec), once it's been shown at the door: what the code, saving,
+  // the phone's wallet and no signal do for a fan. A demo's ticket leaves saving and wallets out, so it's said here, not pressed.
+  how: 'How your ticket works.',
+  works: [
+    ['Save it with your face or fingerprint.', 'Then it opens on any of your phones.'],
+    ['Add a reminder to your phone’s wallet.', 'Apple or Google. The ticket stays on its own page.'],
+    ['No signal? It still works.', 'Once you’ve opened it on that phone.'],
+    ['The line goes round, the code changes.', 'Updated every 10 seconds, so old screenshots can’t be scalped.'], // last: the first three matter most to a fan (his order and words)
+  ],
+  on: 'See the organiser’s side',
+  // The last screens (dg01e2, Rajesh's order, 26 Dec): the demo's own night in phones, as whoever runs it has it; only then, and
+  // only if they press for it, a blank ticket, and the same phones with their night on them.
+  side: ['That’s the fan’s side.', 'Here’s the organiser’s.'], // Rajesh's words
+  make: 'Make your own ticket', // the way on, amber (his: "Make yours" didn't say what)
+  turn: 'Your turn.', // over the blank ticket
+  sale: 'See demo ticket for sale', // Rajesh's words: the last press, under everything there is to do
   name: (meetup) => (meetup ? 'Your meetup' : 'Your night'),
   place: 'Type the address here',
-  seeIt: ['See', 'it'],
+  room: 'Room', home: 'Online', // over the two prices on Longy's blank ticket (dg01e2)
   yours: (meetup) => (meetup ? 'That’s your meetup.' : 'That’s your night.'),
-  // The phones on their last screen (dg01d): their page, a ticket to it, and their door. A name and a small line over each.
+  // The phones (dg01d, dg01e2): the page, a ticket to it, the show if it's online too, and the door. A name and a small line over
+  // each. its: the names on the demo's own night.
+  its: { page: 'The page', show: 'The show', doorSees: 'The door' },
   page: ['Your page', 'one link to send'],
-  ticket: ['Their ticket', 'no app, no wallet needed'],
-  doorSees: ['Your door', 'if you want one'],
+  ticket: ['Fan’s ticket', 'no app, no wallet needed'],
+  show: ['Your show', 'chat with fans, get tips'],
+  doorSees: ['Your door', 'if you need one'],
   scanning: 'Your door, scanning a ticket',
-  addPic: 'Add a picture',
-  lend: 'or use one of mine',
-  another: 'Another picture',
+  addPic: 'Add your own photo', // Rajesh's words
+  lend: 'Use test picture',
+  another: 'Another photo',
   notPic: 'I can’t open that one. Try another.',
-  change: 'Change my ticket',
+  back: '‹ Go back', // under their phones, on its own: the blank ticket again, their words still on it; under that, the demo's phones (one arrow: two mean "to the very start")
   code: 'Got an invite?', // quiet, at the top: an invited person's own link opens it by itself
   again: 'Start again',
   noSignal: 'No signal. Press again.',
+};
+// Your show, the phone on the last screen (dg01e2; drawn in dg01e, picture 7): a still of a show under way. who, words, a tip.
+export const SHOW_STILL = {
+  chat: [['guest 30aa', 'Evening all 👋'], ['guest 72e1', 'Hello from Leeds'], ['ludlow_lil', 'That solo! 🎸', '2,100 sats', 'btc'], ['guest 0e4f', 'My mum loves this one'],
+    ['guest 55fd', 'Turn it up!'], ['guest b73c', 'Worth staying in for', '£5'], ['guest 9ea1', 'Glasgow says hello'], ['guest 6c70', 'One more song!', '£5']],
+  goal: 'One more song', far: '£15 of £20', part: 0.75, live: 'Live', box: 'Your comment', tip: 'Tip',
 };
 // A paid demo's two ways to pay (dg01b): neither asks for anything. Said on the button, and while it's being paid.
 export const DEMO_PAY = {

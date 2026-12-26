@@ -1,0 +1,3 @@
+/* A demo's show (dg01e2), on a demo's stage only (server/app.js): the show page as it is, without the parts that belong to the
+   people who run a night. dg01e3 gives it its new look here. */
+.show-try :is(.im-mod, .nostr-in, #tt-venue) { display: none !important; } /* nor a ticket to a room they chose not to buy: its link would leave the show */

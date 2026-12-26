@@ -48,11 +48,17 @@
     <div class="tp-row" id="tp-row">
       <!-- Before buying: what's in the ticket, the price, Pay in Bitcoin and Pay by card, equal and navy. -->
       <section class="tp-box" id="tp-buy" aria-labelledby="tp-kind">
-        <!-- tp07 (Rajesh's call b): a Room + Watch online gig asks which first, the price inside each; the chosen one amber,
-             In the room at first. Then its price big, then the two pays as ever. Other gigs: hidden. -->
-        <div class="tp-choice" id="tp-choice" role="radiogroup" aria-label="Which ticket" hidden>
-          <button type="button" class="tp-pick" id="pick-room" role="radio" data-kind="room"><span>In the room</span><b id="pick-room-price"></b></button>
-          <button type="button" class="tp-pick" id="pick-home" role="radio" data-kind="home"><span>Watch online</span><b id="pick-home-price"></b></button>
+        <!-- dg01e2 (drawn in dg01e): a gig that sells both. Two tickets, each with its price and its own two ways to pay; one
+             press buys (client/ticketpage/cards.js). Other gigs: hidden, and the one box below as ever. -->
+        <div class="tp-cards" id="tp-cards" hidden>
+          <section class="tc" data-kind="room" aria-labelledby="tc-room">
+            <div class="tc-face"><h2 class="bb" id="tc-room">In the room</h2><p class="tc-price"><b class="bb"></b><span></span></p><p class="tc-line">Includes watching online</p></div>
+            <div class="tc-pays"><button type="button" class="tp-pay" data-way="btc"><span>Bitcoin</span><small></small></button><button type="button" class="tp-pay" data-way="card"><span>Card</span><small></small></button></div>
+          </section>
+          <section class="tc" data-kind="home" aria-labelledby="tc-home">
+            <div class="tc-face"><h2 class="bb" id="tc-home">Watch online</h2><p class="tc-price"><b class="bb"></b><span></span></p></div>
+            <div class="tc-pays"><button type="button" class="tp-pay" data-way="btc"><span>Bitcoin</span><small></small></button><button type="button" class="tp-pay" data-way="card"><span>Card</span><small></small></button></div>
+          </section>
         </div>
         <div class="tp-box-top">
           <ul class="tp-gets" id="tp-gets"><li class="bb tp-kind" id="tp-kind"></li></ul>

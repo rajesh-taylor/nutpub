@@ -21,7 +21,7 @@ function lines(el, text) {
 }
 function bought() {
   const room = kind === 'room';
-  $('tk-kind').textContent = room ? (DEMO ? DEMO_WORDS.kind : 'Your ticket · the room') : 'Your ticket · watch online';
+  $('tk-kind').textContent = room ? (DEMO ? DEMO_WORDS.kind : 'Your ticket · the room') : DEMO ? DEMO_WORDS.kindHome : 'Your ticket · watch online';
   $('tk-artist').textContent = show.artist || '';
   $('tk-artist').classList.toggle('long', (show.artist || '').length > 12);
   // On the gig day the place leads (Rajesh, tp04: getting there is the job now): Tonight, then the venue big with its
@@ -52,9 +52,9 @@ function bought() {
   const can = passkeysWork() && !PREVIEW;
   const steps = ticketSteps({ show, kind, now: ukNow(), sealed: !door.mine && !!door.sealed, saved: !!door.passkey });
   $('tk-watch-row').hidden = !steps.watch;
-  $('tk-watch').href = `${path}?live`;
+  $('tk-watch').href = `${path}?live${room ? '' : '&as=home'}`; // the ticket it was bought as (dg01e2)
   watching = !!steps.watch;
-  const note = (night.inAt ? nightLines() : offline ? [NO_SIGNAL_TICKET] : steps.lines).filter(Boolean); // in at the door: the drink waiting, poured, or the night (85c)
+  const note = (night.inAt ? nightLines() : offline ? [NO_SIGNAL_TICKET] : DEMO && !room ? [] : steps.lines).filter(Boolean); // in at the door: the drink waiting, poured, or the night (85c); a demo's Watch online has its press there (try.js)
   lines($('tk-note'), note);
   if (showQr) { frameSay(QF, night.inAt ? SHOW_AT.bar : SHOW_AT.door, COLOURS.edge); qrDrawn = ''; doorQr(); }
   // Saved with a passkey: once, then a tick. Not in Plan gig's phone, nor where the browser can't.

@@ -31,7 +31,10 @@ export async function stripe(method, path, { json, form, account, idem } = {}) {
   let body;
   if (json) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
   if (form) { headers['Content-Type'] = 'application/x-www-form-urlencoded'; body = new URLSearchParams(form).toString(); }
-  const r = await fetch(`${API}${path}`, { method, headers, body, signal: AbortSignal.timeout(10000) });
+  const r = await fetch(`${API}${path}`, { method, headers, body, signal: AbortSignal.timeout(10000) }).catch((e) => { // too slow, or not there: the fan reads this one
+    console.log(`stripe ${method} ${path.split('?')[0]} ${e.name}`);
+    throw new Error('Stripe is slow to answer. Try again in a minute.');
+  });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
     console.log(`stripe ${method} ${path.split('?')[0]} ${r.status} ${String(data.error?.message || data.error?.code || '').slice(0, 200)}`);

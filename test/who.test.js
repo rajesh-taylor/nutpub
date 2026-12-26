@@ -12,7 +12,7 @@ const { kv, withStage, d1Stage } = await import('../server/db.js');
 
 const TABLE = {
   everyone: `
-    GET health · GET show · GET show/qr.svg · POST cue · POST handoff · POST pass · GET door/gig · POST door/word · GET door/front · POST door/open ·
+    GET health · GET show · GET show/qr.svg · POST cue · POST try/show · POST handoff · POST pass · GET door/gig · POST door/word · GET door/front · POST door/open ·
     POST door/handoff · GET door/practice · POST door/lock · GET stage · GET fan-qr.svg · GET tick · GET show/photo · GET show/photo/<id><small> ·
     GET rate · GET door/ticket.pkpass · GET door/ticket.gwallet · POST passkey/challenge · POST passkey/check · POST recover · GET stage/passkey ·
     POST stage/passkey · POST mod/invite · POST crew/handoff · POST card-tip/check · GET show/sold-out · POST late`, // anyone at all, a stranger too

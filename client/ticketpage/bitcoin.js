@@ -4,14 +4,18 @@ import { W } from '../viewer/received.js';
 import { payments, NOTHING } from '../paying.js';
 import { blindFor } from '../ticket.js';
 import { DEMO_PAY } from '../demo.js';
-import { $, say, wait, healthP, show, DEMO, kind, KEEP, sats, cardOk, payable, pass, ensurePass, myDoor, door, setDoor, setOver } from './base.js';
+import { $, say, wait, healthP, show, DEMO, kind, KEEP, sats, cardOk, payable, pass, ensurePass, myDoor, door, setDoor, setOver, pickKind } from './base.js';
+import { passHere } from '../two-tickets.js';
 import { landed, ticketWords } from './bought.js';
 import { view, setView, render } from '../ticketpage.js';
 
 // ---- Pay in Bitcoin: this browser's wallet is filled by an invoice for the price (any Lightning wallet, or a Cashu
 // wallet paying it), then pays the ticket at once. The mint's own fee (a sat or two) is added to the invoice.
-let wallet = null;
-let price = sats; // what this page asks; the artist's new one once it has been said (never paid without a press)
+// The room's and Watch online's (a gig that sells both has them on one page, dg01e2): each its own wallet and its own kept
+// payments in this browser, under the names they've always had. '' is the room's, '-home' Watch online's.
+const wallets = {};
+const dearer = {}; // the artist's new price once it has been said (never paid without a press)
+let price = 0; // what this press asks
 let paying = 0; // this Pay in Bitcoin's number: going back or paying by card stops the wait
 async function reserve() {
   try {
@@ -20,13 +24,15 @@ async function reserve() {
     return Math.ceil((ppk * 32) / 1000); // up to 32 coins a payment
   } catch { return 4; }
 }
-const open = async () => (wallet ??= await import('../wallet.js').then(async ({ openWallet }) => openWallet((await healthP).mint.url, `nutpub${KEEP}`)));
+const open = async (keep = KEEP) => (wallets[keep] ??= await import('../wallet.js').then(async ({ openWallet }) => openWallet((await healthP).mint.url, `nutpub${keep}`)));
 // Every payment is written down on this phone before it's made, and sent until its answer comes, on the next visit too (paying.js).
-const pays = payments({ name: `nutpub${KEEP}`, wallet: open, pass: () => pass, only: ['ticket'],
-  later: async (e) => { if (view !== 'bought') { paying += 1; await landed(ticketWords(satsText(e.sats), true)); } },
+const boxes = {};
+const box = (keep) => payments({ name: `nutpub${keep}`, wallet: () => open(keep), pass: () => (keep === KEEP ? pass : passHere(keep)), only: ['ticket'],
+  later: async (e) => { if (view !== 'bought') { paying += 1; await pickKind(keep ? 'home' : 'room'); await landed(ticketWords(satsText(e.sats), true)); } },
   unpaid: () => { if (view === 'btc' && !$('btc-error').hidden) $('btc-error-text').textContent = W.unpaid; else if (view === 'buy') say(W.unpaid); } });
+const pays = () => (boxes[KEEP] ??= box(KEEP));
 // Paid, then the signal went or the tab closed before the page heard: finished by itself.
-export const resumeBitcoin = () => pays.watch();
+export const resumeBitcoin = () => pays().watch();
 // The server's no, with its code kept (sold out, not ready), so the page can say it in a fan's words.
 const refused = async (res) => { const b = await res.json().catch(() => ({})); return Object.assign(new Error(b.detail || b.error || `Refused (${res.status})`), { code: b.error }); };
 const ticketUrl = () => (kind === 'home' ? '/api/door/ticket?as=home' : '/api/door/ticket');
@@ -34,8 +40,8 @@ const blindHeader = async () => (kind === 'room' ? { 'X-Blind': await blindFor(p
 async function payFromWallet() {
   $('btc-wait-text').textContent = 'Paid. Making your ticket…';
   $('btc-wait').classList.add('done');
-  const res = await pays.pay({ what: 'ticket', url: ticketUrl(), most: price, keep: await blindHeader() });
-  const fee = wallet?.lastFee || 0;
+  const res = await pays().pay({ what: 'ticket', url: ticketUrl(), most: price, keep: await blindHeader() });
+  const fee = wallets[KEEP]?.lastFee || 0;
   if (!res.ok) throw await refused(res);
   await landed(ticketWords(satsText(price)), fee ? W.fee(fee) : '');
 }
@@ -43,17 +49,18 @@ async function payFromWallet() {
 // jumps (session 85b); a no hides them and says so plainly, with Try again.
 const btcMaking = (on) => $('tp-btc').classList.toggle('making', on);
 function btcError(e) {
-  if (e.code === 'dearer') price = e.asks;
+  if (e.code === 'dearer') price = dearer[KEEP] = e.asks;
   if (e.code === 'over') { setOver(true); setView('buy'); return render(); } // the page says so, as a free one does
   if (!e.code && /fetch|sync|network|load failed|connection|timed? ?out|abort/i.test(`${e.name} ${e.message}`)) e = { message: NOTHING }; // the browser's or the wallet's own words for no signal
   btcMaking(false);
   $('btc-open').hidden = $('btc-scan').hidden = $('btc-qr-box').hidden = $('btc-copy').hidden = $('btc-wait').hidden = true;
-  $('btc-error-text').textContent = btcRefusal(e, { kept: !!wallet });
+  $('btc-error-text').textContent = btcRefusal(e, { kept: !!wallets[KEEP] });
   $('btc-error').hidden = false;
 }
 export function bitcoinStart() {
   $('pay-btc').onclick = async () => {
     const mine = ++paying;
+    price = dearer[KEEP] || sats;
     setView('btc');
     $('btc-back').hidden = !waysOf({ show, kind, cardOk, payable, door }).card;
     $('btc-line').textContent = DEMO ? DEMO_PAY.sats : btcLine(price); // a demo's: nothing to open, copy or scan (ticket.css .tp-try)
@@ -78,9 +85,9 @@ export function bitcoinStart() {
       }
       const asks = (await probe.json().catch(() => ({}))).amount;
       if (asks > price) throw Object.assign(new Error(W.dearer(satsText(asks))), { code: 'dearer', asks });
-      await open();
+      const wallet = await open();
       // One kept from before is the ticket: nothing more to pay in. A top-up paid while the page was away is counted first.
-      const waits = pays.list().some((e) => e.what === 'ticket' && !e.gone);
+      const waits = pays().list().some((e) => e.what === 'ticket' && !e.gone);
       const need = price + (await reserve());
       const have = waits ? need : await wallet.landTopups().then(() => wallet.balance());
       if (have < need) {

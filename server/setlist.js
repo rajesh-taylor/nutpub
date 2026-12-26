@@ -196,17 +196,32 @@ GIGS.ravens = { photos: { logo: '/logos/late-night-ravens.png' },
     streams: '23:00', lastOrders: '03:00',
     ticket: { on: true, price: 39000, fiat: 15, locked: true }, door: { on: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
   } };
-// dg01b, Longy at The Fickle Pickle (fp01): £60, room only, with the photos of 24 Dec. `longy` is gig 1's name above, so its
-// address is /try/ficklepickle.
+// dg01b, Longy at The Fickle Pickle (fp01): £60 or 156,000 sats, with the photos of 24 Dec. `longy` is gig 1's name above, so
+// its address is /try/ficklepickle. dg01e2: Watch online too, £10 or 26,000 sats (a pound is 2,600 sats on every demo): the 90
+// seconds of his own set that gig 1 plays, and a chat that comes in as it goes.
 GIGS.ficklepickle = { photos: { tall1: '/img/longy-room-face.jpg', wide1: '/img/longy-room-wide.jpg' },
   colours: { edge: '#4f43db', eye: '#3526d9' },
   day: 5,
   show: {
     artist: 'Longy', page: 'longy', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', capacity: 120,
     streams: '20:00', lastOrders: '23:00',
-    ticket: { on: true, price: 156000, fiat: 60, locked: true }, door: { on: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
+    ticket: { on: true, price: 156000, fiat: 60, locked: true }, door: { on: true },
+    stream: { mode: 'ticket', perMinute: null, freeMinutes: null }, online: { price: 26000, fiat: 10, locked: true }, set: 'longy-2',
+    tip: { label: 'Tip Longy', price: 5200 },
     poster: { x: 59, y: 24, tx: 50, ty: 24 }, // his face in each picture
-  } };
+  },
+  cues: [{ after: 2, text: 'Evening from Leigh-on-Sea 🌊' },
+    { after: 6, text: 'Go on Longy! 🎸' },
+    { after: 11, text: 'First one’s on me', sats: 13000 },
+    { after: 17, text: 'Glasgow says hello' },
+    { after: 23, text: 'This riff 🔥', sats: 7800 },
+    { after: 31, text: 'Watching with my mum' },
+    { after: 38, text: 'Worth staying in for', sats: 13000 },
+    { after: 47, text: 'Turn it up!' },
+    { after: 56, text: 'That red guitar 😍' },
+    { after: 66, text: 'One more song!', sats: 5200 },
+    { after: 76, text: 'Best seat in the house, my sofa' },
+    { after: 84, text: '👏👏👏' }] };
 // dg01d, Longy at Peggy Sue's: a free night in a pub, room only. What anybody invited can run first.
 GIGS.peggysues = { photos: { tall1: '/img/longy-peggy-tall.jpg', wide1: '/img/longy-peggy-wide.jpg' },
   colours: { edge: '#5643db', eye: '#3d26d9' },
@@ -277,6 +292,16 @@ export async function cue(n) {
   if (id) await kv.set('cuedIds', [...(await kv.get('cuedIds', [])), id].slice(-60));
   // Its Nutzap tag: a row keyed by minus the message's id, so it never meets a real coin's (Takings joins on those).
   if (id && c.nutzap) await run('INSERT INTO nutzaps (locked, message, pubkey, name, event, at) VALUES (?, ?, ?, ?, ?, ?)', -id, id, '', c.nostr || null, '{}', new Date().toISOString());
+  return true;
+}
+
+// A demo's show from its first second each time it's opened (dg01e2): a few people in already, and nobody else's words.
+export async function showAfresh() {
+  if (!(await tryNow())) return false;
+  await run('DELETE FROM messages');
+  await kv.set('cued', []);
+  await kv.set('cuedIds', []);
+  for (const text of ['Is this on?', 'Evening all', 'Got my tea, ready']) await addMessage(randomHex(16), text);
   return true;
 }
 

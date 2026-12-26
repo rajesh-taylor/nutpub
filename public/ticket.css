@@ -160,7 +160,7 @@ body.tp {
 .tk-watch { margin-top: var(--s2); }
 .tk-bottom p { font-size: 16px; line-height: 1.45; }
 .tk-bottom p.tk-watch { line-height: 1.2; }
-.tk-bottom p span { display: block; } /* the door QR's three short lines */
+.tk-bottom p > span { display: block; } /* the door QR's three short lines */
 .tk-qr { flex: none; display: flex; flex-direction: column; gap: var(--s2); }
 .tk-qr img { width: 260px; height: 260px; border-radius: var(--s2); background: var(--paper); display: block; }
 .tk-qr img:not([src]) { visibility: hidden; } /* not drawn yet: never a phone's broken-picture sign (dg01c) */
@@ -434,27 +434,65 @@ body.tp {
 .tp-circle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .tp-circle:hover { border-color: var(--paper); }
 .tp-circle:active { background: var(--pressed); }
-.tp-circle:focus-visible, .tp-pick:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.tp-circle:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .tp[data-view="card"] .tp-tags, .tp[data-view="btc"] .tp-tags { display: none; }
 
-/* The choice: two stacked, the label left and its price right, inside the button (Plex 600); the chosen one amber. */
-.tp-choice { display: flex; flex-direction: column; gap: var(--s2); }
-.tp-choice[hidden] { display: none; }
-.tp-pick { box-sizing: border-box; min-height: var(--btn); width: 100%; display: flex; align-items: center; gap: var(--s3);
-  padding: 0 var(--s4); border-radius: var(--r); background: var(--raised); border: 1px solid var(--line2); color: var(--paper);
-  font: 600 17px/1.2 var(--body); text-align: left; cursor: pointer; }
-.tp-pick span { flex: 1; }
-.tp-pick b { font-weight: 600; }
-.tp-pick:active { background: var(--pressed); }
-.tp-pick[aria-checked="true"] { background: var(--amber); border-color: var(--amber); color: var(--ink); cursor: default; }
-.tp-pick:disabled { color: var(--smoke); cursor: default; }
-
-/* With the choice: its price big in Bebas above the pays; the kind's label and "Or watch online" go (the choice says them). */
-.tp-both .tp-gets { display: none; }
-.tp-both .tp-box-top { justify-content: flex-start; align-items: baseline; }
-.tp-both .tp-price { flex-direction: row; align-items: baseline; gap: var(--s3); text-align: left; }
-.tp-both .tp-price .bb { font-size: 52px; line-height: .9; }
-.tp-both .tp-home { display: none; }
+/* The two tickets of a gig that sells both (dg01e2; drawn in dg01e, Rajesh's picks), brown card with a tear and its notches.
+   A phone: one light row each, the price beside "Bitcoin" and "Card", so the photo keeps its room; a phone held sideways too.
+   A laptop: the whole words, and the page's own QR beside the two, outside them. Never amber: neither is more right. */
+.tp-cards { display: grid; gap: 12px; }
+.tp-cards[hidden], .tc-pays[hidden], .tc [hidden] { display: none; }
+.tp-both .tp-home, .tp-both #tp-buy > .tp-box-top { display: none !important; }
+.tp.tp-both[data-view="buy"] #tp-buy { background: none; border: 0; border-radius: 0; padding: 0; }
+.tc { --notch: 173px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.tc::before, .tc::after { content: ""; position: absolute; right: calc(var(--notch) - 9px); width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; background: var(--brown); border: 1px solid var(--line); }
+.tc::before { top: -10px; clip-path: inset(9px 0 0 0); } .tc::after { bottom: -10px; clip-path: inset(0 0 9px 0); }
+.tc-face { min-width: 0; padding: 14px 8px 13px 16px; }
+.tc h2.bb { margin: 0 0 5px; font-size: 25px; line-height: 1; letter-spacing: .04em; white-space: nowrap; }
+.tc .tc-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; }
+.tc-price b.bb { font-size: 33px; line-height: 1; letter-spacing: .02em; }
+.tc-price span { font: 500 14px/1 var(--body); color: #d5ccb9; white-space: nowrap; }
+.tc .tc-line { display: none; }
+.tc-pays { box-sizing: border-box; width: var(--notch); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: 1.14fr 1fr; gap: 8px; align-items: center; padding: 0 12px; border-left: 1.5px dashed rgb(242 229 202 / .28); }
+.tc-pays:has([hidden]) { grid-template-columns: minmax(0, 1fr); }
+.tc .tp-pay { min-height: 52px; padding: 0 4px; background: rgb(242 229 202 / .04); border-color: rgb(242 229 202 / .38); font: 600 15.5px/1.2 var(--body); }
+.tc .tp-pay small { display: none; }
+.tc .tp-pay:active { background: var(--pressed); }
+.tc .tp-pay.busy span { display: none; } .tc .tp-pay.busy small { display: block; font-size: 14px; color: var(--paper); } /* Paying… */
+.tc.out { color: var(--smoke); } .tc.out::before, .tc.out::after { display: none; }
+.tc.out .tc-price b.bb { font-size: 27px; }
+@media (min-width: 761px) {
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-row { display: grid; grid-template-columns: minmax(0, 1fr) 186px; gap: 36px; align-items: start; background: none; border: 0; border-radius: 0; }
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open { padding: 12px 0 0; border: 0; justify-content: flex-start; font-size: 16px; text-align: center; }
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open img { width: 186px; height: 186px; }
+  .tp.tp-both[data-view="buy"] #tp-open::before, .tp.tp-both[data-view="buy"] #tp-open::after { display: none; }
+  .tp-both:not(.tp-side) .tp-cards { gap: 16px; grid-auto-rows: 1fr; } /* the two tickets the same size */
+  .tp-both:not(.tp-side) .tc { --notch: 400px; grid-template-columns: minmax(0, 1fr) auto; border-radius: 14px; }
+  .tp-both:not(.tp-side) .tc::before, .tp-both:not(.tp-side) .tc::after { right: calc(var(--notch) - 11px); width: 22px; height: 22px; } .tp-both:not(.tp-side) .tc::before { top: -12px; clip-path: inset(11px 0 0 0); } .tp-both:not(.tp-side) .tc::after { bottom: -12px; clip-path: inset(0 0 11px 0); }
+  .tp-both:not(.tp-side) .tc-face { display: grid; align-content: center; gap: 10px; padding: 18px 26px; }
+  .tp-both:not(.tp-side) .tc h2.bb { margin: 0; font-size: 40px; }
+  .tp-both:not(.tp-side) .tc-price b.bb { font-size: 44px; }
+  .tp-both:not(.tp-side) .tc .tc-line { display: block; font-size: 16px; line-height: 1.3; color: var(--smoke); }
+  .tp-both:not(.tp-side) .tc-pays { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: row; gap: 14px; padding: 18px 24px 18px 26px; }
+  .tp-both:not(.tp-side) .tc-pays { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .tp-both:not(.tp-side) .tc-pays:has([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .tp-both:not(.tp-side) .tc .tp-pay { min-height: 72px; gap: 3px; font-size: 19px; line-height: 1.25; } .tp-both:not(.tp-side) .tc .tp-pay small { display: block; font-size: 17px; color: #d5ccb9; white-space: nowrap; }
+  .tp-both:not(.tp-side) .tc:not(.out) .tc-price { display: none; } /* it's in the buttons; a sold-out room says only that */
+  .tp-both:not(.tp-side) .tc.out .tc-line { display: none; }
+  .tp-both:not(.tp-side) .tc .tp-pay.busy span { display: block; }
+}
+/* A laptop's narrower window: the pays closer, and the photo lower, so both tickets are in sight. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .tp-both:not(.tp-side, .tp-sleeve) .tp-hero { height: min(55vh, calc(100vh - 395px)); min-height: 270px; }
+  .tp-both:not(.tp-side) .tc { --notch: 330px; }
+  .tp-both:not(.tp-side) .tc-face { gap: 6px; padding: 16px 12px 16px 22px; }
+  .tp-both:not(.tp-side) .tc h2.bb { font-size: 34px; } .tp-both:not(.tp-side) .tc-price b.bb { font-size: 38px; } .tp-both:not(.tp-side) .tc .tc-line { font-size: 15px; }
+  .tp-both:not(.tp-side) .tc-pays { gap: 10px; padding: 16px; }
+}
+@media (min-width: 761px) and (max-width: 940px) {
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-row { grid-template-columns: minmax(0, 1fr) 150px; gap: 24px; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open img { width: 150px; height: 150px; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open { font-size: 15px; }
+  .tp-both:not(.tp-side) .tc { --notch: 298px; }
+}
+@media (max-width: 400px) { .tc { --notch: 158px; } .tc-face { padding-left: 14px; padding-right: 4px; } .tc h2.bb { font-size: 23px; } .tc-price span { font-size: 13px; } .tc .tc-price { gap: 2px 7px; } .tc-pays { padding: 0 10px; gap: 6px; } .tc .tp-pay { font-size: 15px; } }
 
 @media (max-width: 760px) {
   .tp-tags { grid-area: 4 / 1 / 5 / 3; width: auto; margin: 14px 0 0; }
@@ -462,11 +500,8 @@ body.tp {
   .tp-chips li { font-size: 11px; padding: 5px 5px 4px; letter-spacing: .08em; }
   .tp-round { gap: 6px; }
   .tp-circle { width: 40px; height: 40px; }
-  .tp-pick { min-height: 48px; font-size: 16px; }
   .tp-both .tp-price-top { display: none; }
-  .tp-both .tp-box-top { display: flex !important; } /* over the room ticket's "straight to the pays" rule above */
-  .tp-both .tp-price .bb { display: inline; font-size: 44px; }
-  .tp-both .tp-sats { display: inline; font-size: 16px; color: var(--paper); }
+  .tp-both .tp-after { display: block; }
   .tp[data-view="bought"] .tp-tags { display: none; }
 }
 /* The door QR's frame (tp04): in app.css, shared with the gig page. */

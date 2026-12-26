@@ -1,8 +1,9 @@
-// The demos a stranger finishes alone (dg01a to dg01c), pressed through as one would, in Chrome's engine and Safari's, on a
-// running local server; npm run pages runs it. Each demo: get the ticket, show it at the door, the torn ticket and the blank
-// one, a night of their own written with real keys and a picture added or borrowed, then the finished page: their page, a
-// ticket to it, and their door. It checks: what they wrote or added never leaves the browser; one amber press at most; nothing sideways; a reload stays where it
-// was; Start again and the demo's own address begin afresh; no email address, and /join is the small way in at the top.
+// The demos a stranger finishes alone (dg01a to dg01c, dg01e2), pressed through as one would, in Chrome's engine and Safari's, on a
+// running local server; npm run pages runs it. Each demo: get the ticket, show it at the door, and the demo's own night opens in
+// phones, with nothing to fill in. Make your own ticket: a night of their own written with real keys and a picture added or borrowed, then
+// the same phones with their words: their page, a ticket to it, and their door. Longy at The Fickle Pickle sells two: Watch online is bought, watched and stopped, its two
+// prices written, or the one for home left empty. No sound is ever played. It checks: what they wrote or added never leaves the browser; one amber press at most; nothing sideways; a reload stays where it
+// was; Go back keeps their words, Start again begins afresh; no email address, and /join is the small way in at the top.
 //   SITE=http://localhost:8841 node scripts/try.js        (ENGINES=webkit: one engine; SHOTS=<folder>: pictures of each step)
 import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -26,22 +27,47 @@ const SIZES = {
 };
 const DEMOS = {
   // pic: what the visitor puts on their ticket. A logo, a tall photo, the one that's lent, or nothing.
-  bakers: { get: '#get-free', big: 'Welcome in.', yours: 'That’s your meetup.', under: 'No name. No email. No account.', door: /COME IN\s+GOOD TO SEE YOU!/i, pic: 'logos/pudding-lane-bakers.png' },
-  peggysues: { get: '#get-free', big: 'Enjoy the night.', yours: 'That’s your night.', under: 'No name. No email. No account.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: 'img/frankie-tall.jpg' },
-  ficklepickle: { get: '#pay-card', big: 'Enjoy the night.', yours: 'That’s your night.', under: 'Paid straight to Longy.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: 'lent' },
-  ravens: { get: '#pay-card', big: 'Enjoy the night.', yours: 'That’s your night.', under: 'Paid straight to Late Night Ravens.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: '' },
+  bakers: { get: '#get-free', artist: 'Pudding Lane Bakers', yours: 'That’s your meetup.', door: /COME IN\s+GOOD TO SEE YOU!/i, pic: 'logos/pudding-lane-bakers.png' },
+  peggysues: { get: '#get-free', artist: 'Longy', yours: 'That’s your night.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: 'img/frankie-tall.jpg' },
+  // two: both prices are on the blank ticket. home: the one written for Watch online; '' is a night in the room only.
+  ficklepickle: { get: '.tc[data-kind="room"] [data-way="card"]', artist: 'Longy', yours: 'That’s your night.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: 'lent', two: true, home: '' },
+  online: { gig: 'ficklepickle', watch: true, get: '.tc[data-kind="home"] [data-way="card"]', artist: 'Longy', yours: 'That’s your night.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: 'img/frankie-tall.jpg', two: true, home: '6' },
+  ravens: { get: '#pay-card', artist: 'Late Night Ravens', yours: 'That’s your night.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: '' },
 };
+const SIDE = 'That’s the fan’s side. Here’s the organiser’s.';
 const NAME = 'Mabel’s Thursday Jazz'; const PLACE = 'The Quince Rooms, Ludlow';
-const SAID = /mabel|quince|ludlow/i;
+const SAID = /mabel|quince|ludlow|sofa/i;
 const problems = [];
+
+// One demo opens at a time, then they're walked together. Chromium opening several at once finds the local server not
+// answering for a few seconds (26 Dec: the commit before did the same). Only a page that never connected is opened again.
+const LOST = /ERR_(SOCKET_NOT_CONNECTED|CONNECTION_\w+)/;
+let queue = Promise.resolve();
+const opens = (p, url, ready) => {
+  const open = async () => {
+    for (let left = 4; ; left -= 1) {
+      let lost = '';
+      const failed = (r) => { if (r.isNavigationRequest() && LOST.test(r.failure()?.errorText)) lost = r.failure().errorText; };
+      p.on('requestfailed', failed);
+      try { await p.goto(url); await p.locator(ready).waitFor({ timeout: 8000 }); return; } catch (e) { if (!left || !(lost || LOST.test(e.message))) throw e; } finally { p.off('requestfailed', failed); }
+      await p.waitForTimeout(1500);
+    }
+  };
+  const mine = queue.then(open);
+  queue = mine.catch(() => {});
+  return mine;
+};
 
 async function walk(browser, engine, demo, size, stage) {
   const at = `${engine} ${demo} ${size}`;
+  const D = DEMOS[demo]; const gig = D.gig || demo; const shown = !!D.home; // shown: four phones, with Your show
   const bad = (what) => problems.push(`${at}: ${what}`);
   const need = (ok, what) => { if (!ok) bad(what); };
   const ctx = await browser.newContext({ ...SIZES[size], locale: 'en-GB', deviceScaleFactor: SHOTS ? 2 : 1 });
   // One practice stage per demo, whoever walks it: 50 at once fill a server. Kept as public/try.html keeps a visitor's own.
-  await ctx.addInitScript(([host, d, id]) => { if (location.host === host) try { localStorage.setItem('nutpub-judge-stages', JSON.stringify({ [d]: id })); } catch {} }, [SITE.host, demo, stage]);
+  await ctx.addInitScript(([host, d, id]) => { if (location.host === host) try { localStorage.setItem('nutpub-judge-stages', JSON.stringify({ [d]: id })); } catch {} }, [SITE.host, gig, stage]);
+  // The show plays with its sound going nowhere.
+  await ctx.addInitScript(() => { const P = window.BaseAudioContext?.prototype; const d = P && Object.getOwnPropertyDescriptor(P, 'destination'); if (!d) return; const sinks = new WeakMap(); Object.defineProperty(P, 'destination', { get() { if (!sinks.has(this)) { const g = this.createGain(); g.gain.value = 0; g.connect(d.get.call(this)); sinks.set(this, g); } return sinks.get(this); } }); });
   const p = await ctx.newPage();
   p.setDefaultTimeout(20000);
   p.on('pageerror', (e) => bad(`throws: ${e.message}`));
@@ -50,17 +76,17 @@ async function walk(browser, engine, demo, size, stage) {
   const looks = async (name) => {
     const m = await p.evaluate(() => {
       const shown = (e) => e.offsetWidth > 0 && getComputedStyle(e).visibility !== 'hidden';
-      return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, tall: document.documentElement.scrollHeight - innerHeight, amber: [...document.querySelectorAll('.tp-go, .pt-go')].filter(shown).length };
+      return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, tall: document.documentElement.scrollHeight - innerHeight, amber: [...document.querySelectorAll('.tp-go')].filter(shown).length };
     });
     need(m.over <= 0, `${name}: ${m.over} px sideways`);
     need(m.amber <= 1, `${name}: ${m.amber} amber presses`);
     if (SHOTS && m.tall > 0) console.log(`  ${at} ${name}: ${m.tall} px to scroll`);
     await shot(name);
   };
-  const h1 = async () => (await p.locator('.try-end h1').innerText()).replace(/\u00a0/g, ' ');
+  const h1 = async () => (await p.locator('.try-end h1').textContent()).replace(/\s+/g, ' ').trim();
   const tap = (sel) => (SIZES[size].hasTouch ? p.locator(sel).tap() : p.locator(sel).click());
   // To the door, on whichever night the page holds.
-  const through = async (title, name) => {
+  const through = async (name) => {
     await p.locator(DEMOS[demo].get).waitFor();
     await looks(`${name}-page`);
     await tap(DEMOS[demo].get);
@@ -69,53 +95,131 @@ async function walk(browser, engine, demo, size, stage) {
     // The one press is in sight with the QR on a laptop: Rajesh's window cut it off (25 Dec).
     if (!SIZES[size].hasTouch) need(await p.evaluate(() => { const b = document.querySelector('.try-before .tp-go').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), `${name}: Show at the door isn’t in sight`);
     need(!/Test mint|Test sats/.test(await p.locator('body').innerText()), `${name}: the test strip is on a demo`);
-    await tap('.try-before .tp-go');
+    if (D.watch) {
+      // Watch online: no QR on the ticket. One press and it plays; a word in the chat stays here; Stop, and it's the end.
+      need(await p.locator('.tk-say .tp-go:visible').count() === 1 && !/plays on this page|Let’s say/.test(await p.locator('#tp-ticket').innerText()), `${name}: Watch now isn’t on the stub on its own`);
+      need(!(await p.locator('.tk-stub canvas, #tk-qr-img').first().isVisible().catch(() => false)), `${name}: a QR on an online ticket`);
+      await p.locator('iframe.try-show').waitFor({ state: 'attached' });
+      await tap('.try-before .tp-go');
+      await p.locator('body.tp-watching').waitFor();
+      const f = p.frameLocator('iframe.try-show');
+      await f.locator('video.on').first().waitFor({ timeout: 30000 });
+      await looks(`${name}-show`);
+      await f.locator('#say-text').click();
+      await p.keyboard.type('From my sofa');
+      await p.keyboard.press('Enter');
+      await f.locator('#feed li', { hasText: 'From my sofa' }).waitFor();
+      need(await f.locator('#feed li', { hasText: 'left by' }).count() === 0, `${name}: somebody else’s words in the chat`);
+      await f.locator('#play').click();
+    } else await tap('.try-before .tp-go');
     await p.locator('.try-end h1').waitFor();
-    need((await h1()).toLowerCase() === title.toLowerCase(), `${name}: says ${await h1()}`);
     need(!(await p.locator('.tp-main').isVisible()), `${name}: the ticket page still shows under the last screen`);
   };
   try {
-    await p.goto(new URL(`/try/${demo}`, SITE).href);
-    await through(DEMOS[demo].big, '1-demo');
-    await looks('2-end');
-    const words = await p.locator('.try-end').innerText();
-    need(/Going to one\? That’s all you do\./.test(words) && /Running one\? Now make yours\./.test(words), `the two lines: ${words.slice(0, 200)}`);
-    need(words.includes(DEMOS[demo].under), `under the torn ticket: ${words.slice(0, 300)}`);
+    await opens(p, new URL(`/try/${gig}`, SITE).href, D.get);
+    // The demo's own night, as whoever runs it has it: in phones, with nothing to fill in. A reload comes back to it.
+    const demos = async (when) => {
+      await p.locator('.try-side').waitFor();
+      await p.locator('.try-phones iframe.here').nth(D.two ? 4 : 3).waitFor({ state: 'attached' });
+      need((await h1()).toLowerCase() === SIDE.toLowerCase(), `${when}: says ${await h1()}`);
+      need(await p.locator('.try-phones figure').count() === (D.two ? 4 : 3) && await p.locator('.try-end :is(input, textarea)').count() === 0, `${when}: ${await p.locator('.try-phones figure').count()} phones, or something to fill in`);
+      const its = p.frameLocator('.try-phones iframe').first();
+      await its.locator('#tp-artist', { hasText: D.artist }).waitFor({ state: 'attached' });
+      const page = await its.locator('body').evaluate((e) => e.textContent);
+      need(!/mabel|quince/i.test(page) && (!D.two || (/£60/.test(page) && /£10/.test(page))), `${when}: not the demo’s own page`);
+      need((await p.locator('.try-phones figcaption b').allTextContents()).join() === (D.two ? 'The page,Fan’s ticket,The show,The door' : 'The page,Fan’s ticket,The door'), `${when}: the names over the phones`);
+      need((await p.locator('.try-on').innerText()) === 'Make your own ticket' && (await p.locator('.try-links').innerText()).trim() === 'Start again', `${when}: the ways on`);
+    };
+    await through('1-demo');
+    // A room's ticket has a screen of its own first: the ticket with its line going round, what it does, and one press on. Watch
+    // online has no QR, so no such screen.
+    const how = async (when) => {
+      await p.locator('.try-works, .try-side').first().waitFor();
+      need(await p.locator('.try-works').count() === (D.watch ? 0 : 1), `${when}: how the ticket works, ${D.watch ? 'there on Watch online' : 'missing'}`);
+      if (D.watch) return;
+      need((await h1()) === 'How your ticket works.' && await p.locator('.try-told li').count() === 4, `${when}: says ${await h1()}`);
+      const ticket = p.frameLocator('.try-how iframe');
+      await ticket.locator('#tk-qr-img[src]').waitFor();
+      const says = await ticket.locator('body').innerText();
+      need(/Ticket saved/i.test(says) && /Add to your wallet/i.test(says) && says.toLowerCase().includes(D.artist.toLowerCase()), `${when}: the ticket says ${says.slice(0, 160)}`);
+      const line = () => ticket.locator('.qf-run').evaluate((e) => getComputedStyle(e).strokeDasharray);
+      const was = await line(); await p.waitForTimeout(700); need(was !== await line(), `${when}: the line stands still`);
+      if (!SIZES[size].hasTouch) need(await seen(), `${when}: See the organiser’s side isn’t in sight`);
+      await looks(when === 'the ticket' ? '2-works' : '2-works-again');
+      need((await p.locator('.try-on').innerText()) === 'See the organiser’s side', `${when}: the way on`);
+      await tap('.try-on');
+    };
+    // The way on is in sight on a laptop, on every screen (Rajesh missed it twice, 26 Dec).
+    const seen = () => p.evaluate(() => { const b = document.querySelector('.try-on').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; });
+    await how('the ticket');
+    await demos('the demo’s own night');
+    await looks('2-side');
+    await p.reload();
+    await how('a reload');
+    await demos('a reload of it');
+    await tap('.try-on');
+    await p.locator('.pt-write').waitFor();
+    need((await h1()).toLowerCase() === 'your turn.', `the blank ticket says ${await h1()}`);
+    await looks('2-turn');
+    if (!SIZES[size].hasTouch) need(await seen(), 'See demo ticket for sale isn’t in sight');
+    await tap('.try-links button');
+    await demos('Go back from the blank ticket');
+    if (!SIZES[size].hasTouch) need(await seen(), 'Make your own ticket isn’t in sight');
+    await tap('.try-on');
+    await p.locator('.pt-write').waitFor();
     need(!/@|mailto/.test(await p.locator('.try-end').innerHTML()), 'an email address on the last screen');
     need(new URL(await p.locator('.try-invite').getAttribute('href')).pathname === '/join', 'Got an invite? doesn’t open /join');
-    need(!(await p.locator('.pt-go').isVisible()), 'See it shows before there’s a name');
-    // The night on both: the date, the time under it, nothing over the name, the price or the paper's foot. Measured in the
+    // The night on it: the date, the time under it, nothing over the name, the price or the paper's foot. Measured in the
     // paper's own pixels: it lies at an angle.
     const days = await p.evaluate(() => [...document.querySelectorAll('.pt')].map((t) => {
       const box = (q) => { const e = t.querySelector(q); let y = 0; for (let n = e; n && !n.matches('.pt-w'); n = n.offsetParent) y += n.offsetTop; return { top: y, foot: y + e.offsetHeight }; };
-      const [name, day, time, big] = ['.pt-name', '.pt-day', '.pt-time', '.pt-big'].map(box); const mine = t.matches('form');
-      const aside = mine ? t.querySelector('.pt-time').getBoundingClientRect().right < t.querySelector('.pt-big').getBoundingClientRect().left : time.foot <= big.top + 6; // its letters stand 5 px inside their box
-      return [t.querySelector('.pt-day').textContent, t.querySelector('.pt-time').textContent, (mine ? box('input') : day).top - name.foot, t.querySelector('.pt-w').offsetTop + big.foot - t.querySelector('.pt-b').offsetHeight, day.foot <= time.top + 1 && aside];
+      const [name, day, time, big] = ['.pt-name', '.pt-day', '.pt-time', t.querySelector('.pt-prices') ? '.pt-prices' : '.pt-big'].map(box);
+      return [t.querySelector('.pt-day').textContent, t.querySelector('.pt-time').textContent, day.top - name.foot, t.querySelector('.pt-w').offsetTop + big.foot - t.querySelector('.pt-b').offsetHeight, day.foot <= time.top + 1 && time.foot <= big.top + 6]; // its letters stand 5 px inside their box
     }));
-    need(days.length === 2 && days.every(([d, t, gap, foot, clear]) => clear && gap >= -1 && foot <= -5 && /^\w{3} \d+ \w{3}$/.test(d) && /^Starts \d+(:\d\d)?[ap]m$/.test(t)), `the night on the tickets: ${JSON.stringify(days)}`);
-    // A reload stays at the end; nothing is lost but the words.
-    await p.reload();
-    await p.locator('.try-end h1').waitFor();
-    // Written with real keys. Enter goes from the name to the place, and from the place on.
-    await tap('.pt-write textarea');
+    need(days.length === 1 && days.every(([d, t, gap, foot, clear]) => clear && gap >= -1 && foot <= -5 && /^\w{3} \d+ \w{3}$/.test(d) && /^Starts \d+(:\d\d)?[ap]m$/.test(t)), `the night on the ticket: ${JSON.stringify(days)}`);
+    // It goes on with nothing written; Go back has the empty ticket again.
+    need((await p.locator('.try-on').innerText()) === 'See demo ticket for sale', `the press: ${await p.locator('.try-on').innerText()}`);
+    await tap('.try-on');
+    await p.locator('.try-phones iframe.here').nth(D.two ? 4 : 3).waitFor({ state: 'attached' });
+    need(await p.locator('.try-phones figure').count() === (D.two ? 4 : 3), `nothing written: ${await p.locator('.try-phones figure').count()} phones`);
+    await p.frameLocator('.try-phones iframe').first().locator('#tp-artist', { hasText: /^Your (night|meetup)$/i }).waitFor({ state: 'attached' });
+    await tap('.try-links button');
+    await p.locator('.pt-write .pt-name').waitFor();
+    need(await p.locator('.pt-write .pt-name').inputValue() === '', 'Go back put a name on the empty ticket');
+    // Written with real keys. Enter goes from the name to the place, then the two prices where there are two, then on.
+    await tap('.pt-write .pt-name');
     await p.keyboard.type(NAME, { delay: 8 });
     await p.keyboard.press('Enter');
-    need(await p.evaluate(() => document.activeElement.matches('.pt-write input')), 'Enter doesn’t go on to the place');
+    need(await p.evaluate(() => document.activeElement.matches('.pt-place')), 'Enter doesn’t go on to the place');
     await p.keyboard.type(PLACE, { delay: 8 });
-    const cut = await p.evaluate(() => { const t = document.querySelector('.pt-write textarea'); return t.scrollHeight - t.clientHeight; });
+    if (D.two) {
+      need((await p.locator('.pt-pound').evaluateAll((x) => x.map((i) => i.value))).join() === '60,10', 'Longy’s two prices aren’t on the blank ticket');
+      await p.keyboard.press('Enter'); await p.keyboard.type('£25');
+      await p.keyboard.press('Enter');
+      if (D.home) await p.keyboard.type(D.home); else await p.keyboard.press('Backspace');
+      need((await p.locator('.pt-pound').evaluateAll((x) => x.map((i) => i.value))).join() === `25,${D.home}`, `the two prices: ${await p.locator('.pt-pound').evaluateAll((x) => x.map((i) => i.value))}`);
+    }
+    const cut = await p.evaluate(() => { const t = document.querySelector('.pt-write .pt-name'); return t.scrollHeight - t.clientHeight; });
     need(cut <= 8, `the name is cut on the blank ticket by ${cut} px`);
     // Their picture: added, borrowed or none.
     const { pic } = DEMOS[demo];
-    if (pic === 'lent') await tap('.try-under .tp-link'); else if (pic) await p.locator('.try-under input[type=file]').setInputFiles(`${ROOT}public/${pic}`);
+    if (pic === 'lent') await tap('.try-lend'); else if (pic) await p.locator('.try-under input[type=file]').setInputFiles(`${ROOT}public/${pic}`);
     if (pic) await p.locator(pic.startsWith('logos') ? '.pt-write .pt-logo .pt-art:not([hidden])' : '.pt-write .gig.pt-tall').waitFor();
-    need((await p.locator('.try-under .tp-link').isVisible()) === !pic, 'or use one of mine: there with a picture on, or gone without one');
+    need((await p.locator('.try-lend').isVisible()) === !pic, 'Use test picture: there with a picture on, or gone without one');
     await looks('3-written');
-    if (pic) await tap('.pt-bits input');
-    await p.keyboard.press('Enter');
+    // Every button on this screen as wide as the amber one, or the two for a photo together (Rajesh, 26 Dec).
+    const edges = await p.evaluate(() => { const b = [...document.querySelectorAll('.try-pic')].filter((x) => x.offsetWidth).map((x) => x.getBoundingClientRect()); const a = document.querySelector('.try-on').getBoundingClientRect(); return [Math.min(...b.map((x) => x.left)) - a.left, Math.max(...b.map((x) => x.right)) - a.right].map(Math.round); });
+    need(edges.every((x) => Math.abs(x) <= 1), `the photo buttons and the amber one don’t line up: ${edges}`);
+    // The words clear of the picture's half, and of each other.
+    const tight = await p.evaluate(() => { const b = (q) => document.querySelector(`.pt-write ${q}`)?.getBoundingClientRect(); const [n, d, l, m] = [b('.pt-name'), b('.pt-day'), b('.pt-place'), b('.pt-prices') || b('.pt-big')]; return [d.top - n.bottom, m.top - l.bottom].map(Math.round); });
+    need(tight.every((x) => x >= -8), `the blank ticket’s lines meet: ${tight}`);
+    // By the button, or Enter in the last box: the one press works both ways.
+    if (size === 'window') await tap('.try-on'); else { await tap(D.two ? '.pt-prices label:last-child input' : '.pt-place'); await p.keyboard.press('Enter'); }
     // One press, and it's theirs: nothing to pay or get again. Their page and their ticket are the real page, in phones; the
     // door is the real door's look and words. A phone shows one at a time.
     const theirs = async (when) => {
-      await p.locator('.try-phones iframe.here').nth(3).waitFor({ state: 'attached' });
+      await p.locator('.try-phones iframe.here').nth(shown ? 4 : 3).waitFor({ state: 'attached' });
+      need(await p.locator('.try-phones figure').count() === (shown ? 4 : 3), `${when}: ${await p.locator('.try-phones figure').count()} phones`);
       need((await h1()).toLowerCase() === DEMOS[demo].yours.toLowerCase(), `${when}: says ${await h1()}`);
       const frame = (n) => p.frameLocator('.try-phones iframe').nth(n);
       const turn = async (n) => { if (SIZES[size].hasTouch && size !== 'laptop') await tap(`.try-tabs button:nth-child(${n + 1})`); };
@@ -124,7 +228,8 @@ async function walk(browser, engine, demo, size, stage) {
       await f.locator('#tp-artist', { hasText: NAME }).waitFor();
       const page = await f.locator('body').innerText();
       need(/Quince Rooms/.test(page), `${when}: their place isn’t on their page`);
-      need(/FREE/i.test(page) && !/£|sats/.test(page), `${when}: their page has a price`);
+      if (!D.two) need(/FREE/i.test(page) && !/£|sats/.test(page), `${when}: their page has a price`);
+      else need(/£25/.test(page) && /65,000 sats/.test(page) && !/£60|£10|156,000|26,000|FREE/.test(page) && /£6\b/.test(page) === shown && /Watch online/i.test(page) === shown, `${when}: their prices: ${page.slice(0, 300)}`);
       need(!/Bakers|Ravens|Longy|Fickle|Peggy|Ceremony|loaf|Pudding|Perch|Test mint/i.test(page), `${when}: the demo’s words are still on their page`);
       for (const id of ['tp-share', 'tp-cal', 'tp-open']) need(!(await f.locator(`#${id}`).isVisible()), `${when}: #${id} on their page`);
       const pictured = await f.locator('body').evaluate(async () => { const i = [...document.querySelectorAll('.tp-hero img')].find((x) => x.offsetWidth); await i?.decode().catch(() => {}); return i ? [i.currentSrc.slice(0, 15), i.naturalWidth] : []; });
@@ -133,33 +238,53 @@ async function walk(browser, engine, demo, size, stage) {
       await frame(1).locator('#tk-qr-img[src]').waitFor();
       const kept = await frame(1).locator('body').innerText();
       need(/Ticket saved/i.test(kept) && /Add to your wallet/i.test(kept) && /Show at the door/i.test(kept) && kept.toLowerCase().includes(NAME.toLowerCase()), `${when}: their ticket says ${kept.slice(0, 200)}`);
-      await turn(2);
-      need(/Point at the ticket/.test(await frame(2).locator('body').innerText()), `${when}: no scanner`);
-      need(DEMOS[demo].door.test(await frame(3).locator('body').innerText()), `${when}: the door says ${(await frame(3).locator('body').innerText()).slice(0, 80)}`);
-      if (when === 'See it') await looks('5-door');
+      // The line round its QR goes round, as on a real one.
+      const line = () => frame(1).locator('.qf-run').evaluate((e) => getComputedStyle(e).strokeDasharray);
+      const was = await line(); await p.waitForTimeout(700); need(was !== await line(), `${when}: the line round the QR stands still`);
+      const door = shown ? 3 : 2;
+      if (shown) { await turn(2); need((await frame(2).locator('body').innerText()).toLowerCase().includes(NAME.toLowerCase()), `${when}: their name isn’t on Your show`); if (when === 'theirs') await looks('5-show'); }
+      await turn(door);
+      need(/Point at the ticket/.test(await frame(door).locator('body').innerText()), `${when}: no scanner`);
+      need(D.door.test(await frame(door + 1).locator('body').innerText()), `${when}: the door says ${(await frame(door + 1).locator('body').innerText()).slice(0, 80)}`);
+      if (when === 'theirs') await looks('5-door');
       await turn(0);
     };
-    await theirs('See it');
+    await theirs('theirs');
     await looks('4-yours');
     await p.reload();
     await theirs('a reload');
-    // Change my ticket keeps them; Start again drops them; so does the demo's own address.
-    await tap('.try-links button:first-child');
-    need(await p.locator('.pt-write textarea').inputValue() === NAME && await p.locator('.pt-bits input').inputValue() === PLACE, 'Change my ticket lost them');
-    need((await p.locator('.pt-write :is(.gig, .pt-logo)').count() > 0) === !!DEMOS[demo].pic, 'Change my ticket lost the picture');
-    await looks('6-change');
-    await tap('.try-links button:last-child');
-    await p.waitForFunction((n) => { const t = document.getElementById('tp-artist')?.textContent; return t && t !== n; }, NAME);
+    // Go back, alone under the phones, keeps them; back once more is the demo's own night,
+    // theirs still kept; Start again drops them; so does the demo's own address.
+    need((await p.locator('.try-links').innerText()).trim() === '‹ Go back', `under the phones: ${await p.locator('.try-links').innerText()}`);
+    await tap('.try-links button');
+    need(await p.locator('.pt-write .pt-name').inputValue() === NAME && await p.locator('.pt-place').inputValue() === PLACE, 'Go back lost them');
+    if (D.two) need((await p.locator('.pt-pound').evaluateAll((x) => x.map((i) => i.value))).join() === `25,${D.home}`, 'Go back lost the prices');
+    need((await p.locator('.pt-write :is(.gig, .pt-logo)').count() > 0) === !!DEMOS[demo].pic, 'Go back lost the picture');
+    await looks('6-back');
+    await tap('.try-links button');
+    await demos('back at the demo’s own');
+    await tap('.try-on');
+    need(await p.locator('.pt-write .pt-name').inputValue() === NAME, 'the demo’s own night lost them');
+    await tap('.try-links button');
+    await demos('and again');
+    // Start again loads the page afresh: the new one, never the one going. A load that never connected is opened again, as above.
+    let lost = '';
+    p.on('requestfailed', (r) => { if (r.isNavigationRequest() && r.frame() === p.mainFrame() && LOST.test(r.failure()?.errorText)) lost = r.failure().errorText; });
+    const here = p.url();
+    await tap('.try-links button');
+    const afresh = () => p.waitForFunction((n) => { const t = document.getElementById('tp-artist')?.textContent; return !document.querySelector('.try-end') && t && t !== n; }, NAME, { timeout: 8000 });
+    await afresh().catch(async (e) => { if (!lost) throw e; console.log(`  ${at}: Start again never connected (${lost}), opened again`); await p.waitForTimeout(1500); await p.goto(here); await afresh(); });
     need(await p.evaluate(() => sessionStorage.length) === 0, 'Start again kept their words');
   } catch (e) { bad(String(e.message || e).split('\n')[0].slice(0, 220)); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${demo}-${size}-${engine}-FAILED.png` }).catch(() => {}); }
   await ctx.close();
 }
 
 const started = Date.now();
-const stages = Object.fromEntries(await Promise.all(Object.keys(DEMOS).map(async (gig) => {
+const stages = Object.fromEntries(await Promise.all(Object.keys(DEMOS).map(async (name) => {
+  const gig = DEMOS[name].gig || name;
   const made = await fetch(new URL('/api/stages/judge', SITE), { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: SITE.origin }, body: JSON.stringify({ gig }) }).then((r) => r.json());
   if (!made.stage) { console.log(`✕ no practice stage for ${gig}: ${made.detail || JSON.stringify(made)}`); process.exit(1); }
-  return [gig, made.stage];
+  return [name, made.stage];
 })));
 let walked = 0;
 await Promise.all(ENGINES.map(async (engine) => {

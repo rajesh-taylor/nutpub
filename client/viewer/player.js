@@ -1,5 +1,5 @@
 // The gig page's player: the sound and picture bought 10 seconds at a time, live video, stop, volume and full screen.
-import { liveSpentSoFar, resumeAt, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, setReplay, replay, render, setFreeUntil, addSpent, meter, cues, pass, modH } from '../viewer.js';
+import { TRY, liveSpentSoFar, resumeAt, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, setReplay, replay, render, setFreeUntil, addSpent, meter, cues, pass, modH } from '../viewer.js';
 import { paidFetch, wallet, refusal, trouble, balance } from './wallet.js';
 import { cover, showTab, body } from './layout.js';
 import { replayLines } from './replay.js';
@@ -191,6 +191,8 @@ async function play() {
   if (replaying() && replay.recorded) return playLive(true);
   if (liveOn && !replaying()) return playLive();
   const ac = unlockAudio();
+  // A demo's (dg01e2): both videos in the press itself. Safari lets the second one start ten seconds on only if a press has touched it.
+  if (TRY) for (const v of vids) if (!v.src) { v.play().catch(() => {}); v.pause(); }
   const mine = ++run;
   startingAs(true);
   controls(true);
@@ -207,6 +209,7 @@ async function play() {
     const wait = (startAt - ac.currentTime - BUY_AHEAD) * 1000;
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     if (!playing || mine !== run) break;
+    if (TRY && next >= TRY.PIECES) { setTimeout(() => { if (mine === run) { stop(); TRY.over(); } }, Math.max(0, (startAt - ac.currentTime) * 1000)); break; } // a demo's plays once
 
     let res;
     try {
@@ -290,11 +293,12 @@ function stop(why, stays = false) { // stays: the line is there until Play
   controls(false);
   document.body.classList.remove('live-video');
   say(why || (!pays() ? '' : wasLive ? T.paused : T.stopped), false, stays ? Infinity : 0); // Rajesh 19 Nov: not with a ticket that covers the show
+  if (why) TRY?.cut();
 }
 // The venue's page with no ticket yet: the video comes with the venue ticket, or with watching online (the other page).
 // A free stream plays on the venue's page too, unless the door's checking tickets (session 36): then Play waits for one.
 const needsVenue = () => AS === 'room' && !door.ticket && !MOD && (!free || !!show.door?.on);
-const toggle = () => (playing ? stop() : replaying() ? play() : needsTicket() ? askTicket()
+const toggle = () => (playing ? (stop(), TRY?.over()) : replaying() ? play() : needsTicket() ? askTicket()
   : needsVenue() ? (showTab('ticket'), say(free ? 'At the venue? Venue ticket first. At home? Watch online instead: free.' : 'A venue ticket plays the show here. Or watch online.')) : play());
 let sideways; // set in playerStart3()
 let wantFull = false;

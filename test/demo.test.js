@@ -15,7 +15,7 @@ import { photoInfo } from '../server/photo.js';
 import { STAGE_DAYS } from '../server/stages.js';
 import { nightIsOver, viewOf, isFree, ukTime } from '../client/ticketview.js';
 import { demoDay, DEMO_WEEKS, DEMO_WORDS } from '../client/demo.js';
-import { written, keepYours, yoursHere, putOn, picHere, dropPic, lend, MOST } from '../client/ticketpage/yours.js';
+import { written, pound, keepYours, yoursHere, putOn, picHere, dropPic, lend, forget, MOST } from '../client/ticketpage/yours.js';
 
 const DAY = 86_400_000;
 const page = (f) => readFileSync(f, 'utf8');
@@ -159,15 +159,16 @@ test('the front page is as it was: no word of the demo on it yet', () => {
 // ---- The words.
 test('the demo’s words: short, no we, no money, no how; and no email address at the end', () => {
   const said = [DEMO_WORDS.asIf('2027-01-21'), ...['name', 'yours'].flatMap((w) => [DEMO_WORDS[w](true), DEMO_WORDS[w](false)]),
-    ...Object.values(DEMO_WORDS).filter((w) => typeof w !== 'function').flatMap((w) => (Array.isArray(w) ? [w.join(' ')] : [w]))];
+    ...Object.values(DEMO_WORDS).filter((w) => typeof w !== 'function').flatMap((w) => (Array.isArray(w) ? (Array.isArray(w[0]) ? w.flat() : [w.join(' ')]) : typeof w === 'object' ? Object.values(w) : [w]))];
   for (const w of said) {
     assert.ok(w.split(/\s+/).length <= 10, w);
     assert.doesNotMatch(w, /\b(we|our|us)\b/i, w);
     assert.doesNotMatch(w, /£|sats|pay|price|card|cashu|bitcoin|mint|token|passkey|server/i, w);
   }
   assert.equal(DEMO_WORDS.asIf('2027-01-21'), 'Let’s say it’s Thursday 21 January.');
-  // Rajesh's pick, 25 Dec: the fan is done, whoever runs one makes theirs. A meetup's own word on a meetup's demo.
-  assert.deepEqual([DEMO_WORDS.going.join(' '), DEMO_WORDS.running.join(' ')], ['Going to one? That’s all you do.', 'Running one? Now make yours.']);
+  // Rajesh's words, 26 Dec: the fan's side is done, then the organiser's; theirs only if they press for it. A meetup's own word on
+  // a meetup's demo.
+  assert.deepEqual([DEMO_WORDS.side.join(' '), DEMO_WORDS.make, DEMO_WORDS.turn, DEMO_WORDS.sale], ['That’s the fan’s side. Here’s the organiser’s.', 'Make your own ticket', 'Your turn.', 'See demo ticket for sale']);
   assert.deepEqual([DEMO_WORDS.name(true), DEMO_WORDS.name(false), DEMO_WORDS.yours(true), DEMO_WORDS.yours(false)], ['Your meetup', 'Your night', 'That’s your meetup.', 'That’s your night.']);
   // The ending gives no email: a full room pressing it would all write to Rajesh (25 Dec). An invite is a small way in at the
   // top, never the big press: almost nobody who finishes a demo has one.
@@ -178,14 +179,17 @@ test('the demo’s words: short, no we, no money, no how; and no email address a
 // ---- Now make yours (dg01c): the visitor's own name and place, on a demo's ticket page, in their own tab.
 const tab = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); }, size: () => m.size }; };
 test('what they write: tidied, held to what the ticket holds, and kept in this tab only', () => {
-  assert.deepEqual(written('  Thursday\n Night   Jazz ', ' The Old Cinema '), { name: 'Thursday Night Jazz', place: 'The Old Cinema' });
+  assert.deepEqual(written('  Thursday\n Night   Jazz ', ' The Old Cinema '), { name: 'Thursday Night Jazz', place: 'The Old Cinema', room: '', home: '' });
   assert.equal(written('x'.repeat(90), '').name.length, MOST);
-  assert.deepEqual(written(undefined, 7), { name: '', place: '' });
+  assert.deepEqual(written(undefined, 7), { name: '', place: '', room: '', home: '' });
+  // The two prices (dg01e2): whole pounds, three figures at most; nothing is no price.
+  assert.deepEqual(['25', '£25', '007', '1234', '0', '', undefined, 'free', '12.50'].map(pound), ['25', '25', '7', '123', '', '', '', '', '125']);
+  assert.deepEqual(written('Jazz', '', '25', '0'), { name: 'Jazz', place: '', room: '25', home: '' });
   globalThis.sessionStorage = tab();
   try {
     assert.equal(yoursHere(), null);
     keepYours({ name: 'Jazz', place: '' });
-    assert.deepEqual(yoursHere(), { name: 'Jazz', place: '' });
+    assert.deepEqual(yoursHere(), { name: 'Jazz', place: '', room: '', home: '' });
     for (const bad of ['{', 'null', '[]', '{"name":7}', '{"name":"   "}', '{"place":"Leigh"}']) { sessionStorage.setItem('nutpub-yours', bad); assert.equal(yoursHere(), null, bad); }
     keepYours(null);
     assert.equal(sessionStorage.size(), 0);
@@ -197,15 +201,14 @@ test('their night on the page (dg01d): their words, free, their picture as it is
   globalThis.sessionStorage = tab();
   globalThis.document = { body: { classList: { add() {} } } };
   try {
-    const on = async () => { const info = { show: { artist: 'Longy', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', support: 'x', description: 'x', capacity: 120, poster: { x: 59, y: 24, tx: 50, ty: 24 }, ticket: { on: true, price: 140000, fiat: 55, locked: true } }, pictures: { phone: { url: '/a' }, laptop: { url: '/b' } }, colours: { edge: '#fff' } }; assert.ok(await putOn(info, false)); return info; };
+    const on = async () => { const info = { show: { artist: 'Longy', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', support: 'x', description: 'x', capacity: 120, poster: { x: 59, y: 24, tx: 50, ty: 24 }, ticket: { on: true, price: 140000, fiat: 55, locked: true } }, pictures: { phone: { url: '/a' }, laptop: { url: '/b' } }, colours: { edge: '#fff' } }; assert.ok(putOn(info)); return info; };
     keepYours({ name: 'Jazz', place: '' });
     const a = await on();
     assert.deepEqual([a.show.artist, a.show.town, a.show.postcode, a.show.support, a.show.description, isFree(a.show), a.show.ticket.price, a.show.ticket.fiat], ['Jazz', '', '', '', '', true, null, null]);
     assert.doesNotMatch(JSON.stringify([a.show, a.pictures]), /Longy|Fickle|Westcliff|SS0/);
     assert.deepEqual(a.pictures, { phone: { url: '/img/lent-mask.jpg', small: '/img/lent-mask.jpg', id: 'yours' } }); // none added: never a hole
-    assert.equal(a.was.pictures.phone.url, '/a'); // the demo's own, for its torn ticket
-    lend();
-    assert.deepEqual(picHere(), { url: '/img/lent-mask.jpg', lent: true, tall: true });
+    lend('ficklepickle');
+    assert.deepEqual(picHere(), { url: '/img/lent-mask.jpg', lent: true, tall: true, look: 'pt-mask' });
     sessionStorage.setItem('nutpub-yours-pic', JSON.stringify({ url: 'data:image/jpeg;base64,x', logo: true, tall: false }));
     assert.deepEqual((await on()).pictures, { logo: { url: 'data:image/jpeg;base64,x', small: 'data:image/jpeg;base64,x', id: 'yours' } }); // a square one is a logo, never cropped
     dropPic();
@@ -247,11 +250,13 @@ test('the demo is as it was until they write; opened again from its own address,
   try {
     const info = () => ({ show: { artist: 'Pudding Lane Bakers', venue: 'The Burnt Crust', town: 'London', date: '2027-01-21', ticket: { free: true } }, pictures: { logo: { url: '/x' } } });
     const as = info();
-    assert.equal(await putOn(as, false), null);
+    assert.equal(putOn(as), null);
     assert.deepEqual([as.show, as.pictures], [info().show, info().pictures]);
     keepYours({ name: 'Jazz', place: '' });
-    assert.equal(await putOn(as, true), null); // #new
+    lend('bakers');
+    forget(); // #new, and Start again
     assert.equal(sessionStorage.size(), 0);
+    assert.equal(putOn(as), null);
     assert.deepEqual(as.show, info().show);
   } finally { delete globalThis.sessionStorage; }
 });
@@ -262,6 +267,8 @@ test('their words never go to the server, and only a demo’s page loads any of 
   const js = page('client/ticketpage/try.js');
   assert.deepEqual(js.match(/\b(post|fetch|ask|sendBeacon)\(.*?\{.*?\}/g), ["post('/api/door/try', { proof: proofAt(door.mine, stepAt(Date.now() + skew)) }"]);
   assert.doesNotMatch(js, /innerHTML/);
+  // Only in the phones, and not in the demo's own (?own): the page itself stays the demo's, so its own ticket is never theirs (dg01e2).
+  assert.match(page('client/ticketpage/base.js'), /if \(PREVIEW\) return new URLSearchParams\(location\.search\)\.has\('own'\) \? null : y\.putOn\(info\);/);
   assert.match(page('client/ticketpage/base.js'), /const YOURS = info\.demo \? await import\('\.\/yours\.js'\)/);
   for (const f of ['client/ticketpage.js', 'client/ticketpage/bought.js', 'client/ticketpage/gig.js', 'client/ticketpage/free.js', 'client/ticketpage/card.js', 'client/ticketpage/bitcoin.js']) assert.doesNotMatch(page(f), /yours\.js|paper\.js|YOURS/, f);
   // The paper tickets' looks: on a demo's page, with this deploy's number; never on a real gig's.

@@ -13,6 +13,7 @@ import { drawFree, getFree, freeStart } from './ticketpage/free.js';
 import { bought, keepTicket, boughtStart, receivedStart } from './ticketpage/bought.js';
 import { resumeCard, cardStart } from './ticketpage/card.js';
 import { bitcoinStart, resumeBitcoin } from './ticketpage/bitcoin.js';
+import { drawCards, cardsStart } from './ticketpage/cards.js';
 import { keepStart } from './ticketpage/keep.js';
 import { twoStart } from './ticketpage/two.js';
 
@@ -20,7 +21,7 @@ import { twoStart } from './ticketpage/two.js';
 // there before this file runs. Each part below starts at the very spot its lines stood in when it was one file (se27).
 
 if (!onPhone()) $('keep-note').textContent = 'Then open it on your phone.'; // saved on a laptop: that's what saving is for
-$('tp-open-qr').src = `/api/show/qr.svg?to=ticket${kind === 'home' ? '&as=home' : ''}${FREE ? '&get=1' : ''}`; // the ticket page, even after the start (8 Dec)
+$('tp-open-qr').src = `/api/show/qr.svg?to=ticket${kind === 'home' && !BOTH ? '&as=home' : ''}${FREE ? '&get=1' : ''}`; // the ticket page, even after the start (8 Dec)
 // Or watch online: only when the night streams too, "with this QR" where the page's QR shows beside the box. A Watch
 // online ticket is its own page (?as=home).
 function drawHome() {
@@ -74,7 +75,7 @@ function fitHero() {
   hero.style.height = '';
   if (!PHONE.matches || view !== 'buy') return;
   const full = hero.offsetHeight;
-  const below = $('tp-pays').getBoundingClientRect().bottom - hero.getBoundingClientRect().bottom;
+  const below = $(BOTH ? 'tp-cards' : 'tp-pays').getBoundingClientRect().bottom - hero.getBoundingClientRect().bottom;
   // The layout's height, not innerHeight (session 85b: in a phone-size window innerHeight said 686 for a 659 screen).
   const fits = Math.round(document.documentElement.clientHeight - 14 - hero.offsetTop - below);
   hero.style.height = `${Math.max(140, Math.min(fits, full))}px`;
@@ -89,8 +90,12 @@ function drawNotice(ticket) {
   if (!n) return;
   for (const [id, text] of [['title', n.title], ['quote', n.quote && `“${n.quote}”`], ['line', n.line], ['small', n.small]]) { $(`nt-${id}`).textContent = text; $(`nt-${id}`).hidden = !text; }
 }
+let roomOut = !!first?.soldOut;
 function render() {
-  const v = viewOf({ show, door, kind, cardOk, payable, preview: PREVIEW && !SAVED, over, called });
+  let v = viewOf({ show, door, kind, cardOk, payable, preview: PREVIEW && !SAVED, over, called });
+  if (kind === 'room') roomOut = !!door.soldOut && !PREVIEW;
+  // Two tickets, and only one of them can be had: the two still show, the room's with Sold out on it (tp07; dg01e2).
+  if (BOTH && ['soldout', 'notyet'].includes(v) && viewOf({ show, kind: 'home', cardOk, payable, over, called }) === 'buy') v = 'buy';
   drawNotice(v === 'bought');
   // Called off (Rajesh 22 Dec): one card for everyone, the news left, the night right; a ticket is only a line in it.
   if (OFF) { $('tp-notice').append(document.querySelector('.tp-facts')); $('nt-kind').hidden = v !== 'bought'; $('nt-kind').textContent = kind === 'room' ? 'Your ticket · the room' : 'Your ticket · watch online'; setTimeout(keepTicket, 0); return setView('called'); }
@@ -101,9 +106,9 @@ function render() {
   $('pay-card').hidden = !ways.card || v !== 'buy';
   $('tp-pays').classList.toggle('one', FREE || ways.bitcoin !== ways.card);
   $('get-free').hidden = !FREE || v !== 'buy';
-  $('tp-pays').hidden = v !== 'buy';
+  $('tp-pays').hidden = BOTH || v !== 'buy';
   $('tp-after').hidden = v !== 'buy';
-  $('tp-refund').hidden = FREE || DEMO || v !== 'buy';
+  $('tp-refund').hidden = FREE || !!info.demo || v !== 'buy';
   $('tp-gets').hidden = $('tp-pounds').parentElement.hidden = v === 'none';
   const state = FREE && v === 'notyet' ? FREE_WORDS.notyet : v === 'soldout' ? 'Sold out.' : v === 'notyet' ? 'Tickets aren’t on sale yet.'
     : v === 'none' ? (show.stream?.mode === 'free' ? `Free to watch online${show.streams ? ` from ${clock(show.streams)} ${UK}` : ''}, on this page.` : show.stream?.mode === 'pay' ? `Watch online${show.streams ? ` from ${clock(show.streams)} ${UK}` : ''}, by the minute, on this page.` : 'Tickets aren’t on sale yet.')
@@ -119,24 +124,10 @@ function render() {
   if (v === 'soldout') { $('tp-pounds').textContent = $('tp-price-top').textContent = FREE ? FREE_WORDS.full : 'Sold out'; $('tp-sats').textContent = $('tp-sats-top').textContent = ''; $('tp-state').hidden = true; }
   else if (v === 'over') $('tp-pounds').textContent = $('tp-price-top').textContent = door.night?.inAt ? FREE_WORDS.cheers : FREE_WORDS.over; // as Sold out: one big word
   else if (FREE) $('tp-pounds').textContent = $('tp-price-top').textContent = priceText; // a place came free again
-  drawChoice(v);
-  setView(v === 'buy' ? 'buy' : v);
-}
-
-// ---- tp07: In the room or Watch online (ds03 §3; Rajesh's call b). Only on a gig that sells both, only before buying:
-// the chosen one amber (In the room at first), the price inside each. A Watch online ticket is its own page (?as=home),
-// so choosing the other opens that page in this one's place. Sold out: the room's says so, and Watch online stays.
-for (const k of ['room', 'home']) {
-  const p = priceOf(show, k);
-  $(`pick-${k}-price`).textContent = k === 'room' && first?.soldOut ? 'Sold out' : p.pence ? pounds(p.pence) : p.sats ? satsText(p.sats) : '';
-  $(`pick-${k}`).setAttribute('aria-checked', String(k === kind));
-  $(`pick-${k}`).disabled = k === 'room' && !!first?.soldOut && kind !== 'room';
-  $(`pick-${k}`).onclick = () => { if (k !== kind && !PREVIEW) location.replace(`${location.pathname}${k === 'home' ? '?as=home' : ''}`); };
-}
-function drawChoice(v) {
-  const on = BOTH && v === 'buy';
-  $('tp-choice').hidden = !on;
-  body.classList.toggle('tp-both', on); // the price big above the pays, the "Or watch online" line gone (ticket.css)
+  const two = BOTH && v === 'buy';
+  body.classList.toggle('tp-both', two); // the two tickets in the box's place (ticket.css)
+  drawCards(two, roomOut);
+  setView(v);
 }
 
 gigStart(); // the chips, Share, Add to calendar
@@ -145,6 +136,7 @@ flagStart();
 receivedStart();
 cardStart();
 bitcoinStart();
+cardsStart(); // In the room and Watch online, on a gig that sells both
 freeStart();
 keepStart(); // the ticket in a passkey
 twoStart(); // somebody's ticket link on a phone that has a ticket
@@ -160,7 +152,7 @@ if (linked.has('get')) {
 
 // ---- The gig as it is now (mo36a): each time the fan looks at an open page, and when the gig has been saved since, its
 // date, times, place and news are asked again; anything changed, and the page is loaded afresh. Not in the middle of paying.
-const factsOf = (i) => JSON.stringify([priceOf(i.show || {}, kind), i.show?.date, i.show?.doors, i.show?.streams, i.show?.lastOrders, i.show?.venue, i.show?.town, i.show?.postcode, i.show?.meetup, i.show?.support, i.called || null]);
+const factsOf = (i) => JSON.stringify([priceOf(i.show || {}, 'room'), priceOf(i.show || {}, 'home'), i.show?.date, i.show?.doors, i.show?.streams, i.show?.lastOrders, i.show?.venue, i.show?.town, i.show?.postcode, i.show?.meetup, i.show?.support, i.called || null]);
 let looked = Date.now();
 async function lookAgain() {
   if (PREVIEW || DEMO || ['card', 'btc'].includes(view)) return false; // a demo's gig never changes, and a visitor may be writing on its ticket (dg01c)
@@ -186,9 +178,9 @@ async function watchStage() {
     if (s && is !== over && !['card', 'btc'].includes(view)) { setOver(is); render(); } // paying: the server's answer says it
     if (FREE) {} else if (s?.stage && s.stage !== 'doors' && location.pathname === path && !['card', 'btc'].includes(view)) return location.reload();
     // Sold out: the artist may add tickets (Max. capacity in Plan gig); Pay comes back on this page, with a word.
-    if (view === 'soldout') {
+    if (view === 'soldout' || (view === 'buy' && roomOut)) {
       const o = await fetch('/api/show/sold-out').then((r) => r.json()).catch(() => null);
-      if (o && !o.soldOut) { door.soldOut = false; if (first) first.soldOut = false; render(); $('tp-state').textContent = FREE ? FREE_WORDS.more : 'More tickets just went on sale.'; $('tp-state').hidden = false; }
+      if (o && !o.soldOut) { door.soldOut = roomOut = false; if (first) first.soldOut = false; render(); $('tp-state').textContent = FREE ? FREE_WORDS.more : 'More tickets just went on sale.'; $('tp-state').hidden = false; }
     }
   }
   watchStage();

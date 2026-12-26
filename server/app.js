@@ -36,7 +36,7 @@ import { mountStripe, cardTipsInfo, stripeOn } from './stripe.js';
 import { mountCardTickets, cardTicketsInfo, demoCard } from './cardticket.js';
 import { roomFull } from './places.js';
 import { mountRefunds, refundsInfo } from './refunds.js';
-import { setlist, finished, again, cue, cueTimes, tryNow, FAN_DEMOS, TRY } from './setlist.js';
+import { setlist, finished, again, cue, cueTimes, tryNow, showAfresh, FAN_DEMOS, TRY } from './setlist.js';
 import { keepMoved } from './closing.js';
 import { current, stageNow, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
 
@@ -61,10 +61,11 @@ const page = (file) => async (c) => {
   // Not on a free ticket's own pages (wn15): the ticket and its door are real, with no money in them to be a test.
   const free = ['ticket.html', 'door.html', 'poster.html'].includes(file) && isFree((await current(c)).show);
   // Nor on a demo's (dg01c): it says itself, in plain words, that nothing is charged.
-  const demo = file === 'ticket.html' && !!(await tryNow());
+  const demo = ['ticket.html', 'index.html'].includes(file) && !!(await tryNow()); // its show too (dg01e2)
   if (mintTest() && !free && !demo) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`
     // Inside the setup page's frames the page already says so: only the phone keeps its own.
     + '<script>if (top !== self && !/^\\/[a-z0-9-]+$/.test(location.pathname)) document.currentScript.previousElementSibling.remove();</script>');
+  if (demo && file === 'index.html') html = html.replace('</head>', () => `<link rel="stylesheet" href="/showtry.css?v=${VERSION}">\n</head>`);
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...OURS } });
 };
 route('GET', '/pocket.html', redirect('/wallet.html')); // its name before 6 Oct
@@ -195,6 +196,7 @@ route('POST', '/api/admin/setlist/again', admin, attempt(async (c) => {
 }));
 // Gig 3 on a judge's stage: End night calls last orders first (setlist.js, session 40).
 // An example gig's chat line, due now in a viewer's set (setlist.js): posted once, whoever asks first.
+route('POST', '/api/try/show', async () => ((await showAfresh()) ? json({ ok: true }) : json({ error: 'not_found' }, 404))); // a demo's show, from the start (dg01e2)
 route('POST', '/api/cue', attempt(async (c) => ({ posted: await cue(Number((await body(c))?.n)) })));
 // `fan`: the fan's page as the judge should first see it: Longy's and Frankie's online (Rajesh 15 Nov: the venue's page
 // put the venue ticket first, so judges bought it to get in); gig 3's at the venue.

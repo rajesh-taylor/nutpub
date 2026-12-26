@@ -66,6 +66,8 @@ export async function signedTicket(pass, door, keep = '') {
   write(keep, { ...k, C, blind: t.B_, signedC: door.sig.C_ });
   return { t, C };
 }
+// A ticket nobody holds, to look at on a demo's last screen (dg01e2): the door would say no to it.
+export async function standIn() { const t = await ticketFrom(crypto.getRandomValues(new Uint8Array(32))); return { t, C: t.B_ }; }
 // The door QR's proof for one 10-second step: the ticket and the step, signed by the ticket's own key.
 export const proofAt = (mine, step) => doorProof(mine.t, mine.C, step);
 // What the door QR holds: a link this stage's door phone reads (client/scan.js), or the phone's own camera app opens.

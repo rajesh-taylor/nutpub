@@ -2,13 +2,14 @@
 import { pounds, waysOf } from '../ticketview.js';
 import { blindFor } from '../ticket.js';
 import { DEMO_PAY } from '../demo.js';
-import { $, say, wait, post, stripeInfo, show, kind, KEEP, DEMO_CARD, pence, cardOk, payable, artist, pass, ensurePass, myDoor, door, setDoor, setOver } from './base.js';
+import { $, say, wait, post, stripeInfo, show, kind, KEEP, DEMO_CARD, BOTH, pence, cardOk, payable, artist, pass, ensurePass, myDoor, door, setDoor, setOver } from './base.js';
+import { cardButton } from './cards.js';
 import { refund } from './gig.js';
 import { landed, ticketWords } from './bought.js';
 import { view, setView, render } from '../ticketpage.js';
 
 // ---- Pay by card: Stripe's form in the NutPub's navy, full width (client/cardtip.js). One payment, one ticket.
-const CARD_KEY = `nutpub-cardticket${KEEP}`;
+const cardKey = () => `nutpub-cardticket${KEEP}`; // the room's and Watch online's, each its own
 let card = null;
 const cardHeaders = () => ({ 'X-Pass': pass });
 // Stripe's form and the wallet, made once, only when the fan presses Pay by Card (wn14e-b, Rajesh 20 Dec, for the
@@ -51,10 +52,10 @@ async function payTicket(pay) {
     const B_ = kind === 'room' ? await blindFor(pass, KEEP) : null;
     const out = await pay(pence, () => post('/api/card-ticket', { as: kind, blind: B_, pence }, cardHeaders()),
       (id) => post('/api/card-ticket/check', { id }, cardHeaders()),
-      { tries: 8, made: (id) => { try { localStorage.setItem(CARD_KEY, JSON.stringify({ id, at: Date.now() })); } catch {} } });
+      { tries: 8, made: (id) => { try { localStorage.setItem(cardKey(), JSON.stringify({ id, at: Date.now() })); } catch {} } });
     cardBusy(false);
     if (!out.in) { $('card-note').textContent = out.error || 'That didn’t go through. Try again in a minute.'; return; }
-    try { localStorage.removeItem(CARD_KEY); } catch {}
+    try { localStorage.removeItem(cardKey()); } catch {}
     $('card-note').textContent = '';
     await landed(ticketWords(pounds(out.pence || pence)));
   } finally { cardPaying = false; cardBusy(false); }
@@ -62,24 +63,33 @@ async function payTicket(pay) {
 // Paid, then the tab closed before the page heard (Stripe's note landed it): said once, on the next visit.
 async function resumeCard() {
   let held = null;
-  try { held = JSON.parse(localStorage.getItem(CARD_KEY) || 'null'); } catch {}
+  try { held = JSON.parse(localStorage.getItem(cardKey()) || 'null'); } catch {}
   if (!held?.id || !pass) return;
-  if (Date.now() - held.at > 7 * 86400e3) { try { localStorage.removeItem(CARD_KEY); } catch {} return; }
+  if (Date.now() - held.at > 7 * 86400e3) { try { localStorage.removeItem(cardKey()); } catch {} return; }
   const seen = await post('/api/card-ticket/check', { id: held.id }, cardHeaders()).catch(() => ({}));
-  if (seen.in || seen.status === 'refunded' || seen.error) { try { localStorage.removeItem(CARD_KEY); } catch {} }
+  if (seen.in || seen.status === 'refunded' || seen.error) { try { localStorage.removeItem(cardKey()); } catch {} }
   if (seen.status === 'refunded' && seen.detail) say(seen.detail); // said once: nobody is left wondering where the money went
   if (seen.in && view !== 'bought') await landed(ticketWords(pounds(seen.pence || pence), true));
 }
 
 // dg01b: a demo's own card, on a demo's stage only (server/cardticket.js demoCard): one press on Pay by Card pays with Stripe's
 // test card. No form, no number, and Stripe's own script never loads.
+// The button that was pressed says it's paying: the page's own two, or the pressed ticket's (cards.js).
+function paying() {
+  const pressed = BOTH ? cardButton('card') : $('pay-card');
+  const all = document.querySelectorAll('.tp-pay');
+  const small = pressed.querySelector('small');
+  const was = small.textContent;
+  for (const b of all) b.disabled = true;
+  pressed.classList.add('busy');
+  small.textContent = DEMO_PAY.paying;
+  return () => { for (const b of all) b.disabled = false; pressed.classList.remove('busy'); small.textContent = was; };
+}
 async function payDemo() {
   if (cardPaying) return;
   cardPaying = true;
-  const small = $('pay-card').querySelector('small');
-  const busy = (on) => { $('pay-card').disabled = $('pay-btc').disabled = on; $('pay-card').classList.toggle('busy', on); small.textContent = on ? DEMO_PAY.paying : DEMO_PAY.card; };
   if (view !== 'buy') setView('buy'); // Pay by card instead, from the Bitcoin screen
-  busy(true);
+  const busy = paying();
   say('');
   try {
     await ensurePass();
@@ -91,7 +101,7 @@ async function payDemo() {
     if (out.error === 'sold_out') { door.soldOut = true; return render(); }
     if (out.error === 'over') { setOver(true); return render(); }
     say(out.detail || 'That didn’t go through. Try again in a minute.');
-  } catch { say('No signal. Press again.'); } finally { cardPaying = false; busy(false); }
+  } catch { say('No signal. Press again.'); } finally { cardPaying = false; busy(); }
 }
 
 export function cardStart() {
@@ -100,7 +110,7 @@ export function cardStart() {
     $('pay-card').onclick = payDemo;
     return;
   }
-  $('pay-card').addEventListener('pointerdown', () => { import('../cardtip.js').then((m) => m.warmStripe()).catch(() => {}); }, { once: true });
+  for (const b of [$('pay-card'), ...document.querySelectorAll('.tc [data-way="card"]')]) b.addEventListener('pointerdown', () => { import('../cardtip.js').then((m) => m.warmStripe()).catch(() => {}); }, { once: true });
   $('pay-card').onclick = async () => {
     $('pay-card').setAttribute('aria-pressed', 'true');
     setView('card');
@@ -108,7 +118,7 @@ export function cardStart() {
     $('card-words').textContent = `The money goes straight to ${artist}, through Stripe. ${refund}`;
     $('card-back').textContent = waysOf({ show, kind, cardOk, payable, door }).bitcoin ? '← Pay in Bitcoin instead' : '← Back';
     $('pay-card').setAttribute('aria-pressed', 'false');
-    if (cardShown) return;
+    if (cardShown) { card.amount(pence, { ticket: true }); return; } // the form stays; the other ticket's price in it
     $('card-note').textContent = 'Opening Stripe’s card form…';
     $('tp-card').classList.add('opening');
     try {

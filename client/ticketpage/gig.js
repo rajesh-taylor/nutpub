@@ -1,7 +1,7 @@
 // The gig on the ticket page (ticketpage.js): the picture, the night, the place, the price, the chips, Share and Add to calendar.
 import { clock, UK, withUK, dayLong, dayShort, timesLine, supportLine, whenShort, pounds, satsText, inTicket, mapLink, chipsOf, icsOf, FREE_WORDS, expectOf, shotOf } from '../ticketview.js';
 import { refundLine } from '../../server/refund-line.js';
-import { $, body, PHONE, say, ukNow, info, show, refunds, kind, pence, sats, FREE, called, OFF, place, DEMO } from './base.js';
+import { $, body, PHONE, say, ukNow, info, show, refunds, kind, pence, sats, FREE, called, OFF, place, DEMO, BOTH } from './base.js';
 import { DEMO_WORDS } from '../demo.js';
 
 // ---- The picture (tp09): the phone's or the laptop's, whichever this screen is, cropped round its own focus point: the big
@@ -50,18 +50,26 @@ const phoneTimes = [show.doors && show.streams && `Starts ${clock(show.streams)}
 const hasTime = !!(show.doors || show.streams);
 $('tp-phone-day').textContent = OFF ? (OFF === 'postponed' ? TO_COME : dayShort(nightDay)) : !phoneTimes && hasTime ? withUK(whenShort(show)) : whenShort(show);
 // A room ticket's phone: the address on its own line, so the town once only (Starts 8pm · Ends 11pm, then the address).
-const roomWhere = kind === 'room' ? [place.name, place.full].filter(Boolean).join(', ') : '';
+const roomWhere = kind === 'room' || BOTH ? [place.name, place.full].filter(Boolean).join(', ') : '';
 $('tp-phone-when').textContent = OFF ? WAS : [withUK(phoneTimes), !roomWhere && place.town].filter(Boolean).join(' · ');
 if (SUPPORT) $('tp-phone-when').append(Object.assign(document.createElement('span'), { className: 'tp-phone-support', textContent: SUPPORT }));
 mapInto($('tp-phone-where'), place.postcode ? roomWhere.replace(place.postcode, place.postcode.replace(/ /g, '\u00a0')) : roomWhere); // wn15: the postcode never splits
-const priceText = FREE ? FREE_WORDS.price : pence ? pounds(pence) : sats ? satsText(sats) : '';
-$('tp-price-top').textContent = $('tp-pounds').textContent = $('tp-mini-price').textContent = priceText;
 $('tp-mini-artist').textContent = show.artist || '';
 $('tp-mini-when').textContent = [dayShort(show.date), place.name].filter(Boolean).join(' · ');
-$('tp-kind').textContent = kind === 'home' ? 'Watch online' : 'Venue ticket';
-for (const t of inTicket(show, kind)) $('tp-gets').append(Object.assign(document.createElement('li'), { textContent: t }));
-const refund = refundLine(refunds, { kind: kind || 'room', date: show.date, today: ukNow().slice(0, 10) });
-$('tp-refund').textContent = FREE ? '' : refund;
+// What's this ticket's own: its price, its name, what's in it, its refunds. Again when the other one is pressed (dg01e2).
+let priceText; let refund;
+const refundOf = (k) => refundLine(refunds, { kind: k, date: show.date, today: ukNow().slice(0, 10) });
+function drawKind() {
+  priceText = FREE ? FREE_WORDS.price : pence ? pounds(pence) : sats ? satsText(sats) : '';
+  $('tp-price-top').textContent = $('tp-pounds').textContent = $('tp-mini-price').textContent = priceText;
+  $('tp-kind').textContent = kind === 'home' ? 'Watch online' : 'Venue ticket';
+  $('tp-gets').replaceChildren($('tp-kind'), ...inTicket(show, kind).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+  refund = refundOf(kind || 'room');
+  // Under the two tickets, both of theirs: one line when it's the same.
+  const lines = !BOTH || refundOf('room') === refundOf('home') ? [refund] : [`In the room: ${refundOf('room')}`, `Watch online: ${refundOf('home')}`];
+  $('tp-refund').replaceChildren(...(FREE ? [] : lines.flatMap((t, i) => (i ? [document.createElement('br'), t] : [t]))));
+}
+drawKind();
 if (FREE) for (const [id, w] of [['get-free', 'get'], ['tp-find', 'find'], ['scan-h', 'scan'], ['scan-opens', 'opens'], ['scan-no', 'noPhone'], ['get-here', 'here'], ['expect-h', 'expect']]) $(id).textContent = FREE_WORDS[w];
 $('expect-words').textContent = expectOf(show);
 
@@ -103,4 +111,4 @@ export function flagStart() {
   flagRoom(body);
 }
 
-export { COLOURS, SHOT, nightDay, mapInto, priceText, refund };
+export { COLOURS, SHOT, nightDay, mapInto, priceText, refund, drawKind };

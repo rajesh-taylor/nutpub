@@ -2,7 +2,7 @@
 // pass, and what it holds. Every other part reads these; nothing here draws but the no-signal line.
 import { kindOf, priceOf, isFree, nightIsOver, ukTime, bothKinds, placeOf, nightOf } from '../ticketview.js';
 import { shortY } from '../../server/blind.js';
-import { toOpen, signedTicket } from '../ticket.js';
+import { toOpen, signedTicket, standIn } from '../ticket.js';
 import { linkOf, passHere, takeLink, isTicket } from '../two-tickets.js';
 import { keepMe, keptMe, keptSkew, dropMe } from '../kept-ticket.js';
 import { wasKept } from '../keep-page.js';
@@ -54,15 +54,19 @@ const { show, cardTips: stripeInfo = null, cardTickets: cardInfo = null, refunds
 // A moderator's link (#mod=… or #invite=…): the player page, where mods work (?live always opens it).
 if (/(^|[#&])(mod|invite)=/.test(location.hash)) { location.replace(`${path}?live${location.hash}`); await new Promise(() => {}); }
 
-// dg01c: Now make yours. On a demo only, the name, the place and the picture this visitor chose stand in for the demo's, in this
-// tab: here, and in the phones on the last screen (this page in a frame). SAVED (dg01d): the frame that shows the ticket itself, as it's kept.
-const YOURS = info.demo ? await import('./yours.js').then((y) => y.putOn(info, new URLSearchParams(location.hash.slice(1)).has('new'))).catch(() => null) : null;
+// dg01c: Now make yours. On a demo only, the name, the place, the prices and the picture this visitor chose stand in for the
+// demo's in the phones on the last screen, which are this page in a frame; this page itself stays the demo's (dg01e2), and so do the frames of
+// the demo's own night (?own), shown first. Opened again from the demo's own address (#new): gone. SAVED (dg01d): the frame that shows the ticket itself, as it's kept.
+const YOURS = info.demo ? await import('./yours.js').then((y) => { if (PREVIEW) return new URLSearchParams(location.search).has('own') ? null : y.putOn(info); if (new URLSearchParams(location.hash.slice(1)).has('new')) y.forget(); return y.yoursHere(); }).catch(() => null) : null;
 const SAVED = PREVIEW && !!info.demo && new URLSearchParams(location.search).has('saved');
 if (PREVIEW && info.demo) body.classList.add('tp-framed');
-const AS = new URLSearchParams(location.search).get('as') === 'home' ? 'home' : 'room';
-const kind = kindOf(show, AS);
-const KEEP = kind === 'home' ? '-home' : '';
-const { pence, sats } = priceOf(show, kind);
+// The ticket this page is for just now: in the room, or watching online. let, all of them: a gig that sells both has the two on
+// one page (dg01e2), and a press on either makes the page that ticket's (pickKind, below) with no reload.
+let AS = new URLSearchParams(location.search).get('as') === 'home' ? 'home' : 'room';
+let kind = kindOf(show, AS);
+const keepOf = (k) => (k === 'home' ? '-home' : '');
+let KEEP = keepOf(kind);
+let { pence, sats } = priceOf(show, kind);
 // A free ticket (wn15): one press, and not a word about money on the page. over: the night has been.
 const FREE = kind === 'room' && isFree(show);
 let over = nightIsOver(show, firstStage.stage, ukTime());
@@ -70,8 +74,8 @@ const setOver = (is) => { over = is; }; // a press and the watch on the stage se
 // dg01a: a demo a stranger finishes alone (/try/bakers): the ticket shows on whatever they hold, then ticketpage/try.js.
 const DEMO = !!info.demo && !PREVIEW;
 const DEMO_CARD = DEMO && !!info.demoCard; // dg01b: Pay by Card there is one press, no form
-if (!FREE && !DEMO) healthP.then((h) => { $('tp-demo').hidden = !h?.mint?.test; }).catch(() => {}); // bt01: a test stage says nothing is charged; a demo has its tag
-// tp07: the choice In the room or Watch online, on a gig that sells both (Rajesh's call b, 8 Dec).
+if (!FREE && !info.demo) healthP.then((h) => { $('tp-demo').hidden = !h?.mint?.test; }).catch(() => {}); // bt01: a test stage says nothing is charged; a demo has its tag
+// In the room and Watch online, on a gig that sells both (tp07): two cards, each with its own two pays (dg01e2).
 const BOTH = bothKinds(show);
 // Postponed, cancelled or moved (mo36a; server/plans.js). OFF: nothing to get, and nothing to show at the door.
 const called = info.called || null;
@@ -99,7 +103,9 @@ if (linkHere) {
   else { takeLink(linkHere, KEEP, false); history.replaceState(null, '', location.pathname + location.search); }
 }
 // Opened from its own address (public/try.html, #new): from the start, whatever this browser held. A reload goes on.
-if (DEMO && linked.has('new')) { try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} dropMe(); history.replaceState(null, '', location.pathname + location.search); }
+if (DEMO && linked.has('new')) { forgetDemo(); history.replaceState(null, '', location.pathname + location.search); }
+// Everything a visitor did on a demo: both tickets, and that they've watched (try.js).
+function forgetDemo() { try { for (const k of ['nutpub-pass', 'nutpub-pass-home']) localStorage.removeItem(k); sessionStorage.removeItem('nutpub-watched'); } catch {} dropMe(); }
 let pass = PREVIEW && !SAVED ? null : passHere(KEEP); // cut short or changed on the phone: as if there were none
 const dropPass = () => { pass = null; try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} };
 const setPass = (p) => { pass = p; };
@@ -113,7 +119,10 @@ async function ensurePass() {
 // What this browser holds: its ticket (the venue ticket unblinded here, for the door QR), a sealed one to open.
 // No pass yet: nothing to ask (sold out comes inside the page). A pass the server doesn't know (403) is dropped: one
 // question, not two (session 85b).
+// The Fan's ticket phone when they bought Watch online themselves (dg01e2): a room ticket to look at, that no door would take.
+const looksLike = async () => ({ ticket: true, ticketKind: 'room', passkey: true, code: 'demo', inside: [], mine: await standIn(), night: {} });
 async function myDoor() {
+  if (SAVED && !pass) return looksLike();
   if (!pass) return { soldOut: !!first?.soldOut };
   // A room ticket opens with no signal (wn14e): this browser's last answer about it, until the site gives a new one.
   const kept = kind === 'room' && !PREVIEW ? keptMe(pass) : null;
@@ -126,6 +135,7 @@ async function myDoor() {
   offline = !!kept && typeof d?.ticket !== 'boolean';
   d = offline ? kept : d || {};
   showSignal();
+  if (SAVED && !d.ticket) return looksLike();
   if (SAVED) { d.inside = []; d.passkey = true; } // the ticket as it's kept, before the door
   if (d.ticketKind === 'room') {
     try { d.mine = await signedTicket(pass, d, KEEP); } catch { d.mine = null; }
@@ -137,5 +147,16 @@ async function myDoor() {
 }
 let door = await myDoor();
 const setDoor = (d) => { door = d; };
+// Which of the two tickets (dg01e2): its price, its pass and what this browser already holds of it. The address says which one
+// too, so a reload comes back to it. Its own ticket here already: the page shows that, and nothing is paid twice.
+async function pickKind(k) {
+  if (!BOTH || k === kind) return;
+  AS = kind = k;
+  KEEP = keepOf(k);
+  ({ pence, sats } = priceOf(show, k));
+  history.replaceState(null, '', `${location.pathname}${k === 'home' ? '?as=home' : ''}`);
+  pass = passHere(KEEP);
+  door = await myDoor();
+}
 
-export { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, YOURS, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor };
+export { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, YOURS, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor, pickKind, forgetDemo };
