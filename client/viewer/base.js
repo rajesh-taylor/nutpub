@@ -13,6 +13,8 @@ const CLOSING_VIEW = new URLSearchParams(location.search).get('view') === 'closi
 const PLAYER = new URLSearchParams(location.search).get('view') === 'player' && top !== self
   && (() => { try { return top.location.pathname === '/mod'; } catch { return false; } })();
 if (PLAYER) document.documentElement.classList.add('player-view');
+// The new show page (dg01e3): the server says which look this page has (server/app.js page()). A demo's only, until sp01.
+const WATCH = document.body.classList.contains('watch');
 const KEEP = AS === 'home' ? '-home' : '';
 // One screen for every fan (15 Nov, design B): the gig page on its own looks the same with a venue ticket and watching
 // online (the four tabs on a phone; the picture, the chat beside it and the cards under it on a laptop). Only the
@@ -88,4 +90,4 @@ const say = (text, shine = false, ms = 0) => { // ms: how long it stays (session
 };
 const sats = (n) => `${Number(n).toLocaleString('en-GB')} sat${n === 1 ? '' : 's'}`;
 
-export { ask, PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW, BUY_AHEAD, PIECE, STAGE_ID, FRONT };
+export { WATCH, ask, PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW, BUY_AHEAD, PIECE, STAGE_ID, FRONT };

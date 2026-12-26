@@ -279,6 +279,21 @@ async function walk(browser, engine, demo, size, stage) {
   await ctx.close();
 }
 
+// A slow signal: the page's looks come a second late, and the photo is still its full size. Safari had measured it before they
+// were in and left a strip (Rajesh, 26 Dec).
+async function late(browser, engine, stage) {
+  const ctx = await browser.newContext({ ...SIZES.phone, locale: 'en-GB' });
+  const p = await ctx.newPage();
+  try {
+    await p.route('**/*.css*', async (r) => { await new Promise((done) => setTimeout(done, 1000)); await r.continue(); });
+    await p.goto(`${SITE.protocol}//${stage}.${SITE.host}/ticket`, { timeout: 20000 });
+    await p.locator('body[data-view="buy"]').waitFor({ timeout: 20000 });
+    const tall = await p.locator('#tp-hero').evaluate((e) => e.offsetHeight);
+    if (tall < 300) problems.push(`${engine}: with the looks a second late the photo is a strip, ${tall} px`);
+  } catch (e) { problems.push(`${engine} late looks: ${String(e.message || e).split('\n')[0].slice(0, 220)}`); }
+  await ctx.close();
+}
+
 const started = Date.now();
 const stages = Object.fromEntries(await Promise.all(Object.keys(DEMOS).map(async (name) => {
   const gig = DEMOS[name].gig || name;
@@ -292,6 +307,7 @@ await Promise.all(ENGINES.map(async (engine) => {
   // Every demo on a phone and in a laptop's window; Peggy Sue's at every size.
   const jobs = Object.keys(DEMOS).flatMap((d) => (d === 'peggysues' || SHOTS ? Object.keys(SIZES) : ['window', 'phone']).map((s) => [d, s]));
   await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) { const [d, s] = jobs.shift(); await walk(browser, engine, d, s, stages[d]); walked += 1; } }));
+  await late(browser, engine, stages.ficklepickle || Object.values(stages)[0]);
   await browser.close();
 }));
 const secs = ((Date.now() - started) / 1000).toFixed(0);

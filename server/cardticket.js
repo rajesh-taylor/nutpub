@@ -49,8 +49,8 @@ export async function cardTicketsInfo(show) {
 // test card, by its name (docs.stripe.com/testing: pm_card_visa, never a number), confirmed as the payment is made. All
 // three or nothing: that demo's own stage (never an artist's), a test key, and the NutPub's demo account.
 export const demoCard = async () => testKey() && !!(await tryNow()) && (await cardTipsOn()) && (await stripeAccount()) === DEMO_ACCOUNT;
-const DEMO_CARD = { payment_method: 'pm_card_visa', confirm: 'true', 'automatic_payment_methods[allow_redirects]': 'never', 'expand[]': 'latest_charge.balance_transaction', 'metadata[demo]': 'card' };
-const ONE_PRESS_MS = 30_000; // one payment at a time for each phone; a press cut off half way frees itself
+export const DEMO_CARD = { payment_method: 'pm_card_visa', confirm: 'true', 'automatic_payment_methods[allow_redirects]': 'never', 'expand[]': 'latest_charge.balance_transaction', 'metadata[demo]': 'card' };
+export const ONE_PRESS_MS = 30_000; // one payment at a time for each phone; a press cut off half way frees itself
 
 const KIND = (k) => (k === 'home' ? 'home' : 'room');
 const PI = /^pi_[A-Za-z0-9]{8,64}$/;

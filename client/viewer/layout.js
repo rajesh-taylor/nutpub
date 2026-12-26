@@ -1,6 +1,7 @@
 // How the gig page is laid out (viewer.js): the tabs on a phone, one wallet card, the Tip card, and the gig's pictures.
 import { show, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures } from '../viewer.js';
-import { $, AS, TICKET_VIEW } from './base.js';
+import { WATCH, $, AS, TICKET_VIEW } from './base.js';
+import { watchStart } from './watch.js';
 import { shotOf } from '../ticketview.js';
 import { todoPlace } from './judge-box.js';
 import { playing, unlockAudio } from './player.js';
@@ -14,7 +15,7 @@ let tab = null;
 function showTab(t) {
   tab = t;
   body.dataset.tab = t;
-  for (const b of $('tabs').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.tab === t);
+  for (const b of $('tabs').querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', b.dataset.tab === t);
   if (t === 'ticket') $('tabs').querySelector('.nudge')?.classList.remove('nudge');
   todoPlace();
 }
@@ -38,6 +39,7 @@ export function layoutStart1() {
   body.classList.toggle('poster-view', TICKET_VIEW); // Plan gig's phone: the tall photo, no player
 }
 export function layoutStart2() {
+  if (WATCH) { body.classList.add('wallet-card'); return watchStart(); } // the new show page sets itself out
   // One wallet card holding all the money buttons, the stretch goal over it: the venue's page and watching at home
   // alike, since one screen (15 Nov).
   {

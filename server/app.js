@@ -36,6 +36,7 @@ import { mountStripe, cardTipsInfo, stripeOn } from './stripe.js';
 import { mountCardTickets, cardTicketsInfo, demoCard } from './cardticket.js';
 import { roomFull } from './places.js';
 import { mountRefunds, refundsInfo } from './refunds.js';
+import { mountDemoTip } from './demotip.js';
 import { setlist, finished, again, cue, cueTimes, tryNow, showAfresh, FAN_DEMOS, TRY } from './setlist.js';
 import { keepMoved } from './closing.js';
 import { current, stageNow, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
@@ -65,7 +66,8 @@ const page = (file) => async (c) => {
   if (mintTest() && !free && !demo) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`
     // Inside the setup page's frames the page already says so: only the phone keeps its own.
     + '<script>if (top !== self && !/^\\/[a-z0-9-]+$/.test(location.pathname)) document.currentScript.previousElementSibling.remove();</script>');
-  if (demo && file === 'index.html') html = html.replace('</head>', () => `<link rel="stylesheet" href="/showtry.css?v=${VERSION}">\n</head>`);
+  // The new show page (dg01e3), on a demo only until sp01: the same page with its own styles, and client/viewer/watch.js lays it out.
+  if (demo && file === 'index.html') html = html.replace('/app.css?', '/watch.css?').replace('<body class="viewer"', '<body class="viewer watch"');
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...OURS } });
 };
 route('GET', '/pocket.html', redirect('/wallet.html')); // its name before 6 Oct
@@ -246,6 +248,7 @@ mountTakingsSeal(route, admin); // the takings key kept with the artist's passke
 mountCrew(route, admin); // show producers by invite (stages only, session 55)
 mountStripe(route, admin, pass); // Connect with Stripe in Cellar: card money straight to the artist's own account (session 62)
 mountCardTickets(route, pass); // tickets by card, the same ticket as a sats one (session 80)
+mountDemoTip(route, pass); // a tip by the demo's own card (dg01e3)
 mountRefunds(route, admin); // the artist's refund policy, set once in Cellar, said before paying (session 82)
 
 // Session 85 (board tp01): the gig's one link opens the ticket page until the show is live (doors), the player page from

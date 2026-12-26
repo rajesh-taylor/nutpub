@@ -155,14 +155,14 @@ test('the demo’s show starts afresh each time, on a demo’s stage only; its c
   assert.equal(said.length, 3); assert.doesNotMatch(JSON.stringify(said), /somebody/);
   const times = await k.on(cueTimes);
   assert.ok(times.length >= 10 && times.every((s, i) => s < 90 && (!i || s > times[i - 1])), String(times));
-  assert.match(await (await k.raw('GET', '/longy?live&as=home')).text(), /showtry\.css/);
+  assert.match(await (await k.raw('GET', '/longy?live&as=home')).text(), /watch\.css/);
   assert.doesNotMatch(await (await k.raw('GET', '/longy?live&as=home')).text(), /class="test-banner"/);
   // A judge's gig, a real one, and the front: not found, and nothing goes.
   await k.on(() => kv.set('setlist', { at: 'longy', done: [], only: true }));
   assert.equal((await k.call('POST', '/api/try/show')).status, 404);
   assert.equal((await k.call('POST', '/api/try/show', {}, {}, 'front')).status, 404);
   assert.equal(await k.on(() => count('messages')), 3);
-  assert.doesNotMatch(await (await k.raw('GET', '/longy?live&as=home')).text(), /showtry\.css/);
+  assert.doesNotMatch(await (await k.raw('GET', '/longy?live&as=home')).text(), /watch\.css/);
 });
 
 test('how a ticket works: what the page says is what a ticket does, and only a ticket for the room has it', () => {

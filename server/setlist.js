@@ -11,9 +11,9 @@ import { usePhotos } from './photo.js';
 import { getRate } from './rate.js';
 import { satsFrom } from './money.js';
 import { seedMods } from './mods.js';
-import { addMessage } from './messages.js';
+import { addMessage, demoTipped } from './messages.js';
 import { randomHex } from './http.js';
-import { demoDay } from '../client/demo.js';
+import { demoDay, DEMO_POUND } from '../client/demo.js';
 import { nobodysKey } from './blind.js';
 import { mintTest } from './mint.js';
 
@@ -207,21 +207,35 @@ GIGS.ficklepickle = { photos: { tall1: '/img/longy-room-face.jpg', wide1: '/img/
     streams: '20:00', lastOrders: '23:00',
     ticket: { on: true, price: 156000, fiat: 60, locked: true }, door: { on: true },
     stream: { mode: 'ticket', perMinute: null, freeMinutes: null }, online: { price: 26000, fiat: 10, locked: true }, set: 'longy-2',
-    tip: { label: 'Tip Longy', price: 5200 },
+    // dg01e3: two goals on one line, a half and a pint: £20 and £40 at the demo's 2,600 sats a pound. A tip starts at £5's sats:
+    // what's left of the first once the crowd has been (cues). thanks: Longy's own line goes in goalsThanks when he sends one.
+    goals: [{ label: 'One more song', at: 52000 }, { label: 'His new song', at: 104000 }],
+    tip: { label: 'Tip Longy', price: 13000 },
+    nutzaps: [{ sats: 21, emoji: '⚡' }, { sats: 210, emoji: '🎸' }, { sats: 2100, emoji: '🎤' }],
     poster: { x: 59, y: 24, tx: 50, ty: 24 }, // his face in each picture
   },
-  cues: [{ after: 2, text: 'Evening from Leigh-on-Sea 🌊' },
-    { after: 6, text: 'Go on Longy! 🎸' },
-    { after: 11, text: 'First one’s on me', sats: 13000 },
-    { after: 17, text: 'Glasgow says hello' },
-    { after: 23, text: 'This riff 🔥', sats: 7800 },
-    { after: 31, text: 'Watching with my mum' },
-    { after: 38, text: 'Worth staying in for', sats: 13000 },
-    { after: 47, text: 'Turn it up!' },
-    { after: 56, text: 'That red guitar 😍' },
-    { after: 66, text: 'One more song!', sats: 5200 },
+  pin: 'Live at The Fickle Pickle tonight. Cheers for coming!',
+  // The crowd (dg01e3): its tips fill the glasses, unlike every other gig's scripted ones. to: tips whatever is missing up to
+  // that many sats, or only says its words when a visitor's tip has got there already. £15 in the first 20 seconds, then it
+  // waits for the visitor; with no tip by 45 seconds it meets the first goal itself; £35 by 70, and the last one ends it.
+  cues: [{ after: 2, mod: { name: 'Aaron of Essex', icon: '' }, text: 'Where’s everyone watching from?' },
+    { after: 5, text: 'Evening from Leigh-on-Sea 🌊' },
+    { after: 8, text: 'First one’s on me', sats: 13000 },
+    { after: 11, text: 'Lisbon 🇵🇹', sats: 210, nostr: 'satsback_sara', nutzap: true },
+    { after: 14, text: 'Glasgow says hello' },
+    { after: 16.5, text: 'Worth staying in for', pence: 500 },
+    { after: 20, text: 'This riff 🔥', to: 39000 },
+    { after: 25, text: 'Watching with my mum' },
+    { after: 31, text: 'Turn it up!' },
+    { after: 38, text: 'That red guitar 😍', nostr: 'pier_kim' },
+    { after: 45, text: 'One more song!', to: 52000 },
+    { after: 51, text: 'Get in!' },
+    { after: 56, text: 'Go on Longy! 🎸', card: true, to: 65000 },
+    { after: 62, text: 'Riff of the night', to: 78000, nostr: 'pier_kim', nutzap: true },
+    { after: 69, text: 'For the new one 🎤', to: 91000 },
     { after: 76, text: 'Best seat in the house, my sofa' },
-    { after: 84, text: '👏👏👏' }] };
+    { after: 83, text: 'Go on then, let’s hear it', card: true, to: 104000 },
+    { after: 87, text: '👏👏👏' }] };
 // dg01d, Longy at Peggy Sue's: a free night in a pub, room only. What anybody invited can run first.
 GIGS.peggysues = { photos: { tall1: '/img/longy-peggy-tall.jpg', wide1: '/img/longy-peggy-wide.jpg' },
   colours: { edge: '#5643db', eye: '#3d26d9' },
@@ -280,6 +294,11 @@ const lastOrdersIn = (hours) => {
 
 // A line of the example gig's chat (cues, above), posted once when a viewer's set reaches its second: the fan's page
 // asks (POST /api/cue). Only the second it's due at goes to the page; the words come from here. Nothing with comments off.
+// to: what the crowd gives so the demo's total gets there, in round figures: whole pounds by card, hundreds of sats from a wallet.
+export function topUp({ to, card }, tipped) {
+  const short = Math.max(0, to - tipped);
+  return card ? { pence: Math.ceil(short / DEMO_POUND) * 100 } : { sats: Math.ceil(short / 100) * 100 };
+}
 export const cueTimes = async () => (await kv.get('cues', [])).map((c) => c.after);
 export async function cue(n) {
   const c = (await kv.get('cues', []))[n];
@@ -287,11 +306,12 @@ export async function cue(n) {
   if (!c || done.includes(n) || !(await currentShow()).show.comments) return false;
   await kv.set('cued', [...done, n]);
   // A pass of its own: in the chat as a mod, a Nostr name or 'guest 3f9a'. A scripted tip shows in the chat only:
-  // no coins move, so it never reaches Takings or the stretch goal (both count locked coins).
-  const id = await addMessage(randomHex(16), c.text, c.sats || 0, c.mod || null, c.nostr || null);
+  // no coins move, so it never reaches Takings or the stretch goal (both count locked coins). A demo's goal counts it (messages.js).
+  const { sats, pence } = c.to ? topUp(c, await demoTipped()) : c;
+  const id = await addMessage(randomHex(16), c.text, sats || 0, c.mod || null, c.nostr || null, pence || 0);
   if (id) await kv.set('cuedIds', [...(await kv.get('cuedIds', [])), id].slice(-60));
   // Its Nutzap tag: a row keyed by minus the message's id, so it never meets a real coin's (Takings joins on those).
-  if (id && c.nutzap) await run('INSERT INTO nutzaps (locked, message, pubkey, name, event, at) VALUES (?, ?, ?, ?, ?, ?)', -id, id, '', c.nostr || null, '{}', new Date().toISOString());
+  if (id && c.nutzap && sats) await run('INSERT INTO nutzaps (locked, message, pubkey, name, event, at) VALUES (?, ?, ?, ?, ?, ?)', -id, id, '', c.nostr || null, '{}', new Date().toISOString());
   return true;
 }
 

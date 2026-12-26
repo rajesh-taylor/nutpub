@@ -5,13 +5,13 @@ import { seedText, userIdOf, opens, blindFor } from './ticket.js';
 import { linkOf, passHere, takeLink, isTicket } from './two-tickets.js';
 import { keptMe } from './kept-ticket.js';
 import { warm, openSealed } from './passkey.js';
-import { ask, PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW } from './viewer/base.js';
+import { WATCH, ask, PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW } from './viewer/base.js';
 import { rate, inFiat, fiat, reads, moneyStart1, moneyStart2 } from './viewer/money.js';
 import { todoTip, todoDraw, todoMark, judgeBoxStart1, judgeBoxStart2, judgeBoxStart3, judgeBoxStart4 } from './viewer/judge-box.js';
 import { liveFees, unlockAudio, playing, readyLive, pays, stop, play, nextPiece, playerStart1, playerStart2, playerStart3 } from './viewer/player.js';
 import { nutzapButton, tip, tipsStart1, tipsStart2 } from './viewer/tips.js';
 import { qrOpen, myDoor, split, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, ticketTab, withTicket, pint, tidyKeys, ticketStart1, ticketStart2, ticketStart3, ticketStart4 } from './viewer/ticket.js';
-import { feed, sayBox, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
+import { sayBox, ownLine, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
 import { nostrStart } from './viewer/nostr-sign-in.js';
 import { received, W } from './viewer/received.js';
 import { nightWords, todayWord, isFree, nightIsOver } from './ticketview.js';
@@ -19,6 +19,7 @@ import { wallet, balance, fill, paidFetch, refusal, trouble, walletStart, resume
 import { body, tab, showTab, layoutStart1, layoutStart2, layoutStart3 } from './viewer/layout.js';
 import { cardHere, cardTicketBox, refundSaid, refundLine, cardStart1, cardStart2 } from './viewer/card.js';
 import { countdown } from './viewer/countdown.js';
+import { tippedIs } from './viewer/watch.js';
 import { replayLines, replayStart } from './viewer/replay.js';
 
 // ---- Settings, words and formats (viewer/base.js)
@@ -55,7 +56,8 @@ moneyStart1();
 const SHOW_INFO = await ask('/api/show').then((r) => r.json());
 // A demo's show (dg01e2; viewer/try.js), or null: every other gig. No Stripe form on one: its card is the demo's own.
 const TRY = SHOW_INFO.demo ? await import('./viewer/try.js') : null;
-if (TRY) { SHOW_INFO.cardTips = null; document.body.classList.add('show-try'); await fetch('/api/try/show', { method: 'POST' }).catch(() => {}); } // its chat from the start
+const demoCard = !!(TRY && SHOW_INFO.demoCard);
+if (TRY) { SHOW_INFO.cardTips = null; await fetch('/api/try/show', { method: 'POST' }).catch(() => {}); } // its chat from the start
 const { mint, show, photo: showPhoto, photos: showPhotos = {}, shelf: showShelf = [], roles: photoRoles = {}, pictures, colours = null, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null } = SHOW_INFO;
 const health = { mint };
 document.title = `${show.artist || show.title || 'The show'} · The NutPub`;
@@ -148,6 +150,7 @@ spentHere += liveSpentSoFar;
 playerStart1();
 // What this browser has given tonight: minutes watched and tips. A free stream says so, and asks for a tip.
 const meter = () => {
+  if (WATCH) tippedIs(tippedHere, cardHere);
   const given = (free ? 0 : spentHere + liveFees) + tippedHere + ticketHere;
   // In £, $ or €: one figure, card tips in it (the flags read the whole night). In sats: the card's pounds beside it,
   // the same size (Rajesh 25 Nov). In £, $ or € a quiet line says how much of it went by card.
@@ -562,9 +565,9 @@ render();
 cardStart2();
 tidyKeys();
 if (!TICKET_VIEW && !PLAYER) resumePaying(); // a payment the signal cut off: sent again (paying.js)
-TRY?.start({ play: () => { nextPiece(0); play(); }, chat: feed, box: sayBox });
+TRY?.start({ play: () => { nextPiece(0); play(); }, box: sayBox, mine: ownLine });
 document.body.classList.add('ready'); // the page shows once it knows what to show (no flash of Doors before the ticket)
 tick().catch(() => {}).finally(nextTick);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick().catch(() => {}).finally(nextTick); });
 
-export { TRY, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, judgeGig, spentHere, ticketHere, gonePass, zapTo };
+export { TRY, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, judgeGig, spentHere, ticketHere, gonePass, zapTo };

@@ -3,7 +3,7 @@ import { TRY, liveSpentSoFar, resumeAt, liveOn, replaying, free, online, door, M
 import { paidFetch, wallet, refusal, trouble, balance } from './wallet.js';
 import { cover, showTab, body } from './layout.js';
 import { replayLines } from './replay.js';
-import { KEEP, $, T, say, AS, BUY_AHEAD, PIECE, PLAYER, sats } from './base.js';
+import { WATCH, KEEP, $, T, say, AS, BUY_AHEAD, PIECE, PLAYER, sats } from './base.js';
 import { received, W } from './received.js';
 import { reads } from './money.js';
 import { TODO, todo, todoDraw, todoMark } from './judge-box.js';
@@ -316,7 +316,7 @@ function fullMoves(full) {
 }
 const layout = () => {
   const full = wantFull || (sideways.matches && !sidewaysOut);
-  fullMoves(full);
+  if (!WATCH) fullMoves(full);
   if (full) todoMark('full');
   document.body.classList.toggle('full', full);
   document.body.classList.toggle('sideways', sideways.matches);

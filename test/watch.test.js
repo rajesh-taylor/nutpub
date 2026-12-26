@@ -1,0 +1,185 @@
+// The new show page (dg01e3), on Longy's demo until sp01: two goals on one line, the crowd that fills them, a tip by the
+// demo's own card, one-tap tips, and a chat that glides. Run: npm test
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { kit, people, gig, count } from './stage-kit.js';
+import { kv, run, all } from '../server/db.js';
+import { showOf } from '../server/shows.js';
+import { setlist, topUp, cue, showAfresh, GIGS_FOR_TEST, TRY } from '../server/setlist.js';
+import { DEMO_ACCOUNT } from '../server/stripe.js';
+import { DEMO_TIP_FLOOR } from '../server/demotip.js';
+import { addMessage, demoTipped } from '../server/messages.js';
+import { DEMO_POUND } from '../client/demo.js';
+import { goalStep, cheerFor, CHEERS } from '../client/viewer/goalstep.js';
+import { step, nextIn } from '../client/viewer/glide.js';
+
+const page = (f) => readFileSync(f, 'utf8');
+const TWO = [{ label: 'One more song', at: 52000 }, { label: 'His new song', at: 104000 }];
+let k; let made; let realFetch;
+const files = (more = {}) => {
+  const photos = new Map();
+  return { ASSETS: { fetch: async (u) => { const path = new URL(u.url || u).pathname; try { return new Response(readFileSync(`public${path}`)); } catch { return path.startsWith('/img/') ? new Response(readFileSync('public/logos/late-night-ravens.png')) : new Response('', { status: 404 }); } } },
+    PHOTOS: { put: async (n, v) => { photos.set(n, v); }, delete: async (n) => { photos.delete(n); }, get: async (n, t) => { const v = photos.get(n) ?? null; return v != null && t === 'json' ? JSON.parse(v) : v; } },
+    STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_x', FEE_PERCENT: '10', ...more };
+};
+// Stripe, played here: a payment confirmed as it's made is paid at once.
+const start = async (name = 'ficklepickle', more) => {
+  k = kit(files(more)); made = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const u = new URL(url);
+    if (u.hostname !== 'api.stripe.com') throw new Error(`nothing else is asked: ${u}`);
+    const form = Object.fromEntries(new URLSearchParams(init.body || ''));
+    made.push({ ...form, path: u.pathname, account: new Headers(init.headers).get('stripe-account') });
+    if (made.slow) await new Promise((r) => { setTimeout(r, made.slow); });
+    return new Response(JSON.stringify({ id: `pi_tip${String(made.length).padStart(8, '0')}`, status: 'succeeded', currency: 'gbp', amount: Number(form.amount), application_fee_amount: Number(form.application_fee_amount), metadata: { nutpub: 'tip' }, latest_charge: null }));
+  };
+  await k.on(async () => { await setlist(k.env, name); await kv.set('stripe', { account: DEMO_ACCOUNT, on: true }); });
+};
+const pass = async () => (await k.call('POST', '/api/pass')).pass;
+const byCard = (p, pence, more = {}) => k.call('POST', '/api/card-tip/demo', { 'X-Pass': p }, { pence, ...more });
+const chat = async (p) => { const r = await k.call('GET', '/api/tick?after=0', { 'X-Pass': p }); assert.equal(r.status, 200, r.text); return r; };
+beforeEach(() => { realFetch = globalThis.fetch; });
+afterEach(() => { globalThis.fetch = realFetch; });
+
+// ---- The goals.
+test('each of the two goals met shows once', () => {
+  let state = null; const said = [];
+  for (const tipped of [0, 13000, 39000, 52000, 52000, 60000, 104000, 104000, 130000]) { const s = goalStep(state, tipped, TWO); said.push(...s.now.map((g) => g.label)); state = s.met; }
+  assert.deepEqual(said, ['One more song', 'His new song']);
+  // A page opened after a goal was met says nothing about it; nor does a total that comes down (a line removed) and goes up again.
+  assert.deepEqual(goalStep(null, 60000, TWO).now, []);
+  assert.deepEqual(goalStep(goalStep(1, 40000, TWO).met, 52000, TWO).now, []);
+});
+test('the crowd fills the half, £5 meets it, then the pint fills', () => {
+  const at = (n, state = 0) => goalStep(state, n, TWO);
+  assert.deepEqual([at(39000).parts, at(39000).next.label, at(39000).last], [[0.75, 0], 'One more song', false]);
+  assert.deepEqual([at(52000).parts, at(52000).next.label], [[1, 0], 'His new song']);
+  assert.deepEqual([at(78000, 1).parts, at(78000, 1).along], [[1, 0.5], 0.75]);
+});
+test('a tip big enough for both runs over, once', () => {
+  const s = goalStep(0, 39000 + 260000, TWO);
+  assert.deepEqual([s.last, s.parts, s.now.length, s.along], [true, [1, 1], 2, 1]);
+  assert.equal(goalStep(s.met, 400000, TWO).now.length, 0);
+});
+test('one goal is one pint; none is none', () => {
+  const s = goalStep(0, 5000, [{ label: 'New strings', at: 20000 }, { label: '', at: 0 }]);
+  assert.deepEqual([s.list.length, s.parts, s.last], [1, [0.25], false]);
+  assert.deepEqual([goalStep(null, 0, []).last, goalStep(null, 0, []).list], [false, []]);
+});
+test('a goal met says Cheers! and its own name, never that tips are still open', () => {
+  assert.equal(CHEERS, 'Cheers!');
+  assert.equal(cheerFor('One more song!'), 'Cheers! One more song it is.');
+  for (const f of [...readdirSync('client/viewer').map((x) => `client/viewer/${x}`), 'client/demo.js', 'server/setlist.js']) assert.doesNotMatch(page(f), /tips (are )?still open/i, f);
+});
+
+// ---- The crowd on the demo.
+test('the crowd brings £15, waits, meets the first goal if nobody tips, and the last one by the end', async () => {
+  await start();
+  await k.on(showAfresh);
+  const cues = GIGS_FOR_TEST.ficklepickle.cues; const totals = {};
+  for (let i = 0; i < cues.length; i++) { await k.on(() => cue(i)); totals[cues[i].after] = await k.on(demoTipped); }
+  assert.deepEqual([totals[20], totals[38], totals[45] >= 52000, totals[69] < 104000, totals[87] >= 104000], [39010, 39010, true, true, true], JSON.stringify(totals));
+  const c = await chat(await pass());
+  assert.equal(c.tipped, totals[87]);
+  assert.deepEqual(c.goals.map((g) => [g.label, g.at]), TWO.map((g) => [g.label, g.at]));
+  assert.equal(c.pin, 'Live at The Fickle Pickle tonight. Cheers for coming!');
+});
+test('a visitor’s tip comes first: the crowd gives only what’s missing, in round amounts, or just says its words', () => {
+  assert.deepEqual(topUp({ to: 52000 }, 39010), { sats: 13000 });
+  assert.deepEqual(topUp({ to: 65000, card: true }, 52010), { pence: 500 });
+  assert.deepEqual(topUp({ to: 52000 }, 60000), { sats: 0 });
+  assert.deepEqual(topUp({ to: 104000, card: true }, 200000), { pence: 0 });
+});
+test('only a demo’s goal counts the crowd and cards: a real gig’s counts the sats locked to the artist, as before', async () => {
+  await start();
+  await k.on(() => people(gig()));
+  await k.on(() => addMessage('x'.repeat(32), 'hello', 13000, null, null, 500));
+  await k.on(() => run("INSERT INTO kv (key, value) VALUES ('nightStart', '\"\"') ON CONFLICT DO NOTHING"));
+  assert.equal((await chat(await pass())).tipped, 0);
+});
+
+// ---- Tip by card on a demo.
+test('the demo card: one press, one test payment, its line in the chat and on the goal; the words never leave the page', async () => {
+  await start();
+  await k.on(() => run('DELETE FROM messages'));
+  const p = await pass();
+  const r = await byCard(p, 500, { text: 'Louder please' });
+  assert.deepEqual([r.status, r.pence], [200, 500], r.text);
+  assert.equal(made.length, 1);
+  assert.deepEqual([made[0].amount, made[0].account, made[0].confirm, made[0].payment_method], ['500', DEMO_ACCOUNT, 'true', 'pm_card_visa']);
+  assert.doesNotMatch(JSON.stringify(made), /Louder/);
+  assert.doesNotMatch(JSON.stringify(await k.on(() => all('SELECT * FROM messages'))), /Louder/);
+  const c = await chat(p);
+  assert.deepEqual(c.messages.map((m) => [m.pence, m.mine]), [[500, true]]);
+  assert.equal(c.tipped, 5 * DEMO_POUND);
+  assert.equal((await chat(await pass())).messages[0].mine, undefined); // said to the phone that tipped alone
+});
+test('two presses at once are one tip; under £3, over £100 or no amount is none', async () => {
+  await start();
+  await k.on(() => run('DELETE FROM messages'));
+  const p = await pass(); made.slow = 40;
+  assert.deepEqual((await Promise.all([byCard(p, 500), byCard(p, 500)])).map((r) => r.status).sort(), [200, 409]);
+  made.slow = 0;
+  for (const bad of [DEMO_TIP_FLOOR - 1, 0, -500, 10_001, 350.5, 'x', undefined]) assert.equal((await byCard(p, bad)).status, 400, String(bad));
+  assert.deepEqual([made.length, await k.on(() => count('messages'))], [1, 1]);
+  assert.equal((await byCard(p, 300)).status, 200); // the next press works
+});
+test('the demo card’s tip is refused off a demo', async () => {
+  const shut = async (what) => { assert.equal((await byCard(await pass(), 500)).status, 404, what); assert.equal(made.length, 0, what); };
+  await start();
+  await k.on(() => people(gig())); await k.on(() => kv.set('stripe', { account: DEMO_ACCOUNT, on: true })); await shut('a real gig');
+  await start(); await k.on(() => kv.set('setlist', { at: 'longy', done: [], only: true })); await shut('a judge’s gig');
+  await start(); await k.on(() => kv.set('stripe', { account: 'acct_someone', on: true })); await shut('another Stripe account');
+  await start(); await k.on(() => kv.set('stripe', null)); await shut('no Stripe');
+  await start('ficklepickle', { STRIPE_SECRET_KEY: 'sk_live_x' }); await shut('a live key');
+  const f = (await k.call('POST', '/api/pass', {}, {}, 'front')).pass;
+  assert.equal((await k.call('POST', '/api/card-tip/demo', { 'X-Pass': f }, { pence: 500 }, 'front')).status, 404);
+});
+
+// ---- One-tap tips.
+test('a one-tap tip works with and without a Nostr name', async () => {
+  await start();
+  await k.on(() => run('DELETE FROM messages'));
+  const plain = await pass(), named = await pass();
+  await k.on(() => run("INSERT INTO nostr (pass, pubkey, name, at) VALUES (?, ?, 'fan_fred', '2026-01-01')", named, 'c'.repeat(64)));
+  const { nutzaps } = await k.on(() => showOf({}));
+  assert.deepEqual(nutzaps.map((z) => [z.sats, z.emoji]), [[21, '⚡'], [210, '🎸'], [2100, '🎤']]);
+  // Each asks for exactly its own sats, whoever taps; nobody has to sign in to anything.
+  for (const p of [plain, named]) for (const z of nutzaps) assert.equal((await k.raw('GET', `/api/tip/${z.sats}`, { 'X-Pass': p })).status, 402);
+  await k.on(async () => { await addMessage(plain, '', 210); await addMessage(named, '', 210); });
+  const c = await chat(plain);
+  assert.deepEqual(c.messages.map((m) => [m.who.replace(/ .*/, ''), !!m.nostr, m.sats]), [['guest', false, 210], ['fan_fred', true, 210]]);
+  // Signed in, and the artist takes Nutzaps: under that name. Otherwise a tip like any other.
+  assert.match(page('client/viewer/tiprow.js'), /if \(nostrMe && zapTo\) await nutzap\(b, n\); else await tipSats\(n\);/);
+  // And it leaves no amount behind in the box, ready to go with the next press (Rajesh 26 Dec: 13,000 was still there).
+  assert.match(page('client/viewer/tiprow.js'), /await tipSats\(n\);\n  clearTip\(\);/);
+  assert.doesNotMatch(page('client/viewer/tiprow.js'), /tip\.price/); // ₿ wallet opens empty: no amount the fan didn't choose
+});
+
+// ---- The wallet, and the chat's glide.
+test('the wallet card is there however the ticket was paid: nothing hides it', () => {
+  const js = page('client/viewer/watch.js'), css = page('public/watch.css');
+  assert.match(js, /w-purse/);
+  assert.doesNotMatch(js, /purse\.hidden/);
+  assert.doesNotMatch(css.replace(/@media \(max-width: 759px\)[\s\S]*?\n\}\n/, ''), /w-purse[^{]*\{[^}]*display: none/); // a phone has it on its own tab
+});
+test('a comment glides under 2 px a frame, never backwards, and stops', () => {
+  for (const [rise, fps] of [[40, 60], [70, 60], [400, 60], [70, 30], [70, 120]]) {
+    let at = { off: rise, v: 0 }, frames = 0;
+    while (at.off && frames < 5000) { const to = step(at, 1 / fps); assert.ok(to.off <= at.off + 1e-9, `${rise}: backwards`); assert.ok((at.off - to.off) * (fps / 60) < 2, `${rise}: ${at.off - to.off}`); at = to; frames++; }
+    assert.equal(at.off, 0); assert.ok(frames / fps < 5, `${rise}: ${frames / fps} s`);
+  }
+  assert.deepEqual([0, 1, 5, 6, 7, 20].map(nextIn), [0, 1, 1, 1, 7, 20]); // one by one; more than six waiting come together
+});
+
+// ---- Only the demos, until sp01.
+test('a real gig’s page is as it was: today’s styles, none of the new page’s', async () => {
+  await start();
+  const demo = await (await k.raw('GET', '/longy?live&as=home')).text();
+  assert.match(demo, /\/watch\.css\?/); assert.match(demo, /<body class="viewer watch"/); assert.doesNotMatch(demo, /\/app\.css/);
+  await k.on(() => people(gig()));
+  const real = await (await k.raw('GET', '/longy')).text();
+  assert.match(real, /\/app\.css\?/); assert.doesNotMatch(real, /watch\.css|class="viewer watch"/);
+  assert.ok(TRY.includes('ficklepickle'));
+});

@@ -105,7 +105,7 @@ if (linkHere) {
 // Opened from its own address (public/try.html, #new): from the start, whatever this browser held. A reload goes on.
 if (DEMO && linked.has('new')) { forgetDemo(); history.replaceState(null, '', location.pathname + location.search); }
 // Everything a visitor did on a demo: both tickets, and that they've watched (try.js).
-function forgetDemo() { try { for (const k of ['nutpub-pass', 'nutpub-pass-home']) localStorage.removeItem(k); sessionStorage.removeItem('nutpub-watched'); } catch {} dropMe(); }
+function forgetDemo() { try { for (const k of ['nutpub-pass', 'nutpub-pass-home', 'nutpub-card-home', 'nutpub-unit']) localStorage.removeItem(k); sessionStorage.removeItem('nutpub-watched'); } catch {} dropMe(); }
 let pass = PREVIEW && !SAVED ? null : passHere(KEEP); // cut short or changed on the phone: as if there were none
 const dropPass = () => { pass = null; try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} };
 const setPass = (p) => { pass = p; };

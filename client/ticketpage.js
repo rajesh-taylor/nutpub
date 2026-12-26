@@ -70,10 +70,14 @@ function setView(v) {
 // A phone shows every way to pay on its first screen (Rajesh, session 85: with Pay by Card below the fold, a fan new to
 // Bitcoin reads a Bitcoin-only night and leaves). The photo gives way, down to a strip; never taller than ticket.css sets.
 // Refit when the width changes only: iPhone Safari's bars fold away on scroll, and the photo mustn't jump.
+// Safari can run this before the page's own looks have come (a slow signal): measured then, the photo was a strip for good
+// (Rajesh saw it 26 Dec). So it's measured once they're in, and at the latest when everything has loaded.
+const looksIn = () => document.readyState === 'complete' || [...document.querySelectorAll('link[rel="stylesheet"]')].every((l) => l.sheet);
+if (!looksIn()) addEventListener('load', () => fitHero(), { once: true });
 function fitHero() {
   const hero = $('tp-hero');
   hero.style.height = '';
-  if (!PHONE.matches || view !== 'buy') return;
+  if (!PHONE.matches || view !== 'buy' || !looksIn()) return;
   const full = hero.offsetHeight;
   const below = $(BOTH ? 'tp-cards' : 'tp-pays').getBoundingClientRect().bottom - hero.getBoundingClientRect().bottom;
   // The layout's height, not innerHeight (session 85b: in a phone-size window innerHeight said 686 for a 659 screen).

@@ -12,6 +12,11 @@ export function demoDay(weekday, today = ukTime().slice(0, 10)) {
   return d.toISOString().slice(0, 10);
 }
 
+// A pound is 2,600 sats on every demo, in every price and on the show page's switch: the homepage's own figures, whatever today's rate.
+export const DEMO_POUND = 2600;
+export const DEMO_RATE = 100_000_000 / DEMO_POUND; // what one bitcoin costs, in pounds
+export const DEMO_WALLET = 50_000; // test sats in the wallet of a visitor who paid in Bitcoin, and what Add sats adds
+
 export const DEMO_WORDS = {
   after: 'No email, no account.', // under Get my ticket: the Demo tag says the rest
   door: 'Show at the door', // the words under the ticket's QR (Rajesh, 25 Dec: Check it in at the door doesn't read well)

@@ -8,6 +8,8 @@ import { nostrOf, handle } from './nostr.js';
 import { tipOnly, hiddenFrom, MIN_TIP, backSince } from './chat.js';
 import { noBadWords } from './wordlist.js';
 import { mayNotWrite } from './rules.js';
+import { tryNow } from './setlist.js';
+import { DEMO_POUND } from '../client/demo.js';
 
 // A message for the live chat: plain text, one paragraph, 120 letters at most (Rajesh 24 Dec: three lines of the comment box;
 // the pages stop there too). Shown as text, never as HTML.
@@ -35,11 +37,15 @@ export const noGuestLinks = (text) => async (c) => (hasLink(await text(c)) && !(
 // The X-Message header on a tip: URI-encoded, so any language survives the header.
 export const tipMessage = (c) => { try { return decodeURIComponent(c.req.headers.get('X-Message') || ''); } catch { return ''; } };
 
+// A demo's goal (dg01e3) counts every tip in its chat, the crowd's scripted ones and cards too, at the demo's own rate. Every other
+// gig's counts the coins locked to the artist (chatSince).
+export const demoTipped = async () => (await one(`SELECT COALESCE(SUM(sats), 0) + COALESCE(SUM(pence), 0) * ${DEMO_POUND / 100} AS s FROM messages WHERE deleted = 0`)).s;
+
 // `me`: the phone asking (X-Pass). A quiet phone's own lines (deleted = 2) come back to it alone.
 export const chatSince = async (c, after) => {
   const me = c.req.headers.get('X-Pass') || '';
   const LINE = 'SELECT m.id, m.pass, m.sats, m.pence, m.text, m.mod, m.mod_icon, m.nostr, n.locked AS zap FROM messages m LEFT JOIN nutzaps n ON n.message = m.id';
-  const [rows, tipped, gone, show, slow, busy, pin, cued, back] = await Promise.all([
+  const [rows, tipped, gone, show, slow, busy, pin, cued, back, demo] = await Promise.all([
     all(`${LINE} WHERE m.id > ? AND (m.deleted = 0 OR (m.deleted = 2 AND m.pass = ?)) ORDER BY m.id DESC LIMIT 50`, after, me),
     // Tonight's tips only (since the last New night), so the stretch goal starts empty each night.
     kv.get('nightStart', '').then((since) => one("SELECT COALESCE(SUM(sats), 0) AS s FROM locked WHERE kind = 'tip' AND at >= ?", since)),
@@ -47,6 +53,7 @@ export const chatSince = async (c, after) => {
     showOf(c), slowMode(), slowBusy(), pinned(), kv.get('cuedIds', []),
     // Lines brought back by Undo (or Stop on the mute list), older than this chat's last: sent again, marked back.
     after ? backSince(after).then((ids) => (ids.length ? all(`${LINE} WHERE m.id IN (SELECT value FROM json_each(?)) AND m.deleted = 0`, JSON.stringify(ids)) : [])) : [],
+    tryNow().then((on) => (on ? demoTipped() : null)),
   ]);
   const scripted = new Set(cued);
   const backIds = new Set(back.map((m) => m.id)); // an example gig's scripted lines (setlist.js cue): the TV page lets them go first
@@ -54,9 +61,9 @@ export const chatSince = async (c, after) => {
   return {
     // A mod's name comes first, then their icon and the Mod tag (drawn by the page).
     messages: [...back, ...rows.reverse()].filter((m) => words || m.sats > 0 || m.pence > 0).map((m) => ({ id: m.id, sats: m.sats, ...(m.pence ? { pence: m.pence } : {}), text: words ? m.text : '',
-      who: m.mod || m.nostr || `guest ${String(m.pass || '').slice(0, 4)}`, ...(m.mod ? { mod: true, icon: m.mod_icon || '' } : {}), ...(m.nostr ? { nostr: true } : {}), ...(m.zap ? { nutzap: true } : {}), ...(scripted.has(m.id) ? { cue: true } : {}), ...(backIds.has(m.id) ? { back: true } : {}) })),
+      who: m.mod || m.nostr || `guest ${String(m.pass || '').slice(0, 4)}`, ...(m.mod ? { mod: true, icon: m.mod_icon || '' } : {}), ...(m.nostr ? { nostr: true } : {}), ...(m.zap ? { nutzap: true } : {}), ...(scripted.has(m.id) ? { cue: true } : {}), ...(backIds.has(m.id) ? { back: true } : {}), ...(me && m.pass === me ? { mine: true } : {}) })), // mine: only ever said to the phone that wrote it
     slow, ...(busy ? { busy } : {}), ...((await tipOnly(show)) ? { tipOnly: true } : {}), pin: words ? pin : '',
-    deleted: gone.map((r) => r.id), tipped: tipped.s, goals: show.goals.filter((g) => g.label && g.at), thanks: show.goalsThanks || '',
+    deleted: gone.map((r) => r.id), tipped: demo ?? tipped.s, goals: show.goals.filter((g) => g.label && g.at), thanks: show.goalsThanks || '',
   };
 };
 

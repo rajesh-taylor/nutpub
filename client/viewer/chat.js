@@ -1,16 +1,21 @@
 // The gig page's live chat: the stretch goal, links, the mod bar, the pinned line, the messages and sending one.
 import { ask } from '../ask.js';
-import { TRY, tipped, MOD, show, opened, stage, modH, free, tippedHere, tick, pass } from '../viewer.js';
+import { TRY, demoCard, tipped, MOD, show, opened, stage, modH, free, tippedHere, tick, pass } from '../viewer.js';
 import { paidFetch, refusal, trouble, balance } from './wallet.js';
 import { body } from './layout.js';
 import { byCard } from './card.js';
-import { $, STAGE_ID, say, AS, T } from './base.js';
+import { WATCH, $, STAGE_ID, say, AS, T } from './base.js';
 import { inFiat, fiat } from './money.js';
 import { IN_SHOW, homeHello, todoMark } from './judge-box.js';
 import { next, unlockAudio } from './player.js';
 import { thank, satsIn, paidTip } from './tips.js';
 import { el } from './nostr-sign-in.js';
 import { wordsBox } from './words-box.js';
+import { goalCard } from './goal.js';
+import { cheerFor } from './goalstep.js';
+import { line, cheerLine } from './lines.js';
+import { feedBox, comments, glint } from './watch.js';
+import { tipRowStart, note } from './tiprow.js';
 
 let feed; // set in chatStart1()
 let sayBox = null; // the comment and its tip (words-box.js), set in chatStart1()
@@ -25,6 +30,7 @@ let WIDE_CARD; // set in chatStart1()
 function goal(tipped, goals, thanks) {
   // Desktop has the room for whole figures (25,000 sats); a phone gets 25k.
   lastGoal = [tipped, goals, thanks];
+  if (WATCH) { const met = goalCard(tipped, goals, thanks); if (met.length) comments.later(met.map((g) => cheerLine(cheerFor(g.label)))); return; }
   const fiatOn = inFiat();
   const fig = fiatOn ? fiat : WIDE_CARD.matches ? (n) => Number(n).toLocaleString('en-GB') : short;
   const word = fiatOn ? '' : ' sats';
@@ -88,7 +94,7 @@ function modBar(slow, busy = false) {
   $('slow-note').hidden = !slow || !!MOD;
   $('slow-note').textContent = busy ? 'Busy chat: one message every 30 seconds.' : 'Slow mode: one message every 30 seconds.';
   $('mod-bar').hidden = !MOD;
-  $('im-mod').hidden = !!MOD || !STAGE_ID || top !== self || show.comments === false; // fans: "I'm a mod" (session 55b)
+  $('im-mod').hidden = !!MOD || !STAGE_ID || (top !== self && !TRY) || show.comments === false; // fans: "I'm a mod" (session 55b); a demo's show is always in a frame
   if (!MOD) return;
   $('mod-who').replaceChildren(`${MOD.icon || ''} ${MOD.name} `.trimStart(), Object.assign(document.createElement('span'), { className: 'mod-tag', textContent: 'Mod' })); // session 56: the chat's own Mod tag
   $('pin-btn').hidden = !MOD.main;
@@ -123,7 +129,31 @@ const TIP_FIRST = 'Add a tip to send it: 21 sats or more.';
 // Session 58 (Rajesh 23 Nov): gig 3's phone on Show Time holds its chat still until the fan's hello with a tip has gone:
 // nothing new comes in while they read and type. Held lines aren't lost: the next tick after asks from the same place.
 const holdChat = () => IN_SHOW && AS === 'room' && free && show.drink?.mode === 'artist' && !(tippedHere > 0 || homeHello());
+let firstTime = true;
+const ownLine = (m) => comments.mine(line(m, [m.text])); // a demo visitor's comment, drawn here (try.js)
+// The new show page (dg01e3): the visitor's own line at once, everybody else's one by one (glide.js).
+function watchChat(r) {
+  const fresh = r.messages.filter((m) => m.id > lastMsg);
+  const others = [];
+  for (const m of fresh) {
+    lastMsg = Math.max(lastMsg, m.id);
+    const own = !!(TRY && m.mine);
+    const text = own ? TRY.kept() || m.text : m.text;
+    const li = line(m, m.mod ? withLinks(text) : [text]);
+    li.dataset.id = m.id;
+    if (m.sats && !firstTime) glint();
+    if (own) comments.mine(li); else others.push(li);
+  }
+  if (firstTime) comments.first(others); else if (others.length) comments.later(others);
+  firstTime = false;
+  for (const id of r.deleted) { feed.querySelector(`[data-id="${id}"]`)?.remove(); comments.drop(id); }
+  modBar(r.slow, r.busy);
+  tipWords(r.tipOnly);
+  pin(r.pin);
+  goal(r.tipped, r.goals, r.thanks);
+}
 function chat(r) {
+  if (WATCH) return watchChat(r);
   if (holdChat()) r = { ...r, messages: r.messages.filter((m) => m.id <= lastMsg) }; // Undo's lines back still show
   for (const m of r.messages) {
     // Two ticks crossing: already shown. A line back after Undo (session 56) is older: shown again, in its place.
@@ -200,7 +230,6 @@ var feedCatchUp = false; // var: the chat can draw before this line runs. Set by
 function sent() {
   feedCatchUp = true;
   if ($('say-text').value.trim()) todoMark('hello');
-  TRY?.says($('say-text').value.trim());
   sayBox.clear();
   // At once (session 73): the server has the line before it answers the tip. The 300 ms was left from 2 Nov, when
   // this ran as the tip was sent rather than after.
@@ -211,7 +240,7 @@ function sent() {
 export function chatStart1() {
   // ---- The live chat. Every message is set as text, never as HTML.
   feed = $('feed');
-  sayBox = wordsBox({ form: $('say'), text: $('say-text'), count: $('say-count'), amount: $('say-sats'), word: $('say-word'), send: $('say-send'), feed });
+  sayBox = wordsBox({ form: $('say'), text: $('say-text'), count: $('say-count'), amount: $('say-sats'), word: $('say-word'), send: $('say-send'), feed: WATCH ? feedBox : feed });
   WIDE_CARD = matchMedia('(min-width: 900px)');
   $('pin-btn').onclick = async () => {
     const text = await ask({ title: 'Pin a message', text: 'It sits over the chat for everyone. 140 characters; links work. Empty it to take it down.', field: { value: pinNow || '', maxLength: 140, label: 'The pinned message' }, yes: 'Pin it', no: 'Cancel' });
@@ -238,8 +267,37 @@ export function chatStart1() {
   vv?.addEventListener('scroll', tipAboveKeyboard);
 }
 
+// A tip in sats, with the box's words. True once it's paid. The words stay in the box until then.
+export async function tipSats(n) {
+  let paid = false;
+  try {
+    const words = said();
+    const text = $('say-text').value.trim();
+    TRY?.keep(text);
+    const res = await paidFetch({ what: 'tip', url: `/api/tip/${n}`, most: n, keep: words });
+    if (res.ok) { sent(); tipped(res); paidTip(n, !!text); paid = true; } else {
+      const why = await res.clone().json().catch(() => ({})); // a word on the list: said under the box, where the words are (session 56)
+      (WATCH ? note : why.error === 'not_welcome' ? thank : say)(await refusal(res));
+    }
+  } catch (err) { trouble(err); }
+  if (!paid) TRY?.keep('');
+  balance();
+  return paid;
+}
+// A comment on its own, free.
+export async function comment(text) {
+  if (TRY) return TRY.wrote(text);
+  const box = $('say-sats');
+  if (TIP_ONLY) { thank(TIP_FIRST); box.focus(); return; } // nothing sent, nothing paid
+  const r = await fetch('/api/message', { method: 'POST', headers: { 'X-Pass': pass, ...modH(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  if (r.ok) { sayBox.clear(); todoMark('hello'); tick().catch(() => {}); return; }
+  const why = await r.json().catch(() => ({}));
+  if (why.error === 'tip_words') { tipWords(true); thank(TIP_FIRST); box.focus(); } else if (why.error === 'not_welcome') thank(why.detail); else say(why.detail || 'Not sent.');
+}
+
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function chatStart2() {
+  if (WATCH) return tipRowStart({ takesCard: demoCard });
   // The comment box: words, sats or both. Enter (or Send) sends them together; no sats is a free comment.
   $('say').onsubmit = async (e) => {
     e.preventDefault();
@@ -251,30 +309,15 @@ export function chatStart2() {
     if (n) {
       $('say-send').disabled = $('say-free').disabled = true;
       $('say-send').textContent = '…'; // session 51: the mint can take a few seconds; the button says it's on its way
-      try {
-        const words = said();
-        const res = await paidFetch({ what: 'tip', url: `/api/tip/${n}`, most: n, keep: words });
-        if (res.ok) { sent(); tipped(res); box.value = ''; sayBox.amountIs(); paidTip(n, !!words['X-Message']); } else {
-          const why = await res.clone().json().catch(() => ({})); // a word on the list: said under the box, where the words are (session 56)
-          (why.error === 'not_welcome' ? thank : say)(await refusal(res));
-        }
-      } catch (err) {
-        trouble(err);
-      }
+      if (await tipSats(n)) { box.value = ''; sayBox.amountIs(); }
       $('say-send').disabled = $('say-free').disabled = false;
       $('say-send').textContent = '➤';
-      balance();
       return;
     }
     const text = $('say-text').value.trim();
     if (!text) { if (show.comments === false) box.focus(); return; }
-    if (TRY) return TRY.wrote(text);
-    if (TIP_ONLY) { thank(TIP_FIRST); box.focus(); return; } // nothing sent, nothing paid
-    const r = await fetch('/api/message', { method: 'POST', headers: { 'X-Pass': pass, ...modH(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
-    if (r.ok) { sayBox.clear(); todoMark('hello'); tick().catch(() => {}); return; }
-    const why = await r.json().catch(() => ({}));
-    if (why.error === 'tip_words') { tipWords(true); thank(TIP_FIRST); box.focus(); } else if (why.error === 'not_welcome') thank(why.detail); else say(why.detail || 'Not sent.');
+    await comment(text);
   };
 }
 
-export { sent, lastMsg, chat, lastGoal, goal, feed, sayBox, said, textHint };
+export { ownLine, sent, lastMsg, chat, lastGoal, goal, feed, sayBox, said, textHint };

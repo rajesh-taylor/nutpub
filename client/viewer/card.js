@@ -81,4 +81,4 @@ export function cardStart2() {
   });
 }
 
-export { cardHere, byCard, cardBox, cardTicketBox, refundSaid, refundLine };
+export { cardPaid, cardHere, byCard, cardBox, cardTicketBox, refundSaid, refundLine };

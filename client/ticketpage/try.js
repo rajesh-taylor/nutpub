@@ -46,7 +46,7 @@ let frame = null; let loaded = false;
 function ready() {
   if (frame) return;
   loaded = false;
-  frame = el('iframe', { className: 'try-show', title: W.show[0], src: `${path}?live&as=home`, allow: 'autoplay; fullscreen', inert: true });
+  frame = el('iframe', { className: 'try-show', ariaLabel: W.show[0], src: `${path}?live&as=home`, allow: 'autoplay; fullscreen', inert: true });
   body.append(frame);
 }
 function leave() {

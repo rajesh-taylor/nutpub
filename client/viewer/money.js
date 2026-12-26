@@ -1,9 +1,12 @@
 // The gig page's ₿ / £ / $ / € switch and today's rate: only the reading changes, every payment is in sats.
 import { money, satsFrom } from '../../server/money.js';
-import { meter, words, render } from '../viewer.js';
+import { TRY, door, meter, words, render } from '../viewer.js';
 import { balance } from './wallet.js';
 import { byCard } from './card.js';
-import { sats, $ } from './base.js';
+import { WATCH, sats, $ } from './base.js';
+import { unitIs } from './watch.js';
+import { tipWords } from './lines.js';
+import { DEMO_RATE } from '../demo.js';
 import { MIN_TIP } from './tips.js';
 import { lastGoal, goal, feed, sayBox } from './chat.js';
 
@@ -13,6 +16,7 @@ let rate = null; // from /api/rate; none, and the page stays in sats
 let unit = 'btc';
 const inFiat = () => !!rate?.[unit] && !!SYMBOL[unit];
 const fiat = (n) => money(n, rate[unit], SYMBOL[unit]);
+const cash = (n) => (rate?.[lastFiat] ? money(n, rate[lastFiat], SYMBOL[lastFiat]) : ''); // in £ (or the $ or € last picked), whatever the page reads in
 const reads = (n) => (inFiat() ? fiat(n) : sats(n));
 let unitBox; // set in moneyStart2()
 let ownMode = 'btc';
@@ -21,6 +25,8 @@ let ownMode = 'btc';
 const NAMES = { btc: 'sats', gbp: 'pounds', usd: 'dollars', eur: 'euros' };
 let lastFiat; // set in moneyStart2()
 // A flag pressed (Rajesh 3 Dec): the ticket cards' prices too, at once, not at the next tick's render.
+const turnTo = (u) => { if (u !== 'btc' && !rate?.[u]) return; unit = u; try { localStorage.setItem('nutpub-unit', unit); } catch {} switched(); };
+const turnOver = () => turnTo(inFiat() ? 'btc' : lastFiat); // sats and back
 function switched() { drawUnit(); render(); }
 function drawUnit() {
   const mode = inFiat() ? unit : 'btc';
@@ -37,6 +43,7 @@ function drawUnit() {
   meter();
   words();
   if (lastGoal) goal(...lastGoal);
+  if (WATCH) { for (const a of feed.querySelectorAll('.amt')) a.textContent = tipWords(Number(a.dataset.sats)); return unitIs(mode, lastFiat); }
   for (const a of feed.querySelectorAll('.amt')) a.textContent = inFiat() ? fiat(Number(a.dataset.sats)) : Number(a.dataset.sats).toLocaleString('en-GB');
   if (mode === ownMode) return byCard?.redraw();
   // The tip box takes pounds or dollars; its button still says the sats that will be paid.
@@ -73,6 +80,7 @@ function saysSats(mode) {
 async function readRate() {
   try {
     const r = await (await fetch('/api/rate')).json();
+    if (TRY) r.source = 'demo', r.usd *= DEMO_RATE / r.gbp, r.eur *= DEMO_RATE / r.gbp, r.gbp = DEMO_RATE; // a demo's own pound, everywhere on it (client/demo.js)
     rate = r.source !== 'fixed' && r.gbp > 0 && r.usd > 0 ? r : null; // the fixed rough figure is for setup, not for telling people what they hold
   } catch { /* keep the last one */ }
   drawUnit();
@@ -91,6 +99,7 @@ export function moneyStart2() {
   unitBox.setAttribute('aria-label', 'Show amounts in');
   unitBox.innerHTML = '<span><small>Bitcoin</small><button type="button" data-unit="btc" aria-label="Sats">₿</button></span><span><small>Pounds</small><button type="button" data-unit="gbp" aria-label="Pounds">£</button></span><span><small>Dollars</small><button type="button" data-unit="usd" aria-label="Dollars">$</button></span><span><small>Euros</small><button type="button" data-unit="eur" aria-label="Euros">€</button></span>';
   $('wallet-link').append(unitBox);
+  try { if (TRY && !localStorage.getItem('nutpub-unit')) unit = door.ticketSats ? 'btc' : 'gbp'; } catch {} // as they paid: sats, or pounds
   lastFiat = unit !== 'btc' ? unit : 'gbp';
   $('say-unit').onclick = (e) => {
     e.preventDefault(); // inside the tip field's label
@@ -115,4 +124,4 @@ export function moneyStart2() {
   setInterval(readRate, 10 * 60_000);
 }
 
-export { rate, inFiat, fiat, SYMBOL, unit, saysSats, reads };
+export { rate, inFiat, fiat, cash, SYMBOL, unit, saysSats, reads, turnTo, turnOver };

@@ -418,3 +418,10 @@ test('the door QR’s frame (tp04; tp09): where to show it and THE NUTPU₿ in B
 test('the door QR is digits at level M on both ticket pages, so its squares are bigger (wn14c-test: 57 a side, not 77)', () => {
   for (const f of ['client/ticketpage/bought.js', 'client/viewer/ticket.js']) assert.match(readFileSync(f, 'utf8'), /qrArtSrc\(doorLink\(door\.mine, step\), \{[^}]*peanut: true[^}]*\}\)/); // level M is qrArt's own (test/qr-art.test.js)
 });
+
+test('the photo is measured only once the page’s looks are in, so a slow signal never leaves a strip', () => {
+  // Safari runs the script before a late style file has come (26 Dec: 140 px, for good). scripts/try.js opens it that way too.
+  const main = readFileSync('client/ticketpage.js', 'utf8');
+  assert.match(main, /if \(!looksIn\(\)\) addEventListener\('load', \(\) => fitHero\(\), \{ once: true \}\);/);
+  assert.match(main, /\|\| !looksIn\(\)\) return;\n  const full = hero\.offsetHeight;/);
+});

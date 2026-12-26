@@ -1,8 +1,10 @@
 // The wallet in this browser (viewer.js): opened in the background, its balance, the test sats, and paying a 402 from it.
 import { openWallet, walletStep } from '../wallet.js';
 import { payments } from '../paying.js';
-import { health, show, pass, modH, opened, nightOver, replay, setReplay, setDoor, render, words, meter, tipped } from '../viewer.js';
-import { $, T, KEEP, AS, TOP_UP, say, sats } from './base.js';
+import { TRY, door, health, show, pass, modH, opened, nightOver, replay, setReplay, setDoor, render, words, meter, tipped } from '../viewer.js';
+import { WATCH, $, T, KEEP, AS, TOP_UP, say, sats } from './base.js';
+import { walletIs } from './watch.js';
+import { DEMO_WALLET } from '../demo.js';
 import { received, close, W, HEAD } from './received.js';
 import { myDoor } from './ticket.js';
 import { inFiat, fiat } from './money.js';
@@ -19,11 +21,13 @@ const wallet = {
   on: (event, fn) => { walletReady.then((w) => w.on(event, fn)); },
   get lastFee() { return realWallet?.lastFee || 0; },
   get lastProofs() { return realWallet?.lastProofs || []; },
+  takeHome: () => walletReady.then((w) => w.takeHome()),
   forgettable: () => walletReady.then((w) => w.forgettable()),
   forget: () => walletReady.then((w) => w.forget()),
 };
 const balance = async () => {
   const have = await wallet.balance();
+  if (WATCH) return walletIs(have);
   const n = have.toLocaleString('en-GB');
   $('balance').classList.remove('opening');
   $('balance').textContent = inFiat() ? fiat(have) : n;
@@ -35,10 +39,12 @@ const balance = async () => {
 const walletTrouble = (text) => { $('balance').classList.add('opening'); $('balance').textContent = text; };
 let walletFailed = false;
 // On the test mint every wallet fills itself to 150,000 test sats when the page opens: nobody fiddles before the show.
+// A demo's holds something only for a visitor who paid in Bitcoin: whoever paid by card starts with nothing in it (dg01e3).
 async function fill() {
   const have = await wallet.balance();
-  if (!health.mint.test || have >= TOP_UP / 2) return;
-  const { id } = await wallet.topup(TOP_UP - have);
+  const full = TRY ? (door.ticketSats ? DEMO_WALLET : 0) : TOP_UP;
+  if (!health.mint.test || have >= full / 2) return;
+  const { id } = await wallet.topup(full - have);
   for (let i = 0; i < 30 && !(await wallet.topupDone(id)); i += 1) await new Promise((r) => setTimeout(r, 1000));
   await balance();
 }

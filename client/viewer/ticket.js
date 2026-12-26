@@ -6,7 +6,7 @@ import { nightOf, nightWords, todayWord, SHOW_AT } from '../ticketview.js';
 import { shortY } from '../../server/blind.js';
 import { show, colours, pass, judge, judgeGig, door, skew, stage, ukNow, online, MOD, free, spentHere, tippedHere, ticketHere, render, gonePass } from '../viewer.js';
 import { tab, showTab } from './layout.js';
-import { KEEP, AS, TICKET_VIEW, $, say } from './base.js';
+import { WATCH, KEEP, AS, TICKET_VIEW, $, say } from './base.js';
 import { reads } from './money.js';
 import { IN_SHOW } from './judge-box.js';
 import { pays, leaveFull } from './player.js';
@@ -64,6 +64,7 @@ function doorBar() {
 // The Ticket tab when watching online: how this page watches, and the venue ticket on the venue's page beside it.
 // (The venue's page shows its own ticket box, door QR and drink there, with "Watch online instead".)
 function ticketTab({ room, ticket, closed, s, confirmed }) {
+  if (WATCH) return; // the new show page has no Ticket tab yet (sp01)
   const online = show.stream.mode === 'ticket';
   if (room) { // a venue ticket with no door QR to show: say so, so the tab is never empty
     $('tt-online').hidden = !ticket || closed || confirmed || !$('door-pass').hidden || !$('door-open').hidden; // session 59: or Open your ticket

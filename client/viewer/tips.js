@@ -2,10 +2,11 @@
 import { satsFrom } from '../../server/money.js';
 import { signer, sign, publish } from '../nostr.js';
 import { ask } from '../ask.js';
-import { tipped, show, zapTo, health } from '../viewer.js';
+import { TRY, tipped, show, zapTo, health } from '../viewer.js';
 import { paidFetch, holdNutzap, refusal, trouble, balance, wallet } from './wallet.js';
 import { cardBox } from './card.js';
-import { T, say, $, sats } from './base.js';
+import { WATCH, T, say, $, sats } from './base.js';
+import { nostrIs } from './watch.js';
 import { inFiat, rate, unit } from './money.js';
 import { unlockAudio } from './player.js';
 import { said, sent } from './chat.js';
@@ -37,6 +38,7 @@ async function tip(button) {
 // words go with it. Only signed in with Nostr, once the artist has turned Nutzaps on.
 const NUTZAPS = () => (show.nutzaps || [{ sats: 21, emoji: '⚡' }, { sats: 210, emoji: '⚡' }, { sats: 2100, emoji: '⚡' }]).filter((z) => z.sats >= 21).slice(0, 3);
 function nutzapButton() {
+  if (WATCH) return nostrIs(); // the new show page's three are always there (tiprow.js)
   const row = $('nutzaps');
   row.hidden = !(nostrMe && zapTo && NUTZAPS().length); // mods signed in with Nostr too (session 55b)
   if (row.hidden) return;
@@ -49,7 +51,8 @@ async function nutzap(b, n) {
   unlockAudio();
   for (const x of $('nutzap-btns').children) x.disabled = true;
   const url = `/api/nutzap/${n}`;
-  const text = $('say-text').value.trim();
+  const text = TRY ? '' : $('say-text').value.trim(); // the public note: never a demo visitor's words
+  TRY?.keep($('say-text').value.trim());
   const words = said(); // read once: what's checked before paying is what's sent, whatever's typed while the fan signs
   // Once paid, the sats are locked to the artist: with no note, or a note refused, they go as a plain tip (never lost). Kept
   // on this phone until then (paying.js): left for three minutes to sign, then it goes by itself, as a plain tip too.
@@ -155,4 +158,4 @@ export function tipsStart2() {
   };
 }
 
-export { intoView, nutzapButton, tip, MIN_TIP, ownForm, thank, satsIn, paidTip };
+export { nutzap, intoView, nutzapButton, tip, MIN_TIP, ownForm, thank, satsIn, paidTip };
