@@ -12,7 +12,7 @@ import { DEMO_TIP_FLOOR } from '../server/demotip.js';
 import { addMessage, demoTipped } from '../server/messages.js';
 import { DEMO_POUND } from '../client/demo.js';
 import { goalStep, cheerFor, CHEERS } from '../client/viewer/goalstep.js';
-import { step, nextIn } from '../client/viewer/glide.js';
+import { step, nextIn, moved } from '../client/viewer/glide.js';
 
 const page = (f) => readFileSync(f, 'utf8');
 const TWO = [{ label: 'One more song', at: 52000 }, { label: 'His new song', at: 104000 }];
@@ -179,6 +179,16 @@ test('a comment glides under 2 px a frame, never backwards, and stops', () => {
     assert.equal(at.off, 0); assert.ok(frames / fps < 5, `${rise}: ${frames / fps} s`);
   }
   assert.deepEqual([0, 1, 5, 6, 7, 20].map(nextIn), [0, 1, 1, 1, 7, 20]); // one by one; more than six waiting come together
+});
+
+test('the chat follows the newest line unless the visitor’s own hand moved it', () => {
+  const up = { foot: false, down: true, by: 9000, mend: true };
+  assert.deepEqual(moved(up), { down: true, back: true }); // an iPhone turned its page: put back, no New comments
+  assert.deepEqual(moved({ ...up, by: 40 }), { down: false, back: false }); // a finger: it stays where they put it
+  assert.deepEqual(moved({ ...up, by: -3000 }), { down: false, back: false }); // the scroll bar, held
+  assert.deepEqual(moved({ ...up, mend: false }), { down: false, back: false }); // once for each change, then it's believed
+  assert.deepEqual(moved({ ...up, down: false }), { down: false, back: false }); // reading further up already
+  assert.deepEqual(moved({ ...up, foot: true, down: false }), { down: true, back: false }); // back at the newest line
 });
 
 // ---- Only the demos, until sp01.

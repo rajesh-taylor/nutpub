@@ -6,6 +6,7 @@ const MANY = 6; // more than this waiting: all of them at once
 const KEPT = 60; // the lines the page holds
 const FAST = 114; // px a second at most: under 2 px a frame
 const SPRING = 5.5;
+const HAND = 250; // ms after a finger, wheel or key: a scroll is still theirs (a flick rolls on, each scroll keeps it going)
 
 // One frame of the glide: off is how far the list still has to rise, v how fast it's going. Slows into place, never past it.
 export function step({ off, v }, dt) {
@@ -13,6 +14,13 @@ export function step({ off, v }, dt) {
   speed = Math.max(-FAST, Math.min(FAST, speed));
   const to = off + speed * dt;
   return to < 0.15 && Math.abs(speed) < 4 ? { off: 0, v: 0 } : { off: Math.max(0, to), v: speed };
+}
+// The chat has scrolled. Whose doing was it? by: ms since the visitor's own hand. An iPhone also moves the chat by itself, back to
+// its start, when the page is turned on its side (Rajesh's, 26 Dec): that is put back, once for each change, and never says New comments.
+export function moved({ foot, down, by, mend }) {
+  if (foot) return { down: true, back: false };
+  if (by < HAND || !down) return { down: false, back: false };
+  return mend ? { down: true, back: true } : { down: false, back: false };
 }
 // How many come in next, of those waiting.
 export const nextIn = (waiting) => (waiting > MANY ? waiting : Math.min(1, waiting));
@@ -23,8 +31,9 @@ export function glide({ box, list, more }) {
   const waiting = [];
   let at = { off: 0, v: 0 }, running = false, before = 0;
   let timer = 0, lastIn = -GAP, down = true; // down: at the newest line
+  let hand = -HAND, mend = true; // when they last moved it themselves; one putting back is left
   const foot = () => Math.max(0, list.offsetHeight - box.clientHeight);
-  const hold = () => { box.scrollTop = foot(); };
+  const hold = () => { mend = true; box.scrollTop = foot(); };
   // Where a line's top is. A wide film on an upright phone turns the page on its side (full.js), and down is then to the left.
   const topOf = (li) => { const at = li.getBoundingClientRect(); return document.body.classList.contains('turned') ? -at.right : at.top; };
   const draw = () => { list.style.transform = at.off ? `translate3d(0, ${at.off.toFixed(2)}px, 0)` : ''; };
@@ -56,9 +65,17 @@ export function glide({ box, list, more }) {
       next();
     }, Math.max(0, lastIn + GAP - performance.now()));
   }
+  const theirs = () => { hand = performance.now(); };
+  for (const e of ['touchmove', 'wheel', 'keydown']) box.addEventListener(e, theirs, { passive: true });
+  box.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') hand = performance.now() + 5000; }); // the scroll bar, held
+  addEventListener('keydown', (e) => { if (e.key === 'Tab') theirs(); });
   box.addEventListener('scroll', () => {
     if (!box.clientHeight) return;
-    down = box.scrollTop >= foot() - 24;
+    const by = performance.now() - hand;
+    const now = moved({ foot: box.scrollTop >= foot() - 24, down, by, mend });
+    if (by >= 0 && by < HAND) theirs();
+    down = now.down;
+    if (now.back) { hold(); mend = false; }
     if (down) more.hidden = true;
   }, { passive: true });
   more.onclick = () => { box.scrollTo({ top: foot(), behavior: still.matches ? 'auto' : 'smooth' }); };
