@@ -49,13 +49,15 @@ export function putOn(info) {
   if (!mine) return null;
   const { ticket, stream, online } = info.show;
   const both = stream?.mode === 'ticket' && ticket?.fiat > 0;
+  const minute = stream?.mode === 'pay' && !ticket?.on; // Frankie's (dg01f): online only, their own sats a minute, or free
   const priced = (t, fiat) => Object.assign(t, { fiat: Number(fiat), price: Math.round(Number(fiat) * (t.price / t.fiat)) });
   const room = both && mine.room;
   if (room) priced(ticket, room);
   if (room && mine.home) priced(online, mine.home);
+  else if (minute) Object.assign(stream, mine.home ? { perMinute: Number(mine.home) } : { mode: 'free', perMinute: null });
   else if (stream) stream.mode = 'off';
   Object.assign(info.show, { artist: mine.name, venue: mine.place || 'Your address here', town: '', postcode: '', support: '', description: '' });
-  if (!room) Object.assign(ticket, { free: true, price: null, fiat: null, locked: false }); // what anybody invited can run now
+  if (!room && !minute) Object.assign(ticket, { free: true, price: null, fiat: null, locked: false }); // what anybody invited can run now
   info.show.capacity ||= 100;
   const { url, logo } = picHere() || lentFor(info.demo); // never a hole on the finished page
   info.show.poster = { ...info.show.poster, tx: 50, ty: 24 };

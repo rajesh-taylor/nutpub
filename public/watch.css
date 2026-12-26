@@ -158,6 +158,7 @@ main { padding: 20px 24px; overflow-x: clip; }
 .fc.mm { background: #25405f; color: #a5c3ef; }
 .n1 { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 17px; font: 500 12.5px/1.2 var(--body); color: var(--smoke); }
 .n1.n { color: var(--nostr); } .n1.m { color: var(--slate); }
+.md { display: inline-block; margin-left: 3px; padding: .25em .42em; border-radius: 3px; background: #7db9ff; font: 600 .84em/1 var(--body); font-style: normal; color: #050914; }
 .from { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp { flex: none; font: 600 13.5px/1 var(--body); color: var(--sats); }
 .tp u { text-decoration: none; } .tp b { font-weight: inherit; } .tp.c { color: var(--card); }
@@ -389,7 +390,7 @@ main { padding: 20px 24px; overflow-x: clip; }
 [data-look="side"] .feed-hold { top: 15%; bottom: 80px; width: min(250px, 34%); }
 [data-look="side"].tipping .feed-hold { bottom: 132px; }
 [data-look="side"]:has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: 130px; } [data-look="side"].tipping:has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: 178px; }
-[data-look="side"] .w-purse { bottom: 76px; }
+[data-look="side"] .w-purse { bottom: 76px; } [data-look="side"] .w-purse:has(.w-count) { gap: 7px; padding: 11px 18px 12px; } [data-look="side"].purse-out .w-purse:has(.w-count) .w-big { font-size: 40px; } /* under the two buttons at the top */
 [data-look="side"] .taps button { padding: 0 13px; }
 [data-look="side"].purse-out :is(.big-play, .w-stopped) { left: 30%; }
 
@@ -440,3 +441,42 @@ dialog.ask::backdrop { background: rgb(5 9 20 / .75); }
 .ask-card p { color: var(--soft); line-height: 1.5; }
 .ask-buttons { display: flex; flex-direction: row-reverse; gap: 10px; margin-top: 18px; } .ask-buttons .btn { min-width: 140px; min-height: 50px; }
 @media (max-width: 759px) { .ask-buttons .btn { flex: 1; } }
+
+/* ---- By the minute (dg01f; drawn in dg01e, pictures 2 and 3): what it costs, what it has cost and where it stops. A sentence on a
+   laptop, a row each on a phone; Change is a box in the same place. */
+@media (min-width: 1160px) { body:not(.full) .w-purse:has(.w-count) { gap: 8px; padding: 13px 18px 14px; } } /* the whole card in an 800 px window */
+.w-count { display: grid; gap: 6px; min-width: 0; font-size: 15px; line-height: 1.25; font-variant-numeric: tabular-nums; color: var(--soft); }
+.w-count [hidden] { display: none !important; }
+.w-count p { display: flex; align-items: center; justify-content: space-between; gap: 12px; white-space: nowrap; }
+.w-count b { font: inherit; } .w-count strong { font-weight: 600; color: var(--cream); }
+.c-line { position: relative; height: 8px; border-radius: 4px; background: #04070e; box-shadow: inset 0 0 0 1px rgb(242 229 202 / .14); }
+.c-line i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(#fbf3e2, #cfc3a8); transition: width .8s cubic-bezier(.3, .7, .3, 1); }
+.c-line::after { content: ""; position: absolute; right: 0; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--cream); } /* where it stops */
+.w-count .c-stop, .w-count form { min-height: 28px; }
+.c-change { min-height: 28px; padding: 0 11px; border: 1px solid rgb(242 229 202 / .28); border-radius: 7px; background: none; color: var(--cream); font: 600 14px/1 var(--body); }
+.w-count form { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.w-count label { display: flex; align-items: center; gap: 8px; }
+.w-count input { width: 84px; height: 28px; padding: 0 10px; box-sizing: border-box; border: 1px solid rgb(242 229 202 / .5); border-radius: 7px; background: #060b16; color: var(--cream); font: 600 16px/1 var(--body); }
+.w-count form .btn, .w-purse .w-count .btn { width: auto; min-width: 52px; min-height: 28px; padding: 0 12px; border-radius: 7px; font-size: 14px; }
+@media (hover: hover) { .c-change:hover { border-color: rgb(242 229 202 / .6); } }
+@media (prefers-reduced-motion: reduce) { .c-line i { transition: none; } }
+.w-out { display: grid; justify-items: start; gap: 8px; } .w-out[hidden], .w-btns[hidden] { display: none; } .w-out .w-btns { width: 100%; }
+.w-out .linkish { padding: 8px 4px; margin: -4px; color: var(--cream); }
+.f-count { display: none; }
+.full .f-count:not([hidden]) { position: absolute; z-index: 4; left: 20px; top: 18px; display: block; font: 600 15px/1.2 var(--body); font-variant-numeric: tabular-nums; color: #fff8ea; text-shadow: 0 1px 3px #000, 0 0 10px rgb(0 0 0 / .7); }
+:is([data-look="side"], [data-look="up"]) .f-count:not([hidden]) { left: 16px; top: 52px; font-size: 14px; }
+.sideways .f-count:not([hidden]) { left: 26px; } /* under Live */
+.full.hush.idle:not(.stopped) .f-count { opacity: .72; transition: opacity .4s; }
+/* The goal over the wallet: the sum and the count side by side, so the next press is in sight in a low window. */
+@media (min-width: 760px) and (max-width: 1159px) {
+  body:not(.full) .w-purse:has(.w-count) { grid-template-columns: auto minmax(0, 1fr); column-gap: 28px; }
+  body:not(.full) .w-purse:has(.w-count) > * { grid-column: 1 / -1; }
+  body:not(.full) .w-purse:has(.w-count) > .w-sum { grid-column: 1; align-self: center; } body:not(.full) .w-purse > .w-count { grid-column: 2; }
+}
+@media (min-width: 760px) and (max-width: 899px) { body:not(.full) .w-under:has(.w-count) .w-about { display: none; } body:not(.full) .w-purse:has(.w-count) { column-gap: 14px; } }
+@media (max-width: 759px) {
+  body:not(.full) .w-count { gap: 12px; padding: 18px 0 14px; border-top: 1px solid var(--edge); font-size: 16.5px; }
+  body:not(.full) .c-line { height: 12px; border-radius: 6px; } body:not(.full) .c-line i { border-radius: 6px; }
+  .w-count .c-stop, .w-count form { min-height: 44px; } .c-change { min-height: 44px; padding: 0 18px; border-radius: 10px; font-size: 16px; }
+  .w-count input { width: 100px; height: 44px; } .w-purse .w-count .btn { min-height: 44px; min-width: 64px; border-radius: 10px; font-size: 16px; }
+}

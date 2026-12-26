@@ -10,6 +10,7 @@
 //   ENGINES=webkit npm run pages                   (or chromium; both by default)
 // Playwright isn't one of the NutPub's dependencies: it's taken from PLAYWRIGHT=<its folder>, this repo's node_modules,
 // or a copy beside the repo (../refueler-share), with its browsers installed (npx playwright install chromium webkit).
+import net from 'node:net';
 import { existsSync, readdirSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -17,6 +18,8 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // this Mac can be slow to answer on its other local address, ::1: Chrome's engine then loses files
+net.setDefaultAutoSelectFamilyAttemptTimeout(3000); // and Node gives up on an address after 250 ms
 const SITE = new URL(process.env.SITE || 'http://localhost:8787');
 const ADMIN = process.env.ADMIN_KEY || 'local-test-only'; // the local server's own (serve script: --var ADMIN_KEY)
 const ENGINES = (process.env.ENGINES || 'chromium,webkit').split(',').map((e) => e.trim()).filter(Boolean);
@@ -48,6 +51,7 @@ const PAGES = [
   { file: 'try.html', at: 'site', path: '/try/bakers', phone: true }, // dg01a: opens this profile's own demo, on to its ticket page
   { file: 'try.html', at: 'site', path: '/try/ravens', phone: true }, // dg01b: the paid ones
   { file: 'try.html', at: 'site', path: '/try/ficklepickle', phone: true },
+  { file: 'try.html', at: 'site', path: '/try/frankie', phone: true }, // dg01f: straight to its show page
   { file: 'crew.html', at: 'site', path: '/crew' },
   { file: 'menu.html', at: 'site', path: '/menu' },
   { file: 'status.html', at: 'site', path: '/status.html' },
@@ -263,7 +267,7 @@ async function run(engine) {
     await first.evaluate((k) => localStorage.setItem('nutpub-admin', k), ADMIN);
     const stages = await stagesFor(ctx, profile, engine);
     // A fan has no setup key: their lines open in a fresh window of their own; the artist's in the profile with the key.
-    const fanBrowser = await BROWSERS[engine].launch({ headless: true });
+    const fanBrowser = await BROWSERS[engine].launch({ headless: true, args: engine === 'chromium' ? [QUICK] : [] });
     const fan = await fanBrowser.newContext({ viewport: LAPTOP });
     const jobs = [];
     const add = (where, origin, item, label) => {

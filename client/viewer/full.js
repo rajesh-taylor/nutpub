@@ -10,7 +10,7 @@ import { realFull } from './player.js';
 
 const b = document.body;
 const BUBBLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path class="i-hush" d="M3 21 21 3"/></svg>';
-let over = null; let foot; let top; let name; let talk; let on = false;
+let over = null; let film; let foot; let top; let name; let talk; let on = false;
 const spots = new Map(); // where each part lives on the page
 const goes = (part, to) => {
   if (!spots.has(part)) { const spot = document.createComment(''); part.before(spot); spots.set(part, spot); }
@@ -22,7 +22,8 @@ export function fullStart() {
   name = el('p', { className: 'f-name' });
   top = el('div', { className: 'f-top' }, name);
   foot = el('div', { className: 'f-foot' }, top);
-  over = el('div', { className: 'w-over', hidden: true }, foot);
+  film = el('p', { className: 'f-count', hidden: true });
+  over = el('div', { className: 'w-over', hidden: true }, film, foot);
   $('player').append(over);
   talk = el('button', { type: 'button', className: 'icon f-talk', innerHTML: BUBBLE, onclick: () => hush(!b.classList.contains('hush')) });
   $('full').before(talk);
@@ -30,6 +31,8 @@ export function fullStart() {
   addEventListener('resize', fit);
   fullIs(b.classList.contains('full')); // a phone that was sideways already
 }
+// By the minute (dg01f): what it has cost so far, one small line on the film, the comments hidden or not. Never a charge that isn't in sight.
+export function filmSays(text) { if (film) { film.textContent = text; film.hidden = !text; } }
 // Hidden: the film alone, as big as the window lets it be. The goal, the comment row and Tip go with the comments, and the buttons fade
 // until the next tap; stopped, they're all back. A phone turned by hand never asked for real full screen, so this press does: Android,
 // tablets and laptops lose the browser's bars. An iPhone gives that to a video alone, so there Safari's bar stays.

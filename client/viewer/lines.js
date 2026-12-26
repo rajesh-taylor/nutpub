@@ -22,7 +22,8 @@ export function line(m, words) {
   else if (m.nostr) { face.className = 'fc nn'; face.textContent = [...m.who][0].toUpperCase(); }
   else { face.innerHTML = CUP; face.style.background = colourOf(m.who); }
   const top = el('span', `n1${m.mod ? ' m' : m.nostr ? ' n' : ''}`);
-  top.append(el('span', 'from', `${who}${m.mod && m.who !== show.artist ? ' · mod' : ''}`));
+  top.append(el('span', 'from', who));
+  if (m.mod && m.who !== show.artist) top.lastChild.append(' ', el('i', 'md', 'Mod')); // the blue chip, as on the Mod page
   if (m.sats) {
     const amt = el('em', 'tp');
     const emoji = NUTZAPS().find((z) => z.sats === m.sats)?.emoji; // the artist's own picture for that amount

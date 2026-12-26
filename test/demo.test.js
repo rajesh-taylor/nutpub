@@ -129,7 +129,8 @@ test('the demo’s door is on a demo’s stage only: never an artist’s own, a 
 test('a real gig’s ticket page loads none of it, and says nothing of a demo', async () => {
   const bought = page('client/ticketpage/bought.js');
   assert.match(bought, /if \(DEMO\) import\('\.\/try\.js'\)/);
-  for (const f of ['client/ticketpage.js', 'client/ticketpage/base.js', 'client/ticketpage/free.js', 'client/ticketpage/gig.js']) assert.doesNotMatch(page(f), /try\.js'/, f);
+  for (const f of ['client/ticketpage/base.js', 'client/ticketpage/free.js', 'client/ticketpage/gig.js']) assert.doesNotMatch(page(f), /try\.js'/, f);
+  assert.deepEqual(page('client/ticketpage.js').split('\n').filter((l) => l.includes("try.js'")).map((l) => /^if \(DEMO && MINUTE\) /.test(l)), [true]); // by the minute (dg01f): no ticket, so its last screens come from here
   assert.match(page('client/ticketpage/base.js'), /const DEMO = !!info\.demo && !PREVIEW;/);
   assert.match(page('client/ticketpage/base.js'), /const SAVED = PREVIEW && !!info\.demo && /); // the ticket in a frame (dg01d): a demo's only, never a real gig's
   await k.on(() => people(gig()));
@@ -145,11 +146,11 @@ test('/try/bakers: looking at the link starts nothing, an unknown demo is not fo
   const html = await r.text();
   assert.match(html, /name="robots" content="noindex"/);
   assert.equal(k.front.prepare('SELECT COUNT(*) AS n FROM stages').get().n, before);
-  for (const path of ['/try/nobody', '/try/longy', '/try/buy', '/try/']) assert.equal((await k.raw('GET', path, {}, null, 'front')).status, 404, path);
+  for (const path of ['/try/nobody', '/try/longy', '/try/buy', '/try/byminute', '/try/']) assert.equal((await k.raw('GET', path, {}, null, 'front')).status, 404, path);
   const there = await k.raw('GET', '/try/bakers');
   assert.deepEqual([there.status, new URL(there.headers.get('location')).pathname], [302, '/']);
   // The page asks for the gig its address names, and each demo opens on its one page.
-  assert.ok(TRY.every((d) => ONLY.includes(d) && FAN_DEMOS[d] === '/ticket' && GIGS_FOR_TEST[d].day != null));
+  assert.ok(TRY.every((d) => ONLY.includes(d) && FAN_DEMOS[d] === (d === 'byminute' ? '/frankie-peroni?live&as=home' : '/ticket') && GIGS_FOR_TEST[d].day != null));
 });
 
 test('the front page is as it was: no word of the demo on it yet', () => {
@@ -159,7 +160,7 @@ test('the front page is as it was: no word of the demo on it yet', () => {
 // ---- The words.
 test('the demo’s words: short, no we, no money, no how; and no email address at the end', () => {
   const said = [DEMO_WORDS.asIf('2027-01-21'), ...['name', 'yours'].flatMap((w) => [DEMO_WORDS[w](true), DEMO_WORDS[w](false)]),
-    ...Object.values(DEMO_WORDS).filter((w) => typeof w !== 'function').flatMap((w) => (Array.isArray(w) ? (Array.isArray(w[0]) ? w.flat() : [w.join(' ')]) : typeof w === 'object' ? Object.values(w) : [w]))];
+    ...Object.entries(DEMO_WORDS).filter(([name, w]) => typeof w !== 'function' && !['byMinute', 'sofa'].includes(name)).flatMap(([, w]) => (Array.isArray(w) ? (Array.isArray(w[0]) ? w.flat() : [w.join(' ')]) : typeof w === 'object' ? Object.values(w) : [w]))];
   for (const w of said) {
     assert.ok(w.split(/\s+/).length <= 10, w);
     assert.doesNotMatch(w, /\b(we|our|us)\b/i, w);

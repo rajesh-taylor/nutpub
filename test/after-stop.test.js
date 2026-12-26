@@ -105,7 +105,7 @@ test('the comments hidden: the film alone, real full screen where the browser ha
 test('a real gig’s page has none of it: no full screen of the new kind, no ten seconds', () => {
   const js = page('client/viewer/player.js');
   assert.match(js, /if \(WATCH\) fullIs\(full\); else fullMoves\(full\);/);
-  assert.match(js, /if \(!WATCH \|\| wasLive \|\| ended\) v\.classList\.remove\('on'\)/);
+  assert.match(js, /if \(!WATCH \|\| wasLive \|\| ended === true\) v\.classList\.remove\('on'\)/);
   assert.match(js, /TRY\?\.stopped\(\)/); assert.match(js, /TRY\?\.playing\(\)/);
   assert.doesNotMatch(js + page('client/viewer.js') + page('client/viewer/watch.js'), /^import .*wayon/m); // only viewer/try.js has it, and only a demo loads that
 });

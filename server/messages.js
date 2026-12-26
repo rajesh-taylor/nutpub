@@ -39,7 +39,12 @@ export const tipMessage = (c) => { try { return decodeURIComponent(c.req.headers
 
 // A demo's goal (dg01e3) counts every tip in its chat, the crowd's scripted ones and cards too, at the demo's own rate. Every other
 // gig's counts the coins locked to the artist (chatSince).
-export const demoTipped = async () => (await one(`SELECT COALESCE(SUM(sats), 0) + COALESCE(SUM(pence), 0) * ${DEMO_POUND / 100} AS s FROM messages WHERE deleted = 0`)).s;
+// By the minute (dg01f), each whole minute paid for fills it too, once: six pieces of ten seconds (setlist.js minute).
+export const demoTipped = async () => {
+  const [{ s }, minute] = await Promise.all([one(`SELECT COALESCE(SUM(sats), 0) + COALESCE(SUM(pence), 0) * ${DEMO_POUND / 100} AS s FROM messages WHERE deleted = 0`), kv.get('minute', null)]);
+  if (!minute) return s;
+  return s + Math.floor(((await one('SELECT COUNT(*) AS n FROM paid')).n - minute.from) / 6) * minute.sats;
+};
 
 // `me`: the phone asking (X-Pass). A quiet phone's own lines (deleted = 2) come back to it alone.
 export const chatSince = async (c, after) => {

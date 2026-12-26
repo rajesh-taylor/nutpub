@@ -1,6 +1,6 @@
 // The gig page's ₿ / £ / $ / € switch and today's rate: only the reading changes, every payment is in sats.
 import { money, satsFrom } from '../../server/money.js';
-import { TRY, door, meter, words, render } from '../viewer.js';
+import { TRY, byMinute, door, meter, words, render } from '../viewer.js';
 import { balance } from './wallet.js';
 import { byCard } from './card.js';
 import { WATCH, sats, $ } from './base.js';
@@ -99,7 +99,7 @@ export function moneyStart2() {
   unitBox.setAttribute('aria-label', 'Show amounts in');
   unitBox.innerHTML = '<span><small>Bitcoin</small><button type="button" data-unit="btc" aria-label="Sats">₿</button></span><span><small>Pounds</small><button type="button" data-unit="gbp" aria-label="Pounds">£</button></span><span><small>Dollars</small><button type="button" data-unit="usd" aria-label="Dollars">$</button></span><span><small>Euros</small><button type="button" data-unit="eur" aria-label="Euros">€</button></span>';
   $('wallet-link').append(unitBox);
-  try { if (TRY && !localStorage.getItem('nutpub-unit')) unit = door.ticketSats ? 'btc' : 'gbp'; } catch {} // as they paid: sats, or pounds
+  try { if (TRY && !localStorage.getItem('nutpub-unit')) unit = door.ticketSats || byMinute ? 'btc' : 'gbp'; } catch {} // as they paid: sats, or pounds; by the minute it's sats
   lastFiat = unit !== 'btc' ? unit : 'gbp';
   $('say-unit').onclick = (e) => {
     e.preventDefault(); // inside the tip field's label

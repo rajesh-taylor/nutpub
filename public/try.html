@@ -23,11 +23,13 @@
   <script type="module">
     // The visitor's own stage: the one this browser already has while it's open (7 days), else a new one. Kept in the same
     // list as the front page's demo gigs. #new: the ticket page starts from the beginning each time it's opened from here.
-    const demo = location.pathname.split('/').pop();
+    const at = location.pathname.split('/').pop();
+    const demo = { frankie: 'byminute' }[at] || at; // the gig's own name, where the address says another (server/setlist.js TRY_AT)
+    const opens = { byminute: '/frankie-peroni?live&as=home' }[demo] || '/ticket'; // no ticket to buy: the show itself (dg01f)
     const KEEP = 'nutpub-judge-stages';
     const read = () => { try { return JSON.parse(localStorage.getItem(KEEP) || '{}') || {}; } catch { return {}; } };
     const say = document.getElementById('say'); const again = document.getElementById('again');
-    const go = (id) => location.replace(`${location.protocol}//${id}.${location.host}/ticket#new`);
+    const go = (id) => location.replace(`${location.protocol}//${id}.${location.host}${opens}#new`);
     async function open() {
       again.hidden = true;
       say.textContent = 'Opening the demo…';

@@ -37,7 +37,7 @@ import { mountCardTickets, cardTicketsInfo, demoCard } from './cardticket.js';
 import { roomFull } from './places.js';
 import { mountRefunds, refundsInfo } from './refunds.js';
 import { mountDemoTip } from './demotip.js';
-import { setlist, finished, again, cue, cueTimes, tryNow, showAfresh, FAN_DEMOS, TRY } from './setlist.js';
+import { setlist, finished, again, cue, cueTimes, tryNow, showAfresh, FAN_DEMOS, tryAt } from './setlist.js';
 import { keepMoved } from './closing.js';
 import { current, stageNow, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
 
@@ -98,7 +98,7 @@ route('GET', '/doors', redirect('/show')); // its own page for a day, 9 Nov
 route('GET', '/show', page('show.html'));
 route('GET', '/practice', (c) => (stageDb().id ? page('practice.html')(c) : Response.redirect(new URL('/', c.url), 302))); // bt02: the door practice (a demo stage)
 // dg01a: a demo's own address. The page makes the stage, never the link itself: a chat app looking at a link starts nothing.
-route('GET', /^\/try\/(?<demo>[a-z]+)$/, (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : TRY.includes(c.params.demo) ? page('try.html')(c) : null));
+route('GET', /^\/try\/(?<demo>[a-z]+)$/, (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : tryAt(c.params.demo) ? page('try.html')(c) : null));
 route('GET', '/mod', page('mod.html')); // the Mod page (session 55e): a gig's moderators, signed in as now (passkey or Nostr)
 route('GET', '/takings', page('night-takings.html'));
 route('GET', '/ticket', (c) => ticketPage(c)); // session 85: the gig's ticket page, always here (the gig's link shows it until live)

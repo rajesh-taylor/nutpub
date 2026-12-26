@@ -169,7 +169,7 @@ test('how a ticket works: what the page says is what a ticket does, and only a t
   assert.deepEqual(DEMO_WORDS.works.map(([w]) => w.split(' ')[0]), ['Save', 'Add', 'No', 'The']); // Rajesh's order: what matters most to a fan first
   assert.equal(STEP, 10); assert.match(DEMO_WORDS.works[3][1], /every 10 seconds/); // the QR's own clock (server/totp.js)
   const js = page('client/ticketpage/try.js');
-  assert.match(js, /if \(YOURS \|\| HOME\) phones\(YOURS\); else works\(\);/);
+  assert.match(js, /if \(YOURS \|\| HOME \|\| MINUTE\) phones\(YOURS\); else works\(\);/);
   assert.doesNotMatch(js.slice(js.indexOf('function works()')).split('\n}')[0], /passkey|makePass|href|pkpass/); // said, never pressed: no demo passkey left on anybody's phone
 });
 

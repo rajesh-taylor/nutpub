@@ -3,6 +3,7 @@
 // no ticket taken yet. A phone opening that link has the ticket with nothing pressed, once only. A phone, either way up:
 // never a QR to scan, and the press on its first screen.
 //   SITE=http://localhost:8841 node scripts/one-scan.js        (ENGINES=webkit: one engine)
+import net from 'node:net';
 import { existsSync } from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -11,6 +12,8 @@ import jsQR from 'jsqr';
 import { blank } from '../server/shows.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // this Mac can be slow to answer on its other local address, ::1: Chrome's engine then loses files
+net.setDefaultAutoSelectFamilyAttemptTimeout(3000); // and Node gives up on an address after 250 ms
 const SITE = new URL(process.env.SITE || 'http://localhost:8787');
 const ENGINES = (process.env.ENGINES || 'chromium,webkit').split(',').map((e) => e.trim()).filter(Boolean);
 if (!/^(localhost|127\.0\.0\.1)$/.test(SITE.hostname)) { console.log(`✕ localhost only, not ${SITE.host}`); process.exit(1); }
@@ -44,7 +47,7 @@ async function run(engine) {
   let bad = 0;
   let n = 0;
   const ok = (what, yes, got) => { n += 1; if (yes) return; bad += 1; console.log(`✕ ${engine} ${what}: ${JSON.stringify(got)}`); };
-  const browser = await playwright[engine].launch();
+  const browser = await playwright[engine].launch({ args: engine === 'chromium' ? [QUICK] : [] });
   const open = async (opts, url = `${at.origin}/ticket`) => {
     const p = await (await browser.newContext(opts)).newPage();
     p.setDefaultTimeout(10_000);

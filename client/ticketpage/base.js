@@ -6,6 +6,7 @@ import { toOpen, signedTicket, standIn } from '../ticket.js';
 import { linkOf, passHere, takeLink, isTicket } from '../two-tickets.js';
 import { keepMe, keptMe, keptSkew, dropMe } from '../kept-ticket.js';
 import { wasKept } from '../keep-page.js';
+import { forgetHere, DEMO_WATCHED } from '../demo.js';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body;
@@ -73,6 +74,10 @@ let over = nightIsOver(show, firstStage.stage, ukTime());
 const setOver = (is) => { over = is; }; // a press and the watch on the stage set it too
 // dg01a: a demo a stranger finishes alone (/try/bakers): the ticket shows on whatever they hold, then ticketpage/try.js.
 const DEMO = !!info.demo && !PREVIEW;
+// By the minute, nothing to buy first (dg01f): that demo is its show page, and this page only its last screens. Not watched yet: there.
+const MINUTE = !!info.demo && show.stream?.mode === 'pay' && !show.ticket?.on;
+const SHOW_AT = `${path}?live&as=home`;
+if (DEMO && MINUTE && !(() => { try { return sessionStorage.getItem(DEMO_WATCHED); } catch { return ''; } })()) { location.replace(`${SHOW_AT}${location.hash}`); await new Promise(() => {}); }
 const DEMO_CARD = DEMO && !!info.demoCard; // dg01b: Pay by Card there is one press, no form
 if (!FREE && !info.demo) healthP.then((h) => { $('tp-demo').hidden = !h?.mint?.test; }).catch(() => {}); // bt01: a test stage says nothing is charged; a demo has its tag
 // In the room and Watch online, on a gig that sells both (tp07): two cards, each with its own two pays (dg01e2).
@@ -105,7 +110,7 @@ if (linkHere) {
 // Opened from its own address (public/try.html, #new): from the start, whatever this browser held. A reload goes on.
 if (DEMO && linked.has('new')) { forgetDemo(); history.replaceState(null, '', location.pathname + location.search); }
 // Everything a visitor did on a demo: both tickets, and that they've watched (try.js).
-function forgetDemo() { try { for (const k of ['nutpub-pass', 'nutpub-pass-home', 'nutpub-card-home', 'nutpub-unit']) localStorage.removeItem(k); sessionStorage.removeItem('nutpub-watched'); } catch {} dropMe(); }
+function forgetDemo() { forgetHere(); dropMe(); }
 let pass = PREVIEW && !SAVED ? null : passHere(KEEP); // cut short or changed on the phone: as if there were none
 const dropPass = () => { pass = null; try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} };
 const setPass = (p) => { pass = p; };
@@ -159,4 +164,4 @@ async function pickKind(k) {
   door = await myDoor();
 }
 
-export { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, YOURS, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor, pickKind, forgetDemo };
+export { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, MINUTE, SHOW_AT, YOURS, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor, pickKind, forgetDemo };

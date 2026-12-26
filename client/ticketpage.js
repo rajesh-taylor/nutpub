@@ -7,7 +7,7 @@
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
 import { clock, UK, priceOf, pounds, satsText, homeLine, viewOf, waysOf, FREE_WORDS, nightIsOver, ukTime, calledNotice } from './ticketview.js';
 import { passkeysWork } from './passkey.js';
-import { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, onPhone, wait, ukNow, first, info, show, path, kind, pence, sats, FREE, DEMO, over, setOver, BOTH, called, OFF, cardOk, payable, skew, setSkew, linked, door } from './ticketpage/base.js';
+import { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, onPhone, wait, ukNow, first, info, show, path, kind, pence, sats, FREE, DEMO, MINUTE, over, setOver, BOTH, called, OFF, cardOk, payable, skew, setSkew, linked, door } from './ticketpage/base.js';
 import { priceText, gigStart, flagStart } from './ticketpage/gig.js';
 import { drawFree, getFree, freeStart } from './ticketpage/free.js';
 import { bought, keepTicket, boughtStart, receivedStart } from './ticketpage/bought.js';
@@ -132,6 +132,7 @@ function render() {
   body.classList.toggle('tp-both', two); // the two tickets in the box's place (ticket.css)
   drawCards(two, roomOut);
   setView(v);
+  if (info.demo && v === 'none') import('./ticketpage/sofa.js').then((m) => m.sofa($('tp-buy'), show.stream)).catch(() => {}); // by the minute (dg01f): the offer, on paper
 }
 
 gigStart(); // the chips, Share, Add to calendar
@@ -192,3 +193,4 @@ async function watchStage() {
 if (!PREVIEW) watchStage();
 
 export { view, setView, render };
+if (DEMO && MINUTE) import('./ticketpage/try.js').then((t) => t.drawTry()).catch(() => {}); // dg01f: no ticket, so the last screens straight away

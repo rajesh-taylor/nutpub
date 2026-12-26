@@ -3,6 +3,7 @@
 // again like that; and finishing at the door (rh01b). Real practice tickets on a demo's door stage, read by the page itself (a ticket's QR is a link it takes).
 //   SITE=http://localhost:8841 npm run no-signal        (ENGINES=webkit: one engine)
 // Playwright as scripts/pages.js finds it. Localhost only.
+import net from 'node:net';
 import { existsSync } from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -12,6 +13,8 @@ import { proofIn } from '../server/doorqr.js';
 import { stepAt } from '../server/totp.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // this Mac can be slow to answer on its other local address, ::1: Chrome's engine then loses files
+net.setDefaultAutoSelectFamilyAttemptTimeout(3000); // and Node gives up on an address after 250 ms
 const SITE = new URL(process.env.SITE || 'http://localhost:8787');
 if (!/^(localhost|127\.0\.0\.1)$/.test(SITE.hostname)) { console.log(`✕ localhost only, not ${SITE.host}`); process.exit(1); }
 const dir = [process.env.PLAYWRIGHT, `${ROOT}node_modules/playwright`, `${ROOT}../refueler-share/node_modules/playwright`].filter(Boolean).find((d) => existsSync(`${d}/package.json`));
@@ -50,7 +53,7 @@ const show = async (page, qr, ahead = 0) => { await page.evaluate((p) => { locat
 
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : /./; // ONLY='old kept': one check
 async function engineRun(engine) {
-  const browser = await playwright[engine].launch();
+  const browser = await playwright[engine].launch(engine === 'chromium' ? { args: [QUICK] } : {});
   const is = async (name, fn) => { if (!ONLY.test(name)) return; try { const why = await fn(); note(engine, name, !why, why); } catch (e) { note(engine, name, false, String(e.message || e).split('\n')[0]); } };
   const door = `http://${doorHost}/door.html`;
   const open = async (ctx) => {

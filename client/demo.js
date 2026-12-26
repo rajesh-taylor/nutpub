@@ -17,6 +17,12 @@ export const DEMO_POUND = 2600;
 export const DEMO_RATE = 100_000_000 / DEMO_POUND; // what one bitcoin costs, in pounds
 export const DEMO_WALLET = 50_000; // test sats in the wallet of a visitor who paid in Bitcoin, and what Add sats adds
 
+// What this browser keeps of a demo: gone when it's opened from its own address, or with Back to Demo. Sats on their way out aren't
+// in the list (viewer/moveout.js): they're somebody's until they've landed.
+export const DEMO_KEYS = ['nutpub-pass', 'nutpub-pass-home', 'nutpub-card-home', 'nutpub-unit', 'nutpub-budget-home', 'nutpub-fees-home'];
+export const DEMO_WATCHED = 'nutpub-watched'; // this tab has seen the show: its last screens are next
+export function forgetHere() { try { for (const k of DEMO_KEYS) localStorage.removeItem(k); sessionStorage.removeItem(DEMO_WATCHED); } catch {} }
+
 export const DEMO_WORDS = {
   after: 'No email, no account.', // under Get my ticket: the Demo tag says the rest
   door: 'Show at the door', // the words under the ticket's QR (Rajesh, 25 Dec: Check it in at the door doesn't read well)
@@ -50,6 +56,9 @@ export const DEMO_WORDS = {
   page: ['Your page', 'one link to send'],
   ticket: ['Fan’s ticket', 'no app, no wallet needed'],
   show: ['Your show', 'chat with fans, get tips'],
+  byMinute: ['chat with fans, paid by the minute', 'sats a minute', 'See your night'], // Frankie's (dg01f): under Your show, after the price on the blank ticket, and its press
+  sofa: ['Watch online', ['sats', 'a minute'], 'Free', 'Stop any time.', 'Admit sofa'], // Frankie's page, in its phone (ticketpage/sofa.js)
+  mod: ['Chat mods', 'moderate chat, pin messages'], // Rajesh's words, 26 Dec
   doorSees: ['Your door', 'if you need one'],
   scanning: 'Your door, scanning a ticket',
   addPic: 'Add your own photo', // Rajesh's words
@@ -67,6 +76,19 @@ export const SHOW_STILL = {
     ['guest 55fd', 'Turn it up!'], ['guest b73c', 'Worth staying in for', '£5'], ['guest 9ea1', 'Glasgow says hello'], ['guest 6c70', 'One more song!', '£5']],
   goal: 'One more song', far: '£15 of £20', part: 0.75, live: 'Live', box: 'Your comment', tip: 'Tip',
 };
+// Frankie's (dg01f): his film is wide, so a phone held upright has it at the top and the tabs under it, as the show page does.
+// One chat and one pinned message for his two phones, the show and the mod's (Rajesh, 26 Dec). who, words, a tip and its kind;
+// 'mod' is the mod's own; 'quiet' is on the mod's alone, being pressed: that's why it isn't on the other.
+const PIN = 'Buy Frankie’s latest album here: https://frankieperoni.bandcamp.com'; // Rajesh's words, and Frankie's own page
+export const PIN_YOURS = 'New here? Say hello 👋'; // on a visitor's own night: the album is Frankie's
+const NIGHT = [['guest 4c02', 'Here we go'], ['guest 542b', 'Evening from Leigh-on-Sea 🌊'], ['pier_kim', 'What a voice', '2,100 sats', 'btc'], ['guest 2739', 'First time with sats. Where do I press?'],
+  ['Aaron of Essex', 'Wallet, then Add sats. Stuck? Ask me.', '', 'mod'], ['guest 2739', 'Got it, cheers 🙌'], ['guest 90fc', 'FREE FOLLOWERS!!! Message me now', '', 'quiet'], ['guest 32e7', 'Pint in hand at home 🍺', '£5'], ['guest 9ea1', 'Glasgow says hello']];
+export const SHOW_WIDE = {
+  photo: '/img/frankie-wide.jpg', chat: NIGHT.filter(([, , , kind]) => kind !== 'quiet'), pin: PIN,
+  goal: 'Goal 38k', part: 0.73, wallet: '49,835', live: 'Live', box: 'Your comment', taps: ['⚡ 21', '🎸 210', '🎤 2,100'],
+};
+// The mod's phone: the Mod page's chat (public/mod.html), with what a mod can press.
+export const MOD_STILL = { page: 'Mod', who: 'Aaron of Essex', tag: 'Mod', quiet: 'Quiet', pin: PIN, change: 'Change', box: 'Say something to the chat', send: 'Send', chat: NIGHT };
 // A paid demo's two ways to pay (dg01b): neither asks for anything. Said on the button, and while it's being paid.
 export const DEMO_PAY = {
   card: 'Demo card, nothing is charged', // under Pay by Card

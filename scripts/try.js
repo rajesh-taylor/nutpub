@@ -2,14 +2,17 @@
 // running local server; npm run pages runs it. Each demo: get the ticket, show it at the door, and the demo's own night opens in
 // phones, with nothing to fill in. Make your own ticket: a night of their own written with real keys and a picture added or borrowed, then
 // the same phones with their words: their page, a ticket to it, and their door. Longy at The Fickle Pickle sells two: Watch online is bought, watched and stopped, its two
-// prices written, or the one for home left empty. No sound is ever played. It checks: what they wrote or added never leaves the browser; one amber press at most; nothing sideways; a reload stays where it
+// prices written, or the one for home left empty. Frankie is watched by the minute, with no ticket. No sound is ever played. It checks: what they wrote or added never leaves the browser; one amber press at most; nothing sideways; a reload stays where it
 // was; Go back keeps their words, Back to Demo begins afresh; no email address, and /join is the small way in at the top.
-//   SITE=http://localhost:8841 node scripts/try.js        (ENGINES=webkit: one engine; SHOTS=<folder>: pictures of each step)
+//   SITE=http://localhost:8841 node scripts/try.js        (ENGINES=webkit: one engine; DEMO=frankie: one demo; SHOTS=<folder>: pictures of each step)
+import net from 'node:net';
 import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // this Mac can be slow to answer on its other local address, ::1: Chrome's engine then loses files
+net.setDefaultAutoSelectFamilyAttemptTimeout(3000); // and Node gives up on an address after 250 ms
 const SITE = new URL(process.env.SITE || 'http://localhost:8787');
 const ENGINES = (process.env.ENGINES || 'chromium,webkit').split(',').map((e) => e.trim()).filter(Boolean);
 const SHOTS = process.env.SHOTS || '';
@@ -32,11 +35,13 @@ const DEMOS = {
   // two: both prices are on the blank ticket. home: the one written for Watch online; '' is a night in the room only.
   ficklepickle: { get: '.tc[data-kind="room"] [data-way="card"]', artist: 'Longy', yours: 'That’s your night.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: 'lent', two: true, home: '' },
   online: { gig: 'ficklepickle', watch: true, get: '.tc[data-kind="home"] [data-way="card"]', artist: 'Longy', yours: 'That’s your night.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: 'img/frankie-tall.jpg', two: true, home: '6' },
+  frankie: { gig: 'byminute', minute: true }, // no ticket: a walk of its own, below
   ravens: { get: '#pay-card', artist: 'Late Night Ravens', yours: 'That’s your night.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: '' },
 };
 const SIDE = 'That’s the fan’s side. Here’s the organiser’s.';
 const NAME = 'Mabel’s Thursday Jazz'; const PLACE = 'The Quince Rooms, Ludlow';
 const SAID = /mabel|quince|ludlow|sofa/i;
+const sent = (r) => (!/^\/js\/[\w/.-]+\.js$/.test(new URL(r.url()).pathname + new URL(r.url()).search) && SAID.test(decodeURIComponent(r.url()).slice(0, 4000))) || SAID.test(r.postData() || ''); // the page's own files are named by me (sofa.js)
 const problems = [];
 
 // One demo opens at a time, then they're walked together. Chromium opening several at once finds the local server not
@@ -58,20 +63,30 @@ const opens = (p, url, ready) => {
   return mine;
 };
 
+const dropped = new Map(); let again = 0;
+async function visitor(browser, size, gig, stage) {
+  const ctx = await browser.newContext({ ...SIZES[size], locale: 'en-GB', deviceScaleFactor: SHOTS ? 2 : 1 });
+  // This Mac drops some of its own local connections when many open at once: a page then has no looks, or a press no file behind
+  // it. Counted here, and that walk is walked again (below). Anything else that fails is a fault, the first time.
+  const key = `${browser.browserType().name()} ${stage} ${size}`;
+  ctx.on('requestfailed', (r) => { if (new URL(r.url()).host.endsWith(SITE.host) && /ERR_(SOCKET_NOT_CONNECTED|CONNECTION_\w+|TIMED_OUT|ADDRESS_\w+)|Could not connect|connection was lost/i.test(r.failure()?.errorText || '')) dropped.set(key, (dropped.get(key) || 0) + 1); });
+  // One practice stage per demo, whoever walks it: 50 at once fill a server. Kept as public/try.html keeps a visitor's own.
+  await ctx.addInitScript(([host, d, id]) => { if (location.host === host) try { localStorage.setItem('nutpub-judge-stages', JSON.stringify({ [d]: id })); } catch {} }, [SITE.host, gig, stage]);
+  // The show plays with its sound going nowhere.
+  await ctx.addInitScript(() => { const P = window.BaseAudioContext?.prototype; const d = P && Object.getOwnPropertyDescriptor(P, 'destination'); if (!d) return; const sinks = new WeakMap(); Object.defineProperty(P, 'destination', { get() { if (!sinks.has(this)) { const g = this.createGain(); g.gain.value = 0; g.connect(d.get.call(this)); sinks.set(this, g); } return sinks.get(this); } }); });
+  return ctx;
+}
+
 async function walk(browser, engine, demo, size, stage) {
   const at = `${engine} ${demo} ${size}`;
   const D = DEMOS[demo]; const gig = D.gig || demo; const shown = !!D.home; // shown: four phones, with Your show
   const bad = (what) => problems.push(`${at}: ${what}`);
   const need = (ok, what) => { if (!ok) bad(what); };
-  const ctx = await browser.newContext({ ...SIZES[size], locale: 'en-GB', deviceScaleFactor: SHOTS ? 2 : 1 });
-  // One practice stage per demo, whoever walks it: 50 at once fill a server. Kept as public/try.html keeps a visitor's own.
-  await ctx.addInitScript(([host, d, id]) => { if (location.host === host) try { localStorage.setItem('nutpub-judge-stages', JSON.stringify({ [d]: id })); } catch {} }, [SITE.host, gig, stage]);
-  // The show plays with its sound going nowhere.
-  await ctx.addInitScript(() => { const P = window.BaseAudioContext?.prototype; const d = P && Object.getOwnPropertyDescriptor(P, 'destination'); if (!d) return; const sinks = new WeakMap(); Object.defineProperty(P, 'destination', { get() { if (!sinks.has(this)) { const g = this.createGain(); g.gain.value = 0; g.connect(d.get.call(this)); sinks.set(this, g); } return sinks.get(this); } }); });
+  const ctx = await visitor(browser, size, gig, stage);
   const p = await ctx.newPage();
   p.setDefaultTimeout(20000);
   p.on('pageerror', (e) => bad(`throws: ${e.message}`));
-  p.on('request', (r) => { if (SAID.test(decodeURIComponent(r.url()).slice(0, 4000)) || SAID.test(r.postData() || '')) bad(`what they wrote was sent: ${r.method()} ${r.url().slice(0, 80)}`); if ((r.postData() || '').length > 20_000) bad(`something big was sent: ${r.method()} ${r.url().slice(0, 80)}`); });
+  p.on('request', (r) => { if (sent(r)) bad(`what they wrote was sent: ${r.method()} ${r.url().slice(0, 80)}`); if ((r.postData() || '').length > 20_000) bad(`something big was sent: ${r.method()} ${r.url().slice(0, 80)}`); });
   const shot = async (name) => { if (SHOTS) { await p.waitForTimeout(700); await p.screenshot({ path: `${SHOTS}/${demo}-${size}-${engine}-${name}.png` }); } };
   const looks = async (name) => {
     const m = await p.evaluate(() => {
@@ -309,6 +324,71 @@ async function walk(browser, engine, demo, size, stage) {
   await ctx.close();
 }
 
+// Frankie by the minute (dg01f): no ticket. Test sats in, the count and the balance always 50,000 between them, the limit changed and
+// kept to, the film alone with its one line, then Stop, the sats handed to Cashu.me (which is never really opened) and, on a phone,
+// taken there by another wallet; and his three phones, then the visitor's own at their price.
+async function minute(browser, engine, size, stage) {
+  const at = `${engine} frankie ${size}`; const phone = !!SIZES[size].hasTouch;
+  const need = (ok, what) => { if (!ok) problems.push(`${at}: ${what}`); };
+  const ctx = await visitor(browser, size, 'byminute', stage);
+  await ctx.route('https://wallet.cashu.me/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'Cashu.me' }));
+  const p = await ctx.newPage(); p.setDefaultTimeout(20000);
+  p.on('pageerror', (e) => need(false, `throws: ${e.message}`));
+  p.on('request', (r) => { if (sent(r)) need(false, `what they wrote was sent: ${r.method()} ${r.url().slice(0, 80)}`); });
+  const go = (sel) => (phone ? p.locator(sel).tap() : p.locator(sel).click());
+  const looks = async (name) => {
+    const m = await p.evaluate(() => ({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, amber: [...document.querySelectorAll('.tp-go, .btn.primary')].filter((e) => e.offsetWidth && getComputedStyle(e).visibility !== 'hidden').length }));
+    need(m.over <= 0, `${name}: ${m.over} px sideways`); need(m.amber <= 1, `${name}: ${m.amber} amber presses`);
+    if (SHOTS) { await p.waitForTimeout(700); await p.screenshot({ path: `${SHOTS}/frankie-${size}-${engine}-${name}.png` }); }
+  };
+  // What the card says: the balance and what's been spent.
+  const card = () => p.evaluate(() => { const n = (t) => Number((/[\d,]+/.exec(t) || ['0'])[0].replace(/,/g, '')); return { left: n(document.querySelector('.w-big').textContent), spent: n(document.querySelector('.w-count b').textContent), line: parseFloat((/([\d.]+)%/.exec(document.querySelector('.c-line i').style.width) || [0, 0])[1]), film: document.querySelector('.f-count').textContent, word: document.querySelector('.w-stopped').innerText.replace(/\s+/g, ' ').toLowerCase() }; });
+  const spent = (n) => p.waitForFunction((x) => Number(/\d+/.exec(document.querySelector('.w-count b').textContent)[0]) >= x, n, { timeout: 40000 });
+  const sums = async (when) => { const c = await card(); need(c.left + c.spent === 50_000, `${when}: ${c.spent} spent and ${c.left} left`); return c; };
+  const limit = async (n) => { await go('.c-change'); await p.keyboard.type(String(n)); await p.keyboard.press('Enter'); need(new RegExp(`Stops by itself at ${n}\\b`).test(await p.locator('.w-count').innerText()), `the limit isn’t ${n}`); };
+  try {
+    await opens(p, new URL('/try/frankie', SITE).href, 'body.ready.watch');
+    need(!phone || await p.evaluate(() => document.body.dataset.tab) === 'wallet', 'a phone doesn’t open on the wallet');
+    await go('#big-play'); await p.locator('.w-stopped', { hasText: 'Add test sats' }).waitFor({ timeout: 10000 }); // at once, before the wallet has opened too
+    need(/60 sats a minute[\s\S]*Stops by itself at 500[\s\S]*Add test sats first/.test(await p.locator('.w-purse').innerText()), 'the card doesn’t say what it costs');
+    need(!(await p.evaluate(() => document.body.classList.contains('playing'))), 'it plays with nothing in the wallet');
+    await looks('open');
+    await go('.w-btns .btn.primary'); await p.waitForFunction(() => document.querySelector('.w-big').textContent === '50,000', null, { timeout: 45000 });
+    await limit(30); await go('#big-play'); await spent(1); await sums('playing');
+    await go('#full'); await p.locator('.w-over').waitFor(); await go('.f-talk'); await p.waitForTimeout(600);
+    need(await p.locator('.f-count').evaluate((e) => /^\d+ sats so far$/.test(e.textContent) && getComputedStyle(e).visibility === 'visible' && e.offsetWidth > 0), 'the film alone hides what it costs');
+    await looks('film'); await p.locator('body.stopped').waitFor({ timeout: 45000 });
+    let c = await sums('at the limit'); need(Math.abs(c.line - (c.spent / 30) * 100) < 1, `the line is ${c.line}% full at ${c.spent} of 30`); need(c.spent <= 30 && /your limit stopped before 30 sats\. nothing more is charged/.test(c.word), `at the limit: ${c.spent}, “${c.word}”`);
+    if (await p.evaluate(() => document.body.classList.contains('full'))) await go('#full');
+    await limit(100); await go('#big-play'); await spent(c.spent + 1); await go('#play');
+    await p.waitForFunction(() => /nothing more is charged/i.test(document.querySelector('.w-stopped').innerText)); c = await sums('stopped');
+    await p.waitForTimeout(1500); need((await sums('later')).spent === c.spent, 'charged after Stop'); await looks('stopped');
+    const [theirs] = await Promise.all([ctx.waitForEvent('page'), go('.w-btns .btn.primary')]);
+    await p.locator('.w-out').waitFor(); const note = (await p.locator('.w-out a').getAttribute('href')).split('#token=')[1];
+    await theirs.waitForURL(/^https:\/\/wallet\.cashu\.me\/#token=cashu/); await theirs.close(); await looks('out');
+    need((await card()).left === 0 && new RegExp(`${c.left.toLocaleString('en-GB')} sats are on their way`).test(await p.locator('.w-line').innerText()), 'the wallet isn’t empty, or doesn’t say where its sats went');
+    if (phone) {
+      const other = await browser.newContext(); const w = await other.newPage(); await opens(w, `${new URL(p.url()).origin}/wallet.html`, '#receive');
+      await w.locator('#receive').click(); await w.locator('#paste-token').fill(note); await w.locator('#paste-go').click(); await w.locator('#status', { hasText: 'added' }).waitFor({ timeout: 30000 }); await other.close();
+      await p.locator('.w-line', { hasText: 'moved to your own wallet' }).waitFor();
+    } else await go('.w-out .linkish');
+    // His three phones (the page with its paper ticket, the show, the mod's); then theirs, at their own price.
+    const phones = async (name, names, words) => {
+      await p.locator('.try-phones').waitFor(); await p.locator('.try-phones iframe.here').nth(2).waitFor({ state: 'attached' });
+      need((await p.locator('.try-phones figcaption b').allTextContents()).join() === names, `${name}: the names over the phones`);
+      const f = p.frameLocator('.try-phones iframe'); await f.first().locator('.sofa .pt-rate').waitFor({ state: 'attached' });
+      need((await f.first().locator('.pt-rate').textContent()).replace(/\s+/g, ' ').trim() === words[1] && (await f.last().locator('.ml .quiet').count()) === 1, `${name}: the ticket or the mod’s phone`);
+      need((await f.first().locator('#tp-artist').textContent()) === words[0] && (await f.nth(1).locator('.wn strong').textContent()) === words[0], `${name}: whose phones?`); await looks(name);
+    };
+    await phones('phones', 'The page,The show,Chat mods', ['Frankie Peroni', '60sats a minute']); need((await p.locator('.try-side h1, .try-end h1').first().textContent()).replace(/\s+/g, ' ').trim() === SIDE, 'the end says something else');
+    await go('.try-on'); await p.locator('.pt-name').click(); await p.keyboard.type(NAME); await p.locator('.pt-place').click(); await p.keyboard.type(PLACE); await p.locator('.pt-pound').click(); await p.keyboard.type('90'); await looks('blank'); await p.keyboard.press('Enter');
+    await phones('yours', 'Your page,Your show,Chat mods', [NAME, '90sats a minute']);
+    for (let i = 0; i < 3 && await p.locator('.try-links .tp-link').count(); i += 1) { await go('.try-links .tp-link >> nth=-1'); await p.waitForTimeout(500); }
+    await p.locator('body.ready.watch').waitFor(); await p.waitForFunction(() => /^0 so far$/.test(document.querySelector('.w-count b').textContent));
+  } catch (e) { need(false, String(e.message || e).split('\n')[0].slice(0, 220)); if (SHOTS) await p.screenshot({ path: `${SHOTS}/frankie-${size}-${engine}-FAILED.png` }).catch(() => {}); }
+  await ctx.close();
+}
+
 // A slow signal: the page's looks come a second late, and the photo is still its full size. Safari had measured it before they
 // were in and left a strip (Rajesh, 26 Dec).
 async function late(browser, engine, stage) {
@@ -325,6 +405,7 @@ async function late(browser, engine, stage) {
 }
 
 const started = Date.now();
+for (const d of Object.keys(DEMOS)) if (process.env.DEMO && d !== process.env.DEMO) delete DEMOS[d];
 const stages = Object.fromEntries(await Promise.all(Object.keys(DEMOS).map(async (name) => {
   const gig = DEMOS[name].gig || name;
   const made = await fetch(new URL('/api/stages/judge', SITE), { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: SITE.origin }, body: JSON.stringify({ gig }) }).then((r) => r.json());
@@ -333,13 +414,25 @@ const stages = Object.fromEntries(await Promise.all(Object.keys(DEMOS).map(async
 })));
 let walked = 0;
 await Promise.all(ENGINES.map(async (engine) => {
-  const browser = await playwright[engine].launch({ headless: true, args: engine === 'chromium' ? ['--mute-audio'] : [] });
+  const browser = await playwright[engine].launch({ headless: true, args: engine === 'chromium' ? ['--mute-audio', QUICK] : [] });
   // Every demo on a phone and in a laptop's window; Peggy Sue's at every size.
   const jobs = Object.keys(DEMOS).flatMap((d) => (d === 'peggysues' || SHOTS ? Object.keys(SIZES) : ['window', 'phone']).map((s) => [d, s]));
-  await Promise.all(Array.from({ length: 4 }, async () => { while (jobs.length) { const [d, s] = jobs.shift(); await walk(browser, engine, d, s, stages[d]); walked += 1; } }));
-  await late(browser, engine, stages.ficklepickle || Object.values(stages)[0]);
+  await Promise.all(Array.from({ length: engine === 'chromium' ? 2 : 4 }, async () => {
+    while (jobs.length) {
+      const [d, s] = jobs.shift(); const key = `${engine} ${stages[d]} ${s}`; const at = `${engine} ${d} ${s}:`;
+      for (let go = 1; ; go += 1) {
+        dropped.delete(key);
+        await (DEMOS[d].minute ? minute(browser, engine, s, stages[d]) : walk(browser, engine, d, s, stages[d]));
+        if (go === 4 || !dropped.get(key) || !problems.some((p) => p.startsWith(at))) break;
+        for (let i = problems.length - 1; i >= 0; i -= 1) if (problems[i].startsWith(at)) problems.splice(i, 1);
+        again += 1;
+      }
+      walked += 1;
+    }
+  }));
+  if (stages.ficklepickle) await late(browser, engine, stages.ficklepickle);
   await browser.close();
 }));
 const secs = ((Date.now() - started) / 1000).toFixed(0);
 if (problems.length) { console.log(`✕ the demos’ end (${secs} s):`); for (const p of problems) console.log(`  ${p}`); process.exit(1); }
-console.log(`✓ the demos to their end, ${walked} walks, ${ENGINES.join(' and ')} (${secs} s)`);
+console.log(`✓ the demos to their end, ${walked} walks, ${ENGINES.join(' and ')} (${secs} s)${again ? `, ${again} walked again after this Mac dropped a connection` : ''}`);

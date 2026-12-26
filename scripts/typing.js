@@ -2,6 +2,7 @@
 // met in Safari: a time that never left the hours, and one half-typed box that stopped everything after it saving. On a
 // practice stage of its own, on a running local server; npm run pages runs it last.
 //   SITE=http://localhost:8841 node scripts/typing.js        (ENGINES=webkit: one engine)
+import net from 'node:net';
 import { existsSync } from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -9,6 +10,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { blank } from '../server/shows.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // this Mac can be slow to answer on its other local address, ::1: Chrome's engine then loses files
+net.setDefaultAutoSelectFamilyAttemptTimeout(3000); // and Node gives up on an address after 250 ms
 const SITE = new URL(process.env.SITE || 'http://localhost:8787');
 const ENGINES = (process.env.ENGINES || 'chromium,webkit').split(',').map((e) => e.trim()).filter(Boolean);
 if (!/^(localhost|127\.0\.0\.1)$/.test(SITE.hostname)) { console.log(`✕ localhost only, not ${SITE.host}`); process.exit(1); }
@@ -39,7 +42,7 @@ async function run(engine) {
   let bad = 0;
   let n = 0;
   const ok = (what, yes, got) => { n += 1; if (yes) return; bad += 1; console.log(`✕ ${engine} ${what}: ${JSON.stringify(got)}`); };
-  const browser = await playwright[engine].launch();
+  const browser = await playwright[engine].launch({ args: engine === 'chromium' ? [QUICK] : [] });
   try {
     const p = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: 'en-GB' });
     p.setDefaultTimeout(8000);

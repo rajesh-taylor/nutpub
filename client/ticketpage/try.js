@@ -7,15 +7,15 @@
 // the same phones with their words on them.
 // Nothing they write or add leaves the browser (yours.js). A real gig's page never loads this file.
 // Words: client/demo.js. Looks: public/try.css, public/paper.css.
-import { DEMO_WORDS as W, SHOW_STILL } from '../demo.js';
+import { DEMO_WORDS as W, SHOW_STILL, SHOW_WIDE, MOD_STILL, PIN_YOURS } from '../demo.js';
 import { answersFor, answerOf, sayFor, statesFor } from '../door-words.js';
 import { proofAt } from '../ticket.js';
 import { stepAt } from '../../server/totp.js';
 import { dayShort, clock } from '../ticketview.js';
 import { el, paper, night, admit, nameSize } from '../paper.js';
-import { glass, pint } from '../viewer/pints.js';
+import { glass, pint, WHISTLE } from '../viewer/pints.js';
 import { keepYours, written, pound, MOST, keepPic, forget, picHere, lend } from './yours.js';
-import { $, body, PHONE, info, show, skew, post, myDoor, door, setDoor, forgetDemo, FREE, BOTH, kind, path, YOURS } from './base.js';
+import { $, body, PHONE, info, show, skew, post, myDoor, door, setDoor, forgetDemo, FREE, BOTH, MINUTE, SHOW_AT, kind, path, YOURS } from './base.js';
 import { render } from '../ticketpage.js';
 
 const site = () => `${location.protocol}//${location.host.split('.').slice(1).join('.') || location.host}`; // thenutpub.com, whose stage this is
@@ -34,7 +34,7 @@ PHONE.addEventListener('change', seat);
 
 let end = null; // the last screen, once it's there
 export function drawTry() {
-  before.hidden = HOME ? watchedHere() : !!door.night?.inAt;
+  before.hidden = MINUTE || (HOME ? watchedHere() : !!door.night?.inAt);
   if (before.hidden && !end) finish();
   if (HOME && !before.hidden) ready();
 }
@@ -132,6 +132,41 @@ function showPhone(name) {
     <div class="yg"><p><span>${s.goal}</span><span>${s.far}</span></p><div>${glass('p1').replace('<svg ', `<svg style="${beer(s.part)}" `)}${pint('p2').replace('<svg ', `<svg style="${beer(0)}" `)}</div><u><i style="width:${s.part * 50}%"></i></u></div>
     <div class="yb"><span>${s.box}</span><span><i>₿</i> ${s.tip}</span></div></div>`);
 }
+// A wide film's (Frankie's, dg01f): the picture at the top, the name, the tabs with the goal and the wallet, the chat under them.
+const pinned = (pin) => safe(pin).replace(/https:\S+/, '<u>$&</u>'); // a link, as the chat shows it
+function wideShow(name, pin) {
+  const s = SHOW_WIDE;
+  const place = safe(YOURS || show.artist !== name ? '' : String(show.venue).split(',')[0]);
+  const face = (who, kind) => (kind === 'mod' ? `<i class="mm">${WHISTLE}</i>` : kind === 'btc' ? `<i class="nn">${safe(who[0].toUpperCase())}</i>` : '<i><svg viewBox="0 0 24 24"><path d="M6 4h12l-1.5 16h-9z"/></svg></i>');
+  const line = ([who, text, tip, kind = '']) => `<li>${face(who, kind)}<div><p class="${{ btc: 'n', mod: 'm' }[kind] || ''}"><span>${safe(who)}${kind === 'mod' ? ` <em>${MOD_STILL.tag}</em>` : ''}</span>${tip ? `<b class="${kind}">${safe(tip)}</b>` : ''}</p>${safe(text)}</div></li>`;
+  return doorFrame(W.show[0], `<style>
+    body.dp{margin:0;padding:0;max-width:none;background:#080d19}.yw{height:100vh;display:flex;flex-direction:column;color:#f2e5ca;font:400 16px/1.3 var(--body);text-align:left}.yw p,.yw ul{margin:0;padding:0}
+    .wp{position:relative;flex:none;aspect-ratio:16/9;background:linear-gradient(transparent 62%,rgb(3 6 12/.55)),url(${s.photo}) 50% 34%/cover}.wp em{position:absolute;left:12px;top:12px;padding:7px 10px;border-radius:4px;background:#e2603f;font:600 14px/1 var(--body);color:#fff}.wp b{position:absolute;right:14px;top:14px;font:400 18px/1 var(--poster);letter-spacing:.08em}.wp b u{color:#f7931a;text-decoration:none}
+    .yw .wn{flex:none;display:flex;align-items:baseline;gap:9px;margin:12px 16px 13px;white-space:nowrap;overflow:hidden}.wn strong{font:400 32px/1.05 var(--poster);letter-spacing:.04em}.wn span{font-size:15px;color:#cfc6b4}
+    .wt{flex:none;display:grid;grid-template-columns:78px 1fr 1.16fr 54px;height:50px;border:solid rgb(242 229 202/.14);border-width:1px 0;background:#0c1322;font:600 15.5px/1 var(--body);color:#a9a294}.wt span{position:relative;display:flex;align-items:center;justify-content:center;gap:7px}.wt span+span::before{content:"";position:absolute;left:0;top:13px;bottom:11px;width:1px;background:rgb(242 229 202/.3)}.wt span:first-child{color:#f2e5ca;box-shadow:inset 0 -2px #f2e5ca}.wt b{font-weight:600;color:#ffa53b}.wt svg{height:28px;overflow:visible}.wt .beer{transform:translateY(${Math.round((1 - s.part) * 206)}px)}.wt :is(.cap,.bub,.dome,.dr,.pud){opacity:0}
+    .yw .wi{flex:none;display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid rgb(242 229 202/.14);background:#131a29;font:500 14.5px/1.35 var(--body)}
+    .wc{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;gap:12px;padding:12px 16px!important;list-style:none;color:#fbf3e2;overflow:hidden;background:#0c1322}.wc li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px}.wc i{display:grid;place-items:center;width:26px;height:26px;margin-top:3px;border-radius:50%;background:#33415f}.wc i.nn{background:#3a2d5c;color:#cdb8f6;font:600 13px/1 var(--body);box-shadow:0 0 0 1.5px #8d73c9}.wc i.mm{background:#25405f;color:#a5c3ef}.wc i svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.wc p{display:flex;justify-content:space-between;gap:10px;font:500 13.5px/1.35 var(--body);color:#a9a294}.wc p.n{color:#cdb8f6}.wc p.m{color:#a5c3ef}.wc em{display:inline-block;margin-left:3px;padding:.25em .42em;border-radius:3px;background:#7db9ff;font:600 .84em/1 var(--body);color:#050914}.wc p b{font-weight:600;font-size:14.5px;color:#86cbb0}.wc p b.btc{color:#ffa53b}
+    .wb{flex:none;display:grid;gap:10px;padding:12px 16px 16px;border-top:1px solid rgb(242 229 202/.14);background:#0c1322}.wb>span{height:60px;padding:11px 13px;box-sizing:border-box;border:1px solid rgb(242 229 202/.28);border-radius:14px;background:#060b16;color:#9b9484}.wb div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.wb div span{display:grid;place-items:center;height:38px;border:1px solid rgb(242 229 202/.3);border-radius:19px;font:600 15px/1 var(--body)}
+    </style><div class="yw"><div class="wp"><em>${s.live}</em><b>THE NUTPU<u>₿</u></b></div><p class="wn"><strong>${safe(name)}</strong><span>${place}</span></p>
+    <div class="wt"><span>Chat</span><span>${glass('mini')}${s.goal}</span><span>Wallet <b>${s.wallet}</b></span><span>•••</span></div>
+    <p class="wi">📌<span>${pinned(pin)}</span></p><ul class="wc">${s.chat.map(line).join('')}</ul><div class="wb"><span>${s.box}</span><div>${s.taps.map((t) => `<span>${t}</span>`).join('')}</div></div></div>`);
+}
+// The mod's (Frankie's, dg01f): the Mod page's chat as a phone has it (public/mod.html), the pinned message over it and what a mod
+// can press beside each line.
+function modPhone(pin) {
+  const s = MOD_STILL;
+  const line = ([who, text, tip, kind = '']) => `<li class="${kind}"><p><span class="${kind === 'btc' ? 'n' : ''}">${safe(who)}</span>${kind === 'mod' ? `<em>${s.tag}</em>` : ''}${tip ? `<b class="${kind}">${safe(tip)}</b>` : ''}</p><div><span>${safe(text)}</span>${kind === 'mod' ? '' : `<i>${s.quiet}</i>`}<i>×</i></div></li>`;
+  return doorFrame(W.mod[0], `<style>
+    body.dp{margin:0;padding:0;max-width:none;background:#050914}.ym{height:100vh;display:flex;flex-direction:column;color:#efe3c8;font:400 17px/1.35 var(--body);text-align:left}.ym p,.ym ul{margin:0;padding:0}
+    .ym .mh{flex:none;display:flex;align-items:center;gap:13px;padding:20px 18px 14px;border-bottom:1px solid rgb(239 227 200/.14);font:400 27px/1 var(--poster);letter-spacing:.07em}.mh u{color:#f7931a;text-decoration:none}.mh b{padding-left:13px;border-left:1px solid rgb(239 227 200/.25);font-weight:400}.mh span{margin-left:auto;padding:6px 9px;border:1px solid rgb(125 185 255/.45);border-radius:4px;font:600 14px/1.2 var(--body);letter-spacing:0;color:#7db9ff;white-space:nowrap}
+    .ym .mp{flex:none;display:flex;align-items:center;gap:10px;margin:14px 16px 0;padding:13px 14px;border:1px solid rgb(239 227 200/.24);border-radius:8px;background:#0f1a30;font-weight:600}.mp span{flex:1;min-width:0;font-size:16px}.mp u{font-weight:500;text-underline-offset:3px}.mp b{align-self:flex-start;font-weight:400;font-size:15px;text-decoration:underline;text-underline-offset:3px;color:#b8b0a1}
+    .ym .ml{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;margin:12px 16px 0;overflow:hidden;list-style:none;border:1px solid rgb(239 227 200/.14);border-radius:8px;background:#0b1426}.ml li{padding:10px 12px 11px;border-top:1px solid rgb(239 227 200/.1)}.ml p{display:flex;align-items:center;gap:8px;font-size:14.5px;color:#a9a294}.ml p .n{color:#b98cff}.ml p b{margin-left:auto;font-weight:600;color:#86cbb0}.ml p b.btc{color:#ffa53b}.ml em{padding:3px 5px;border-radius:3px;background:#7db9ff;font:600 11.5px/1 var(--body);color:#050914}
+    .ml div{display:flex;align-items:center;gap:7px;margin-top:2px}.ml div span{flex:1;min-width:0}.ml i{flex:none;padding:5px 9px;border:1px solid rgb(239 227 200/.26);border-radius:5px;font:500 14px/1.2 var(--body);color:#cfc6b4}.ml .mod{background:rgb(90 169 255/.1)}.ml .mod p span{color:#efe3c8;font-weight:600}.ml .quiet div span{color:#8d8779}.ml .quiet i:first-of-type{background:#efe3c8;border-color:#efe3c8;font-weight:600;color:#050914}
+    .ym .mb{flex:none;display:flex;gap:9px;padding:14px 16px 24px}.mb span{flex:1;padding:13px 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid rgb(239 227 200/.28);border-radius:8px;background:#060b16;color:#9b9484}.mb b{padding:13px 18px;border:1px solid rgb(239 227 200/.45);border-radius:8px;font-weight:600}
+    </style><div class="ym"><p class="mh">THE NUTPU<u style="margin-left:-13px">₿</u><b>${s.page}</b><span>${safe(s.who)}</span></p>
+    <p class="mp">📌<span>${pinned(pin)}</span><b>${s.change}</b></p>
+    <ul class="ml">${s.chat.map(line).join('')}</ul><p class="mb"><span>${s.box}</span><b>${s.send}</b></p></div>`);
+}
 // The page, on a phone: this same ticket page, with their words or the demo's own (?own), in a frame, for looking at only (as
 // Plan gig's phone is).
 function pagePhone(own, saved = false) {
@@ -149,13 +184,13 @@ const deck = (ticket) => el('div', { className: 'pt-deck' }, ticket);
 function afresh() {
   forget(); forgetDemo();
   try { history.scrollRestoration = 'manual'; } catch {}
-  location.replace(location.pathname);
+  location.replace(MINUTE ? `${SHOW_AT}#new` : location.pathname);
 }
 let refit = null; // the name again as big as it goes, when the window's width changes
 const again = () => quiet(W.again, afresh);
 
 // What's on the blank ticket: nothing yet but the demo's prices, to write over. Kept from one screen to the next.
-let mine = YOURS || { name: '', place: '', room: String(show.ticket?.fiat || ''), home: String(show.online?.fiat || '') };
+let mine = YOURS || { name: '', place: '', room: String(show.ticket?.fiat || ''), home: String((MINUTE ? show.stream.perMinute : show.online?.fiat) || '') };
 
 function finish() {
   if (!end) {
@@ -163,7 +198,7 @@ function finish() {
     document.querySelector('.tp-foot').before(end); // the quiet footer stays, as on every page
     body.classList.add('tp-ended');
   }
-  if (YOURS || HOME) phones(YOURS); else works(); // a reload comes back to theirs, once they've made one; Watch online has no QR to tell about
+  if (YOURS || HOME || MINUTE) phones(YOURS); else works(); // a reload comes back to theirs, once they've made one; Watch online has no QR to tell about
 }
 // How the ticket works: the ticket itself, saved, in a phone, its line going round; beside it what each part does for them.
 function works() {
@@ -189,15 +224,16 @@ const sized = (e, text, room) => e.style.setProperty('font-size', `${nameSize(te
 function blank() {
   const words = mine;
   const nm = el('textarea', { className: 'pt-name', rows: 2, maxLength: MOST, placeholder: W.name(show.meetup), value: words.name === W.name(show.meetup) ? '' : words.name, autocomplete: 'off', spellcheck: false, enterKeyHint: 'next', ariaLabel: W.name(show.meetup) });
-  const pl = el('textarea', { className: 'pt-place', rows: 1, maxLength: MOST, placeholder: W.place, value: words.place, autocomplete: 'off', spellcheck: false, enterKeyHint: BOTH ? 'next' : 'go', ariaLabel: W.place });
+  const pl = el('textarea', { className: 'pt-place', rows: 1, maxLength: MOST, placeholder: W.place, value: words.place, autocomplete: 'off', spellcheck: false, enterKeyHint: BOTH || MINUTE ? 'next' : 'go', ariaLabel: W.place });
   // Two prices where the demo has two (dg01e2): the room's, and watching online. None for online: a night in a room only.
-  const price = (label, value) => el('input', { className: 'pt-pound', inputMode: 'numeric', maxLength: 3, value, autocomplete: 'off', enterKeyHint: label === W.home ? 'go' : 'next', ariaLabel: `${label}, in pounds` });
-  const room = BOTH ? price(W.room, words.room) : null; const home = BOTH ? price(W.home, words.home) : null;
+  const price = (label, value) => el('input', { className: 'pt-pound', inputMode: 'numeric', maxLength: 3, value, autocomplete: 'off', enterKeyHint: label === W.home ? 'go' : 'next', ariaLabel: MINUTE ? `${label}, ${W.byMinute[1]}` : `${label}, in pounds` });
+  const room = BOTH ? price(W.room, words.room) : null; const home = BOTH || MINUTE ? price(W.home, words.home) : null; // Frankie's has the one: sats a minute (dg01f)
   const caret = el('span', { className: 'pt-caret' });
   const no = el('span', { className: 'pt-no', textContent: 'N° 001', ariaHidden: 'true' });
   const form = paper({ tag: 'form', face: [caret, nm, el('span', { className: 'pt-bits' }, ...day(), pl, BOTH
     ? el('span', { className: 'pt-prices' }, ...[[W.room, room], [W.home, home]].map(([name, box]) => el('label', {}, el('small', { textContent: name }), el('span', {}, '£', box))))
-    : el('span', { className: 'pt-big', textContent: 'Free' }))], stub: [admit(), no] });
+    : MINUTE ? el('span', { className: 'pt-prices pt-minute' }, el('label', {}, el('small', { textContent: W.home }), el('span', {}, home, el('small', { textContent: W.byMinute[1] }))))
+    : el('span', { className: 'pt-big', textContent: 'Free' }))], stub: [admit(MINUTE ? 'Admit sofa' : undefined), no] });
   form.classList.toggle('pt-two', BOTH);
   // Their picture, on the paper as Longy's is on his; a square one is a logo, printed at the right as the Bakers' is.
   const face = form.querySelector('.pt-b');
@@ -221,7 +257,7 @@ function blank() {
     try { await keepPic(file.files[0]); dress(); } catch { add.textContent = W.notPic; }
     file.value = '';
   };
-  const sale = el('button', { type: 'button', className: 'tp-go try-on', textContent: W.sale, onclick: () => form.requestSubmit() });
+  const sale = el('button', { type: 'button', className: 'tp-go try-on', textContent: MINUTE ? W.byMinute[2] : W.sale, onclick: () => form.requestSubmit() });
   const fit = () => {
     const w = written(nm.value, pl.value, room?.value, home?.value);
     sized(nm, w.name || nm.placeholder, nm.clientWidth);
@@ -236,13 +272,13 @@ function blank() {
     return w;
   };
   nm.oninput = pl.oninput = fit;
-  for (const box of [room, home]) if (box) { box.oninput = () => { box.value = pound(box.value); fit(); }; box.onfocus = () => box.select(); } // typed over, never beside
+  for (const box of [room, home]) if (box) { box.oninput = () => { box.value = pound(box.value); fit(); }; let first = false; box.onfocus = () => { first = true; box.select(); }; box.onmouseup = (e) => { if (first) e.preventDefault(); first = false; }; } // typed over, never beside; in Safari letting go of the mouse drops what focus picked (dg01f: 90 typed there made 609)
   // Enter goes on: the name, the place, the two prices, then their phones. The press works with nothing written too: it's
   // "Your night" then.
   const boxes = [nm, pl, room, home].filter(Boolean);
   boxes.forEach((box, i) => { box.onkeydown = (e) => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); if (boxes[i + 1]) boxes[i + 1].focus(); else form.requestSubmit(); }; });
   form.onclick = (e) => { if (!e.target.closest('textarea, input, button')) nm.focus(); }; // anywhere on the paper
-  form.onsubmit = (e) => { e.preventDefault(); const w = fit(); w.name ||= nm.placeholder; if (w.home && !w.room) return room.focus(); keepYours(w); phones(w); }; // home alone isn't one of the two: the room's price first
+  form.onsubmit = (e) => { e.preventDefault(); const w = fit(); w.name ||= nm.placeholder; if (BOTH && w.home && !w.room) return room.focus(); keepYours(w); phones(w); }; // home alone isn't one of the two: the room's price first
   put(W.turn, [el('div', { className: 'pt-pair pt-one' }, pile('pt-write', deck(form), pics)), sale, el('p', { className: 'try-links' }, quiet(W.back, () => phones(null)))], 'try-turn');
   document.fonts.load('400 60px "Bebas Neue"').catch(() => {}).then(fit);
   dress();
@@ -257,8 +293,8 @@ function phones(words) {
   const name = words ? words.name : show.artist;
   const called = (w) => (!words && W.its[w]) || W[w][0];
   const shown = BOTH && (!words || (!!words.room && !!words.home));
-  const all = [['page', pagePhone(!words)], ['ticket', pagePhone(!words, true)], ...(shown ? [['show', showPhone(name)]] : []), ['doorSees', el('div', { className: 'try-two' }, scanPhone(name), inPhone(name))]];
-  const row = el('div', { className: `try-phones${shown ? ' four' : ''}` }, ...all.map(([w, phone]) => el('figure', {}, el('figcaption', {}, el('b', { textContent: called(w) }), el('small', { textContent: W[w][1] })), phone)));
+  const all = MINUTE ? [['page', pagePhone(!words)], ['show', wideShow(name, words ? PIN_YOURS : SHOW_WIDE.pin)], ['mod', modPhone(words ? PIN_YOURS : MOD_STILL.pin)]] : [['page', pagePhone(!words)], ['ticket', pagePhone(!words, true)], ...(shown ? [['show', showPhone(name)]] : []), ['doorSees', el('div', { className: 'try-two' }, scanPhone(name), inPhone(name))]];
+  const row = el('div', { className: `try-phones${shown ? ' four' : MINUTE ? ' trio' : ''}` }, ...all.map(([w, phone]) => el('figure', {}, el('figcaption', {}, el('b', { textContent: called(w) }), el('small', { textContent: MINUTE && w === 'show' && (!words || Number(words.home)) ? W.byMinute[0] : W[w][1] })), phone)));
   // A phone shows one at a time, big enough to read, picked by its name.
   const tabs = el('div', { className: 'try-tabs' });
   const figs = [...row.children];

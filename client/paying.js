@@ -111,6 +111,7 @@ export function payments({ name, wallet, pass = () => '', headers = () => ({}), 
     if (s.left) throw nothing();
     const p = await w.prepare(res.headers.get('X-Cashu'));
     if (want.most && p.sats > want.most) { await w.cancel(p.op); throw dearer(p.sats); }
+    if (want.room && p.sats + p.fee > want.room()) { await w.cancel(p.op); throw Object.assign(new Error('The limit.'), { code: 'limit' }); } // the mint's fee counts: it leaves the wallet too
     const began = now();
     const e = { id: `${began.toString(36)}${Math.random().toString(36).slice(2, 8)}`, what: want.what, url: want.url, ...(want.method ? { method: want.method } : {}),
       extra: want.keep || {}, pass: pass(), sats: p.sats, fee: p.fee, at: began, op: p.op, first: p.first, ...(want.note || {}) };
@@ -147,7 +148,7 @@ export function payments({ name, wallet, pass = () => '', headers = () => ({}), 
   const tipIn = (e, plainly = false) => Object.assign(Response.json({ tipped: e.sats }), { paidWith: e.token, plain: plainly });
   async function answered(e, res) {
     if (res.ok) {
-      if (res.headers.get('X-Paid')) { cross(e); res.paidWith = e.token; return res; }
+      if (res.headers.get('X-Paid')) { cross(e); res.paidWith = e.token; res.fee = e.fee || 0; return res; }
       // Let in without it. A minute's waits for the next minute; anything else came through before, or is the artist's.
       if (!forPlay(e) && e.what !== 'upfront') await giveLate(e);
       return res;
@@ -173,8 +174,9 @@ export function payments({ name, wallet, pass = () => '', headers = () => ({}), 
     return true;
   }
 
-  // want: { what, url, method, extra (headers, for this press only), keep (headers written down with it), most, note }.
-  // The answer, as fetch gives it (paidWith: the payment that did it). Throws with a code: 'waiting' (kept, and it comes
+  // want: { what, url, method, extra (headers, for this press only), keep (headers written down with it), most, note, room }.
+  // room: what's left of the fan's own limit (dg01f), asked once the mint's fee is known: past it, nothing is paid ('limit').
+  // The answer, as fetch gives it (paidWith: the payment that did it; fee: the mint's, for it). Throws with a code: 'waiting' (kept, and it comes
   // through by itself), 'nothing' (no signal, nothing paid), 'dearer' (asks: the new price; nothing paid).
   async function go(want, s) {
     for (let i = 0; i < 4; i += 1) {

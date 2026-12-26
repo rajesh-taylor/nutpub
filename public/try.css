@@ -19,7 +19,9 @@ body.tp-yours :is(#tp-artist, #tk-artist, #tk-place, #tp-town, #tp-street, #tk-a
 }
 
 /* ---- Both screens: the top, the heading, the links. */
-.try-end { flex: 1; display: flex; flex-direction: column; overflow-x: clip; background: radial-gradient(ellipse 62% 58% at 50% 66%, #4a3826 0, #33271b 38%, #1c1611 78%) #1c1611; }
+/* The glow fades out slowly to nothing, with a grain too fine to see over it: no ring at its edge, no steps in the dark (Rajesh, 26 Dec). */
+.try-end { --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 -.03'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); --glow: radial-gradient(ellipse 54% 54% at 50% 66%, #4a3826 0, #493725 10%, #453424 20%, #403121 30%, #3a2c1f 40%, #33271c 50%, #2c2218 60%, #261d16 70%, #211a13 80%, #1d1712 90%, #1c1611 100%);
+  flex: 1; display: flex; flex-direction: column; overflow-x: clip; background: var(--grain), var(--glow) #1c1611; }
 .try-end header { width: 100%; max-width: 1160px; margin: 0 auto; padding: 28px 20px 0; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center; }
 .try-mark-top { padding-top: 4px; font: 400 36px/1 var(--poster); letter-spacing: .08em; color: var(--cream); text-decoration: none; }
 .try-invite { min-height: 44px; padding: 0 20px; box-sizing: border-box; display: inline-flex; align-items: center; border: 1.5px solid rgb(242 229 202 / .5); border-radius: 10px; font-size: 16px; font-weight: 600; color: var(--cream); text-decoration: none; }
@@ -151,3 +153,18 @@ body.tp-yours :is(#tp-artist, #tk-artist, #tk-place, #tp-town, #tp-street, #tk-a
 @media (min-width: 761px) and (max-width: 1120px) and (max-height: 800px) { .try-three:has(.four) { --base: 580px; } }
 @media (min-width: 761px) and (max-width: 940px) and (max-height: 800px) { .try-three { --base: 600px; } .try-three:has(.four) { --base: 540px; } }
 @media (min-width: 941px) and (max-height: 720px) { .try-three { --base: 650px; } .try-phones:not(.four) { --w: 184px; } .try-phones:not(.four) .try-two { --box: 326px; --in: 156px; --lean: 33px; } } /* a very low window: three phones as small as four */
+
+/* ---- By the minute (dg01f): the page, the show and the mod's phone, as big as the window lets them be with the next press in sight. */
+@media (min-width: 761px) {
+  .try-phones.trio { --gap: clamp(26px, 5vw, 64px); --w: clamp(170px, min(calc((100vh - 372px) * .485), calc((100vw - 60px - 2 * var(--gap)) / 3)), 246px); gap: var(--gap); }
+  .trio figure { width: var(--w); } .trio figcaption small { margin-inline: -30px; white-space: nowrap; } /* over the middle of its phone, however long */
+}
+@media (min-width: 761px) and (max-width: 940px) { .trio figcaption small { font-size: 13px; } }
+/* Its page's offer, on paper (ticketpage/sofa.js), where the others have their prices. */
+.tp.tp-sofa #tp-buy { background: none; border: 0; border-radius: 0; padding: 0; }
+.tp-sofa .pt-pile { --rz: -1.2deg; margin: 10px 4px 0 0; } .tp-sofa .pt-deck { height: 224px; } .tp-sofa .pt { --w: 104px; }
+.tp-sofa .pt-w { inset: 20px 12px 18px 24px; } .tp-sofa .pt-w > span { width: 100%; }
+.tp-sofa .pt-day { font-size: 29px; line-height: 1; } .pt-rate { display: flex; align-items: flex-end; gap: 12px; white-space: nowrap; } .pt-rate b { font: 400 118px/.76 var(--pt-bebas); } .pt-rate span { font: 400 35px/.92 var(--pt-bebas); letter-spacing: .02em; } .pt-three { gap: 9px; } .pt-three b { font-size: 100px; } .pt-three span { font-size: 29px; }
+.pt-how { font: 500 18px/1.2 var(--pt-plex); }
+.tp-sofa .pt-admit { top: 22px; font-size: 20px; line-height: 1.05; padding: 0 14px; } .pt-sign { position: absolute; bottom: 21px; left: 8px; right: 0; text-align: center; font: 400 19px/1 var(--pt-bebas); letter-spacing: .06em; white-space: nowrap; } .pt-sign i { font-style: normal; color: #c25e00; }
+.tp-framed.tp-sofa .tp-hero { height: 508px; } /* a name on two lines still leaves the ticket whole */

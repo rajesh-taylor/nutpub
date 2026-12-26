@@ -249,11 +249,60 @@ GIGS.peggysues = { photos: { tall1: '/img/longy-peggy-tall.jpg', wide1: '/img/lo
     poster: { x: 53, y: 16, tx: 45, ty: 30 }, // as high as he goes on a laptop with the bar's sign whole
     description: 'Longy, a red guitar and two sets. Come early for a stool.',
   } };
-export const ONLY = ['longy', 'frankie', 'pickle', 'buy', 'door', 'bakers', 'ravens', 'ficklepickle', 'peggysues']; // a stage holding just one gig (stages.js)
+// dg01f, Frankie by the minute: the show page and nothing before it, 60 sats a minute from the visitor's own wallet. `frankie` is gig 2's
+// name above, so this one's is byminute and its address /try/frankie. One goal, one pint: £20 at the demo's 2,600 sats a pound.
+// Its set is gig 2's song with the soft opening evened out (media/sets/frankie-3; the original stays gig 2's). Its photo is on no other gig.
+GIGS.byminute = { photos: { wide1: '/img/frankie-wide.jpg' },
+  colours: { edge: '#db4396', eye: '#a81c69' },
+  day: 6,
+  show: {
+    artist: 'Frankie Peroni', page: 'frankie-peroni', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG',
+    streams: '21:00', lastOrders: '23:30',
+    ticket: { on: false, price: null, fiat: null, locked: false },
+    stream: { mode: 'pay', perMinute: 60, freeMinutes: null }, set: 'frankie-3',
+    goals: [{ label: 'One for the band', at: 52000 }],
+    tip: { label: 'Tip Frankie', price: 2100 },
+    nutzaps: [{ sats: 21, emoji: '⚡' }, { sats: 210, emoji: '🎸' }, { sats: 2100, emoji: '🎤' }],
+    poster: { x: 40, y: 24, tx: 40, ty: 24 }, // one picture for both: him in it, on a phone too
+  },
+  pin: 'Buy Frankie’s latest album here: https://frankieperoni.bandcamp.com', // as on his phones (client/demo.js)
+  // What the line fills by, each time a visitor has paid for a whole minute: theirs and everyone else's, 40 people at 60 sats.
+  minute: 2400,
+  // The crowd: £14 in the first 45 seconds, then it waits for the visitor and the minutes; with no tip by three minutes it goes on
+  // by itself, and the pint runs over before the song ends.
+  cues: [{ after: 3, text: 'Evening from Leigh-on-Sea 🌊' },
+    { after: 9, mod: { name: 'Aaron of Essex', icon: '' }, text: 'Where’s everyone watching from?' },
+    { after: 13, text: 'Southend in the house 🎡', sats: 5200 },
+    { after: 17, text: 'Here we go' },
+    { after: 20, text: 'The Devils Train! 🚂', sats: 210, nostr: 'essex_ecash', nutzap: true },
+    { after: 24, text: 'Watching from Manchester 🐝' },
+    { after: 28, text: 'That bass line 🔥', to: 18000 },
+    { after: 33, text: 'Hello from Amsterdam 🇳🇱' },
+    { after: 38, text: 'What a voice', to: 28000, nostr: 'pier_kim', nutzap: true },
+    { after: 45, text: 'Pint in hand at home 🍺', card: true, to: 36400 },
+    { after: 53, text: 'Go on Emma! 🎻' },
+    { after: 64, text: 'Turn it up!' },
+    { after: 76, text: 'Glasgow says hello' },
+    { after: 90, text: 'Big up the bass player 🙌' },
+    { after: 104, text: 'Sounds great on my phone' },
+    { after: 118, text: 'Proper Essex rock’n’roll', sats: 210, nostr: 'canvey_cash', nutzap: true },
+    { after: 134, text: 'Lisbon 🇵🇹', nostr: 'satsback_sara' },
+    { after: 150, text: 'My mum’s dancing' },
+    { after: 166, text: 'That guitar!' },
+    { after: 184, text: 'One for the band 🍻', to: 47000 },
+    { after: 205, text: 'Shoebury’s here' },
+    { after: 226, text: 'Bravo Frankie 👏', card: true, to: 52000 },
+    { after: 246, text: 'Get in!' },
+    { after: 270, text: 'Best seat in the house, my sofa' },
+    { after: 296, text: 'One more after this?' },
+    { after: 318, text: '👏👏👏' }] };
+export const ONLY = ['longy', 'frankie', 'pickle', 'buy', 'door', 'bakers', 'ravens', 'ficklepickle', 'peggysues', 'byminute']; // a stage holding just one gig (stages.js)
 // The demos that open on a page for a fan or the door: no artist's side, no sign-in code, no Judges' list.
-export const FAN_DEMOS = { buy: '/ticket', door: '/practice', bakers: '/ticket', ravens: '/ticket', ficklepickle: '/ticket', peggysues: '/ticket' };
+export const FAN_DEMOS = { buy: '/ticket', door: '/practice', bakers: '/ticket', ravens: '/ticket', ficklepickle: '/ticket', peggysues: '/ticket', byminute: '/frankie-peroni?live&as=home' };
 // Those a stranger finishes alone (dg01a), opened at /try/<name>: which one this stage is, or null. Never an artist's own stage.
-export const TRY = ['bakers', 'ravens', 'ficklepickle', 'peggysues'];
+export const TRY = ['bakers', 'ravens', 'ficklepickle', 'peggysues', 'byminute'];
+export const TRY_AT = { frankie: 'byminute' }; // an address that isn't its gig's own name (public/try.html has the same)
+export const tryAt = (name) => TRY_AT[name] || (TRY.includes(name) && !Object.values(TRY_AT).includes(name) ? name : null);
 export async function tryNow() {
   const list = stageDb()?.id && !stageDb().kept ? await kv.get('setlist', null) : null;
   return list?.only && TRY.includes(list.at) ? list.at : null;
@@ -278,10 +327,11 @@ async function open(step, env) {
   await run(`INSERT INTO shows (id, settings, updated) VALUES ('current', ?, ?)
              ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated = excluded.updated`, JSON.stringify(show), new Date().toISOString());
   await usePhotos(env, GIGS[step].photos, GIGS[step].colours);
-  if (TRY.includes(step) && show.ticket.price && mintTest()) await kv.set('artistKey', nobodysKey()); // Pay in Bitcoin on a demo (dg01b): nobody opens Cellar there to make one
+  if (TRY.includes(step) && (show.ticket.price || show.stream.mode === 'pay') && mintTest()) await kv.set('artistKey', nobodysKey()); // Pay in Bitcoin on a demo (dg01b), and by the minute (dg01f): nobody opens Cellar there to make one
   // The gig's chat: its pinned message and named mods, and the lines that come in by themselves as the set plays.
   if (!kept) { await kv.set('pin', GIGS[step].pin || ''); await seedMods(GIGS[step].mods); }
   await kv.set('cues', GIGS[step].cues || []);
+  if (GIGS[step].minute) await kv.set('minute', { sats: GIGS[step].minute, from: 0 }); // a demo by the minute: its goal (messages.js demoTipped)
   await kv.set('cued', []);
   await kv.set('cuedIds', []); // the scripted lines' message ids: the TV page lets them go first (session 45)
   const list = await kv.get('setlist', { done: [] });
@@ -321,6 +371,8 @@ export async function cue(n) {
 export async function showAfresh() {
   if (!(await tryNow())) return false;
   await run('DELETE FROM messages');
+  const minute = await kv.get('minute', null);
+  if (minute) await kv.set('minute', { ...minute, from: (await one('SELECT COUNT(*) AS n FROM paid')).n }); // its goal too: only the minutes from here
   await kv.set('cued', []);
   await kv.set('cuedIds', []);
   for (const text of ['Is this on?', 'Evening all', 'Got my tea, ready']) await addMessage(randomHex(16), text);

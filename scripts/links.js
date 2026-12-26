@@ -5,6 +5,7 @@
 // stops at its letters, shows them all, and Enter sends it; a tip reads with its commas and pays the number shown. No other site can
 // show the pages inside its own; Show Time, Plan gig and the Mod page still show ours. Typed with real key presses.
 //   SITE=http://localhost:8841 node scripts/links.js        (ENGINES=webkit: one engine)
+import net from 'node:net';
 import { existsSync } from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
@@ -12,6 +13,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { blank } from '../server/shows.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // this Mac can be slow to answer on its other local address, ::1: Chrome's engine then loses files
+net.setDefaultAutoSelectFamilyAttemptTimeout(3000); // and Node gives up on an address after 250 ms
 const SITE = new URL(process.env.SITE || 'http://localhost:8787');
 const ENGINES = (process.env.ENGINES || 'chromium,webkit').split(',').map((e) => e.trim()).filter(Boolean);
 if (!/^(localhost|127\.0\.0\.1)$/.test(SITE.hostname)) { console.log(`✕ localhost only, not ${SITE.host}`); process.exit(1); }
@@ -19,13 +22,13 @@ const dir = [process.env.PLAYWRIGHT, `${ROOT}node_modules/playwright`, `${ROOT}.
 if (!dir) { console.log('✕ Playwright not found (see scripts/pages.js)'); process.exit(1); }
 const playwright = (await import(pathToFileURL(createRequire(`${dir}/`).resolve(dir)).href)).default;
 
-const ask = (host, method, path, data, headers = {}) => new Promise((ok, no) => {
-  const r = http.request({ host: SITE.hostname, port: SITE.port || 80, agent: false, method, path, headers: { Host: host, Origin: `http://${host}`, 'Content-Type': 'application/json', ...headers } }, (res) => {
+const ask = (host, method, path, data, headers = {}, left = 12) => new Promise((ok, no) => {
+  const r = http.request({ host: SITE.hostname === 'localhost' ? '127.0.0.1' : SITE.hostname, port: SITE.port || 80, agent: false, method, path, headers: { Host: host, Origin: `http://${host}`, 'Content-Type': 'application/json', ...headers } }, (res) => {
     let text = '';
     res.on('data', (d) => { text += d; });
     res.on('end', () => { try { ok(JSON.parse(text)); } catch { no(new Error(`${method} ${path}: ${res.statusCode}`)); } });
   });
-  r.on('error', no);
+  r.on('error', (e) => (left && e.code === 'ETIMEDOUT' && e.syscall === 'connect' ? setTimeout(() => ok(ask(host, method, path, data, headers, left - 1)), 1000) : no(e))); // it never got through, so nothing was asked
   r.end(data ? JSON.stringify(data) : undefined);
 });
 const PHONE = { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, locale: 'en-GB' };
@@ -47,10 +50,13 @@ async function run(engine) {
   let bad = 0;
   let n = 0;
   const ok = (what, yes, got) => { n += 1; if (yes) return; bad += 1; console.log(`✕ ${engine} ${what}: ${JSON.stringify(got)}`); };
-  const browser = await playwright[engine].launch(engine === 'chromium' ? { args: ['--mute-audio'] } : {});
+  const browser = await playwright[engine].launch(engine === 'chromium' ? { args: ['--mute-audio', QUICK] } : {});
   const open = async (opts, url) => {
     const p = await (await browser.newContext(opts)).newPage();
     p.setDefaultTimeout(12_000);
+    // Chromium at times never reaches the local server (as in try.js): only then is the page opened again.
+    const goto = p.goto.bind(p);
+    p.goto = async (...to) => { for (let left = 4; ; left -= 1) try { return await goto(...to); } catch (e) { if (!left || !/ERR_(SOCKET_NOT_CONNECTED|CONNECTION_\w+)/.test(e.message)) throw e; await new Promise((ok) => { setTimeout(ok, 1500); }); } };
     p.on('pageerror', (e) => { if (!/^ResizeObserver loop/.test(e.message)) ok('no page errors', false, e.message); }); // Safari's own note, as in pages.js
     if (url) await p.goto(url);
     return p;
@@ -307,6 +313,6 @@ async function run(engine) {
   console.log(`${bad ? '✕' : '✓'} ${engine}: ticket links, sign-in links, the tip box and frames, ${n} checks${bad ? `, ${bad} failed` : ''}`);
   return bad;
 }
-const results = await Promise.all(ENGINES.map((e) => run(e).catch((err) => { console.log(`✕ ${e}: ${err.message}`); return 1; })));
+const results = await Promise.all(ENGINES.map((e) => run(e).catch((err) => { console.log(`✕ ${e}: ${err.message || err.stack || err}`); return 1; })));
 other.close();
 process.exit(results.some(Boolean) ? 1 : 0);

@@ -22,6 +22,8 @@ const wallet = {
   get lastFee() { return realWallet?.lastFee || 0; },
   get lastProofs() { return realWallet?.lastProofs || []; },
   takeHome: () => walletReady.then((w) => w.takeHome()),
+  receive: (token) => walletReady.then((w) => w.receive(token)),
+  landed: (token) => walletReady.then((w) => w.landed(token)),
   forgettable: () => walletReady.then((w) => w.forgettable()),
   forget: () => walletReady.then((w) => w.forget()),
 };
