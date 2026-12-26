@@ -32,6 +32,11 @@ a { color: inherit; }
 /* ---- Set out: a laptop first. The picture never pushes the goal and the wallet out of sight. */
 main { padding: 20px 24px; overflow-x: clip; }
 .w-lap { display: grid; grid-template-columns: minmax(0, 1fr) 356px; gap: 20px; max-width: max(720px, calc((100dvh - 330px) * var(--ratio, 1.893) + 376px)); margin: 0 auto; }
+/* The picture stops growing when the window runs out of height: the width left over goes to the chat, not to the page's sides. */
+@media (min-width: 1160px) {
+  main { padding-bottom: 9px; }
+  .w-lap { --pic: max(344px, calc((100dvh - 330px) * var(--ratio, 1.893))); grid-template-columns: minmax(0, var(--pic)) minmax(356px, 1fr); max-width: calc(var(--pic) + 540px); }
+}
 .w-left { display: flex; flex-direction: column; min-width: 0; }
 .w-card, .chat { border: 1px solid var(--edge); border-radius: 12px; background: var(--front); }
 .w-under { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: 16px; min-height: 205px; } /* the same with a full wallet as with an empty one */
@@ -43,10 +48,11 @@ main { padding: 20px 24px; overflow-x: clip; }
 .player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
 .player video.on { opacity: 1; }
 .player::after { content: ""; position: absolute; inset: 60% 0 0; background: linear-gradient(transparent, rgb(4 7 14 / .75)); pointer-events: none; }
-.live-badge { position: absolute; z-index: 2; left: 16px; top: 14px; padding: 6px 9px; border-radius: 4px; background: var(--live); color: #fff; font: 600 14px/1 var(--body); }
-.ov-mark { position: absolute; z-index: 2; right: 18px; top: 18px; font: 400 21px/1 var(--poster); letter-spacing: .08em; text-transform: uppercase; opacity: .72; text-shadow: 0 1px 4px rgb(0 0 0 / .8); pointer-events: none; }
+/* One margin all round, 20 px, or 16 on a phone: deep enough that the chip is on the picture, not half on a black bar, when a film was sent with bars in it. */
+.live-badge { position: absolute; z-index: 2; left: 20px; top: 20px; padding: 6px 9px; border-radius: 4px; background: var(--live); color: #fff; font: 600 14px/1 var(--body); }
+.ov-mark { position: absolute; z-index: 2; right: 20px; top: 23px; font: 400 21px/1 var(--poster); letter-spacing: .08em; text-transform: uppercase; opacity: .72; text-shadow: 0 1px 4px rgb(0 0 0 / .8); pointer-events: none; }
 .ov-mark .nb { color: var(--btc); }
-.bar { position: absolute; z-index: 3; left: 16px; right: 16px; bottom: 12px; display: flex; align-items: center; gap: 12px; }
+.bar { position: absolute; z-index: 3; left: 20px; right: 20px; bottom: 18px; display: flex; align-items: center; gap: 12px; }
 .icon { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--cream); }
 .icon svg { width: 24px; height: 24px; fill: currentColor; }
 .icon#play { border: 1.5px solid rgb(242 229 202 / .75); background: rgb(8 13 25 / .28); }
@@ -222,8 +228,8 @@ main { padding: 20px 24px; overflow-x: clip; }
   .w-left { flex: none; }
   .w-card, .chat { border-width: 0; border-radius: 0; }
   .player { border-radius: 0; max-height: 46dvh; }
-  .live-badge { left: 12px; top: 12px; } .ov-mark { right: 14px; top: 14px; font-size: 18px; }
-  .bar { left: 12px; right: 12px; bottom: 10px; } #vol { display: none; }
+  .live-badge { left: 16px; top: 16px; } .ov-mark { right: 16px; top: 20px; font-size: 18px; }
+  .bar { left: 16px; right: 16px; bottom: 14px; } #vol { display: none; }
   .w-who { gap: 9px; margin: 12px 16px 13px; } .w-who h1 { font-size: 32px; letter-spacing: .04em; } .w-place { flex: 1; font-size: 15px; } .w-town { display: none; }
   .status { margin: -6px 16px 11px; font-size: 15px; }
   .tabs { position: relative; display: grid; grid-template-columns: 78px 1fr 1.16fr 54px; height: 50px; border: solid var(--edge); border-width: 1px 0; background: var(--front); }
