@@ -6,6 +6,7 @@ import { el } from './nostr-sign-in.js';
 import { comments } from './watch.js';
 import { tipRow } from './tiprow.js';
 import { fullLook } from './fulllook.js';
+import { realFull } from './player.js';
 
 const b = document.body;
 const BUBBLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/><path class="i-hush" d="M3 21 21 3"/></svg>';
@@ -29,8 +30,12 @@ export function fullStart() {
   addEventListener('resize', fit);
   fullIs(b.classList.contains('full')); // a phone that was sideways already
 }
+// Hidden: the film alone, as big as the window lets it be. The goal, the comment row and Tip go with the comments, and the buttons fade
+// until the next tap; stopped, they're all back. A phone turned by hand never asked for real full screen, so this press does: Android,
+// tablets and laptops lose the browser's bars. An iPhone gives that to a video alone, so there Safari's bar stays.
 function hush(off) {
   b.classList.toggle('hush', off);
+  if (off) { if (over.contains(document.activeElement)) document.activeElement.blur(); realFull(); }
   talk.setAttribute('aria-label', off ? 'Show the comments' : 'Hide the comments');
 }
 // The window's shape, or the film's, may have changed.
@@ -47,7 +52,7 @@ export function fullIs(now) {
   on = now;
   tipRow(false);
   if (on) name.textContent = $('artist-line').textContent;
-  else { delete b.dataset.look; b.classList.remove('turned', 'foot-clear', 'tight'); if ($('received')) b.append($('received')); }
+  else { hush(false); delete b.dataset.look; b.classList.remove('turned', 'foot-clear', 'tight'); if ($('received')) b.append($('received')); }
   over.hidden = !on;
   for (const [part, to] of parts()) goes(part, on ? to : null);
   fit();
@@ -63,4 +68,4 @@ export function purseIs(stopped, has = had) {
   b.classList.toggle('purse-out', out);
 }
 // The strip stays while somebody's using it (player.js wake).
-export const busyFull = () => on && (b.classList.contains('tipping') || b.classList.contains('stopped') || !!$('say-text').value || !!over.querySelector('.cardbox, .f-foot:hover'));
+export const busyFull = () => on && (b.classList.contains('stopped') || (!b.classList.contains('hush') && (b.classList.contains('tipping') || !!$('say-text').value || !!over.querySelector('.cardbox, .f-foot:hover'))));

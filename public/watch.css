@@ -406,6 +406,15 @@ main { padding: 20px 24px; overflow-x: clip; }
 [data-look="up"] .feed { gap: 12px; } [data-look="up"] .fx { font-size: 15.5px; } [data-look="up"] .n1 { justify-content: flex-start; gap: 8px; } [data-look="up"] .tp { font-size: 13.5px; }
 [data-look="up"].purse-out :is(.w-goal, .w-say) { display: none; } [data-look="up"] .w-purse { left: 16px; right: 16px; bottom: 20px; width: auto; }
 .stopped:is(.full, .turned) .player::after { background: rgb(4 7 14 / .62); }
+/* The comments hidden: the film alone, in the middle, nothing on it. The buttons come back with a tap; not under the finger that made it. */
+.full.hush:not(.stopped) :is(.f-top, .w-goal, .say, .say-thanks) { opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
+.full.hush:not(.stopped) .f-foot > * { pointer-events: none; } .full.hush:not(.stopped) .status { pointer-events: auto; } /* the emptied row never covers a button */
+.full.hush:not(.stopped) .player video { height: 100%; object-position: center; }
+.full.hush:not(.stopped) .player::after { background: linear-gradient(rgb(3 6 12 / .5), transparent 22%), linear-gradient(transparent 78%, rgb(3 6 12 / .6)); transition: opacity .4s; }
+.full.hush.idle:not(.stopped) .player::after { opacity: 0; }
+.hush:not(.stopped)[data-look="lap"] .bar { bottom: 16px; }
+.hush:not(.stopped):is([data-look="side"], [data-look="up"]) .bar .icon { transition: opacity .25s .2s, visibility 0s .2s; }
+.hush.idle:not(.stopped):is([data-look="side"], [data-look="up"]) .bar .icon { opacity: 0; visibility: hidden; transition: opacity .4s, visibility 0s .4s; }
 
 /* ---- Over the page: Payment received (received.js), no signal, the pub's own sheet (ask.js). */
 .no-signal { position: fixed; z-index: 60; top: 44px; left: 50%; padding: 8px 14px; border: 1px solid var(--edge); border-radius: 8px; background: #17213a; font-size: 15px; white-space: nowrap; transform: translateX(-50%); }

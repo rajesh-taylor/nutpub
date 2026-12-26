@@ -90,6 +90,16 @@ test('full screen: a laptop’s strip, a phone on its side, a wide film turned o
   for (const [w, h, clear] of [[1280, 800, true], [1000, 800, true], [850, 800, true], [1920, 1080, false]]) assert.deepEqual(fullLook({ w, h, ratio: wide }), { look: 'lap', turned: false, clear }, `${w}`);
   assert.equal(fullLook({ w: 1200, h: 600 + FOOT, ratio: 2 }).clear, true); assert.equal(fullLook({ w: 1200, h: 599 + FOOT, ratio: 2 }).clear, false);
 });
+test('the comments hidden: the film alone, real full screen where the browser has it, and everything back at Stop', () => {
+  const css = page('public/watch.css'), full = page('client/viewer/full.js'), player = page('client/viewer/player.js');
+  assert.match(css, /\.full\.hush:not\(\.stopped\) :is\(\.f-top, \.w-goal, \.say, \.say-thanks\) \{[^}]*visibility: hidden/);
+  assert.match(css, /\.full\.hush:not\(\.stopped\) \.f-foot > \* \{ pointer-events: none; \}/);
+  assert.doesNotMatch(css, /\.full\.hush(?!:not\(\.stopped\)|\.idle:not\(\.stopped\)| \.feed-hold)/); // stopped: nothing but the comments stays hidden
+  assert.match(full, /if \(off\) \{[^\n]*realFull\(\);/);
+  assert.match(player, /const by = pressed \|\| e\.pointerType;/); // a finger's tap never stops the show
+  assert.match(full, /else \{ hush\(false\);/); // out of full screen and in again: they're there
+  assert.match(player, /requestFullscreen\(\)\.then\(\(\) => \{ wantFull = true;/); // never before it's on: an iPhone hasn't got it
+});
 
 // ---- Only the demos, until sp01.
 test('a real gig’s page has none of it: no full screen of the new kind, no ten seconds', () => {

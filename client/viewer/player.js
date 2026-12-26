@@ -356,14 +356,21 @@ const layout = () => {
 };
 // Full screen, playing: the bars fade after 3 seconds without the mouse (or a tap), as on YouTube.
 let idle = 0;
+const HOVER = matchMedia('(hover: hover)').matches ? '.bar:hover' : '.none'; // a phone's last tap goes on counting as a hover
 function wake() {
   document.body.classList.remove('idle');
   clearTimeout(idle);
   idle = setTimeout(() => {
-    const busy = !$('own-form').hidden || $('player').querySelector('.bar:hover') || busyFull();
+    const busy = !$('own-form').hidden || $('player').querySelector(HOVER) || busyFull();
     if (document.body.classList.contains('full') && playing && !busy) document.body.classList.add('idle');
     else if (document.body.classList.contains('full')) wake();
   }, 3000);
+}
+// The browser's own full screen, asked for in a press, where it isn't on yet. wantFull only once it is: the way out then closes both.
+export function realFull() {
+  const doc = document.documentElement;
+  if (document.fullscreenElement || !doc.requestFullscreen) return;
+  doc.requestFullscreen().then(() => { wantFull = true; layout(); }, () => {});
 }
 const leaveFull = () => {
   if (!body.classList.contains('full')) return;
@@ -440,9 +447,12 @@ export function playerStart3() {
   // Session 73 (Rajesh 29 Nov, a trackpad tap did nothing): Safari's click may carry no pointerType, so a laptop's is
   // read from the screen (a fine pointer); the words and badges on the picture count as the picture; and a click
   // while the first piece is being paid does nothing (it used to stop it before it started).
+  let pressed = '';
+  $('player').addEventListener('pointerdown', (e) => { pressed = e.pointerType; }, { passive: true });
   $('player').addEventListener('click', (e) => {
     const onPicture = !e.target.closest('button, a, input, label, form, .bar, .free-over, .countdown, .f-foot, .feed-hold, .w-purse, .received');
-    const mouse = e.pointerType ? e.pointerType === 'mouse' : matchMedia('(pointer: fine)').matches;
+    const by = pressed || e.pointerType; // what went down on the picture: Safari can call a finger's click a mouse's, and a tap would stop the show
+    const mouse = by ? by === 'mouse' : matchMedia('(pointer: fine)').matches;
     if (onPicture && mouse && starting) return;
     if (onPicture && mouse && !$('play').disabled) return toggle();
     if (e.target.tagName === 'VIDEO') vids.find((v) => v.classList.contains('on') || v.src)?.play().catch(() => {});

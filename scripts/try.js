@@ -93,7 +93,10 @@ async function walk(browser, engine, demo, size, stage) {
     const over = f.locator('.w-over');
     await go('#full'); await over.waitFor();
     need(await has('turned') === phone && await over.locator('#say').count() === 1 && await over.locator('.w-goal').count() === 1, `${name}: full screen isn’t set out`);
-    await go('.f-talk'); need(await has('hush'), `${name}: the bubble doesn’t hide the comments`); await go('.f-talk'); need(!(await has('hush')), `${name}: the bubble doesn’t bring them back`);
+    await go('.f-talk'); need(await has('hush'), `${name}: the bubble doesn’t hide the comments`);
+    await p.waitForTimeout(600); need(await f.locator('body').evaluate(() => ['.f-name', '.w-goal', '#say-text', '.feed-hold'].every((q) => getComputedStyle(document.querySelector(q)).visibility === 'hidden') && document.querySelector('video.on').offsetHeight === document.querySelector('.player').offsetHeight), `${name}: with the comments hidden the film isn’t alone`);
+    if (phone) { await f.locator('body.idle').waitFor({ timeout: 8000 }); await p.waitForTimeout(600); const at = await f.locator('#full').boundingBox(); await p.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2); await p.waitForTimeout(500); need(await has('full') && await has('hush') && !(await has('idle')), `${name}: the tap that brings the buttons back presses one`); }
+    await go('.f-talk'); need(!(await has('hush')), `${name}: the bubble doesn’t bring them back`);
     await go('.f-tip'); need(await f.locator('.taps').innerText().then((t) => /£3\s+£5\s+£10/.test(t)), `${name}: £ doesn’t have its three`);
     if (phone) {
       await go('.seg [data-m="sats"]'); need(/21[\s\S]*210[\s\S]*2,100/.test(await f.locator('.taps').innerText()), `${name}: ₿ doesn’t have the artist’s own three`);
