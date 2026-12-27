@@ -245,7 +245,7 @@ function refresh() {
   expectCount();
   plansSay();
   $('free-on').disabled = out;
-  for (const el of form.querySelectorAll('[name="night"]')) el.disabled = out && free;
+  for (const el of form.querySelectorAll('[name="night"]')) el.disabled = out && (free || (roomOut && el.value === 'stream' && night !== 'stream'));
   $('free-ticket-note').textContent = out ? 'Fixed: tickets are out.' : '';
   $('free-ticket-note').hidden = !out || night !== 'room';
   $('capacity').placeholder = free ? 'Needed' : 'No limit';
@@ -394,6 +394,7 @@ function shareLink(path) {
 }
 
 let phoneKind = '';
+let roomOut = false; // somebody holds a ticket for the room: Live stream only waits (or01b; shows.js saveShow holds to it)
 let practice = false; // a judge's practice gig: its Nostr listing starts off (session 55d)
 // typing: something was typed or pressed while this save was on its way. The form stays as it is; the next save, already
 // on its way, brings the server's answer to all of it.
@@ -476,6 +477,7 @@ try {
   saved(first);
   photosFrom(first);
   const sold = await api('GET', '/api/admin/sold');
+  roomOut = !!sold.room && !first.asDemo;
   fixAfterSale((sold.room || 0) + (sold.home || 0));
   refresh();
   $('next-gig').hidden = !sold.over || !!document.body.dataset.called;

@@ -1,12 +1,16 @@
 // Your ticket (/my-ticket, or01b; drawn in ap01): where an invite opens. Five questions make the ticket, one press opens it,
 // and pressing any part of it changes that part. What's typed is saved as it's typed until it's open; after that, a change
 // waits for Done, as people are looking at it. server/myticket.js keeps it and holds the tickets back until the press.
+// Once it's out: how many are taken, the link, who's on the door (myticket/door.js), plans changed (myticket/plans.js), and
+// after the night, the next one: the same ticket with no date.
 import { el } from './paper.js';
-import { clock, dayBefore, isFree, EXPECT_MAX } from './ticketview.js';
+import { clock, dayBefore, dayShort, isFree, EXPECT_MAX } from './ticketview.js';
 import { ORDER, OK, FIELDS, stateOf, nextOf, priced, doorsLate, daysTo, today } from './myticket/steps.js';
 import { drawTicket } from './myticket/ticket.js';
 import { dateField, timeField, typed } from './myticket/when.js';
 import { putPicture, mainPhoto, TYPES, FACE } from './myticket/picture.js';
+import { doorScreens, doorSays } from './myticket/door.js';
+import { plansScreens, offNow } from './myticket/plans.js';
 
 const $ = (id) => document.getElementById(id);
 const PHONE = matchMedia('(max-width: 760px)');
@@ -16,7 +20,7 @@ try { key = localStorage.getItem('nutpub-admin') || ''; } catch {}
 const ask = async (method, path, data, more = {}) => {
   const r = await fetch(path, { method, headers: { 'X-Admin': key, ...(data ? { 'Content-Type': 'application/json' } : {}) }, body: data ? JSON.stringify(data) : undefined, signal: more.keepalive ? undefined : AbortSignal.timeout(12_000), ...more });
   const out = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(out.detail || out.error || 'That didn’t work. Try again.'), { status: r.status, ...out });
+  if (!r.ok) throw Object.assign(new Error([out.detail, out.error].find((t) => / /.test(t || '')) || 'That didn’t work. Try again.'), { status: r.status, ...out });
   return out;
 };
 
@@ -24,6 +28,17 @@ const ask = async (method, path, data, more = {}) => {
 let tipping;
 const tip = (text, stay = false) => { clearTimeout(tipping); $('tip').textContent = text; $('tip').hidden = !text; if (text && !stay) tipping = setTimeout(() => { $('tip').hidden = true; }, 2400); };
 const leave = async (to) => { location.replace(to); await new Promise(() => {}); };
+// A phone signed in by the code on the laptop (Who's on the door?): the code is spent, and never stays in the address.
+const code = new URLSearchParams(location.hash.slice(1)).get('h');
+if (code) {
+  history.replaceState(null, '', location.pathname);
+  const got = await fetch('/api/handoff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).then((r) => r.json()).catch(() => null);
+  if (got?.key) { key = got.key; try { localStorage.setItem('nutpub-admin', key); } catch {} } else if (!key) {
+    $('desk').className = 'desk solo';
+    $('ask').replaceChildren(el('h1', { textContent: 'That code has run out' }), el('p', { className: 'say', textContent: 'Press Me again on your laptop, and point this phone at the new one.' }));
+    await new Promise(() => {});
+  }
+}
 let info; let sold;
 for (let tries = 0; ; tries++) {
   if (!key) await leave('/');
@@ -35,18 +50,28 @@ for (let tries = 0; ; tries++) {
 }
 tip('');
 if (info.role !== 'artist' || info.judge) await leave(info.role ? '/setup' : '/');
-const elsewhere = ['postponed', 'cancelled'].includes(info.called?.state) || (info.updated && !info.making && !isFree(info.show)) || (!info.draft && info.updated && sold.over);
-if (elsewhere) await leave('/setup');
+if (info.updated && !info.making && !isFree(info.show)) await leave('/setup');
 await Promise.race([document.fonts.load('400 40px "Bebas Neue"').catch(() => {}), wait(1500)]);
 
 let S = stateOf(info);
-let draft = info.draft || !info.updated || (!info.making && !!info.problems.length);
+// A free night from Plan gig is out already, called off or its date gone too (server/myticket.js).
+const held = () => info.draft || !info.updated || (!info.making && !offNow(info) && info.problems.some((q) => q !== 'date.past'));
+let draft = held();
+const after = () => !draft && !offNow(info) && !!sold.over;
 let view = 'start'; let part = ''; let editing = false; let open = ''; let busy = ''; let wrong = ''; let taken = sold.room || 0; let justOpened = false;
 const fixed = () => taken > 0;
 
 // ---- Saving. Being made: 700 ms after the last letter, at every Next, and as the page closes. Open: at Done only.
 let pending = {}; let timer; let line = Promise.resolve();
+let told = {}; // what the server's told about the old date with a new one: { newDate } after Postpone, { happened } once it's asked
 const took = (out) => { info = { ...info, ...out, making: out.making }; draft = out.draft; taken = out.tickets ?? taken; };
+const fresh = () => { S = { ...stateOf({ ...info, making: null }), said: [...ORDER] }; }; // out: as the server has it, all five answered
+const count = async () => { sold = await ask('GET', '/api/admin/sold'); taken = sold.room || 0; };
+async function again() { // called off, undone, or the next one: all of it read again
+  [info] = await Promise.all([ask('GET', '/api/show'), count()]);
+  draft = held(); pending = {}; told = {}; justOpened = false;
+  if (draft) S = stateOf(info); else fresh();
+}
 function change(k, v) {
   S[k] = v;
   Object.assign(pending, FIELDS[k](S));
@@ -64,6 +89,7 @@ async function sendNow(more) {
   } catch (e) {
     const { said, ...typedOnes } = fields;
     pending = { ...typedOnes, ...pending };
+    if (e.happened) throw e; // asked on the page (plans.js), not said
     if (e.status) { tip(e.error === 'plan_gig' ? 'This night is on Plan gig.' : e.message); throw e; }
     $('tip').dataset.off = '1';
     tip('Not saved: no signal. Trying again.', true);
@@ -86,6 +112,7 @@ const choice = (cls) => (k, v, text, { small = '', off = false, press } = {}) =>
   return b;
 };
 const opt = choice('opt'); const chip = choice('chip');
+const pick = (text, small, onclick) => el('button', { type: 'button', className: 'opt', onclick }, text, small ? el('small', { textContent: small }) : null); // one of two ways on
 const box = (k, label, more = {}) => {
   const i = el('input', { type: 'text', autocomplete: 'off', value: S[k], ...more });
   i.dataset.k = k;
@@ -123,7 +150,7 @@ const Q = {
     ask: () => [el('div', { className: 'row date' }, dateField({ label: 'Date', value: S.date, min: today(), set: (v) => { change('date', v); typing(); }, wrong: () => tip('A date looks like 11 March.') }), moment('time', 'Starts', () => S.doors)),
       S.kind === 'home' ? null : el('div', { className: 'row place' }, box('place', 'Venue', { maxLength: 60, placeholder: 'e.g. The Fickle Pickle' }), box('cap', 'Places', { inputMode: 'numeric', placeholder: 'No limit' })),
       Object.assign(p('wrong', ''), { id: 'gone', role: 'alert', hidden: true }),
-      fixed() ? p('hint', 'A new date keeps every ticket good. The page says it moved.') : null],
+      fixed() && told.happened !== 'yes' ? p('hint', 'A new date keeps every ticket good. The page says it moved.') : null],
     folds: () => folds(fold('times', S.kind === 'home' ? 'When it ends' : 'Doors, and when it ends', () => [S.doors, S.ends].filter(Boolean).map(clock).join(', ') || 'Not yet', el('div', { className: 'row' }, S.kind === 'home' ? null : moment('doors', 'Doors', () => ''), moment('ends', 'Ends', () => S.time))),
       S.kind !== 'home' && fold('addr', 'Town and postcode', () => S.town.trim() || S.post.trim() || 'Not yet', el('div', { className: 'row' }, box('town', 'Town', { maxLength: 60 }), box('post', 'Postcode', { maxLength: 12 })))),
   },
@@ -191,7 +218,7 @@ file.onchange = async () => {
 // ---- The screens
 const canGo = () => OK[part](S) && !busy;
 // Open already, and pressed by mistake: everything as it was, nothing saved.
-const undo = () => { pending = {}; S = { ...stateOf({ ...info, making: null }), said: [...ORDER] }; home(); };
+const undo = () => { pending = {}; fresh(); home(); };
 const SCREENS = {
   start: () => ['home', [h1('Make your first ticket'), btn('Start', 'next', () => { editing = false; ask1('who'); })]],
   q: () => {
@@ -204,27 +231,62 @@ const SCREENS = {
   },
   made: () => ['done', [h1('That’s your ticket'), el('div', { className: 'nav flat' }, btn('Open for tickets', 'next', openNow, { id: 'open' })), p('hint', 'Press any part of the ticket to change it.')]],
   sale: () => {
-    const cap = Number(S.cap) || 0, full = cap && taken >= cap, days = daysTo(S.date);
-    const top = days > 1 ? (justOpened ? '' : `${days} days to go`) : days === 1 ? 'Tomorrow' : days === 0 ? `${S.what === 'event' ? 'Today' : 'Tonight'}, ${S.doors ? `doors ${clock(S.doors)}` : clock(S.time)}` : '';
+    const cap = Number(S.cap) || 0, full = cap && taken >= cap, days = daysTo(S.date), night = days <= 0, eve = days === 1;
+    const top = days > 1 ? (justOpened ? '' : `${days} days to go`) : eve ? 'Tomorrow' : `${S.what === 'event' ? 'Today' : 'Tonight'}, ${S.doors ? `doors ${clock(S.doors)}` : clock(S.time)}`;
     const head = full ? 'Sold out' : taken ? (cap ? `${taken} of ${cap} taken` : `${taken} taken`) : 'Open for tickets';
-    const say = full ? `All ${cap} taken.` : taken ? '' : 'Nobody has one yet. Send them your link.';
-    const night = days === 0;
-    return ['done', [top ? p('count', top) : null, h1(head), say ? p('say', say) : null,
-      el('div', { className: 'nav flat stack' }, night ? link('Open the doors', 'next', '/show') : btn('Copy ticket link', 'next', copy), night ? btn('Copy ticket link', 'second', copy) : link('Make a poster', 'second', `${info.path}/poster`)),
+    const say = full ? `All ${taken} taken.` : taken ? '' : 'Nobody has one yet. Send them your link.';
+    const d = door.state(), doorFirst = eve && !d.any, moved = info.called?.state === 'moved';
+    const [now, look] = doorSays(d, night ? 'Now' : eve ? 'Today' : dayBefore(S.date));
+    // The door on the artist's own phone, and this is it: straight to scanning. Otherwise Show Time, where the night is run.
+    const here = d.me && !typed();
+    const [amber, quiet] = night ? [link('Open the doors', 'next', here ? '/door.html' : '/show'), btn('Copy ticket link', 'second', copy)]
+      : doorFirst ? [btn('Set up a door phone', 'next', door.open), btn('Copy ticket link', 'second', copy)]
+        : [btn('Copy ticket link', 'next', copy), link('Make a poster', 'second', `${info.path}/poster`)];
+    return ['done', [top ? p('count', top) : null, h1(head), say ? p('say', say) : null, el('div', { className: 'nav flat stack' }, amber, quiet),
       p('url', address().replace(/^https?:\/\//, '')),
-      el('div', {}, p('lab', 'Before the night'), el('ul', { className: 'jobs' }, el('li', {}, el('a', { href: '/cellar#door-card' }, el('span', { textContent: 'Set up a door phone' }), el('small', { textContent: days > 1 ? dayBefore(S.date) : 'Today' }))))),
-      el('div', { className: 'links' }, link('Plans changed?', '', '/setup'))]];
+      moved ? p('hint', `Was ${dayShort(info.called.was)}. The ticket page says so.`) : null,
+      doorFirst ? null : el('div', {}, p('lab', 'Before the night'), el('ul', { className: 'jobs' }, el('li', {}, el('button', { type: 'button', id: 'door-job', onclick: door.open }, el('span', { textContent: 'Set up a door phone' }), el('small', { className: look, textContent: now }))))),
+      el('div', { className: 'links' }, moved ? btn('Share the news', '', plans.news) : null, night && here ? link('Show Time', '', '/show') : null, btn('Plans changed?', '', plans.open))]];
+  },
+  // The night's over: how many came, and the next one. End night never pressed: it may have moved, so its tickets can still go with it.
+  after: () => {
+    const go = btn('Plan the next one', 'next', () => planNext(go));
+    return ['done', [p('count', dayShort(info.show.date)), h1(sold.came ? `${sold.came} came` : taken ? `${taken} taken` : 'That’s the night over'),
+      el('div', { className: 'nav flat' }, go), p('hint', 'The same ticket, with a new date.'),
+      el('div', { className: 'links' }, link('The night’s numbers', '', '/takings'), !sold.closed && taken ? btn('It moved? Keep the tickets', '', () => newDate({ happened: 'no' })) : null)]];
   },
 };
+// The question about the date, from Plans changed?, a postponed night or one that moved without saying: the box is empty where
+// the old date is no use.
+function newDate(more = {}) {
+  told = more;
+  if (more.newDate || more.happened) S.date = '';
+  ask1('when', true);
+}
+async function saidSo(happened) { // did it go ahead? (server/shows.js saveShow)
+  told = { ...told, happened };
+  try { await save(told); told = {}; await again(); home(); } catch { ask1('when', true); }
+}
+async function planNext(b) {
+  b.disabled = true;
+  try { await ask('POST', '/api/admin/next-ticket', {}); await again(); home(); } catch (e) { b.disabled = false; tip(e.status ? e.message : 'No signal. Press again.'); }
+}
+const address = () => `${location.origin}${info.path}`;
+const P = { ask, el, h1, p, btn, link, nav, pick, fold, folds, tip, save, address, again, count, newDate, saidSo, planNext, info: () => info, taken: () => taken, view: () => view, show: (v) => show(v), draw: (f) => draw(f), home: () => home(), undo: () => undo() };
+const door = doorScreens(P); const plans = plansScreens(P);
+Object.assign(SCREENS, door.screens, plans.screens);
 const drawPaper = () => drawTicket($('deck'), S, { pictures: info.pictures, poster: info.show.poster }, { live: ['made', 'sale'].includes(view) });
 function draw(focus = '') {
   const [cls, kids] = SCREENS[view]();
+  const at = $('ask').contains(document.activeElement) ? document.activeElement.textContent : ''; // drawn again under a finger: it stays where it was
   $('desk').className = `desk ${cls}`;
   $('ask').replaceChildren(...kids.filter(Boolean));
   $('set').hidden = view === 'start';
+  if (view === 'sale') $('desk').dataset.seen = asSeen();
   typing();
   drawFan();
-  if (focus) $('ask').querySelector(focus)?.focus({ preventScroll: true });
+  const to = focus ? $('ask').querySelector(focus) : at ? [...$('ask').querySelectorAll('a, button, summary')].find((x) => x.textContent === at) : null;
+  to?.focus({ preventScroll: true });
 }
 // While something's typed: the ticket, whether Next can be pressed, and what a fold says it holds. Never the box itself.
 function typing() {
@@ -239,11 +301,16 @@ function show(v, at = '') {
   view = v; part = at; open = ''; wrong = ''; fanOpen = false;
   draw();
   scrollTo(0, 0);
-  const first = at === 'name' || (at === 'when' && typed()) ? $('ask').querySelector('input') : null;
+  const first = at === 'name' || (at === 'when' && typed()) ? $('ask').querySelector('input') : $('ask').querySelector('[data-first]');
   (first || $('ask').querySelector('h1')).focus({ preventScroll: true });
 }
 const ask1 = (q, edit = false) => { editing = edit; show('q', q); };
-const home = () => { editing = false; const next = draft ? nextOf(S) : 'sale'; if (next === 'start' || next === 'made' || next === 'sale') show(next); else ask1(next); };
+// Where the night is now. A question left on its own, with later ones answered (the next night's date), is asked on its own.
+const home = () => {
+  editing = false; told = {};
+  const next = !draft ? (offNow(info) ? 'off' : after() ? 'after' : 'sale') : nextOf(S);
+  if (ORDER.includes(next)) ask1(next, ORDER.slice(ORDER.indexOf(next) + 1).some((q) => S.said.includes(q))); else show(next);
+};
 const back = () => { const i = ORDER.indexOf(part); if (i) ask1(ORDER[i - 1]); else show('start'); };
 async function done() {
   if (!canGo()) return;
@@ -259,8 +326,9 @@ async function done() {
     return priced(S) ? ask1('price', true) : home();
   }
   $('go').disabled = true;
-  try { await save(); } catch { if (view === 'q') $('go').disabled = false; return; }
-  S = { ...stateOf({ ...info, making: null }), said: [...ORDER] };
+  try { await save(told); } catch (e) { if (e.happened) return plans.asked(e.happened); if (view === 'q') $('go').disabled = false; return; }
+  if (Object.keys(told).length || sold.over) await again().catch(() => {}); // a night that was over, or called off: its count too
+  fresh();
   if (draft) return priced(S) ? ask1('price', true) : home();
   home();
 }
@@ -275,6 +343,7 @@ async function openNow() {
   try {
     await save();
     took(await ask('POST', '/api/admin/open', {}));
+    plans.ready();
     justOpened = true;
     show('sale');
   } catch (e) {
@@ -282,7 +351,6 @@ async function openNow() {
     if (e.problems) { tip(e.problems.includes('date.past') ? 'That date has gone.' : e.message); ask1(e.problems.includes('artist') ? 'name' : 'when', true); } else tip(e.status ? e.message : 'No signal. Press again.');
   }
 }
-const address = () => `${location.origin}${info.path}`;
 async function copy() {
   try { await navigator.clipboard.writeText(address()); tip('Ticket link copied'); } catch { getSelection().selectAllChildren($('ask').querySelector('.url')); tip('Copy it from here.'); }
 }
@@ -311,14 +379,16 @@ $('deck').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key ==
 let width = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; drawFan(); drawPaper(); } });
 
-// ---- How many are taken, while it's open and looked at.
+// ---- How many are taken, and who's on the door, while it's open and looked at. The day moves on by itself too.
+const asSeen = () => JSON.stringify([taken, today(), doorSays(door.state(), ''), !!sold.over]);
 setInterval(async () => {
   if (document.hidden || draft || view !== 'sale') return;
-  const s = await ask('GET', '/api/admin/sold').catch(() => null);
-  if (!s || view !== 'sale' || (s.room || 0) === taken) return;
-  taken = s.room || 0;
-  justOpened = false;
-  draw();
+  const was = taken;
+  try { await Promise.all([count(), door.load()]); } catch { return; }
+  if (view !== 'sale' || asSeen() === $('desk').dataset.seen) return;
+  if (taken !== was) justOpened = false;
+  if (after()) home(); else draw();
 }, 20_000);
 $('mark').href = location.host.includes('.') && !/^[\d.:]+$/.test(location.host) ? `${location.protocol}//${location.host.split('.').slice(1).join('.')}/` : '/';
-home();
+if (draft) door.load(); else { await door.load(); plans.ready(); }
+if (code && !draft) { if (!door.state().me) await ask('PUT', '/api/admin/crew/me', { on: true }).then(door.load).catch(() => {}); door.ready(); } else home();

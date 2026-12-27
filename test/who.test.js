@@ -36,14 +36,14 @@ const TABLE = {
     · GET admin/live/larix · GET admin/free-stream · GET admin/mods · PUT admin/pin · GET admin/chat · POST admin/quiet · DELETE admin/quiet/<id> ·
     GET admin/nutzap-info`, // the artist and their producer
   artist: `
-    PUT admin/ticket · POST admin/open · POST admin/next-gig · POST admin/setlist/again · POST admin/handoff · PUT admin/artist-key · GET admin/locked · POST admin/locked/collected · POST admin/moves ·
+    PUT admin/ticket · POST admin/open · POST admin/next-ticket · POST admin/next-gig · POST admin/setlist/again · POST admin/handoff · PUT admin/artist-key · GET admin/locked · POST admin/locked/collected · POST admin/moves ·
     GET admin/takings · POST admin/lightning/invoice · GET admin/gigs · POST admin/gigs/delete · PUT admin/picture/<name> · DELETE admin/picture/<name> ·
     PUT admin/photo-colours · PUT admin/photo · PUT admin/photo/<slot> · DELETE admin/photo · DELETE admin/photo/<slot> · GET admin/recordings ·
     POST admin/recordings/<uid>/download · POST admin/recordings/<uid>/delete · GET admin/free-stream/pay · POST admin/mods · DELETE admin/mods/<id> ·
     POST admin/mods/<id> · GET admin/chat-words · PUT admin/chat-words · GET admin/mute-list · PUT admin/mute-list · DELETE admin/mute-list ·
     PUT admin/nutzap-info · GET admin/nostr-live · PUT admin/nostr-live · PUT admin/recover-key · GET admin/recover-key · GET admin/plans ·
     POST admin/postpone · POST admin/cancel · POST admin/undo-postpone · POST admin/undo-cancel · GET admin/takings-seal · PUT admin/takings-seal ·
-    GET admin/crew · POST admin/crew · POST admin/crew/pass · DELETE admin/crew/<id> · GET admin/stripe · POST admin/stripe/connect ·
+    GET admin/crew · POST admin/crew · PUT admin/crew/me · POST admin/crew/pass · DELETE admin/crew/<id> · GET admin/stripe · POST admin/stripe/connect ·
     POST admin/stripe/demo · GET admin/refunds · POST admin/refunds`, // the artist alone
   longy: `
     GET admin/artists · POST admin/artists · DELETE admin/artists/<id>`, // Longy’s own setup key, on thenutpub.com only: who may have a stage

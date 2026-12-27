@@ -9,7 +9,7 @@
 // through the routes on the producer's list only. The server keeps the SHA-256 of every code and key, never the thing
 // itself. Nothing here encrypts or signs: the codes and keys are random, the passkeys sign as they always have.
 // Stages only: Longy's own stage (D1) has no crew.
-import { one, all, run, sql, batch, stageDb } from './db.js';
+import { one, all, run, sql, batch, kv, stageDb } from './db.js';
 import { json, body, randomHex, now } from './http.js';
 import { currentShow, gigNight } from './shows.js';
 import { MAX_MODS, iconOf, addInvitedMod, modCount, oneMain } from './mods.js';
@@ -88,7 +88,7 @@ export const tidyDoor = (at = Date.now()) => [...keepEnd('c.tonight < ?', at, at
 // The 12 words' lock-out (recover.js): every producer and moderator signed out and removed, pending invites gone.
 // The example gig's scripted moderators (no link, no passkey) stay.
 export async function clearCrew() {
-  await batch([sql('DELETE FROM crew_keys'), sql("DELETE FROM kv WHERE key LIKE 'door:%' OR key LIKE 'doorEnded:%'"), sql('DELETE FROM crew'), sql("DELETE FROM mods WHERE key_hash NOT LIKE 'seed:%'")]);
+  await batch([sql('DELETE FROM crew_keys'), sql("DELETE FROM kv WHERE key LIKE 'door:%' OR key LIKE 'doorEnded:%' OR key = 'doorMine'"), sql('DELETE FROM crew'), sql("DELETE FROM mods WHERE key_hash NOT LIKE 'seed:%'")]);
   await oneMain();
 }
 
@@ -98,13 +98,20 @@ const doorFull = async (at) => (await one("SELECT COUNT(*) AS n FROM crew WHERE 
 export function mountCrew(route, admin) {
   // ---- The artist, in Cellar.
   // joined: they've said yes; via (mods): 'passkey' or 'nostr'.
-  route('GET', '/api/admin/crew', onStage, admin, async () => json({
-    crew: (await all('SELECT id, role, name, icon, until, who, npub, tonight, (who IS NOT NULL OR npub IS NOT NULL) AS joined FROM crew WHERE tonight IS NULL OR tonight > ? ORDER BY id', Date.now()))
-      .filter((r) => r.joined || r.until >= Date.now()).map((r) => ({ id: r.id, role: r.role, name: r.name, until: r.joined ? null : r.until, joined: !!r.joined, ...(r.tonight ? { tonight: r.tonight } : {}),
+  // ranOut: invites nobody opened in their 7 days; the next invite clears them. me: the door phone is the artist's own (handoff.js).
+  route('GET', '/api/admin/crew', onStage, admin, async () => {
+    const rows = await all('SELECT id, role, name, icon, until, who, npub, tonight, (who IS NOT NULL OR npub IS NOT NULL) AS joined FROM crew WHERE tonight IS NULL OR tonight > ? ORDER BY id', Date.now());
+    const good = (r) => r.joined || r.until >= Date.now();
+    return json({
+    crew: rows.filter(good).map((r) => ({ id: r.id, role: r.role, name: r.name, until: r.joined ? null : r.until, joined: !!r.joined, ...(r.tonight ? { tonight: r.tonight } : {}),
         ...(r.role === 'mod' ? { icon: r.icon || '', ...(r.joined ? { via: r.who ? 'passkey' : 'nostr' } : {}) } : {}) })),
     max: { producer: MAX_PRODUCERS, mod: MAX_MODS, door: MAX_DOOR },
     gigDay: !!gigNight((await currentShow()).show), // a Door pass for tonight can be made
-  }));
+    ranOut: rows.filter((r) => !good(r) && !r.tonight).map((r) => ({ id: r.id, role: r.role, name: r.name })),
+    me: await kv.get('doorMine', false),
+    });
+  });
+  route('PUT', '/api/admin/crew/me', onStage, admin, async (c) => json({ me: await kv.set('doorMine', (await body(c))?.on === true) }));
   // Invite a producer, or a moderator (with an icon): the code leaves the server this once. The page makes the link:
   // thenutpub.com/crew#i=<stage>.<code> for a producer, the gig page itself (…/longy?as=home#invite=<code>) for a mod.
   route('POST', '/api/admin/crew', onStage, admin, async (c) => {

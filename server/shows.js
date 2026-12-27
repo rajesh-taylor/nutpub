@@ -294,14 +294,15 @@ async function movedFrom({ show, called }, to = '') {
 // Finish gig (Takings, once a gig is over; it was Next gig on Plan gig): one tap clears it, as a new date would, and keeps every setting. A date
 // that has gone becomes today, so the page is ready to use at once. Refused while a gig is still on: it would cancel
 // tickets people hold.
-export async function nextGig() {
+export async function nextGig({ here = false } = {}) { // here: pressed on Your ticket (myticket.js), whatever page the last one was made on
   const was = await currentShow();
   if (!(await gigOver(was))) throw new Error('This gig isn\u2019t over yet.');
   await clearGig();
   // One from Your ticket: the same ticket with no date, and not open until it's pressed again.
-  if (was.making) await kv.set('making', { said: ['who', 'name', 'price', 'pic'] });
-  if (was.making || calledOff(was) || was.problems.includes('date.past')) { // after a cancelled one: no date until the artist gives it
-    const show = { ...was.show, date: was.making || calledOff(was) ? '' : ukDate() };
+  const mine = here || !!was.making;
+  if (mine) await kv.set('making', { said: ['who', 'name', 'price', 'pic'] });
+  if (mine || calledOff(was) || was.problems.includes('date.past')) { // after a cancelled one: no date until the artist gives it
+    const show = { ...was.show, date: mine || calledOff(was) ? '' : ukDate() };
     await run("UPDATE shows SET settings = ?, updated = ? WHERE id = 'current'", JSON.stringify(show), now());
   }
   return currentShow();
@@ -325,11 +326,13 @@ async function neverDearer(was, show) {
 // Tickets people hold for this gig: they fix its name and its price or none, and its date is moved with care. A Demo's hold
 // nothing (onsale.js): whoever is trying it out may change it all.
 export const ticketsOut = async (show) => (demoGig(show) ? 0 : (await one('SELECT COUNT(*) AS n FROM tickets')).n);
+const roomOut = async (show) => !demoGig(show) && !!(await one("SELECT 1 AS x FROM tickets WHERE kind = 'room' LIMIT 1"));
 
 // keep (session 55): a show producer's save. The artist's own fields stay as stored, whatever the page sent: the name
 // and page address (Cellar's You), the Lightning address and the splits (who gets paid).
 // here: from Your ticket (myticket.js), which keeps its own word on whether it's open.
 export async function saveShow(input, { keep = false, here = false } = {}) {
+  const asked = input;
   const was = await currentShow();
   if (keep) input = { ...input, artist: was.show.artist, page: was.show.page, lightning: was.show.lightning, splits: was.show.splits };
   // Called off (plans.js): the date moves only from the card's Set a new date (newDate: that postponement's own time), so
@@ -365,13 +368,19 @@ export async function saveShow(input, { keep = false, here = false } = {}) {
   if (off || (await ticketsOut(was.show))) {
     const before = (await currentShow()).show;
     // Free or paid is fixed too (wn15): nobody who paid sees it turn free, and a free ticket never turns into a paid night's.
-    if (show.ticket.free !== before.ticket.free) ({ show, problems } = clean({ ...input, ticket: before.ticket, ...(before.ticket.free ? { stream: before.stream } : {}) }));
+    // And the room stays, while anybody holds a ticket for it (or01b): Live stream only would leave them at a shut door.
+    if (show.ticket.free !== before.ticket.free || (before.ticket.on && !show.ticket.on && (await roomOut(before)))) ({ show, problems } = clean({ ...input, ticket: before.ticket, ...(before.ticket.free ? { stream: before.stream } : {}) }));
     show.artist = before.artist;
     show.page = before.page;
   }
   await neverDearer(was.show, show);
-  await run(`INSERT INTO shows (id, settings, updated) VALUES ('current', ?, ?)
-             ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated = excluded.updated`, JSON.stringify(show), now());
+  // Taking the room away, or changing free to paid: only if still nobody has a ticket as it's written. Somebody took one
+  // since we looked: asked again from the start, and now it's fixed. (The other way round: tickets.js, door/free.)
+  const flips = show.ticket.free !== was.show.ticket.free, shuts = was.show.ticket.on && !show.ticket.on;
+  const anyway = !(flips || shuts) || demoGig(was.show);
+  const { meta } = await run(`INSERT INTO shows (id, settings, updated) SELECT 'current', ?, ? WHERE ? OR NOT EXISTS (SELECT 1 FROM tickets WHERE kind = 'room' OR ?)
+             ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated = excluded.updated`, JSON.stringify(show), now(), anyway ? 1 : 0, flips ? 1 : 0);
+  if (!meta.changes) return saveShow(asked, { keep, here });
   // Begun on Your ticket, given a price or a stream and saved on Plan gig: Plan gig's from here. A free one stays held.
   if (!here && notOpen(was) && !show.ticket.free) await run("DELETE FROM kv WHERE key = 'making'");
   return currentShow();

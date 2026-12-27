@@ -63,6 +63,10 @@ export const heldBy = async (id, c) => {
     ...(back ? { refunded: `Your ${back.kind === 'home' ? 'Watch online ticket' : 'ticket'} was refunded. The money is going back to your card.`, refundedPence: back.pence } : {}) };
 };
 
+// Inside a free ticket's own statement: the gig is still free, in the room, as the ticket is written (shows.js saveShow holds
+// the other end), so a price saved in the same moment never leaves a free ticket out.
+const STILL_FREE = "EXISTS (SELECT 1 FROM shows WHERE id = 'current' AND json_extract(settings, '$.ticket.free') = 1 AND json_extract(settings, '$.stream.mode') = 'off')";
+
 export function mountTickets(route, pass) {
   // ---- The door, step 1: the artist's part of the ticket. Paid already: in (a retry is safe).
   // ?as=home buys the Watch online ticket instead: its own price, and it watches the stream but isn't a way into
@@ -131,11 +135,11 @@ export function mountTickets(route, pass) {
       if (may.share || may.wait) await heldUp(c, may.share ? 'tickets' : 'ticketsWait');
       if (may.share) return json({ error: 'busy', detail: BUSY.tickets }, 429);
       if (may.wait) return json({ error: 'soon', wait: may.wait, detail: BUSY.ticketSoon(may.wait) }, 429);
-      const made = await run(`INSERT OR IGNORE INTO tickets (pass, sats, at, kind, code) SELECT ?, 0, ?, 'room', ? WHERE ${ROOM_LEFT}`,
+      const made = await run(`INSERT OR IGNORE INTO tickets (pass, sats, at, kind, code) SELECT ?, 0, ?, 'room', ? WHERE ${ROOM_LEFT} AND ${STILL_FREE}`,
       c.pass, now(), randomHex(12), show.capacity, c.pass, Date.now(), show.capacity);
       if (made.meta.changes !== 1) {
         await ticketBack(c);
-        if (!(await hasTicket(c.pass))) return json({ error: 'full', detail: FREE_WORDS.full }, 409);
+        if (!(await hasTicket(c.pass))) return isFree((await currentShow()).show) ? json({ error: 'full', detail: FREE_WORDS.full }, 409) : json({ error: 'not_ready', detail: FREE_WORDS.changed }, 409);
       }
     }
     await keepSigned(c.pass, blind);

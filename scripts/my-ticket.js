@@ -2,6 +2,7 @@
 // Safari's, on stages of its own on a running local server; npm run pages runs it. The five questions with the keyboard, then
 // on a phone by touch; typing a whole date over one that's there; closed halfway; no signal; odd names; a price going on to
 // Plan gig; Plan gig saying it isn't open; no picture and no borrowed one; one amber press at a time; nothing off the side.
+// Then once it's out, scripts/my-ticket-sale.js: the presses counted, the door, plans changed and the next one.
 //   SITE=http://localhost:8841 node scripts/my-ticket.js   (ENGINES=webkit: one engine; SHOTS=<folder>: pictures of each step)
 import net from 'node:net';
 import http from 'node:http';
@@ -9,6 +10,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { invited } from './invited.js';
+import { sale } from './my-ticket-sale.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // as scripts/pages.js
@@ -39,12 +41,29 @@ const ask = (s, method, path, data, admin = true) => new Promise((ok, no) => {
 });
 
 let bad = 0; let n = 0;
+const oks = (engine) => (what, yes, got = '') => { n += 1; if (yes) return; bad += 1; console.log(`✕ ${engine} ${what}: ${typeof got === 'string' ? got : JSON.stringify(got)}`); };
+const launch = (engine) => playwright[engine].launch({ args: engine === 'chromium' ? [QUICK, '--mute-audio'] : [] });
+function looker(engine, ok, set = '') {
+  let shots = 0;
+  return async (p, name) => { // each screen: one amber press at most, nothing off the side, no word cut in a button
+    const at = await p.evaluate(() => {
+      const pen = (e) => { const g = document.createElement('canvas').getContext('2d'); g.font = getComputedStyle(e).font; return g.measureText(e.placeholder).width; }; // a box's grey words aren't in scrollWidth
+      const seen = (e) => e.offsetParent && getComputedStyle(e).backgroundColor === 'rgb(217, 149, 58)';
+      return { amber: [...document.querySelectorAll('button, a')].filter(seen).length, wide: document.documentElement.scrollWidth - innerWidth,
+        off: [...document.querySelectorAll('#ask *')].filter((e) => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1).length,
+        cut: [...document.querySelectorAll('#ask button, #ask .f input')].filter((e) => e.offsetParent && ((e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 1) || (e.placeholder && !e.value && pen(e) > e.offsetWidth - 2 - 2 * parseFloat(getComputedStyle(e).paddingLeft)))).map((e) => e.textContent || e.value || e.placeholder) };
+    });
+    ok(`${name}: one amber press`, at.amber <= 1, at); ok(`${name}: nothing off the side`, at.wide <= 0 && !at.off, at); ok(`${name}: nothing cut short`, !at.cut.length, at.cut);
+    shots += 1;
+    if (SHOTS) await p.screenshot({ path: `${SHOTS}/${engine}${set}-${String(shots).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 80 });
+  };
+}
 async function run(engine, joiner) {
-  const ok = (what, yes, got = '') => { n += 1; if (yes) return; bad += 1; console.log(`✕ ${engine} ${what}: ${typeof got === 'string' ? got : JSON.stringify(got)}`); };
+  const ok = oks(engine);
   const s = await invited(joiner, SITE, ADMIN, 'Pudding Lane Bakers');
   ok('the invite opens on your ticket', s.landed === '/my-ticket', s.landed);
   const saved = () => ask(s, 'GET', '/api/show');
-  const browser = await playwright[engine].launch({ args: engine === 'chromium' ? [QUICK, '--mute-audio'] : [] });
+  const browser = await launch(engine);
   const open = async (size) => {
     const ctx = await browser.newContext({ ...size, locale: 'en-GB' });
     await ctx.addInitScript((k) => { try { localStorage.setItem('nutpub-admin', k); } catch {} }, s.key);
@@ -58,19 +77,7 @@ async function run(engine, joiner) {
   const h1 = (p) => p.locator('#ask h1').textContent();
   const val = (p, k) => p.locator(`[data-k="${k}"]`).inputValue();
   const fits = (page) => page.evaluate(() => { const w = document.querySelector('#deck .pt-name'); const b = document.querySelector('#deck .pt-bits'); const f = document.querySelector('#deck .pt-b'); return { text: w.textContent, imgs: w.querySelectorAll('img').length, over: w.offsetTop + w.offsetHeight - b.offsetTop, tall: b.offsetTop + b.offsetHeight - f.clientHeight }; }); // the name clear of the date, and all of it on the paper
-  let shots = 0;
-  const look = async (p, name) => { // each screen: one amber press at most, nothing off the side, no word cut in a button
-    const at = await p.evaluate(() => {
-      const pen = (e) => { const g = document.createElement('canvas').getContext('2d'); g.font = getComputedStyle(e).font; return g.measureText(e.placeholder).width; }; // a box's grey words aren't in scrollWidth
-      const seen = (e) => e.offsetParent && getComputedStyle(e).backgroundColor === 'rgb(217, 149, 58)';
-      return { amber: [...document.querySelectorAll('button, a')].filter(seen).length, wide: document.documentElement.scrollWidth - innerWidth,
-        off: [...document.querySelectorAll('#ask *')].filter((e) => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1).length,
-        cut: [...document.querySelectorAll('#ask button, #ask .f input')].filter((e) => e.offsetParent && ((e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 1) || (e.placeholder && !e.value && pen(e) > e.offsetWidth - 2 - 2 * parseFloat(getComputedStyle(e).paddingLeft)))).map((e) => e.textContent || e.value || e.placeholder) };
-    });
-    ok(`${name}: one amber press`, at.amber <= 1, at); ok(`${name}: nothing off the side`, at.wide <= 0 && !at.off, at); ok(`${name}: nothing cut short`, !at.cut.length, at.cut);
-    shots += 1;
-    if (SHOTS) await p.screenshot({ path: `${SHOTS}/${engine}-${String(shots).padStart(2, '0')}-${name}.jpg`, type: 'jpeg', quality: 80 });
-  };
+  const look = looker(engine, ok);
   try {
     // ---- With the keyboard, on a laptop. Safari's Tab goes from box to box; its buttons are pressed with the pointer.
     const p = await open(LAPTOP);
@@ -196,8 +203,13 @@ async function run(engine, joiner) {
 
 const started = Date.now();
 const joiner = await playwright.chromium.launch({ args: [QUICK] });
-await Promise.all(ENGINES.map((e) => run(e, joiner).catch((err) => { bad += 1; console.log(`✕ ${e}: ${String(err.stack || err).split('\n').slice(0, 6).join('\n   ')}`); })));
+const says = [];
+const caught = (e) => (err) => { bad += 1; console.log(`✕ ${e}: ${String(err.stack || err).split('\n').slice(0, 6).join('\n   ')}`); };
+const second = (e) => { const ok = oks(e); return sale({ engine: e, joiner, launch: () => launch(e), SITE, ADMIN, ok, look: looker(e, ok, '-sale'), ask, sizes: { LAPTOP, WINDOW, PHONE, SMALL } }).then((list) => says.push(...list)); };
+const PART = process.env.PART || ''; // PART=make or PART=sale: that half only
+await Promise.all(ENGINES.flatMap((e) => [PART === 'sale' ? null : run(e, joiner).catch(caught(e)), PART === 'make' ? null : second(e).catch(caught(`${e}, on sale`))]));
 await joiner.close();
 const secs = ((Date.now() - started) / 1000).toFixed(0);
+for (const line of says) console.log(`  ${line}`);
 if (bad) { console.log(`\n✕ Your ticket: ${bad} of ${n} went wrong (${secs} s)`); process.exit(1); }
 console.log(`\n✓ Your ticket, from an invite to open, typed by hand: ${n} checks, ${ENGINES.join(' and ')} (${secs} s)`);

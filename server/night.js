@@ -8,6 +8,7 @@ import { json, body, now } from './http.js';
 import { modOf, modSeen } from './mods.js';
 import { chatSince, topTippers } from './messages.js';
 import { heldBy } from './tickets.js';
+import { counts } from './door-list.js';
 import { stopCardPayments } from './cardticket.js';
 import { chatIsHushed, endsTooSoon, midnightAfter } from './rules.js';
 import { dayShort } from '../client/ticketview.js';
@@ -62,7 +63,7 @@ export function mountNight(route, crew) {
 
   // Tickets sold since the last New night: New night cancels them, and the artist should see that before pressing it.
   route('GET', '/api/admin/sold', crew, async (c) => json({ ...Object.fromEntries(
-    (await all('SELECT kind, COUNT(*) AS n FROM tickets GROUP BY kind')).map((r) => [r.kind, r.n])), over: await gigOver(await current(c)) }));
+    (await all('SELECT kind, COUNT(*) AS n FROM tickets GROUP BY kind')).map((r) => [r.kind, r.n])), over: await gigOver(await current(c)), came: (await counts()).came, closed: (await kv.get('stage')) === 'closed' })); // came: people let in (Your ticket, after)
 }
 export function mountTick(route, crew) {
   // The gig page's one request (every 2 s or once a minute: `every`, see pollEvery): the stage, the live light, the chat since `after`, the show if it has

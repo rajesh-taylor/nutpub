@@ -12,7 +12,7 @@ beforeEach(() => {
   db.exec(readFileSync('schema.sql', 'utf8'));
   useDb({ batch: (list) => Promise.all(list.map((st) => st.run())), prepare: (text) => ({ bind: (...args) => {
     const st = db.prepare(text);
-    return { first: async () => st.get(...args) ?? null, all: async () => ({ results: st.all(...args) }), run: async () => st.run(...args) };
+    return { first: async () => st.get(...args) ?? null, all: async () => ({ results: st.all(...args) }), run: async () => { const r = st.run(...args); return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } }; } };
   } }) });
   configure({ MINT_URL: 'https://mint.test', MINT_TEST: '1' });
 });

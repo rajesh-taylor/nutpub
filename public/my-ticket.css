@@ -18,7 +18,7 @@ button, input { font-family: var(--plex); }
 
 .desk { flex: 1; width: 100%; max-width: 1160px; margin: 0 auto; padding: 24px 20px 40px; display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr); gap: 72px; align-items: center; }
 .ask { min-height: 400px; display: flex; flex-direction: column; justify-content: center; gap: 20px; }
-.ask h1 { margin: 0; font: 400 60px/.95 var(--bebas); letter-spacing: .02em; text-wrap: balance; }
+.ask h1 { overflow-wrap: anywhere; margin: 0; font: 400 60px/.95 var(--bebas); letter-spacing: .02em; text-wrap: balance; }
 .ask h1:focus { outline: 0; } /* moved to for a screen reader, never pressed */
 .ask p { margin: 0; }
 .count, .hint, .url { color: var(--smoke); }
@@ -71,11 +71,19 @@ button, input { font-family: var(--plex); }
 .face i { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgb(0 0 0 / .55), inset 0 0 0 2px rgb(0 0 0 / .35); pointer-events: none; }
 
 .jobs { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); } .jobs li { border-bottom: 1px solid var(--hair); }
-.jobs a { min-height: 56px; padding: 6px 0; color: var(--cream); text-decoration: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.jobs a:hover span { text-decoration: underline; text-underline-offset: 4px; }
-.jobs small { font-size: 15px; color: var(--smoke); } .jobs small::after { content: "›"; margin-left: 10px; }
+.jobs button { width: 100%; min-height: 56px; padding: 6px 0; border: 0; background: none; color: var(--cream); font: 400 17px/1.3 var(--plex); text-align: left; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.jobs button:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.jobs small { max-width: 60%; font-size: 15px; color: var(--smoke); text-align: right; overflow-wrap: anywhere; } .jobs small.ok { color: #8cc49a; } .jobs small.now { color: var(--cream); font-weight: 600; }
+.jobs small::after { content: "›"; margin-left: 10px; color: var(--smoke); font-weight: 400; }
 .lab { margin: 0 0 6px !important; font-size: 15px; color: var(--smoke); }
-.links a { min-height: 44px; display: inline-flex; align-items: center; color: var(--cream); font-size: 16px; text-underline-offset: 4px; text-decoration-color: rgb(242 229 202 / .4); }
+.links { display: flex; flex-wrap: wrap; gap: 6px 26px; }
+.links :is(a, button) { min-height: 44px; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; color: var(--cream); font: 400 16px var(--plex); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgb(242 229 202 / .4); }
+
+/* A job of its own (the door, plans changed): on a phone, nothing under it. */
+.solo .show { align-self: center; }
+.withqr { display: grid; grid-template-columns: minmax(0, 1fr) 148px; gap: 24px; align-items: center; } .withqr .second { justify-self: end; }
+.qr { width: 148px; height: 148px; padding: 6px; border-radius: 10px; background: #efe3c8; display: block; }
+.more summary { overflow-wrap: anywhere; } .more summary small { flex: none; max-width: 60%; }
 
 /* ---- The ticket: paper.css's, with a picture of any shape on its right, and each part pressable once it's whole. */
 .show .pt-name { white-space: normal; overflow-wrap: anywhere; line-height: .9; }
@@ -112,7 +120,7 @@ button, input { font-family: var(--plex); }
   .top { padding: 18px 20px 0; } .mark { font-size: 30px; }
   .desk { grid-template-columns: 1fr; gap: 30px; padding: 16px 20px max(24px, env(safe-area-inset-bottom)); align-items: start; align-content: start; }
   .show { order: 0; } .ask { order: 1; min-height: 0; gap: 16px; justify-content: flex-start; } .ask h1 { font-size: 44px; }
-  .home .show { order: 2; }
+  .home .show { order: 2; } .solo .show { display: none; } .solo { align-items: start; } .withqr { grid-template-columns: 1fr; } .withqr :is(.qr, .second) { justify-self: center; }
   .say { font-size: 18px; } .opt { min-height: 58px; padding: 9px 16px; font-size: 17px; }
   .nav { margin-top: 6px; } .next { flex: 1; } .nav .plain { order: -1; }
   .stack { flex-direction: column; align-items: stretch; gap: 8px; } .stack :is(.next, .second) { flex: none; width: 100%; }
