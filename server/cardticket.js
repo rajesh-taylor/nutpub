@@ -21,8 +21,9 @@
 import { one, run, sql, batch, kv, all } from './db.js';
 import { current, currentShow, barCollab, calledOff, stageNow } from './shows.js';
 import { json, body, now, randomHex } from './http.js';
-import { stripe, stripeAccount, stageTag, cardTipsOn, testKey, DEMO_ACCOUNT, fee, fees } from './stripe.js';
+import { stripe, stripeAccount, payAccount, stageTag, cardTipsOn, testKey, DEMO_ACCOUNT, fee, fees } from './stripe.js';
 import { tryNow } from './setlist.js';
+import { held } from './onsale.js';
 import { isPoint } from './blind.js';
 import { startCard, holdPlace, heldUp, BUSY } from './limits.js';
 import { gigKey, signedSql, signedFor, hasTicket } from './tickets.js';
@@ -48,7 +49,8 @@ export async function cardTicketsInfo(show) {
 // dg01b: a demo's own card. Pay by Card on a demo a stranger finishes alone (/try/ravens) pays in one press: Stripe's own
 // test card, by its name (docs.stripe.com/testing: pm_card_visa, never a number), confirmed as the payment is made. All
 // three or nothing: that demo's own stage (never an artist's), a test key, and the NutPub's demo account.
-export const demoCard = async () => testKey() && !!(await tryNow()) && (await cardTipsOn()) && (await stripeAccount()) === DEMO_ACCOUNT;
+// fr01: and on an invited stage held to free tickets (onsale.js), always the demo account there, never its artist's.
+export const demoCard = async () => testKey() && (await cardTipsOn()) && (held() || (!!(await tryNow()) && (await stripeAccount()) === DEMO_ACCOUNT));
 export const DEMO_CARD = { payment_method: 'pm_card_visa', confirm: 'true', 'automatic_payment_methods[allow_redirects]': 'never', 'expand[]': 'latest_charge.balance_transaction', 'metadata[demo]': 'card' };
 export const ONE_PRESS_MS = 30_000; // one payment at a time for each phone; a press cut off half way frees itself
 
@@ -133,7 +135,7 @@ export async function landTicket(pi, account) {
 // End night (session fx04): a card payment started and not finished can't go through any more. Stripe is told to stop each
 // one; one already paid isn't stopped (Stripe refuses): it's refunded when it lands (landTicket).
 export async function stopCardPayments() {
-  const account = await stripeAccount();
+  const account = await payAccount();
   if (!account) return;
   const open = (await all("SELECT key FROM kv WHERE key LIKE 'cardTicket:%' AND json_extract(value, '$.back') IS NULL AND json_extract(value, '$.at') > ? LIMIT 40", new Date(Date.now() - 3_600_000).toISOString())).map((r) => r.key.slice('cardTicket:'.length));
   await Promise.all(open.map((id) => stripe('POST', `/v1/payment_intents/${id}/cancel`, { account }).catch(() => {})));
@@ -143,7 +145,7 @@ export async function stopCardPayments() {
 // Bitcoin. Stripe is asked first: paid, its ticket is made; not paid, that payment is stopped. Throws if Stripe can't say.
 export async function settleCards(pass) {
   const open = await all("SELECT key FROM kv WHERE key LIKE 'cardTicket:%' AND json_extract(value, '$.back') IS NULL AND json_extract(value, '$.pass') = ? LIMIT 5", pass);
-  const account = open.length ? await stripeAccount() : null;
+  const account = open.length ? await payAccount() : null;
   if (!account) return;
   for (const { key } of open) {
     const id = key.slice('cardTicket:'.length);
@@ -177,7 +179,7 @@ export function mountCardTickets(route, pass) {
     const blind = String(b.blind || '').toLowerCase();
     const { show, path } = await current(c);
     const pence = cardTicketPence(show, kind);
-    const account = await stripeAccount();
+    const account = await payAccount();
     if (!pence || !account || !(await cardTipsOn())) return json({ error: 'not_ready', detail: 'No ticket by card on this gig.' }, 409);
     if (b.pence && pence > Number(b.pence)) return json({ error: 'dearer', detail: FREE_WORDS.changed }, 409); // never more than the price the page showed (fx04)
     if (await hasTicket(c.pass)) return json({ error: 'have_one', detail: 'You already have a ticket.' }, 409);
@@ -217,6 +219,7 @@ export function mountCardTickets(route, pass) {
   };
   // Stripe's box takes the card; nothing is charged here.
   route('POST', '/api/card-ticket', pass, async (c) => {
+    if (held()) return json({ error: 'demo', detail: 'A demo: only the demo card here.' }, 409); // never on the artist's own account (fr01)
     const it = await ready(c);
     if (it instanceof Response) return it;
     try {
@@ -255,7 +258,7 @@ export function mountCardTickets(route, pass) {
     if (!note) return json({ status: 'unknown' }); // taken by a check a moment ago (the page asks again), or never made here
     if (note.pass !== c.pass) return json({ error: 'not_yours' }, 403);
     if (note.back) return json({ status: 'refunded', refunded: true, detail: note.back }); // Stripe's own note got here first
-    const account = await stripeAccount();
+    const account = await payAccount();
     if (!account) return json({ error: 'not_ready' }, 409);
     let pi;
     try { pi = await stripe('GET', `/v1/payment_intents/${id}?expand[]=latest_charge.balance_transaction`, { account }); }

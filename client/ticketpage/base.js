@@ -78,8 +78,7 @@ const DEMO = !!info.demo && !PREVIEW;
 const MINUTE = !!info.demo && show.stream?.mode === 'pay' && !show.ticket?.on;
 const SHOW_AT = `${path}?live&as=home`;
 if (DEMO && MINUTE && !(() => { try { return sessionStorage.getItem(DEMO_WATCHED); } catch { return ''; } })()) { location.replace(`${SHOW_AT}${location.hash}`); await new Promise(() => {}); }
-const DEMO_CARD = DEMO && !!info.demoCard; // dg01b: Pay by Card there is one press, no form
-if (!FREE && !info.demo) healthP.then((h) => { $('tp-demo').hidden = !h?.mint?.test; }).catch(() => {}); // bt01: a test stage says nothing is charged; a demo has its tag
+const DEMO_CARD = !!info.demoCard && !PREVIEW; // dg01b: Pay by Card there is one press, no form; and on an invited stage's Demo gig (fr01)
 // In the room and Watch online, on a gig that sells both (tp07): two cards, each with its own two pays (dg01e2).
 const BOTH = bothKinds(show);
 // Postponed, cancelled or moved (mo36a; server/plans.js). OFF: nothing to get, and nothing to show at the door.

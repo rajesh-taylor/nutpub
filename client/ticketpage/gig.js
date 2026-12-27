@@ -73,18 +73,19 @@ drawKind();
 if (FREE) for (const [id, w] of [['get-free', 'get'], ['tp-find', 'find'], ['scan-h', 'scan'], ['scan-opens', 'opens'], ['scan-no', 'noPhone'], ['get-here', 'here'], ['expect-h', 'expect']]) $(id).textContent = FREE_WORDS[w];
 $('expect-words').textContent = expectOf(show);
 
-// ---- The chips under the photo, Share and Add to calendar (tp07; ds03 §2, §5).
+// ---- The chips under the photo (Demo first, wherever a ticket is paid for in test money: fr01, in the strip's place), Share and Add to calendar (tp07; ds03 §2, §5).
 const PAGE = `${location.origin}${location.pathname}`;
+const DATED = info.asDemo ? { ...show, artist: `Demo · ${show.artist || 'Gig'}` } : show; // fr01: a Demo in the calendar says so, or somebody turns up
 export function gigStart() {
-  for (const t of [...(DEMO ? [DEMO_WORDS.tag] : []), ...chipsOf(show)]) $('tp-chips').append(Object.assign(document.createElement('li'), { textContent: t }));
+  for (const t of [...(DEMO || (info.testMoney && !info.demo) ? [DEMO_WORDS.tag] : []), ...chipsOf(show)]) $('tp-chips').append(Object.assign(document.createElement('li'), { textContent: t }));
   $('tp-share').onclick = async () => {
     if (navigator.share) { try { await navigator.share({ title: `${show.artist || 'Gig'} · ${dayShort(show.date)}`, url: PAGE }); } catch {} return; }
     try { await navigator.clipboard.writeText(PAGE); say('Link copied.'); } catch { say(PAGE); }
   };
-  $('tp-cal').hidden = !!OFF || !icsOf({ show, kind, url: PAGE });
+  $('tp-cal').hidden = !!OFF || !icsOf({ show: DATED, kind, url: PAGE });
   $('tp-cal').onclick = () => {
     const a = Object.assign(document.createElement('a'), {
-      href: URL.createObjectURL(new Blob([icsOf({ show, kind, url: PAGE })], { type: 'text/calendar' })),
+      href: URL.createObjectURL(new Blob([icsOf({ show: DATED, kind, url: PAGE })], { type: 'text/calendar' })),
       download: `${(show.artist || 'gig').toLowerCase().replace(/\W+/g, '-')}-${show.date}.ics`,
     });
     a.click();

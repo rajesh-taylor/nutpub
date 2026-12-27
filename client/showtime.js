@@ -50,7 +50,8 @@ if (info.show.ticket?.on && info.show.ticket.free) $('phone-note').textContent =
 // An example gig (a stage's setlist): its set plays from a recording, so no Larix. The stream button becomes a status
 // light, ● On air, and the signal box says so (Rajesh 14 Nov).
 const LIST = await api('GET', '/api/admin/setlist').then((r) => r.setlist).catch(() => null);
-const EXAMPLE = !!LIST;
+const FILM = !!info.asDemo; // an invited stage's streamed gig (fr01): a film too, until it sells for real
+const EXAMPLE = !!LIST || FILM;
 $('stream-btn').hidden = !streamed;
 $('signal').hidden = !streamed;
 
@@ -114,8 +115,8 @@ function signal() {
   const before = now.stage === 'doors';
   if (EXAMPLE && !now.live) {
     $('signal').classList.toggle('on', now.stage !== 'closed' && !before);
-    $('signal-head').textContent = now.stage === 'closed' ? 'Off air' : before ? 'Ready: the set is a recording' : 'On air: the set plays from a recording';
-    $('signal-text').textContent = now.stage === 'closed' ? 'The night is over.' : 'No Larix needed on an example gig. Viewers can watch now.';
+    $('signal-head').textContent = now.stage === 'closed' ? 'Off air' : FILM ? 'Demo: a film plays' : before ? 'Ready: the set is a recording' : 'On air: the set plays from a recording';
+    $('signal-text').textContent = now.stage === 'closed' ? 'The night is over.' : FILM ? (before ? 'Press Start stream when you like.' : 'Fans at home can watch now.') : 'No Larix needed on an example gig. Viewers can watch now.';
     preview();
     return;
   }

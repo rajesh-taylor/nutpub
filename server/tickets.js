@@ -4,12 +4,14 @@ import QRCode from 'qrcode';
 import { one, all, run, sql, kv, siteUrl } from './db.js';
 import { cashuGate } from './gate.js';
 import { makeGigKey, signBlind, isPoint, shortY } from './blind.js';
-import { current, showOf, calledOff, stageNow, barCollab, ukDate } from './shows.js';
+import { current, currentShow, showOf, calledOff, stageNow, barCollab, ukDate } from './shows.js';
 import { artistKey } from './takings.js';
 import { json, body, now, randomHex, str } from './http.js';
 import { isFree, FREE_WORDS, nightIsOver, ukTime } from '../client/ticketview.js';
 import { dayToCome } from './rules.js';
 import { settleCards } from './cardticket.js';
+import { tryNow } from './setlist.js';
+import { demoGig } from './onsale.js';
 import { roomFull, keepPlace, myPlace, ticketSql, settlePlaces, mountPlaces, ROOM_LEFT } from './places.js';
 import { takeTicket, ticketBack, holdPlace, half, heldUp, BUSY } from './limits.js';
 
@@ -27,7 +29,8 @@ const svg = (text) => new Response(text, { headers: { 'Content-Type': 'image/svg
 export async function gigKey() {
   const g = await kv.get('gigKey');
   if (g?.priv) return g;
-  await run("INSERT OR IGNORE INTO kv (key, value) VALUES ('gigKey', ?)", JSON.stringify(makeGigKey()));
+  const demo = demoGig((await currentShow()).show) || !!(await tryNow()); // a Demo's tickets say so, and open no door (fr01)
+  await run("INSERT OR IGNORE INTO kv (key, value) VALUES ('gigKey', ?)", JSON.stringify(makeGigKey(demo)));
   return kv.get('gigKey');
 }
 // The blinded ticket a phone sent with its 402 (X-Blind, a point in hex), and the gig's signature on it, kept with the

@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import { kv, stageDb } from './db.js';
 import { UPFRONT } from './config.js';
 import { mintTest } from './mint.js';
+import { held } from './onsale.js';
 import { current, showOf, saveShow, stageNow, freeStatus } from './shows.js';
 import { one, all, run, sql } from './db.js';
 import { cashuGate } from './gate.js';
@@ -111,7 +112,7 @@ export async function stopPractice() {
 const ON_AIR = ['connected', 'reconnected'];
 const onAir = new Map(); // per stage: { live, at }
 export async function liveNow(page) {
-  if (!page || !ACCOUNT || !TOKEN) return false;
+  if (!page || !ACCOUNT || !TOKEN || held()) return false; // held to free tickets (onsale.js): a film plays, never a stream
   const seen = onAir.get(`${stageDb()?.id ?? ''}/${page}`);
   if (seen && Date.now() - seen.at < 10_000) return seen.live;
   let live = false;
@@ -304,11 +305,13 @@ export function mountLive(route, admin, pass, crew = admin) { // crew: the artis
   route('POST', '/api/admin/live', crew, async (c) => {
     const { show } = await current(c);
     if (!show.page) return json({ error: 'Give the artist a name first: the stream is made for their page.' }, 400);
+    const forRole = async (out) => (c.producer && (await c.producer) ? { ...out, show: { ...out.show, lightning: '', splits: [] } } : out);
+    if (held()) return json({ ...(await forRole(await current(c))), demo: true }); // a Demo's stream is a film: nothing is made (fr01)
     try {
       const input = await liveInput(show.page);
       const out = await saveShow({ ...show, live: { server: input.rtmps.url, key: input.rtmps.streamKey, playback: input.playback?.hls || show.live.playback } });
       // A producer's copy has no splits or Lightning address in it (session 55).
-      return json(c.producer && (await c.producer) ? { ...out, show: { ...out.show, lightning: '', splits: [] } } : out);
+      return json(await forRole(out));
     } catch (e) {
       return json({ error: String(e.message || e) }, 502);
     }
@@ -317,6 +320,7 @@ export function mountLive(route, admin, pass, crew = admin) { // crew: the artis
   // The Larix link and its QR. Host only: both carry the stream key.
   route('GET', '/api/admin/live/larix', crew, async (c) => {
     const { show } = await current(c);
+    if (held()) return json({ error: 'A demo plays a film here.', demo: true }, 409);
     if (!show.live.server || !show.live.key) return json({ error: 'No stream yet: press Make my stream.' }, 409);
     const link = larixLink(show.live, `NutPub · ${show.artist || show.page}`);
     const svg = await QRCode.toString(link, { type: 'svg', margin: 2, color: { dark: '#050914', light: '#efe3c8' } });

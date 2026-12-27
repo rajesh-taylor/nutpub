@@ -13,7 +13,8 @@
 // Paid and given in one go (session fx04): the payment and what it buys (the route's `grant`) are one transaction. A signal
 // lost, or a Worker stopped, between the two would otherwise take the sats and give nothing.
 import { PaymentRequest, getTokenMetadata, getDecodedToken, getEncodedToken, hashToCurve, hasValidDleq, sumProofs, blindMessage, unblindSignature, pointFromHex } from '@cashu/cashu-ts';
-import { mintUrl, dleqOn } from './mint.js';
+import { mintUrl, mintTest, dleqOn } from './mint.js';
+import { held } from './onsale.js';
 import { one, sql, batch } from './db.js';
 import { showOf } from './shows.js';
 import { rateKept } from './rate.js';
@@ -229,6 +230,7 @@ async function check(token, { amount, pubkey, want = [], signed = true, kept = f
 // owner, c.lockedId = the payment's id. place(c), gift(c), gig(c): kept with the payment (kp01), each only if it can be had.
 export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed = true, owner = async (c) => (await showOf(c)).artist || 'the artist', grant = () => [], refused = null, place = () => null, gift = () => null, gig = gigNow }) {
   return async (c) => {
+    if (held() && !mintTest()) return refuse(c, 409, 'demo', 'Only test sats here.'); // a Demo never takes a real sat (fr01)
     const amount = await price(c);
     const pubkey = await lockTo(c);
     const want = await tags(c);

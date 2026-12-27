@@ -35,7 +35,8 @@ export const warmStripe = () => loadStripe().catch(() => {});
 // this browser has one (a phone its own; a laptop's Chrome Google Pay, and Apple Pay by Apple's QR to an iPhone).
 // The same payment, the same check, the same one ticket: only where the card comes from differs. No email is asked.
 const PHONE_UA = /iPhone|iPad|iPod|Android/i;
-export function stripeFields({ pk, account }, { express = false, look = LOOK } = {}) {
+export function stripeFields({ pk, account, demo = false }, { express = false, look = LOOK } = {}) {
+  if (demo) return demoFields();
   let stripe = null, elements = null, xElements = null, onWallet = null;
   const field = el('div', { className: 'card-field' });
   const wallet = express ? { field: el('div', { className: 'card-wallets' }), ready: null } : null;
@@ -107,6 +108,27 @@ export function stripeFields({ pk, account }, { express = false, look = LOOK } =
   };
 }
 
+// fr01: an invited stage, held to free tickets (server/onsale.js): the same boxes and the same two presses, with the demo card in
+// the form's place. No number is typed, Stripe's script never loads, and the artist's own Stripe is never asked.
+function demoFields() {
+  const field = el('p', { className: 'card-demo', textContent: 'Demo card' });
+  const said = (out) => ({ error: out.detail || (/ /.test(out.error || '') ? out.error : 'That didn’t go through. Try again in a minute.'), refused: out.error });
+  return {
+    field, ready: Promise.resolve(), wallet: null, amount() {}, clear() {}, onWallet() {},
+    async pay(pence, text, headers) {
+      const out = await post('/api/card-tip/demo', { pence, text }, headers).catch(() => ({}));
+      return out.pence ? out : said(out);
+    },
+    // A ticket: made and paid in one ask; still landing (Stripe's own note got there first), it's asked for again, as a real one is.
+    async payWith(pence, make, check, { tries = 4 } = {}) {
+      let out = await make().catch(() => ({}));
+      const { id } = out;
+      for (let i = 0; id && !out.in && !out.refunded && i < tries; i++) { await wait(1000); out = await check(id).catch(() => ({})); }
+      return out.in ? { pence, ...out } : said(out);
+    },
+  };
+}
+
 // Paid: the card box closes and Payment received says it, at the bottom of the screen (session 82: one moment for
 // every payment). Rajesh 3 Dec's line: "£5 sent. Thanks for supporting Frankie Peroni’s gig."
 // A card tip's id, kept until it's checked (session 82): a tab closed just after paying still hears about it.
@@ -128,7 +150,7 @@ const button = (textContent, className = 'btn') => el('button', { type: 'button'
 // The tip row splits in two (Rajesh 25 Nov): sats on the left, a hairline, then By card: £5, £10 or Other. Each opens
 // Stripe's card box under the row with that amount ready. With no Stripe connected none of this runs.
 // amounts: the gig's two one-tap amounts in pence (Plan gig, session 82); £5 and £10 when the artist left them empty.
-export function cardTips({ row, button: oldButton, also = [], pk, account, artist, headers = () => ({}), paid, amounts: gigAmounts = [500, 1000], keep = '' }) {
+export function cardTips({ row, button: oldButton, also = [], pk, account, demo, artist, headers = () => ({}), paid, amounts: gigAmounts = [500, 1000], keep = '' }) {
   const who = artist || 'the artist';
   const taps = gigAmounts.filter(okPence).slice(0, 2);
   if (!taps.length) taps.push(500, 1000);
@@ -177,7 +199,7 @@ export function cardTips({ row, button: oldButton, also = [], pk, account, artis
   async function open() {
     if (box) box.hidden = false;
     else {
-      card = stripeFields({ pk, account });
+      card = stripeFields({ pk, account, demo });
       box = el('div', { className: 'card-tip-box' }, head, otherRow, card.field, el('p', { className: 'card-pay' }, pay, badge), note);
       split.after(box);
       note.textContent = 'Opening Stripe’s card box…';
@@ -214,7 +236,7 @@ export function cardTips({ row, button: oldButton, also = [], pk, account, artis
 // both read from the comment box as the fan changes them. Nothing goes in the chat until Stripe says paid. ₿: the box
 // pays sats as before, and pounds shown for sats say so ("£ in sats"). Full screen keeps sats: the strip has no room.
 // Gives back { on, send, redraw } for the page's own comment box code (viewer.js).
-export function cardWords({ form, text, amount, unit, pk, account, artist, headers = () => ({}), fiat = () => null, satsLook, paid, sent, amountIs = () => {}, keep = '' }) {
+export function cardWords({ form, text, amount, unit, pk, account, demo, artist, headers = () => ({}), fiat = () => null, satsLook, paid, sent, amountIs = () => {}, keep = '' }) {
   const who = artist || 'the artist';
   const holder = amount.closest('.say-sats');
   let mode = 'sats', box = null, card = null;
@@ -286,7 +308,7 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
 
   async function open() {
     if (!box) {
-      card = stripeFields({ pk, account });
+      card = stripeFields({ pk, account, demo });
       box = el('div', { className: 'card-tip-box card-words' }, el('span', { className: 'card-words-top' }, head, shut), quote, card.field,
         el('p', { className: 'card-pay' }, pay, badge), note);
       form.before(box);
@@ -340,7 +362,7 @@ export function cardWords({ form, text, amount, unit, pk, account, artist, heade
 // the artist's account with the ticket's blinded copy (the venue ticket), Stripe takes the card, and the NutPub asks
 // Stripe before giving the ticket. paid(out): the page fetches the ticket as after a sats one. The payment's id stays
 // in this browser until it's checked, so a tab closed straight after paying still gets its ticket (resume).
-export function cardTicket({ spot, pence, kind, pk, account, headers = () => ({}), blind = async () => null, paid, keep = '' }) {
+export function cardTicket({ spot, pence, kind, pk, account, demo, headers = () => ({}), blind = async () => null, paid, keep = '' }) {
   const KEY = `nutpub-cardticket${keep}`;
   const btn = button(`Pay by Card · ${pounds(pence)}`, 'btn wide');
   btn.id = 'card-ticket';
@@ -353,7 +375,7 @@ export function cardTicket({ spot, pence, kind, pk, account, headers = () => ({}
   const forget = () => { try { localStorage.removeItem(KEY); } catch {} };
   btn.onclick = async () => {
     if (box) { box.hidden = !box.hidden; return; }
-    card = stripeFields({ pk, account });
+    card = stripeFields({ pk, account, demo });
     box = el('div', { className: 'card-tip-box card-ticket-box' },
       el('span', { className: 'tip-k', textContent: `${kind === 'home' ? 'Watch online' : 'Venue ticket'} · ${pounds(pence)} by card` }),
       card.field, el('p', { className: 'card-pay' }, pay, badge), note);
@@ -365,7 +387,7 @@ export function cardTicket({ spot, pence, kind, pk, account, headers = () => ({}
   pay.onclick = async () => {
     pay.disabled = true; note.textContent = 'Paying…';
     const B_ = kind === 'room' ? await blind() : null;
-    const out = await card.payWith(pence, () => post('/api/card-ticket', { as: kind, blind: B_, pence }, headers()), check,
+    const out = await card.payWith(pence, () => post(`/api/card-ticket${demo ? '/demo' : ''}`, { as: kind, blind: B_, pence }, headers()), check,
       { tries: 8, made: (id) => { try { localStorage.setItem(KEY, JSON.stringify({ id, at: Date.now() })); } catch {} } });
     pay.disabled = false;
     if (!out.in) { note.textContent = out.error; if (out.refunded) forget(); return; }

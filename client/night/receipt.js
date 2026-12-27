@@ -50,7 +50,7 @@ function drawWrap(view, s) {
   }
 }
 // ---- Past gigs: one line each, with Receipt (printed: the phone's own Save as PDF) and Delete (asks first).
-const gigWhen = (g) => [shortDay(g.date), g.venue || g.page].filter(Boolean).join(' · ');
+const gigWhen = (g) => [g.demo && 'Demo', shortDay(g.date), g.venue || g.page].filter(Boolean).join(' · ');
 const gigSum = (g) => (g.tickets?.free && !g.sats && !g.card ? Object.values(freeTile({ count: g.tickets.room, inside: g.tickets.inside })).join(' ') : sats(g.sats) + byCard(g)); // wn15
 let pastList = [];
 // ---- Your recordings: Stream's copy of each broadcast. Download asks Stream for an MP4 (made once, a few minutes for

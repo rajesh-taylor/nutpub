@@ -50,7 +50,7 @@ export function mountLate(route, doorman) {
       }
       const p = readProof(str(i.proof));
       const { signed, y } = p ? checkProof(p, key, p.step) : {};
-      if (!signed) { await flag(id, 'forged', at); continue; }
+      if (!signed || key.demo) { await flag(id, 'forged', at); continue; }
       if (ended !== null && p.step * STEP * 1000 > ended) { await flag(id, 'after', at); continue; }
       if ((await run('INSERT OR IGNORE INTO door_in (y, at, scan) VALUES (?, ?, ?)', y, at, id)).meta.changes === 1) continue;
       if ((await one('SELECT scan FROM door_in WHERE y = ?', y))?.scan !== id) await flag(id, 'twice', at);

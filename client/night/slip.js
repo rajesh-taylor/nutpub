@@ -35,7 +35,7 @@ export function slipLines(g, { folded = false, test = true } = {}) {
   out.push(['YOURS', sats(g.sats), 'tot']);
   // The NutPub's fee on every receipt, folded too (Rajesh 15 Nov: after Finish gig it was missing).
   const pct = g.feePercent ?? 10;
-  out.push([`The NutPub's ${pct}%`, `(${n(Math.round(((g.sats || 0) * pct) / 100))})`], p('not taken on the test mint', 'small'));
+  out.push([`The NutPub's ${pct}%`, `(${n(Math.round(((g.sats || 0) * pct) / 100))})`], ...(g.demo ? [] : [p('not taken on the test mint', 'small')]));
   // Card tips (session 62b): pounds, through the artist's own Stripe; the fee there is Stripe's application fee.
   const c = g.card;
   if (c?.count || c?.tickets) {
@@ -51,7 +51,7 @@ export function slipLines(g, { folded = false, test = true } = {}) {
       // Card drinks poured (session 83): in the tickets' pounds; the artist settles them with the venue.
       if (c.poured) out.push([`${n(c.poured)} card drink${c.poured === 1 ? '' : 's'} poured: pay the bar`, gbp(c.barPence)]);
     }
-    out.push(p('through your own Stripe, test mode', 'small'));
+    if (!g.demo) out.push(p('through your own Stripe, test mode', 'small'));
   }
   // A free stream's cost, paid up front (session 35): the artist's own money, so not in YOURS or the fee.
   if (g.upfront) {
@@ -65,7 +65,8 @@ export function slipLines(g, { folded = false, test = true } = {}) {
     if (!folded && m.fee) out.push(['Mint fees', n(m.fee)]);
   } else if (m) out.push(['Moved to your own wallet', '✓']);
   out.push(RULE);
-  if (folded) out.push(p('Thank you for sharing the night with us.'));
+  if (g.demo) out.push(p('*** DEMO ***', 'test')); // fr01: an invited stage's paid gig, before its first real one
+  else if (folded) out.push(p('Thank you for sharing the night with us.'));
   else if (test) out.push(p('*** TEST SATS. NO REAL MONEY. ***', 'test'));
   return out;
 }

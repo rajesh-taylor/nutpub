@@ -2,7 +2,7 @@
 // the stage, the live light, the replay, the chat and what this phone holds.
 import { startReplay, endReplay, replayNow, replayFor as replayOf } from './replay.js';
 import { one, all, run, kv } from './db.js';
-import { current, showOf, calledOff, publicShow, opensAt, stageNow, pollEvery, gigOver, freeStatus, ukDate } from './shows.js';
+import { current, showOf, calledOff, publicShow, opensAt, stageNow, pollEvery, gigOver, freeStatus, ukDate, ticketsOut } from './shows.js';
 import { liveNow, freeUntil } from './live.js';
 import { json, body, now } from './http.js';
 import { modOf, modSeen } from './mods.js';
@@ -40,7 +40,7 @@ export function mountNight(route, crew) {
       const { show, called } = await current(c);
       const off = calledOff({ called });
       const date = show.date || (off ? called.was : '');
-      if (endsTooSoon({ tickets: (await one('SELECT COUNT(*) AS n FROM tickets')).n, postponed: off === 'postponed', date, today: ukDate() })) {
+      if (endsTooSoon({ tickets: await ticketsOut(show), postponed: off === 'postponed', date, today: ukDate() })) {
         return json({ error: 'too_soon', detail: off === 'postponed' ? 'This gig is postponed. See Plan gig.' : date ? `People have tickets for ${dayShort(date)}. ${{ open: 'Start stream', on: 'Start show', closed: 'End night' }[stage]} works from that day.` : 'People have tickets, and this gig has no date. Set it on Plan gig.' }, 409);
       }
     }

@@ -2,7 +2,7 @@
 import { pounds, waysOf } from '../ticketview.js';
 import { blindFor } from '../ticket.js';
 import { DEMO_PAY } from '../demo.js';
-import { $, say, wait, post, stripeInfo, show, kind, KEEP, DEMO_CARD, BOTH, pence, cardOk, payable, artist, pass, ensurePass, myDoor, door, setDoor, setOver } from './base.js';
+import { $, say, wait, post, stripeInfo, show, kind, KEEP, DEMO, DEMO_CARD, BOTH, pence, cardOk, payable, artist, pass, ensurePass, myDoor, door, setDoor, setOver } from './base.js';
 import { cardButton } from './cards.js';
 import { refund } from './gig.js';
 import { landed, ticketWords } from './bought.js';
@@ -106,7 +106,7 @@ async function payDemo() {
 
 export function cardStart() {
   if (DEMO_CARD) {
-    $('pay-card').querySelector('small').textContent = DEMO_PAY.card;
+    if (DEMO) $('pay-card').querySelector('small').textContent = DEMO_PAY.card; // an invited stage's has its Demo tag, once
     $('pay-card').onclick = payDemo;
     return;
   }

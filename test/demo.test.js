@@ -91,9 +91,9 @@ test('get the ticket, check it in at the door, once; nothing outside is asked an
   const free = await k.call('POST', '/api/door/free', { 'X-Pass': pass }, { blind: t.B_ });
   assert.equal(free.status, 200, free.text);
   const qr = async () => doorProof(t, unblind(t, free.sig, (await k.on(gigKey)).pub), stepAt(Date.now()));
-  // The real door, on the artist's side: weeks early, it says which night, and the ticket isn't used up.
+  // A real door, on the artist's side: it's a Demo ticket, whatever the night (fr01), and it isn't used up.
   const early = await k.call('POST', '/api/door/scan', { 'X-Admin': SETUP }, { proof: await qr() });
-  assert.deepEqual([early.result, early.date], ['night', demoDay(4)]);
+  assert.equal(early.result, 'demo');
   assert.equal(await k.on(() => count('door_in')), 0);
   // The demo's own door.
   assert.equal((await k.call('POST', '/api/door/try', {}, { proof: await qr() })).result, 'in');

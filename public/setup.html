@@ -157,7 +157,7 @@
           <p class="shelf-group" data-room="cellar" data-artist>If you sell tickets</p>
           <!-- Cellar: card payments (session 62). Shown only when this site has Stripe keys; filled by the script below. -->
           <section class="panel wide" id="stripe-card" data-room="cellar" data-artist hidden>
-            <h2>Card payments</h2>
+            <h2>Card payments <span class="demo-tag real">Demo</span></h2>
             <p class="replay-sub">The money goes straight to your own Stripe account; Stripe takes its fee and the NutPub’s 10%, then pays you. The NutPub never holds it.</p>
             <div class="words-line" id="stripe-line" role="status"><span>Asking Stripe…</span></div>
             <p class="stripe-badge"><img src="/badges/powered-by-stripe.svg" alt="Powered by Stripe" height="26"></p>
@@ -215,7 +215,7 @@
                 <label class="field expect" id="expect-field" hidden><span class="expect-top">What to expect <span id="expect-count" aria-live="off"></span></span>
                   <textarea rows="2" data-path="description" id="expect" maxlength="120"></textarea></label>
                 <div class="price-row" data-price="ticket" data-when="ticket.on">
-              <label class="field fiat">Price<span class="gbp"><span aria-hidden="true">£</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-path="ticket.fiat" aria-label="Ticket price in pounds"></span></label>
+              <label class="field fiat">Price <span class="demo-tag money">Demo</span><span class="gbp"><span aria-hidden="true">£</span><input type="number" min="0.01" step="0.01" inputmode="decimal" data-path="ticket.fiat" aria-label="Ticket price in pounds"></span></label>
               <span class="about" aria-hidden="true">≈</span>
               <div class="field sats-field"><label for="ticket-sats">Bitcoin price in Sats</label>
                 <span class="sats-box"><input id="ticket-sats" type="number" min="1" step="1" inputmode="numeric" data-path="ticket.price">
@@ -239,7 +239,7 @@
                 </div>
               </div>
               <div class="half" data-night="both stream">
-                <h3 class="step-head">Fans at home</h3>
+                <h3 class="step-head">Fans at home <span class="demo-tag money">Demo</span></h3>
                 <div class="home-choices">
             <label class="choice"><input type="radio" name="home" data-path="stream.mode" value="ticket"> <span><b>Watch online</b></span></label>
                 <div class="price-row online-row" data-price="online" data-when="stream.mode=ticket">
@@ -387,7 +387,7 @@
             </div>
             </div>
             <div id="tips-card">
-            <h3 class="sub">Tip button</h3>
+            <h3 class="sub">Tip button <span class="demo-tag money">Demo</span></h3>
             <p class="sub-note">One tap, for every fan. Any other amount goes in the comment box.</p>
             <label class="field tip-amount">Each tap tips, sats<input type="number" min="21" step="1" inputmode="numeric" data-path="tip.price" placeholder="2100"></label>
             <!-- Card tip buttons (session 82): only once Stripe is connected in Cellar (setup-stripe.js shows it). -->
@@ -412,12 +412,12 @@
             </div>
             <label class="field pin-field">Pinned message <span class="optional">· over the chat; links work here</span><input id="pin-text" maxlength="140" placeholder="e.g. Merch at longy.com · next gig Fri 12 Dec" autocomplete="off"></label>
             <div class="nostr-pair"><label class="choice room-switch"><b>List it live on Nostr</b><input type="checkbox" role="switch" data-path="nostrLive" aria-label="List it live on Nostr"></label>
-            <p class="switch-note">Nostr apps show your gig while it's live.<span id="nostr-practice" hidden> Off on practice gigs.</span></p></div>
+            <p class="switch-note">Nostr apps show your gig while it's live.<span id="nostr-practice" hidden> Off on a demo.</span></p></div>
           </details>
 
           <p class="shelf-group" data-room="cellar" data-artist>If you stream</p>
           <section class="panel wide" id="stream-card" data-room="cellar">
-            <h2>Live stream</h2>
+            <h2>Live stream <span class="demo-tag real">Demo</span></h2>
             <p class="switch-note">Go live from your phone or a laptop.</p>
             <p class="make-row"><button type="button" class="btn quiet" id="make-stream">Make my stream</button></p>
             <details class="more" id="larix" hidden><summary>From your phone</summary>

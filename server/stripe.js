@@ -14,6 +14,7 @@ import { noBadWords } from './wordlist.js';
 import { modOf } from './mods.js';
 import { walletDomain } from './wallets.js';
 import { startCard, heldUp, BUSY } from './limits.js';
+import { held, paidOn } from './onsale.js';
 
 const API = 'https://api.stripe.com';
 const V2_VERSION = '2026-11-18.endive'; // the version Stripe named when it refused v1 accounts (25 Nov 2026)
@@ -52,6 +53,9 @@ export const stageTag = () => stageDb()?.id || 'apex';
 // only (config.js takes test keys only); a real artist still connects their own account. Keep this account when
 // tidying Stripe's test accounts.
 export const DEMO_ACCOUNT = 'acct_1UfoVe9YLAboalr7';
+// Whose account fans' payments go through: the artist's own, or on a stage held to free tickets (onsale.js, fr01) the
+// NutPub's demo account, whatever the artist has connected.
+export const payAccount = async () => (held() ? DEMO_ACCOUNT : stripeAccount());
 const judgeStage = async () => !!(await kv.get('setlist', null))?.only;
 // Session 63b (Rajesh 26 Nov): a judge's stage starts with card tips on, on the demo account, on all three gigs:
 // nothing to press, and a judge who comes back to any gig can tip by card. A stage with its own account keeps it.
@@ -89,10 +93,14 @@ async function status(c) {
 }
 
 // Card tips are on: this site has Stripe keys and the artist's account takes cards (Cellar saw it so).
-export const cardTipsOn = async () => stripeOn() && !!(await kv.get('stripe', null))?.on;
+// fr01: held to free tickets, the demo card works before the artist has connected anything; selling for real, a test key's
+// card buys nothing.
+const realCards = () => stripeOn() && !(paidOn() && testKey());
+export const cardTipsOn = async () => (held() ? stripeOn() : realCards() && !!(await kv.get('stripe', null))?.on);
 // For the fan's page: what Stripe's card box needs (both public: the publishable key and the artist's account id).
 export async function cardTipsInfo() {
-  const saved = stripeOn() ? await kv.get('stripe', null) : null;
+  if (held()) return stripeOn() ? { pk: STRIPE_PUBLISHABLE_KEY, account: DEMO_ACCOUNT, demo: true } : null;
+  const saved = realCards() ? await kv.get('stripe', null) : null;
   return saved?.on ? { pk: STRIPE_PUBLISHABLE_KEY, account: saved.account } : null;
 }
 
@@ -132,7 +140,7 @@ async function oldTips() {
 export async function cardMoney() {
   await oldTips();
   const on = await cardTipsOn();
-  const account = await stripeAccount();
+  const account = await payAccount();
   const tips = await settle('card_tips', account);
   const tickets = await settle('card_tickets', account);
   if (!tips.length && !tickets.length && !on) return null;
@@ -156,13 +164,13 @@ export const fee = (pence) => Math.round((pence * FEE_PERCENT) / 100);
 
 // The words with a card tip (session 62b, the comment box's £ card): the same checks as a sats comment's (links are
 // for the moderators; the slur list and the artist's own words), at most 120 letters (messages.js clips them).
-const cardText = async (c) => String((await body(c))?.text || '');
+export const cardText = async (c) => String((await body(c))?.text || '');
 
 export function mountStripe(route, admin, pass) {
   // Cellar's panel. off: this server has no Stripe keys (a judge sees no panel, nothing changes).
   route('GET', '/api/admin/stripe', admin, async (c) => {
     if (!stripeOn()) return json({ off: true });
-    try { return json(await status(c)); } catch (e) { return json({ error: e.message }, 502); }
+    try { return json({ ...(await status(c)), freeOnly: held() }); } catch (e) { return json({ error: e.message }, 502); }
   });
   // Connect with Stripe: the artist's account (made once, then kept), and a fresh link into Stripe's own pages. Back
   // to Cellar either way (finished, or the link ran out). The page's own address, so localhost comes back to localhost.
@@ -211,6 +219,7 @@ export function mountStripe(route, admin, pass) {
   route('POST', '/api/card-tip', pass, noGuestLinks(cardText), noBadWords(cardText), async (c) => {
     const pence = tipPence((await body(c))?.pence);
     if (!pence) return json({ error: 'A card tip is £2 to £100.' }, 400);
+    if (held()) return json({ error: 'A demo: only the demo card here.', demo: true }, 409);
     const account = await stripeAccount();
     if (!(await cardTipsOn()) || !account) return json({ error: 'Card tips aren’t on for this gig.' }, 400);
     const may = await startCard(c); // one internet address starts so many (limits.js)
@@ -234,7 +243,7 @@ export function mountStripe(route, admin, pass) {
   // tip from a closed tab still lands; whichever comes first keeps it, the other finds it kept.
   route('POST', '/api/card-tip/check', async (c) => {
     const id = String((await body(c))?.id || '');
-    const account = await stripeAccount();
+    const account = await payAccount();
     if (!/^pi_[A-Za-z0-9]{8,64}$/.test(id) || !account) return json({ error: 'Not a card tip.' }, 400);
     try {
       const pi = await stripe('GET', `/v1/payment_intents/${id}?expand[]=latest_charge.balance_transaction`, { account });

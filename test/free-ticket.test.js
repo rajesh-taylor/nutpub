@@ -210,13 +210,15 @@ test('the page’s views: get it, yours, all taken, over, not ready', () => {
   assert.equal(viewOf({ show: clean(gig({ ticket: { free: false, price: 100 } })).show, kind: 'room', over: true }), 'over'); // a paid page too, since fx04: nobody pays for a night that has been
 });
 
-test('the test strip (Test mint, Test sats) is on a paid gig’s ticket and door, never on a free one’s', async () => {
+test('no test strip on any page (fr01): a paid gig’s money says Demo by its price instead, a free one’s page says nothing', async () => {
   const html = async (p) => (await serve(new Request(`http://stage.test${p}`), env())).text();
   await saveShow(gig());
   for (const p of ['/longy', '/ticket', '/door.html', '/longy/poster']) assert.doesNotMatch(await html(p), /Test mint · Test sats/, p);
-  assert.match(await html('/takings'), /Test mint · Test sats/); // the artist's pages keep it
+  assert.doesNotMatch(await html('/takings'), /Test mint · Test sats/);
+  assert.equal((await call('GET', '/api/show')).testMoney, false);
   await saveShow(gig({ ticket: { free: false, price: 88900 } }));
-  for (const p of ['/ticket', '/door.html']) assert.match(await html(p), /Test mint · Test sats/, p);
+  for (const p of ['/ticket', '/door.html']) assert.doesNotMatch(await html(p), /Test mint · Test sats/, p);
+  assert.equal((await call('GET', '/api/show')).testMoney, true);
 });
 
 // ---- One scan (tp09, Rajesh 23 Dec): on a laptop, a button first and no QR; its press shows one QR, and that gives the

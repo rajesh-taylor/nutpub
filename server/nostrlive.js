@@ -13,6 +13,7 @@ import { photoInfo } from './photo.js';
 import { gigPhoto } from '../client/ticketview.js';
 import { nutzapInfo } from './nutzap.js';
 import { artistKey } from './takings.js';
+import { demoGig } from './onsale.js';
 import { verifyEvent } from './nostr.js';
 
 export const LIVE_KIND = 30311;
@@ -108,7 +109,7 @@ async function gigNow(c) {
   // The gig's wide picture (tp09), the 2,560 px copy: the same shot as the ticket page on a laptop.
   const info = await photoInfo(show);
   const pic = Object.values(info.pictures).some(Boolean) ? gigPhoto(show, info).url : null;
-  const on = show.nostrLive ?? !practice;
+  const on = show.nostrLive ?? !(practice || demoGig(show)); // nor a Demo (fr01), unless the artist asks for it
   const build = (d) => listingTags({ d, show, stage, times, opens: opensAt(show), link: `${site}${path}`, image: pic ? `${site}${pic}` : null,
     pubkey: nostr.pubkey, relays: nostr.relays });
   return { on, practice, stage, nostr, gig: `${nightStart}|${show.page}|${show.date}`, build };

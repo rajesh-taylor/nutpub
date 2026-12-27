@@ -57,7 +57,8 @@ export function mountBar(route, crew, barman) {
   route('POST', '/api/bar/scan', barman, async (c) => {
     const p = readProof(str((await body(c))?.proof));
     let y = null; let fresh = false;
-    if (p) { const k = checkProof(p, await gigKey(), stepAt(Date.now())); if (k.signed) { y = k.y; fresh = k.fresh; } }
+    const key = await gigKey();
+    if (p) { const k = checkProof(p, key, stepAt(Date.now())); if (k.signed && key.demo) return json({ result: 'demo', ...(await barCounts()) }); if (k.signed) { y = k.y; fresh = k.fresh; } }
     const out = await barCheck(c, y, fresh);
     if (out.result !== 'ok') return json(out);
     const hold = randomHex(16);

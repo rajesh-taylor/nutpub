@@ -1,7 +1,7 @@
 // The NutPub's pages and API, for one stage at a time: index.js (the Worker) picks the stage and its database, then
 // hands the request here (straight away for Longy's on D1, through the stage's Durable Object for the others).
 // Static files (CSS, JS, fonts, photos) are served by Cloudflare straight from the assets; this answers the pages
-// (to add the TEST banner and fresh ?v= links), the show's own address (/longy) and /api/*.
+// (to add fresh ?v= links), the show's own address (/longy) and /api/*.
 import { qrArt } from '../client/qr-art.js';
 import { configure, VERSION, ASSETS, PASS_KEY, PASS_CERT, GWALLET_KEY, FEE_PERCENT } from './config.js';
 import { speedTag, speedLog } from './speed.js';
@@ -32,13 +32,14 @@ import { mountNostrLive, practiceGig } from './nostrlive.js';
 import { mountStageDoor, closesAt } from './stages.js';
 import { mountJoin } from './join.js';
 import { mountCrew, producerOf } from './crew.js';
-import { mountStripe, cardTipsInfo, stripeOn } from './stripe.js';
+import { mountStripe, cardTipsInfo } from './stripe.js';
 import { mountCardTickets, cardTicketsInfo, demoCard } from './cardticket.js';
 import { roomFull } from './places.js';
 import { mountRefunds, refundsInfo } from './refunds.js';
 import { mountDemoTip } from './demotip.js';
 import { setlist, finished, again, cue, cueTimes, tryNow, showAfresh, FAN_DEMOS, tryAt } from './setlist.js';
 import { keepMoved } from './closing.js';
+import { holdFree, demoGig, held } from './onsale.js';
 import { current, stageNow, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
 
 const routes = [];
@@ -47,7 +48,7 @@ const route = (method, path, ...steps) => routes.push({ method, path, run: chain
 const redirect = (to) => (c) => Response.redirect(new URL(to, c.url), 301);
 
 // ---- Pages. Every page links its CSS and JS with ?v=<this deploy>, so a new deploy is a new URL and phones fetch
-// it at once; on the test mint every page says so, first thing.
+// it at once. No strip across the top since fr01: whatever is a Demo says so itself, beside its price.
 // No other site can show a page inside its own (a press there could be a trick); Show Time, Plan gig and the Mod page show ours.
 const OURS = { 'Content-Security-Policy': "frame-ancestors 'self'", 'X-Frame-Options': 'SAMEORIGIN' };
 const page = (file) => async (c) => {
@@ -55,19 +56,10 @@ const page = (file) => async (c) => {
   if (!res.ok) return null;
   let html = await res.text();
   html = html.replace(/(["'])(\/(?:[a-z-]+\.css|(?:js\/)?[a-z-]+\.js))\1/g, `$1$2?v=${VERSION}$1`);
-  // Rajesh 18 Nov: one strip on every page, the same short words; no name or line on the home page.
   html = html.replace(/<head[^>]*>/, (m) => m + speedTag(c.url)); // session 73: localhost only, with ?speed
-  // Stripe is test mode only (config.js takes sk_test_ keys alone): said too where it's on (Rajesh, tp03).
-  const strip = `Test mint · Test sats${stripeOn() ? ' · Test Stripe' : ''}`;
-  // Not on a free ticket's own pages (wn15): the ticket and its door are real, with no money in them to be a test.
-  const free = ['ticket.html', 'door.html', 'poster.html'].includes(file) && isFree((await current(c)).show);
-  // Nor on a demo's (dg01c): it says itself, in plain words, that nothing is charged.
-  const demo = ['ticket.html', 'index.html'].includes(file) && !!(await tryNow()); // its show too (dg01e2)
-  if (mintTest() && !free && !demo) html = html.replace(/<body[^>]*>/, `$&\n  <div class="test-banner" role="note" data-t="test.banner">${strip}</div>`
-    // Inside the setup page's frames the page already says so: only the phone keeps its own.
-    + '<script>if (top !== self && !/^\\/[a-z0-9-]+$/.test(location.pathname)) document.currentScript.previousElementSibling.remove();</script>');
+  const demo = file === 'index.html' && !!(await tryNow()); // a demo's show (dg01e2)
   // The new show page (dg01e3), on a demo only until sp01: the same page with its own styles, and client/viewer/watch.js lays it out.
-  if (demo && file === 'index.html') html = html.replace('/app.css?', '/watch.css?').replace('<body class="viewer"', '<body class="viewer watch"');
+  if (demo) html = html.replace('/app.css?', '/watch.css?').replace('<body class="viewer"', '<body class="viewer watch"');
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...OURS } });
 };
 route('GET', '/pocket.html', redirect('/wallet.html')); // its name before 6 Oct
@@ -167,7 +159,7 @@ route('GET', '/api/show', async (c) => {
   const list = stageDb().id ? await kv.get('setlist', null) : null;
   const judge = !!list?.only && !FAN_DEMOS[list.at]; // a fan's page only (bt01, bt02, dg01a): no Judges' list
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
-  return json({ ...now, called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, demo: await tryNow(), cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), demoCard: await demoCard(), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, practice: await practiceGig() } : {}) });
+  return json({ ...now, called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, demo: await tryNow(), asDemo: demoGig(now.show), testMoney: mintTest() && !isFree(now.show), cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), demoCard: await demoCard(), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, freeOnly: held(), practice: (await practiceGig()) || demoGig(now.show) } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link. ?to=ticket: the ticket
 // page's own (its Or scan to buy on your phone, 8 Dec: after the start time the gig's link opens the night, not the
@@ -309,6 +301,7 @@ export async function serve(req, env) {
     url.protocol = 'https:'; return Response.redirect(url.toString(), 301); }
   const c = { req, url, params: {}, env };
   try {
+    await holdFree(); // an invited stage: is its gig a Demo or for real? (onsale.js)
     if (await testDown(url)) return new Response('<!DOCTYPE html><p>Down for a test.</p>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
     const method = req.method === 'HEAD' ? 'GET' : req.method;
     for (const r of routes) {

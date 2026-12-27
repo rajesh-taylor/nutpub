@@ -10,6 +10,7 @@ import { json, body, now } from './http.js';
 import { FEE_PERCENT } from './config.js';
 import { cardMoney } from './stripe.js';
 import { mintTest } from './mint.js';
+import { isFree } from '../client/ticketview.js';
 import { gigLine } from './closing.js';
 import { gigNow } from './gate.js';
 import { invoiceFor } from './payout.js';
@@ -97,6 +98,7 @@ export function mountTakings(route, admin) { // the artist's alone: a show produ
       stream: { sats: stream.s, pieces: stream.n },
       tips: { sats: tips.s, count: tips.n },
       nutzaps: { sats: zaps.s, count: zaps.n }, // of the tips, those that came as Nutzaps
+      testMoney: mintTest() && !isFree(await showOf(c)), // Demo, beside the total (fr01)
       feePercent: FEE_PERCENT, // shown as its own line; not taken yet (needs each payment split)
       over: await gigOver(await current(c)), // Finish gig shows once the gig is over
       replay: await replayNow(await showOf(c)), // the replay's days left, for its tile (session 34)

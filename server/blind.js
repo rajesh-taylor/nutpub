@@ -58,10 +58,11 @@ export const shortY = (y) => String(y).slice(2, 18);
 export const nobodysKey = () => hex(getPubKeyFromPrivKey(createRandomSecretKey()));
 
 // ---- Tonight's gig key: made by the server at New night; its private half never leaves the server.
-export function makeGigKey() {
+// demo (fr01): a Demo gig's key. Its signatures say so, and no door lets in a ticket it signed.
+export function makeGigKey(demo = false) {
   const priv = createRandomSecretKey();
   const pub = hex(getPubKeyFromPrivKey(priv));
-  return { priv: hex(priv), pub, id: `00${pub.slice(2, 16)}` };
+  return { priv: hex(priv), pub, id: `00${pub.slice(2, 16)}`, ...(demo ? { demo: true } : {}) };
 }
 
 // The server signs B_ without seeing inside, with a NUT-12 DLEQ proof that tonight's key made it.
@@ -70,7 +71,7 @@ export function signBlind(B_hex, gig) {
   const k = unhex(gig.priv);
   const { C_ } = createBlindSignature(B_, k, gig.id);
   const { e, s } = createDLEQProof(B_, k);
-  return { C_: C_.toHex(true), e: hex(e), s: hex(s), id: gig.id };
+  return { C_: C_.toHex(true), e: hex(e), s: hex(s), id: gig.id, ...(gig.demo ? { demo: true } : {}) };
 }
 
 // The phone checks the proof against tonight's public gig key, then unblinds: C = C_ - rK.
@@ -85,10 +86,12 @@ export function unblind(ticket, sig, K) {
 // ---- At the door. What's signed every 10 seconds: the step, tagged for this one job. v3 since tp04 (10-second steps;
 // v2 was 15-second, v1 30-second): a step number means one time span only, so an older signature never passes.
 export const doorMessage = (step) => `refueler.nutpub.door.v3:${step}`;
+// A Demo ticket's phone signs its step with a tag of its own (fr01), so a door phone with no signal knows one as well.
+export const demoMessage = (step) => `refueler.nutpub.door-demo.v1:${step}`;
 // The QR's payload: nonce (32) ‖ the ticket's key (33) ‖ C (33) ‖ the step (4, big-endian) ‖ its signature (64).
 const SIZE = 32 + 33 + 33 + 4 + 64;
-export function doorProof(ticket, C, step) {
-  const sig = unhex(schnorrSignMessage(doorMessage(step), ticket.key));
+export function doorProof(ticket, C, step, demo = false) {
+  const sig = unhex(schnorrSignMessage((demo ? demoMessage : doorMessage)(step), ticket.key));
   const out = new Uint8Array(SIZE);
   out.set(unhex(ticket.nonce), 0);
   out.set(unhex(ticket.pub), 32);
@@ -110,9 +113,11 @@ export function readProof(text) {
 // The door's first two checks: signed by tonight's gig (kY = C), and fresh (the ticket's key signed this step or the
 // last, 15 to 30 seconds, or the next one for a phone a little fast). The third, first time in, is the server's list.
 export const freshProof = (p, nowStep) => Math.abs(p.step - nowStep) <= 1 && schnorrVerifyMessage(p.sig, doorMessage(p.step), p.pub);
+// Shown by a Demo ticket's phone, however old the picture of it.
+export const demoProof = (p) => schnorrVerifyMessage(p.sig, demoMessage(p.step), p.pub);
 export function checkProof(p, gig, nowStep) {
   let signed = false;
   try { signed = verifyUnblindedSignature({ C: pointFromHex(p.C), secret: utf8.encode(p.secret), id: gig.id }, unhex(gig.priv)); } catch {}
-  const fresh = signed && freshProof(p, nowStep);
+  const fresh = signed && (freshProof(p, nowStep) || (!!gig.demo && Math.abs(p.step - nowStep) <= 1 && demoProof(p)));
   return { signed, fresh, y: signed ? fingerprint(p.secret) : null };
 }

@@ -50,7 +50,7 @@ if (document.body.dataset.room === 'cellar') {
         line.append(el('span', { className: 'stripe-err', textContent: d.error || 'Stripe didn’t answer. Try again in a minute.' }));
       };
       line.replaceChildren(el('span', {}, 'Wired for Stripe Connect. An artist connects their own Stripe once. To try card tips on this gig, use the NutPub’s demo account: nothing to fill in.'), demo, connect('Connect with Stripe', false));
-    } else if (r.state === 'none') line.replaceChildren(el('span', {}, 'Not connected. Fans pay in Bitcoin only.'), connect('Connect with Stripe', true));
+    } else if (r.state === 'none') line.replaceChildren(el('span', {}, r.freeOnly ? 'Fans pay with a pretend card. Connect yours when you like.' : 'Not connected. Fans pay in Bitcoin only.'), connect('Connect with Stripe', !r.freeOnly));
     else if (r.state === 'on' && r.demo) line.replaceChildren(el('span', {}, tick(), 'Connected to the NutPub’s demo Stripe account, test mode. Fans can pay by card too.'), wallets(r.wallets));
     else if (r.state === 'on') line.replaceChildren(el('span', {}, tick(), 'Connected. Fans can pay by card too.'), wallets(r.wallets), open());
     else if (r.state === 'checking' || (back && gaps++ < 5)) {
@@ -68,5 +68,5 @@ if (tipStep && document.body.dataset.room !== 'cellar') {
   let key = null;
   try { key = localStorage.getItem('nutpub-admin'); } catch {}
   if (key) fetch('/api/admin/stripe', { headers: { 'X-Admin': key } }).then((r) => r.json())
-    .then((r) => { tipStep.hidden = r.state !== 'on'; }).catch(() => {});
+    .then((r) => { tipStep.hidden = r.state !== 'on' && !r.freeOnly; }).catch(() => {});
 }

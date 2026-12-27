@@ -25,16 +25,20 @@ export const undoOut = (id, at = now()) => run(`UPDATE door_log SET kind = CASE 
 export const logBack = (id, who, { at = now(), limit = null } = {}) => run(`INSERT OR IGNORE INTO door_log (id, kind, at, who)
   SELECT ?, CASE WHEN ${INSIDE} < ${CAME} THEN 'back' ELSE 'back-none' END, ?, ? WHERE ? IS NULL OR ${INSIDE} < ? OR ${CAME} <= ?`, id, at, who, limit, limit, limit);
 // The door's three checks on a QR (or a door word's proof). result 'ok': let in once marked (markIn). date: this gig's.
-export async function doorCheck(text, date) {
+// demos: a demo's own door, on its own page (/try, door.js): its tickets come in there, and nowhere else.
+export async function doorCheck(text, date, { demos = false } = {}) {
   const p = readProof(text);
   if (!p) return { result: 'unknown', checks: { signed: false } };
-  const { signed, fresh, y } = checkProof(p, await gigKey(), stepAt(Date.now()));
+  const key = await gigKey();
+  const { signed, fresh, y } = checkProof(p, key, stepAt(Date.now()));
   // Not signed by this gig: this stage's own ticket, for another night (its last 31 days of gigs): the night it's for. Anyone
   // else's: not this gig.
   const other = signed ? null : (await oldGigs()).find((g) => checkProof(p, g, stepAt(Date.now())).signed);
+  const demo = !!(signed ? key : other)?.demo && !demos;
   const was = signed ? await one('SELECT at FROM door_in WHERE y = ?', y) : null;
   const early = dayToCome(date, ukDate()); // this gig's own ticket, days before: the night it's for, and it still works then
-  const result = scanAnswer({ signed, otherNight: other, early, was, fresh });
+  const result = scanAnswer({ signed, otherNight: other, early, was, fresh, demo });
+  if (demo) return { result, checks: { signed: false } };
   if (!signed) return other ? { result, date: other.date, checks: { signed } } : { result, checks: { signed } };
   if (early) return { result, date, checks: { signed } };
   const checks = { signed, fresh, first: !was };

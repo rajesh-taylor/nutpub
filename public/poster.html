@@ -34,9 +34,8 @@
     .sheet .qr-box img { width: 62mm; height: 62mm; background: #f2e5ca; padding: 3mm; border-radius: 2mm; }
     .sheet .scan { font: 400 24px/1 var(--poster); letter-spacing: .1em; }
     .sheet .link { font-size: 14px; font-weight: 600; text-align: center; word-break: break-all; }
-    .sheet .strip { flex: none; text-align: center; font: 400 15px/1 var(--poster); letter-spacing: .22em; padding: 8px 0 6px; background: #0e0b08; }
     .tools { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; justify-content: center; padding: 12px; background: rgb(5 9 20 / .94); }
-    @media print { html, body { background: none; } body.poster-page { padding: 0; } .sheet { box-shadow: none; } .tools, .test-banner { display: none; } }
+    @media print { html, body { background: none; } body.poster-page { padding: 0; } .sheet { box-shadow: none; } .tools { display: none; } }
   </style>
 </head>
 <body class="poster-page">
@@ -59,7 +58,6 @@
         <p class="link" id="link"></p>
       </div>
     </div>
-    <p class="strip" id="strip">Test mint demo · no real value</p>
   </article>
   <div class="tools"><button class="btn primary" onclick="print()">Print or save as PDF</button><a class="btn quiet" href="javascript:history.back()">Back</a></div>
   <script type="module" src="/js/poster.js"></script>

@@ -51,25 +51,26 @@ const ticketOf = async (seed) => { if (!made.has(seed)) made.set(seed, await tic
 // The blinded copy for the 402.
 export const blindFor = async (pass, keep = '') => (await ticketOf(b64u(seedFor(pass, keep)))).B_;
 
-// The ticket, signed and unblinded: { t, C }, or null when this browser hasn't its 32 bytes (or no signature yet).
+// The ticket, signed and unblinded: { t, C, demo }, or null when this browser hasn't its 32 bytes (or no signature yet).
 // door: /api/door/me's answer (blind, sig).
 export async function signedTicket(pass, door, keep = '') {
   const k = read(keep);
   const seed = k?.pass === pass ? seedOf(k, keep) : null;
   if (!seed) return null;
   const t = await ticketOf(seed);
-  if (k.C && k.blind === t.B_ && (!door?.sig || k.signedC === door.sig.C_)) return { t, C: k.C };
+  if (k.C && k.blind === t.B_ && (!door?.sig || k.signedC === door.sig.C_)) return { t, C: k.C, demo: !!k.demo };
   if (!door?.sig || door.blind !== t.B_) return null;
   // Tonight's gig key, asked for with no pass: the same for everyone, so the proof shows the gig itself signed it.
   const K = (await fetch('/api/door/gig').then((r) => r.json())).pub;
   const C = unblind(t, door.sig, K);
-  write(keep, { ...k, C, blind: t.B_, signedC: door.sig.C_ });
-  return { t, C };
+  const demo = !!door.sig.demo; // a Demo gig's ticket (fr01): its code is signed with a mark of its own, so a door knows it
+  write(keep, { ...k, C, blind: t.B_, signedC: door.sig.C_, demo });
+  return { t, C, demo };
 }
 // A ticket nobody holds, to look at on a demo's last screen (dg01e2): the door would say no to it.
 export async function standIn() { const t = await ticketFrom(crypto.getRandomValues(new Uint8Array(32))); return { t, C: t.B_ }; }
 // The door QR's proof for one 10-second step: the ticket and the step, signed by the ticket's own key.
-export const proofAt = (mine, step) => doorProof(mine.t, mine.C, step);
+export const proofAt = (mine, step) => doorProof(mine.t, mine.C, step, mine.demo);
 // What the door QR holds: a link this stage's door phone reads (client/scan.js), or the phone's own camera app opens.
 export const doorLink = (mine, step) => `${location.origin}/door.html#d=${proofDigits(proofAt(mine, step))}`;
 // Let in? The phone finds its own fingerprint in the door's list (short form): when, or null.

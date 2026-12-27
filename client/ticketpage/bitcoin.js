@@ -4,7 +4,7 @@ import { W } from '../viewer/received.js';
 import { payments, NOTHING } from '../paying.js';
 import { blindFor } from '../ticket.js';
 import { DEMO_PAY } from '../demo.js';
-import { $, say, wait, healthP, show, DEMO, kind, KEEP, sats, cardOk, payable, pass, ensurePass, myDoor, door, setDoor, setOver, pickKind } from './base.js';
+import { $, say, wait, healthP, info, show, DEMO, kind, KEEP, sats, cardOk, payable, pass, ensurePass, myDoor, door, setDoor, setOver, pickKind } from './base.js';
 import { passHere } from '../two-tickets.js';
 import { landed, ticketWords } from './bought.js';
 import { view, setView, render } from '../ticketpage.js';
@@ -63,7 +63,7 @@ export function bitcoinStart() {
     price = dearer[KEEP] || sats;
     setView('btc');
     $('btc-back').hidden = !waysOf({ show, kind, cardOk, payable, door }).card;
-    $('btc-line').textContent = DEMO ? DEMO_PAY.sats : btcLine(price); // a demo's: nothing to open, copy or scan (ticket.css .tp-try)
+    $('btc-line').textContent = DEMO || info.asDemo ? DEMO_PAY.sats : btcLine(price); // a demo's: nothing to open, copy or scan (ticket.css .tp-try)
     $('btc-fee').textContent = '';
     $('btc-error').hidden = true;
     $('btc-open').hidden = $('btc-scan').hidden = $('btc-qr-box').hidden = $('btc-copy').hidden = $('btc-wait').hidden = false;
@@ -95,7 +95,7 @@ export function bitcoinStart() {
         if (mine !== paying) return;
         // One amount, said whole (Rajesh, session 85b): the price, and the few sats the mint may take on top.
         const extra = need - have - price;
-        if (!DEMO) $('btc-line').textContent = btcLine(need - have);
+        if (!DEMO && !info.asDemo) $('btc-line').textContent = btcLine(need - have);
         $('btc-fee').textContent = feeLine(price, extra);
         $('btc-open').href = `lightning:${request}`;
         const { qrSvg } = await import('../qr.js');

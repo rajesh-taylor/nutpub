@@ -329,12 +329,6 @@ test('a bought ticket shows its door QR at once and says what to do next', () =>
   assert.match(js, /\(NARROW\.matches && !SIDEWAYS\.matches \? document\.querySelector\('\.tk-top'\) : \$\('tp-bought'\)\)\.append\(\$\('tp-keep'\)\)/);
 });
 
-test('the test strip says Test Stripe too where Stripe is on (test keys only)', async () => {
-  configure({ MINT_URL: 'https://mint.test', MINT_TEST: '1', STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_PUBLISHABLE_KEY: 'pk_test_x', ASSETS: env().ASSETS });
-  const html = await (await serve(new Request('http://stage.test/support'), env())).text();
-  assert.match(html, />Test mint · Test sats · Test Stripe</);
-});
-
 test('How fans pay is set once, not per gig: no switches in Plan gig; Cellar’s Stripe line says it (tp04, board tp06)', () => {
   const html = readFileSync('public/setup.html', 'utf8');
   assert.doesNotMatch(html, /How fans pay<\/h2>|Fans pay by|pay-bitcoin|card-tickets-on|Card goes to your Stripe/);

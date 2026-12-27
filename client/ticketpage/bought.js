@@ -7,7 +7,7 @@ import { stepAt, STEP } from '../../server/totp.js';
 import { frameSay, frameRun } from '../qframe.js';
 import { dropMe } from '../kept-ticket.js';
 import { keepPage, dropPage, freshen, wasKept } from '../keep-page.js';
-import { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, offline, ukNow, show, walletCards, path, AS, kind, FREE, DEMO, called, OFF, place, skew, myDoor, door, setDoor } from './base.js';
+import { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, offline, ukNow, info, show, walletCards, path, AS, kind, FREE, DEMO, called, OFF, place, skew, myDoor, door, setDoor } from './base.js';
 import { DEMO_WORDS } from '../demo.js';
 import { COLOURS, SHOT, nightDay, mapInto } from './gig.js';
 import { view, render } from '../ticketpage.js';
@@ -21,7 +21,8 @@ function lines(el, text) {
 }
 function bought() {
   const room = kind === 'room';
-  $('tk-kind').textContent = room ? (DEMO ? DEMO_WORDS.kind : 'Your ticket · the room') : DEMO ? DEMO_WORDS.kindHome : 'Your ticket · watch online';
+  const demo = DEMO || info.asDemo; // an invited organiser's paid gig (fr01) as well as the demos
+  $('tk-kind').textContent = room ? (demo ? DEMO_WORDS.kind : 'Your ticket · the room') : demo ? DEMO_WORDS.kindHome : 'Your ticket · watch online';
   $('tk-artist').textContent = show.artist || '';
   $('tk-artist').classList.toggle('long', (show.artist || '').length > 12);
   // On the gig day the place leads (Rajesh, tp04: getting there is the job now): Tonight, then the venue big with its

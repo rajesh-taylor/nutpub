@@ -7,6 +7,7 @@ import { getRate } from './rate.js';
 import { endReplay } from './replay.js';
 import { endPasses } from './crew.js';
 import { settlePlaces } from './places.js';
+import { demoGig } from './onsale.js';
 import { dearer, pricesOf } from './rules.js';
 import { EXPECT_MAX, expectOf, nightIsOver, ukTime } from '../client/ticketview.js';
 
@@ -236,10 +237,10 @@ export const gigOver = async (settled, at = Date.now()) => (calledOff(settled) ?
 // blind-signed ticket can (blind.js checkProof), so the private half is what's kept, here, and never leaves the server.
 export const OLD_KEY_DAYS = 31;
 const recent = (list, at = Date.now()) => list.filter((g) => Date.parse(`${g.date}T12:00:00Z`) > at - OLD_KEY_DAYS * 86_400_000);
-async function keepOldKey() {
+export async function keepOldKey() {
   const [key, { show }] = [await kv.get('gigKey'), await currentShow()];
   const old = recent(await kv.get('oldGigs', []));
-  if (key?.priv && show.date) old.push({ priv: key.priv, id: key.id, date: show.date });
+  if (key?.priv && (show.date || key.demo)) old.push({ priv: key.priv, id: key.id, date: show.date || ukDate(), ...(key.demo ? { demo: true } : {}) });
   await kv.set('oldGigs', old);
 }
 export const oldGigs = async () => recent(await kv.get('oldGigs', []));
@@ -312,6 +313,10 @@ async function neverDearer(was, show) {
   if (!typing && dearer(show, before)) await kv.set('pricesOn', { at: Date.now(), prices: before });
 }
 
+// Tickets people hold for this gig: they fix its name and its price or none, and its date is moved with care. A Demo's hold
+// nothing (onsale.js): whoever is trying it out may change it all.
+export const ticketsOut = async (show) => (demoGig(show) ? 0 : (await one('SELECT COUNT(*) AS n FROM tickets')).n);
+
 // keep (session 55): a show producer's save. The artist's own fields stay as stored, whatever the page sent: the name
 // and page address (Cellar's You), the Lightning address and the splits (who gets paid).
 export async function saveShow(input, { keep = false } = {}) {
@@ -329,7 +334,7 @@ export async function saveShow(input, { keep = false } = {}) {
   // nothing is saved until they say (happened: 'yes' clears it for the next gig, 'no' moves it, tickets and all).
   if (show.date && show.date !== was.show.date) {
     const past = problems.includes('date.past');
-    const sold = (await one('SELECT COUNT(*) AS n FROM tickets')).n;
+    const sold = await ticketsOut(was.show);
     const closed = (await kv.get('stage')) === 'closed';
     // Plan gig saves while a date is typed: a year half typed (0002) would make the gig look over.
     if (past && (sold || off) && !closed) throw new Error('That date has passed.');
@@ -347,7 +352,7 @@ export async function saveShow(input, { keep = false } = {}) {
   // A new date ends the last gig's replay: the page is the next gig's now (Finish gig alone keeps it, session 34).
   if (show.date && show.date !== was.show.date && (await kv.get('replay', null))) await endReplay();
   // Once a ticket has sold the name and the address are fixed until New night: posters and saved links depend on them.
-  if (off || (await one('SELECT 1 AS x FROM tickets LIMIT 1'))) {
+  if (off || (await ticketsOut(was.show))) {
     const before = (await currentShow()).show;
     // Free or paid is fixed too (wn15): nobody who paid sees it turn free, and a free ticket never turns into a paid night's.
     if (show.ticket.free !== before.ticket.free) ({ show, problems } = clean({ ...input, ticket: before.ticket, ...(before.ticket.free ? { stream: before.stream } : {}) }));
@@ -376,7 +381,8 @@ export async function loadTemplate(name, opts = {}) {
   const row = await one('SELECT settings FROM templates WHERE name = ?', String(name ?? ''));
   if (!row) throw new Error('No template by that name.');
   const show = JSON.parse(row.settings);
-  if (await one('SELECT 1 AS x FROM tickets LIMIT 1')) show.date = (await currentShow()).show.date; // tickets sold: their date stays
+  const { show: now_ } = await currentShow();
+  if (await ticketsOut(now_)) show.date = now_.date; // tickets sold: their date stays
   return saveShow(show, opts);
 }
 

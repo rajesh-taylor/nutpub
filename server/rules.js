@@ -18,8 +18,9 @@ export const endsTooSoon = ({ tickets, postponed = false, date, today }) => tick
 
 // What a scan answers. signed: by this gig's key. otherNight: by the key of another of this stage's nights. early: this
 // gig's day is still to come, so the ticket isn't used up. was: when this ticket came in, or null. fresh: the QR is from
-// now, not a picture of one. 'ok': may come in, once it's marked.
-export function scanAnswer({ signed, otherNight = null, early = false, was = null, fresh }) {
+// now, not a picture of one. demo: a Demo ticket (onsale.js), whatever else it is. 'ok': may come in, once it's marked.
+export function scanAnswer({ signed, otherNight = null, early = false, was = null, fresh, demo = false }) {
+  if (demo) return 'demo';
   if (!signed) return otherNight ? 'night' : 'unknown';
   if (early) return 'night';
   if (was) return 'already';

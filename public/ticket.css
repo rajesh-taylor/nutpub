@@ -25,9 +25,6 @@ body.tp {
 }
 .tp .bb { font-family: var(--poster); font-weight: 400; letter-spacing: .06em; }
 .tp p { margin: 0; }
-/* The demo stages' Test mint strip: this page has no side padding for its -16px to cancel (it made a phone's page 16px
-   too wide, sideways scroll and Payment received cut off at the right). */
-.tp .test-banner { margin: 0; }
 
 /* ---- The picture: the phone's or the laptop's, cropped round its own focus point (client/ticketpage.js drawShot). A logo:
    a sleeve, at the foot of this file. */

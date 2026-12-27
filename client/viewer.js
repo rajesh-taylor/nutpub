@@ -57,7 +57,8 @@ moneyStart1();
 const SHOW_INFO = await ask('/api/show').then((r) => r.json());
 // A demo's show (dg01e2; viewer/try.js), or null: every other gig. No Stripe form on one: its card is the demo's own.
 const TRY = SHOW_INFO.demo ? await import('./viewer/try.js') : null;
-const demoCard = !!(TRY && SHOW_INFO.demoCard);
+const asDemo = !!SHOW_INFO.asDemo; // an invited stage's paid gig (fr01): its ticket says Demo over the code
+const demoCard = !!(TRY && SHOW_INFO.demoCard); // the new show page's; an invited stage's comes with cardTips (cardtip.js)
 if (TRY && top === self && location.hash === '#new') { forgetHere(); history.replaceState(null, '', location.pathname + location.search); } // by the minute there's no ticket page first (dg01f)
 if (TRY) { SHOW_INFO.cardTips = null; await fetch('/api/try/show', { method: 'POST' }).catch(() => {}); } // its chat from the start
 const { mint, show, photo: showPhoto, photos: showPhotos = {}, shelf: showShelf = [], roles: photoRoles = {}, pictures, colours = null, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null } = SHOW_INFO;
@@ -305,7 +306,7 @@ function render() {
   $('save-ticket').hidden = !confirmed;
   if (confirmed) receipt();
   walletLinks(WALLET_CARDS && room && doorCheck && door.ticketKind === 'room' && !closed && !TICKET_VIEW && !door.checkedAt && door.mine);
-  body.classList.toggle('test-mint', !!health.mint.test);
+  body.classList.toggle('as-demo', !!SHOW_INFO.testMoney && !TRY); // Demo, once, on the picture (fr01)
   body.classList.toggle('inside-doors', !$('inside').hidden);
   $('player').hidden = closed && !replaying();
   replayLines(closed);
@@ -402,7 +403,7 @@ function render() {
   $('door-where').hidden = !(passOn && !door.checkedAt);
   $('door-where').textContent = 'Open before you go in for door staff.';
   if (passOn) {
-    $('door-kicker').textContent = [show.date === ukNow().slice(0, 10) ? todayWord(show) : shortDay(show.date && `${show.date}T12:00:00Z`), show.streams && `starts ${show.streams}`].filter(Boolean).join(' · ');
+    $('door-kicker').textContent = [asDemo && 'Demo', show.date === ukNow().slice(0, 10) ? todayWord(show) : shortDay(show.date && `${show.date}T12:00:00Z`), show.streams && `starts ${show.streams}`].filter(Boolean).join(' · ');
     $('door-artist-big').textContent = show.artist || '';
     $('door-venue').textContent = venueName();
   }
@@ -574,4 +575,4 @@ document.body.classList.add('ready'); // the page shows once it knows what to sh
 tick().catch(() => {}).finally(nextTick);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick().catch(() => {}).finally(nextTick); });
 
-export { TRY, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };
+export { TRY, asDemo, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };

@@ -358,7 +358,7 @@ test('Buy a ticket: a fresh stage of its own, opened on /ticket as a fan', async
   const home = readFileSync('public/judge.html', 'utf8');
   assert.match(home, /textContent: 'Buy a ticket'/);
   assert.match(home, /'A demo: nothing is charged\.'/);
-  assert.match(readFileSync('public/ticket.html', 'utf8'), /id="tp-demo" hidden>A demo: nothing is charged\.</);
+  assert.doesNotMatch(readFileSync('public/ticket.html', 'utf8'), /nothing is charged/); // fr01: its Demo chip says it, once
 });
 
 // tp09 (Rajesh 23 Dec): the way back in has one name everywhere, the one people look for.

@@ -42,6 +42,9 @@ export let STRIPE_PUBLISHABLE_KEY = '';
 // Session 81: the signing secret of the NutPub's Connect webhook (Stripe's dashboard, or the Stripe CLI's listen locally),
 // so the NutPub can tell a note really came from Stripe (webhook.js). Unset: no webhook, the fan's page still checks.
 export let STRIPE_WEBHOOK_SECRET = '';
+// Which invited stages sell for real (onsale.js, fr01): the Worker's own secret, their addresses with commas between. Unset:
+// none, only free tickets are real. Read here and nowhere else.
+export let PAID_STAGES = new Set();
 // How much one internet address may take (limits.js, fx02): always counted on the live site; on localhost only with LIMITS=1.
 export let LIMITS = false;
 
@@ -69,6 +72,7 @@ export function configure(env) {
   })();
   UPFRONT = env.UPFRONT === '1';
   LIMITS = env.LIMITS === '1';
+  PAID_STAGES = new Set(String(env.PAID_STAGES || '').toLowerCase().split(/[\s,]+/).filter(Boolean));
   NUTPUB_KEY = /^0[23][0-9a-f]{64}$/.test(String(env.NUTPUB_KEY || '').toLowerCase()) ? env.NUTPUB_KEY.toLowerCase() : '';
   PASS_TYPE = env.PASS_TYPE || '';
   PASS_TEAM = env.PASS_TEAM || '';

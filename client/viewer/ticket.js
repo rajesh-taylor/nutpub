@@ -4,7 +4,7 @@ import { seedFor, keepSeed, seedText, userIdOf, keepSealed, toOpen, signedTicket
 import { passkeysWork, makePasskey, checkPasskey, tidyPasskeys, handleOf, keepHandle } from '../passkey.js';
 import { nightOf, nightWords, todayWord, SHOW_AT } from '../ticketview.js';
 import { shortY } from '../../server/blind.js';
-import { show, colours, pass, judge, judgeGig, door, skew, stage, ukNow, online, MOD, free, spentHere, tippedHere, ticketHere, render, gonePass } from '../viewer.js';
+import { asDemo, show, colours, pass, judge, judgeGig, door, skew, stage, ukNow, online, MOD, free, spentHere, tippedHere, ticketHere, render, gonePass } from '../viewer.js';
 import { tab, showTab } from './layout.js';
 import { WATCH, KEEP, AS, TICKET_VIEW, $, say } from './base.js';
 import { reads } from './money.js';
@@ -190,7 +190,7 @@ export function ticketStart3() {
   $('drink-open').onclick = () => { leaveFull(); showTab('ticket'); $('tab-ticket').scrollIntoView({ block: 'start' }); };
   // The ticket's QR, full screen: big and plain, so the door's camera reads it at once.
   $('door-show').onclick = async () => {
-    $('door-when').textContent = [show.date === ukNow().slice(0, 10) ? todayWord(show) : shortDay(show.date && `${show.date}T12:00:00Z`), venueName()].filter(Boolean).join(' · ');
+    $('door-when').textContent = [asDemo && 'Demo', show.date === ukNow().slice(0, 10) ? todayWord(show) : shortDay(show.date && `${show.date}T12:00:00Z`), venueName()].filter(Boolean).join(' · ');
     $('door-in').hidden = true; $('door-qf').hidden = false; doorBar(); $('door-small').textContent = `${location.host}${location.pathname}`; $('door-small').classList.add('door-url'); // the artist's own address
     // In already, with a Bar collab's drink (session 85c): the same QR, for the bar.
     const forBar = !!door.checkedAt && !!door.drink && !door.drink.poured;

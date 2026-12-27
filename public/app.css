@@ -115,14 +115,6 @@ body.wallet textarea {
 .status { min-height: 1.5em; color: var(--cream); }
 
 /* ---- The TEST banner: on every page while the show runs on the test mint (added by the server) */
-@media (max-width: 699px) { .test-banner .wide-only { display: none; } } /* the home page's line: the name and Test mint on a phone */
-.test-banner {
-  margin: 0 -16px; padding: 7px 16px 6px;
-  padding-top: calc(7px + env(safe-area-inset-top));
-  font: 600 12px/1.2 var(--body); letter-spacing: .04em;
-  color: var(--cream); background: var(--raised); border-bottom: 1px solid var(--line); text-align: center;
-}
-body.board .test-banner, body.judge .test-banner { margin: 0; } /* the artist's pages and the home page have no body padding to cancel: it pushed them 16 px sideways */
 
 /* ---- The viewer page */
 /* The background photo: dimmed, with a little grain, behind everything. */
@@ -142,6 +134,10 @@ body.viewer .money .btn, body.viewer .own .btn:not(.primary) { background: rgb(5
 html:has(body.viewer) { background: var(--deep); }
 .about { max-width: 34em; margin: -8px auto 16px; font-size: 16px; color: var(--cream); }
 .optional { color: var(--smoke); font-size: 14px; }
+/* fr01: Demo, once, beside what it's about. The organiser's pages have theirs in place, shown while the money is test money
+   (.test-money), or while only free tickets go on sale for real (.free-only: the stream, the card). */
+.demo-tag { display: none; margin-left: 10px; padding: 4px 8px 3px; border: 1px solid rgb(242 229 202 / .4); border-radius: 4px; font: 600 13px/1 var(--body); letter-spacing: 0; text-transform: none; color: var(--cream); vertical-align: middle; }
+.test-money .demo-tag.money, .free-only .demo-tag.real { display: inline-block; }
 .small-mark { font-size: clamp(36px, 11vw, 56px); margin-top: 16px; }
 body.viewer .tag { margin-bottom: 18px; }
 /* The player: give it a width of its own (its children are all positioned, so it has none otherwise). */
@@ -235,10 +231,6 @@ body.viewer.full .status {
 }
 body.viewer.full .status:empty { display: none; }
 /* The TEST strip shrinks to a small corner tag, so it stops covering the picture. */
-body.viewer.full .test-banner {
-  position: fixed; z-index: 3; top: calc(8px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left));
-  margin: 0; padding: 4px 8px; font-size: 12px; border: 1px solid var(--line); border-radius: 3px; opacity: .9;
-}
 
 /* ---- The night (Thu 29 Oct): door, welcome, free drink, chat, stage lights, closing time. */
 .masthead .when { margin: -10px 0 16px; font-size: 15px; color: var(--cream); }
@@ -739,7 +731,6 @@ body.wallet-card .bottom .purse .goal #goal-sum { font-size: 26px; letter-spacin
 /* Full screen: the TEST strip across the top, The NutPub under it as on the home page; the bottom bar with ₿ and the
    goals' readout. Playing, the bars fade after a few seconds without the mouse, as on YouTube. */
 .ov-mark, .ov-btc, .ov-goal, #ov-tip, body.full #ov-tip { display: none; }
-body.viewer.full .test-banner { left: 0; right: 0; top: 0; margin: 0; padding: calc(5px + env(safe-area-inset-top)) 16px 4px; font-size: 13px; letter-spacing: .22em; border-radius: 0; opacity: 1; text-align: center; }
 body.viewer.full .ov-mark { display: block; position: absolute; z-index: 2; left: 0; right: 0; top: calc(30px + env(safe-area-inset-top)); margin: 0; text-align: center; font: 400 28px/1 var(--poster); letter-spacing: .08em; text-transform: uppercase; color: var(--cream); text-shadow: 0 2px 10px rgb(5 9 20 / .8); pointer-events: none; }
 /* The Live chip sits under the TEST strip, beside The NutPub, never under the strip (10 Nov). */
 body.viewer.full .live-badge { position: fixed; top: calc(36px + env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); z-index: 3; }
@@ -747,8 +738,8 @@ body.viewer.full .ov-btc { display: inline-flex; align-items: center; gap: 6px; 
 body.viewer.full .ov-btc span { font: 400 17px/1 var(--poster); letter-spacing: .12em; text-transform: uppercase; }
 body.viewer.full .ov-goal:not([hidden]) { display: inline-block; margin-right: 12px; font: 400 17px/1 var(--poster); letter-spacing: .1em; color: var(--cream); white-space: nowrap; }
 body.viewer.full .player .own { position: absolute; z-index: 3; right: max(10px, env(safe-area-inset-right)); bottom: calc(64px + env(safe-area-inset-bottom)); margin: 0; padding: 8px; gap: 6px; border-radius: 6px; background: rgb(5 9 20 / .85); }
-body.viewer.full .bar, body.viewer.full .test-banner, body.viewer.full .ov-mark { transition: opacity .4s; }
-body.viewer.full.idle .bar, body.viewer.full.idle .test-banner, body.viewer.full.idle .ov-mark { opacity: 0; pointer-events: none; }
+body.viewer.full .bar, body.viewer.full .ov-mark { transition: opacity .4s; }
+body.viewer.full.idle .bar, body.viewer.full.idle .ov-mark { opacity: 0; pointer-events: none; }
 body.viewer.full.idle, body.viewer.full.idle .player { cursor: none; }
 body.viewer.full .player .own input { width: 10em; }
 
@@ -874,7 +865,7 @@ body:not(.wallet-card) .goal #goal-sum { justify-self: start; }
 /* Full screen on a phone, typing a tip: the box sits at the top of what the keyboard leaves. */
 body.viewer.full.tip-typing .player .own { position: fixed; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); bottom: auto; margin-top: env(safe-area-inset-top); z-index: 9; justify-content: stretch; }
 body.viewer.full.tip-typing .player .own input { flex: 1 1 auto; width: auto; min-width: 0; }
-body.viewer.full.tip-typing .test-banner, body.viewer.full.tip-typing .player .bar { visibility: hidden; }
+body.viewer.full.tip-typing .player .bar { visibility: hidden; }
 .purse-sum .unit { margin-top: 5px; }
 
 /* ---- Your ticket: the receipt and the one thing to do with it. See-through over the photo in the room. */
@@ -1046,8 +1037,6 @@ body[data-as="room"] .chat > .say { order: 6; }
 #find { margin-top: 10px; }
 .bottom > #find { width: 100%; margin: 12px 0 0; }
 /* The gig page's strip carries The NutPub (12 Nov): its masthead is the artist and the date, closer to the top. */
-body.viewer .test-banner { font-size: 14px; letter-spacing: .12em; }
-.test-banner b { font-weight: 400; }
 body.viewer main { padding-top: 14px; }
 
 body .door-line .door-where { margin: 0; font-size: 15px; line-height: 1.4; text-align: center; color: var(--cream); }
@@ -1222,7 +1211,7 @@ body:has(#stamp:not([hidden])) .judge-line { display: none; }
 body.fan-strip #todo { display: none !important; }
 /* A small phone (Rajesh 20 Nov, iPhone 13 mini): the strip a little higher and tighter, with a gap above the player; the player itself unchanged. */
 @media (max-width: 599px) { .fan-line { margin: 4px 10px 10px; padding: 8px 12px; font-size: 16px; } .fan-line .jl-story { font-size: 14px; } }
-/* Full screen: the list's next step on the picture, top centre, between Live and Test mint. */
+/* Full screen: the list's next step on the picture, top centre, between Live and Demo. */
 .todo-now { display: none; }
 body.one.full .todo-now:not([hidden]) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 12px; position: fixed; z-index: 3; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(64vw, 760px); margin: 0; padding: 8px 14px 7px; border: 1px solid var(--amber); border-radius: 8px; background: rgb(5 9 20 / .85); color: var(--cream); font-size: 16px; line-height: 1.3; text-align: center; pointer-events: none; }
 .todo-now b { font: 600 14px/1 var(--body); letter-spacing: 0; color: var(--amber); white-space: nowrap; }
@@ -1373,14 +1362,13 @@ body.one .door-line .door-where { display: none !important; } /* the tab says it
 
 /* ---- One screen, full screen (session 28, 15 Nov; "Laptop · one full-screen look" on Gig Page Phone Options): the
    picture fills the window above one strip along the bottom (the wallet, the drink, the tip, the comment box with its
-   sats). LIVE and a small TEST MINT chip sit inside the picture; the newest chat lines over its bottom right. */
-.test-chip, .strip[hidden] { display: none; }
+   sats). LIVE and a small Demo chip sit inside the picture; the newest chat lines over its bottom right. */
+.demo-chip, .strip[hidden] { display: none; }
 body.one.full { --strip: 72px; }
-body.one.full .test-banner { display: none; }
 body.viewer.one.full .player { inset: 0 0 var(--strip) 0; }
 body.viewer.one.full .live-badge { position: absolute; top: 16px; left: 16px; }
-body.one.full.test-mint .test-chip { display: block; position: absolute; z-index: 2; top: 17px; right: 16px; padding: 4px 8px; font: 600 12px/1 var(--body); letter-spacing: .04em; color: var(--cream); background: rgb(5 9 20 / .6); border: 1px solid var(--amber); border-radius: 3px; transition: opacity .4s; }
-body.one.full.idle .test-chip { opacity: 0; }
+body.viewer.as-demo .demo-chip { display: block; position: absolute; z-index: 2; top: 17px; right: 16px; padding: 4px 8px; font: 600 12px/1 var(--body); letter-spacing: .04em; color: var(--cream); background: rgb(5 9 20 / .82); border: 1px solid var(--amber); border-radius: 3px; transition: opacity .4s; }
+body.one.full.idle .demo-chip { opacity: 0; }
 body.one.full .ov-btc, body.one.full #ov-tip { display: none !important; }
 body.viewer.one.full .player .own { display: none; }
 body.viewer.one.full .status { top: 56px; }
@@ -1546,7 +1534,6 @@ html:root .stage-head { display: flex; align-items: center; min-height: 64px; pa
 html:root .stage-head .mark { margin: 0; font: 400 32px/1 var(--poster); letter-spacing: .08em; color: var(--cream); }
 html:root .stage-head .nb { color: var(--amber); }
 html:root body.stage .nut-menu { top: calc(env(safe-area-inset-top, 0px) + 10px); }
-html:root body.stage .test-banner ~ .nut-menu { top: calc(env(safe-area-inset-top, 0px) + 42px); } /* session 77: below the Test mint strip, level with the sign */
 html:root .stage h1 { color: var(--cream); }
 html:root .stage main { justify-content: center; }
 html:root #theirs:not([hidden]) { display: flex; flex-direction: column; width: 100%; max-width: 440px; box-sizing: border-box; margin: 0 auto; padding: 28px 28px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--midnight); text-align: left; }
@@ -1621,6 +1608,7 @@ html:root .judge-line.page-judge { margin: 22px 0 6px; text-align: left; }
   body.one .card-side { padding: 0 0 0 22px; border-top: 0; border-left: 1px solid rgb(239 227 200 / .14); }
   body.one .card-amounts .btn { flex: none; min-height: 52px; padding: 0 22px; }
 }
+.card-tip-box .card-demo { margin: 0; font-size: 15px; color: var(--soft, var(--cream)); } /* fr01: the demo card, in the form's place (cardtip.js) */
 .card-tip-box { display: grid; gap: 12px; padding: 14px; border: 1px solid rgb(239 227 200 / .14); border-radius: 8px; }
 .card-tip-box > [hidden] { display: none !important; }
 .card-other { display: flex; align-items: center; gap: 8px; max-width: 220px; font: 400 26px/1 var(--poster); }
@@ -1678,7 +1666,7 @@ html:root .chat-lines .amt.by-card, html:root .lines .amt.by-card { background: 
 /* Laptop: top right, over the chat's heading: the tip buttons (bottom left) and the comment box (bottom right) stay free
    for the next tip. */
 @media (min-width: 900px) { .received { left: auto; right: max(20px, env(safe-area-inset-right)); top: 20px; bottom: auto; width: min(440px, calc(100vw - 40px)); } }
-/* Full screen: top right too, under Test mint, where the chat over the picture is empty (its newest lines are at the
+/* Full screen: top right too, under Demo, where the chat over the picture is empty (its newest lines are at the
    bottom); the controls and the exit button stay free. */
 body.one.full .received { left: auto; top: calc(48px + env(safe-area-inset-top)); bottom: auto; right: max(16px, env(safe-area-inset-right)); width: min(400px, calc(100vw - 32px)); }
 @media (prefers-reduced-motion: no-preference) { .received:not([hidden]) { animation: received-in .35s ease-out; } @keyframes received-in { from { opacity: 0; } } }

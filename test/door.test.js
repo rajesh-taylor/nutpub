@@ -742,6 +742,7 @@ test('a practice stage can be made to fail for a few minutes, by its artist only
   Date.now = () => realNow() + 36 * 60_000;
   assert.equal(await page('/api/show'), 200);
   assert.equal((await down(0)).status, 200);
-  const kept = sqliteStage(fakeStorage(), { id: STAGE, adminKey: SETUP, kept: true });
+  const store = fakeStorage(); store.sql.exec(readFileSync('schema.sql', 'utf8'));
+  const kept = sqliteStage(store, { id: STAGE, adminKey: SETUP, kept: true });
   assert.equal((await withStage(kept, () => serve(new Request(`https://${STAGE}.thenutpub.com/api/admin/test-down`, { method: 'POST', headers: { 'X-Admin': SETUP, 'Content-Type': 'application/json' }, body: '{"minutes":5}' }), env))).status, 403);
 });

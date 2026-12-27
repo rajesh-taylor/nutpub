@@ -2,7 +2,7 @@
 // note only says which payment: the stage asks Stripe itself what happened to it, on its own artist's account, and
 // does what the fan's page would have done (a card tip kept and in the chat, a ticket made), once. Refunds the artist
 // gives in Stripe: kept for Takings, the NutPub's fee given back in the same share, a ticket refunded in full stopped.
-import { stripe, stripeAccount, stageTag, landTip } from './stripe.js';
+import { stripe, payAccount, stageTag, landTip } from './stripe.js';
 import { landTicket, ticketRefunded } from './cardticket.js';
 import { run, one } from './db.js';
 
@@ -23,7 +23,7 @@ export async function feeBackFor(charge, amount) {
 
 // One note: { type, pi, account }. Gives back { retry: true } when it should come again later (Stripe resends).
 export async function onStripeEvent({ type, pi: id, account }) {
-  if (!account || account !== (await stripeAccount())) return { ignored: 'account' };
+  if (!account || account !== (await payAccount())) return { ignored: 'account' };
   const pi = await stripe('GET', `/v1/payment_intents/${id}?expand[]=latest_charge.balance_transaction`, { account });
   if (pi.metadata?.stage !== stageTag()) return { ignored: 'stage' }; // the demo account is shared by judges' stages
   const what = pi.metadata?.nutpub;

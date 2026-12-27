@@ -25,9 +25,8 @@ const total = show.ticket.price || 0; // 85c: a Bar collab is in the one price, 
 $('price').innerHTML = '';
 const b = document.createElement('b');
 const free = show.ticket.on && show.ticket.free; // wn15
-b.textContent = free ? 'Free ticket.' : `Privacy ticket: ${n(total)} sats.`;
+b.textContent = free ? 'Free ticket.' : `${info.testMoney ? 'Demo · ' : ''}Privacy ticket: ${n(total)} sats.`; // fr01: Demo, beside the price
 $('price').append(b, document.createElement('br'), free ? 'One press on your phone. No email, no account.' : 'Pay with card or bitcoin (Cashu ecash). With ecash, nobody learns who you are.');
-$('strip').hidden = !!free || !!off;
 $('price').hidden = !!off; // nothing to get while it's off: the QR opens the page that says so
 if (off) document.querySelector('.scan').textContent = 'Scan for the news';
 $('qr').src = '/api/show/qr.svg';

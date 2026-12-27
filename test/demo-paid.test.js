@@ -9,7 +9,7 @@ import { withStage, sqliteStage, kv, all } from '../server/db.js';
 import { configure } from '../server/config.js';
 import { showOf, currentShow } from '../server/shows.js';
 import { setlist, TRY, ONLY, GIGS_FOR_TEST } from '../server/setlist.js';
-import { DEMO_ACCOUNT } from '../server/stripe.js';
+import { DEMO_ACCOUNT, payAccount } from '../server/stripe.js';
 import { demoCard } from '../server/cardticket.js';
 import { ticketFrom, unblind, doorProof, isPoint, nobodysKey } from '../server/blind.js';
 import { gigKey } from '../server/tickets.js';
@@ -193,7 +193,7 @@ test('the demo card is refused everywhere but a demo’s own stage', async () =>
   await shut('a real gig');
 });
 
-test('never with a live Stripe key, and never on an invited artist’s stage, whatever its setlist says', async () => {
+test('never with a live Stripe key; on an invited artist’s stage only while it’s held to free tickets, and never on their account (fr01)', async () => {
   for (const key of ['sk_live_x', 'rk_live_x', '', 'nonsense']) {
     await start('ravens');
     configure({ ...k.env, STRIPE_SECRET_KEY: key });
@@ -201,11 +201,14 @@ test('never with a live Stripe key, and never on an invited artist’s stage, wh
   }
   for (const key of ['sk_test_x', 'rk_test_x']) { await start('ravens', { STRIPE_SECRET_KEY: key }); assert.equal(await k.on(demoCard), true, key); }
   const kept = sqliteStage(k.store, { id: STAGE, adminKey: SETUP, kept: true });
-  await withStage(kept, async () => { assert.equal((await kv.get('setlist')).only, true); assert.equal(await demoCard(), false); });
+  await withStage(kept, async () => { await kv.set('stripe', { account: 'acct_theirs', on: true });
+    assert.equal(await demoCard(), true); assert.equal(await payAccount(), DEMO_ACCOUNT);
+    kept.mint = 'https://real.test'; configure({ ...k.env, PAID_STAGES: STAGE }); // switched on
+    assert.equal(await demoCard(), false); assert.equal(await payAccount(), 'acct_theirs'); });
 });
 
 test('the page: the demo card needs the server’s word, brings no Stripe script, and says nothing is charged', () => {
-  assert.match(page('client/ticketpage/base.js'), /const DEMO_CARD = DEMO && !!info\.demoCard;/);
+  assert.match(page('client/ticketpage/base.js'), /const DEMO_CARD = !!info\.demoCard && !PREVIEW;/);
   const card = page('client/ticketpage/card.js');
   const mine = card.slice(card.indexOf('async function payDemo'), card.indexOf('export function cardStart'));
   assert.doesNotMatch(mine, /openCard|cardtip|stripeFields/);

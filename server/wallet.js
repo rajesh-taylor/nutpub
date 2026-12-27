@@ -1,6 +1,7 @@
 // The venue ticket as a wallet card (.pkpass): Apple Wallet, and open wallets on Android (Catima, PassAndroid) read
 // the same file. Made on the spot from the ticket's door code; nothing is kept. The card holds the door QR (the
 // same link as the page's), the artist, venue and date: no name, no email, nothing about who bought it.
+import { demoGig } from './onsale.js';
 import { siteUrl } from './db.js';
 import { PASS_KEY, PASS_CERT, PASS_TEAM, PASS_TYPE } from './config.js';
 import { one } from './db.js';
@@ -79,7 +80,7 @@ export async function roomTicket(c) {
   if (!(show.ticket.on && show.door.on)) return { refused: json({ error: 'off', detail: 'This gig has no door check, so no card.' }, 409) };
   if (await gigOver(await current(c))) return { refused: json({ error: 'over', detail: 'This gig is over.' }, 410) };
   if (!(await one("SELECT 1 AS x FROM tickets WHERE code = ? AND kind = 'room'", code))) return { refused: json({ error: 'unknown' }, 404) };
-  return { show, code };
+  return { show: demoGig(show) ? { ...show, artist: `Demo · ${show.artist || 'The show'}` } : show, code }; // fr01: a Demo's card says so by the name
 }
 
 export function mountWallet(route) {

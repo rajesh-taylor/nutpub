@@ -160,10 +160,9 @@ export function judgeBoxStart3() {
   $('tabs').onclick = (e) => { const b = e.target.closest('button[data-tab]'); if (b) { showTab(b.dataset.tab); scrollTo(0, 0); } };
   $('tabs').hidden = false;
   $('tab-tip').hidden = $('tab-ticket').hidden = false;
-  if (top !== self) { // inside a host page: it has its own way out, and its own test strip
+  if (top !== self) { // inside a host page: it has its own way out
     $('back-link').remove();
     body.classList.add('in-frame');
-    document.querySelector('.test-banner')?.remove();
   }
 }
 

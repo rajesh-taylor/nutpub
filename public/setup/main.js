@@ -467,6 +467,8 @@ try {
     $('crew-intro').textContent = `The stream is here. ${who === 'the artist' ? 'The artist’s' : `${who}’s`} passkey, 12 words, photos and crew stay with ${who}.`;
     $('next-gig').querySelector('p').textContent = `This gig is over. ${who === 'the artist' ? 'The artist moves' : `${who} moves`} the money and presses Finish gig on Takings; then Plan gig opens for the next one, same settings. Or give the next gig its date here.`;
   }
+  document.body.classList.toggle('test-money', !!first.mint?.test); // Demo, beside the prices and the tips (fr01)
+  document.body.classList.toggle('free-only', !!first.freeOnly); // and by the stream and the card, on an invited stage
   if (first.judge) document.body.dataset.judge = '1'; // Cellar's shelf leaves a judge's cards to the Judges line (shelf.js)
   judgeStage = !!first.judge; // a judge's stage turns the door on without asking the venue (crew.js)
   saved(first);

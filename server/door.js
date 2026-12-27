@@ -52,7 +52,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   // list; only the day is let off, as the demo's night is weeks away (a real door says Not tonight).
   route('POST', '/api/door/try', async (c) => {
     if (!(await tryNow())) return json({ error: 'not_found' }, 404);
-    const { y, ...out } = await doorCheck(str((await body(c))?.proof), '');
+    const { y, ...out } = await doorCheck(str((await body(c))?.proof), '', { demos: true });
     return json(out.result === 'ok' ? await markIn(y, out.checks, { limit: (await showOf(c)).capacity }) : out);
   });
   // ---- Inside now (wn14 Part B). One out: a press, a count. Undo takes a press back.

@@ -576,3 +576,4 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
 .board .panel.shelf.plain .shelf-head { cursor: default; }
 .board .panel.shelf.plain .shelf-pm { visibility: hidden; }
 .board .panel.shelf.plain .shelf-name { color: var(--smoke); }
+.board .fiat .demo-tag { margin: -4px 0 -3px 5px; padding: 3px 6px 2px; font-size: 12px; } .board h3 .demo-tag { margin-left: 10px; } /* fr01: beside the price, on its own line's height */

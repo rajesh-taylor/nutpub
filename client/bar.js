@@ -36,6 +36,7 @@ const WORDS = {
   already: (o) => ['stop', '✕', 'Already poured', `At ${atClock(o.at)}. Don’t pour.`],
   door: () => ['stop', '✕', 'Door first', 'Not scanned in yet.'],
   unknown: () => ['stop', '✕', 'Not tonight’s gig', 'Don’t pour.'],
+  demo: () => ['stop', '✕', 'Demo ticket', 'Don’t pour.'],
   stale: () => ['retry', '↻', 'Old QR', 'A screenshot or a sleeping phone. Ask them to open their ticket, then scan again.'],
   expired: () => ['retry', '↻', 'Scan again', 'That scan is over two minutes old.'],
   full: () => ['stop', '✕', 'Don’t pour', 'Every ticket sold has had its drink.'],

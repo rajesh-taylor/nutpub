@@ -8,6 +8,7 @@ import { currentShow, gigOver, calledOff, dropOldKeys, ukDate, doorsAt } from '.
 import { cancelItself } from './plans.js';
 import { recordings, deleteRecording, EVERY } from './live.js';
 import { gigNow } from './gate.js';
+import { demoGig } from './onsale.js';
 import { FEE_PERCENT } from './config.js';
 import { closeReplay } from './replay.js';
 import { cardMoney } from './stripe.js';
@@ -50,7 +51,7 @@ export async function gigLine(show, c) {
     tipPence: c.tipPence, ...(c.tickets ? { tickets: c.tickets, ticketPence: c.ticketPence } : {}), // tickets by card: session 80
     ...(c.refunds ? { refunds: c.refunds, refundPence: c.refundPence, ticketsBack: c.ticketsBack } : {}), // refunds in Stripe: session 81
   } : null;
-  return { start, gig, date: show.date, page: show.page, artist: show.artist, venue: (show.venue || '').split(',')[0].trim(),
+  return { start, gig, ...(demoGig(show) ? { demo: true } : {}), date: show.date, page: show.page, artist: show.artist, venue: (show.venue || '').split(',')[0].trim(),
     tickets: { room: t.room, home: t.home, roomCard: t.roomCard, homeCard: t.homeCard, inside: t.inside, sats: t.ticketSats, roomSats: t.roomSats, ...(show.ticket.free ? { free: true } : {}) }, tips: t.tips, tipsN: t.tipsN, home: t.homeSats, replay: t.replaySats,
     drinks: t.drinks, drinksN: t.drinksN, poured: t.poured, ...(show.drink?.mode === 'artist' ? { drinksAll: t.room } : {}), sats, feePercent: FEE_PERCENT, ...(card ? { card } : {}),
     upfront: (await kv.get('freePaid', null))?.sats || 0, // a free stream, paid before the gig (session 35)

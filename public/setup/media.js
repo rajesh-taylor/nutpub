@@ -13,7 +13,7 @@ async function goalPreview() {
 // ---- The live stream: made through Cloudflare Stream; Larix is set up by scanning its QR.
 let larixFor = null;
 async function larix() {
-  const k = show?.live?.key || '';
+  const k = document.body.classList.contains('free-only') ? '' : show?.live?.key || ''; // a Demo's stream is a film: no key (fr01)
   if (k === larixFor) return;
   larixFor = k;
   $('make-stream').textContent = k ? 'Stream made ✓' : 'Make my stream';
@@ -48,7 +48,11 @@ export function mediaStart() {
   $('make-stream').onclick = async () => {
     $('make-stream').disabled = true;
     status('Making your stream…', 'todo');
-    try { saved(await api('POST', '/api/admin/live')); $('larix').open = true; status('Your stream is ready: scan the code with Larix.', 'ok'); }
+    try {
+      const made = await api('POST', '/api/admin/live');
+      if (made.demo) status('Ready: a film plays on your show page.', 'ok');
+      else { saved(made); $('larix').open = true; status('Your stream is ready: scan the code with Larix.', 'ok'); }
+    }
     catch (err) { status(`Stream not made: ${err.message}`, 'bad'); }
     $('make-stream').disabled = false;
   };

@@ -18,6 +18,7 @@ import { onStripeEvent } from './stripe-events.js';
 import { currentShow, stageNow } from './shows.js';
 import { inviteInfo, joinCrew, crewCode } from './crew.js';
 import { Counts, keepHeld } from './limits.js';
+import { holdFree } from './onsale.js';
 
 // The stage's own id and setup key, in its kv table. Never 'stage': that's the gig's doors/open/on/closed.
 const SELF = 'stage-self';
@@ -73,6 +74,7 @@ export class Stage extends DurableObject {
     sql.exec('INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)', SELF, JSON.stringify({ id, adminKey: randomHex(32), made: new Date().toISOString(), ...(kept ? { kept: true, who: String(who || '').slice(0, 40) } : {}), ...(kept && /^https:\/\//.test(mint || '') ? { mint } : {}) }));
     this.db = null;
     const db = this.ready();
+    if (db.kept) await withStage(db, () => kv.set('soldBefore', '')); // nothing was on sale before it was made (onsale.js)
     if (rate) await withStage(db, () => seedRate(rate)); // the site's rate, so the example gigs' prices need no fetch (wn14a)
     if (!db.kept) await withStage(db, () => setlist(this.env, only)); // the example gigs (or the one), this stage's own copies
     if (only) await withStage(db, () => demoOn()); // a judge's gig: card tips on, on the demo account (session 63b)
@@ -115,7 +117,7 @@ export class Stage extends DurableObject {
   }
   async close(at) {
     const db = this.ready();
-    return db ? withStage(db, () => closeNights(at)) : null;
+    return db ? withStage(db, async () => { await holdFree(); return closeNights(at); }) : null;
   }
   // Closed for good, 7 days after it was made (stages.js): Stream's recordings and input, its photos, then every row and
   // the alarm. If one of them can't go now, the stage stays and tomorrow's clean-up tries again.
@@ -130,12 +132,12 @@ export class Stage extends DurableObject {
   // A note from Stripe about one of this stage's card payments (webhook.js, session 81): checked by asking Stripe.
   async stripeEvent(ev) {
     const db = this.ready();
-    return db ? withStage(db, () => onStripeEvent(ev)) : { ignored: 'no_stage' };
+    return db ? withStage(db, async () => { await holdFree(); return onStripeEvent(ev); }) : { ignored: 'no_stage' };
   }
   // The practice stream's 20 minutes are up (live.js).
   async alarm() {
     const db = this.ready();
-    if (db) await withStage(db, () => stopPractice());
+    if (db) await withStage(db, async () => { await holdFree(); return stopPractice(); });
   }
   async fetch(req) {
     const db = this.ready();

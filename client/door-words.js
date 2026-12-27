@@ -16,6 +16,7 @@ export const ANSWERS = {
   off: { colour: 'check', mark: '⏸', word: 'Door off', line: 'The artist hasn’t turned the door on.', next: '' },
   postponed: { colour: 'check', mark: '⏸', word: 'Postponed', line: 'Tickets work on the new date.', next: '' }, // mo36a: a door phone already open when the artist pressed it
   cancelled: { colour: 'no', mark: '✕', word: 'Cancelled', line: 'This one isn’t happening.', next: '' },
+  demo: { colour: 'no', mark: '✕', word: 'Demo ticket', line: 'Only for trying things out.', next: 'The artist can help.' }, // fr01: never a way in, at any door
   wait: { colour: 'check', mark: '↻', word: 'Try again', line: 'No answer just now.', next: 'Scan again.' },
   nope: { colour: 'no', mark: '✕', word: 'Sorry', line: 'Not a ticket for this gig.', next: 'The artist can help.' },
 };
@@ -31,7 +32,7 @@ const byDay = (t) => t.replace(/([Tt]h(?:is|e)) (gig|night)/g, '$1 meetup').repl
 const DAY_ANSWERS = [ANSWERS, FREE_ANSWERS].map((all) => Object.fromEntries(Object.entries(all).map(([k, a]) => [k, { ...a, word: byDay(a.word), line: byDay(a.line), next: byDay(a.next), ...(a.warm && { warm: 'Good to see you!' }) }])));
 export const answersFor = (free, meetup = false) => (meetup ? DAY_ANSWERS[free ? 1 : 0] : free ? FREE_ANSWERS : ANSWERS);
 // The server's answer (POST /api/door/scan) → the table's.
-export const answerOf = (result) => ({ in: 'in', back: 'back', already: 'already', night: 'night', full: 'full', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off', postponed: 'postponed', cancelled: 'cancelled' })[result] || 'nope';
+export const answerOf = (result) => ({ in: 'in', back: 'back', already: 'already', night: 'night', full: 'full', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off', postponed: 'postponed', cancelled: 'cancelled', demo: 'demo' })[result] || 'nope';
 // A ticket let in under 30 s ago is Come in again on the phone that let it in (the double scan); on any other door phone the
 // helper is told. Only the phone knows which it was (its own list, hereAt): the server never keeps which phone scanned whom.
 export const scanAnswer = (out, hereAt, now = Date.now()) => (out.again && !(now - hereAt < 60_000) ? 'other' : answerOf(out.result));

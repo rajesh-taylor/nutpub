@@ -104,6 +104,7 @@ async function refresh() {
   sums = {
     tickets: all('ticket'), ticketsN: count('ticket'), tips: all('tip'), tipsN: count('tip'), zaps, home: all('piece'), replay: all('replay'), replayN: count('replay'), replayOn: takings.replay,
     line: takings.line, // the receipt (kp01)
+    test: !!takings.testMoney,
     bar: takings.bar || null, came, // a Bar collab: { poured, sold }
     late: lateWaiting(), // an old gig's unpoured drinks, still locked to the bar's key: Move takes them by the refund path
     feePercent: takings.feePercent ?? 10,
@@ -165,6 +166,7 @@ function paint() {
   $('wrap').hidden = !view;
   $('btc').hidden = !!view || !!k;
   for (const id of ['big', 'unit', 'in-wallet']) if (view) $(id).hidden = true;
+  $('page').classList.toggle('test-money', s.test && !view); // Demo, by the total; the receipt has its own line
   if (!view) { $('big').hidden = false; $('unit').hidden = false; }
   if (view) drawWrap(view, s);
   document.body.classList.toggle('free-night', freeNight && !view); // night-takings.html hides the money parts
