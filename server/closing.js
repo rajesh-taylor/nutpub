@@ -162,6 +162,8 @@ export async function closeNights(at = Date.now()) {
       // One NOT EXISTS a table: D1 refuses a UNION of this many.
       sql(`DELETE FROM passes WHERE created < ? ${PASS_TABLES.map((t) => `AND NOT EXISTS (SELECT 1 FROM ${t} WHERE ${t}.pass = passes.id)`).join(' ')}`, old)]);
   }
+  // Sats on their way whose artist never came back to see them land: the mint's numbers go, long after they ran out (ms01a).
+  await run('DELETE FROM moving WHERE at < ?', at - KEEP_LONG * DAY);
   await closeReplay(at);
   // The recordings: each one 7 days after it was made. One that's still recording is left alone.
   try {

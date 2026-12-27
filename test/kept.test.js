@@ -168,17 +168,17 @@ test('a paid one is never refused for a box that isn’t there, or a word that c
 
 // ---- Databases from before.
 const OLD = readFileSync('schema.sql', 'utf8').replace(/CREATE TABLE IF NOT EXISTS locked \([\s\S]*?\n\);/, `CREATE TABLE IF NOT EXISTS locked (id INTEGER PRIMARY KEY, token TEXT NOT NULL, sats INTEGER NOT NULL,
-  kind TEXT NOT NULL, pubkey TEXT NOT NULL, at TEXT NOT NULL, collected_at TEXT, collected_by TEXT);`).replace(/CREATE TABLE IF NOT EXISTS moves [\s\S]*?;/, '');
+  kind TEXT NOT NULL, pubkey TEXT NOT NULL, at TEXT NOT NULL, collected_at TEXT, collected_by TEXT);`).replace(/CREATE TABLE IF NOT EXISTS moves [\s\S]*?;/, '').replace(/CREATE TABLE IF NOT EXISTS moving [\s\S]*?;/, '');
 test('an older stage and Longy’s own both take the new columns; older rows stay empty, and Takings opens', async () => {
   const SIX = ['pence', 'price', 'price_at', 'place', 'gift', 'gig'];
-  assert.doesNotMatch(OLD, /price_at|CREATE TABLE IF NOT EXISTS moves/);
+  assert.doesNotMatch(OLD, /price_at|CREATE TABLE IF NOT EXISTS mov(es|ing)/);
   // Longy's: D1, at the Worker's start.
   const db = new DatabaseSync(':memory:'); db.exec(OLD);
   db.exec("INSERT INTO locked (token, sats, kind, pubkey, at) VALUES ('t', 5, 'tip', 'a', '2026-12-01T00:00:00.000Z')");
   await addColumns(d1Stage(d1(db))); await addColumns(d1Stage(d1(db)));
   const has = (x) => x.prepare('PRAGMA table_info(locked)').all().map((r) => r.name);
   for (const c of SIX) assert.ok(has(db).includes(c), c);
-  assert.ok(db.prepare('PRAGMA table_info(moves)').all().length);
+  for (const t of ['moves', 'moving']) assert.ok(db.prepare(`PRAGMA table_info(${t})`).all().length, t);
   assert.deepEqual(SIX.map((c) => db.prepare(`SELECT ${c} AS v FROM locked`).get().v), Array(6).fill(null));
   // A stage: as stage.js wakes it.
   const st = storage(); st.sql.exec(OLD);
@@ -339,6 +339,14 @@ test('each payment stays until 7 days after Watch again ends, then goes; what is
     for (const d of [1, 8, 13.9]) { await closeNights(T + d * DAY); assert.deepEqual([await left(), await count('moves')], [['early', 'open'], 1], `day ${d}`); }
     await closeNights(T + 14 * DAY + 1);
     assert.deepEqual([await left(), await count('moves')], [['open'], 0]);
+  });
+});
+test('a move whose artist never came back: the mint’s numbers go after 30 days, never sooner', async () => {
+  const DAY = 86_400_000, T = Date.parse('2026-11-20T23:00:00Z');
+  await k.on(async () => {
+    await run("INSERT INTO moving (one, id, at, gig, sats, fee, finger, parts) VALUES (1, 'a', ?, NULL, 10, 0, 'f', '[]')", T);
+    await closeNights(T + 29.9 * DAY); assert.equal((await one('SELECT COUNT(*) AS n FROM moving')).n, 1);
+    await closeNights(T + 30.1 * DAY); assert.equal((await one('SELECT COUNT(*) AS n FROM moving')).n, 0);
   });
 });
 test('nobody presses Finish gig: the list is still there on day 8, and gone after its time', async () => {

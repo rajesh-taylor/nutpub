@@ -32,14 +32,16 @@ export const clearTakingsSeals = () => run('DELETE FROM kv WHERE key LIKE ?', `$
 const NOT_YOURS = () => json({ error: 'not_yours', detail: 'That passkey doesn’t open this gig.' }, 403);
 // A press of one of `allowed` (the artist's passkeys here), checked against thenutpub.com's copy of its public key,
 // for the site above this stage. { id } or { no: reply }. The challenge is this stage's own, spent once.
-export async function pressed(c, b, allowed) {
+// signed: what the passkey must have signed, when that's more than the one-time number itself (moving.js: with an address and
+// an amount). face: it must say it knew who pressed (a face, a finger or a PIN), not only that somebody did.
+export async function pressed(c, b, allowed, { signed = b?.challenge, face = false } = {}) {
   if (!(await challengeOk(b?.challenge))) return { no: json({ error: 'old_challenge' }, 400) };
   const id = String(b?.id || '');
   if (!CRED.test(id) || !allowed.some((p) => p.id === id)) return { no: NOT_YOURS() };
   const k = await c.env.DB.prepare('SELECT id, pubkey AS publicKey, alg, count FROM artist_keys WHERE id = ?').bind(id).first();
   if (!k) return { no: NOT_YOURS() };
   let auth;
-  try { auth = await checkGet(b, k, { ...site(c), rpId: parentOf(c.url.hostname), parent: true, challenge: b.challenge }); } catch (e) { return { no: json({ error: 'passkey', detail: String(e.message || e) }, 400) }; }
+  try { auth = await checkGet(b, k, { ...site(c), rpId: parentOf(c.url.hostname), parent: true, challenge: signed }); if (face && !auth.uv) throw new Error('not_sure_who'); } catch (e) { return { no: json({ error: 'passkey', detail: String(e.message || e) }, 400) }; }
   if (!(await spend(b.challenge))) return { no: json({ error: 'old_challenge' }, 400) };
   await c.env.DB.prepare('UPDATE artist_keys SET count = ?, used = ? WHERE id = ?').bind(auth.count, now(), id).run();
   return { id };

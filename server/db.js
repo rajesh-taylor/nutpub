@@ -80,6 +80,7 @@ export const ADDED_COLUMNS = [['messages', 'pence', 'INTEGER NOT NULL DEFAULT 0'
 const ADDED_TABLES = ['CREATE TABLE IF NOT EXISTS places (pass TEXT PRIMARY KEY, kind TEXT NOT NULL, sats INTEGER NOT NULL, until INTEGER NOT NULL, blind TEXT, gig TEXT NOT NULL, coins TEXT) WITHOUT ROWID', // fx04
   'CREATE TABLE IF NOT EXISTS door_log (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL, who TEXT, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS moves (id TEXT PRIMARY KEY, at TEXT NOT NULL, sats INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, gig TEXT) WITHOUT ROWID', // kp01
+  'CREATE TABLE IF NOT EXISTS moving (one INTEGER PRIMARY KEY CHECK (one = 1), id TEXT NOT NULL, at INTEGER NOT NULL, gig TEXT, sats INTEGER NOT NULL, fee INTEGER NOT NULL, finger TEXT NOT NULL, parts TEXT)', // ms01a
   // Empty there (Longy's stage has no crew), but the nightly close and a new gig tidy it on every stage alike (wn14e).
   'CREATE TABLE IF NOT EXISTS crew (id INTEGER PRIMARY KEY, role TEXT NOT NULL, name TEXT NOT NULL, icon TEXT, invite TEXT UNIQUE, until INTEGER, who TEXT, npub TEXT, mod INTEGER, code TEXT, code_until INTEGER, created TEXT NOT NULL, tonight INTEGER)'];
 export async function addColumns(st) {

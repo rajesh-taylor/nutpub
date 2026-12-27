@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS locked (
 );
 -- Session kp01: each time the artist's sats landed in a wallet of their own, as it happens (server/takings.js): never where they went.
 CREATE TABLE IF NOT EXISTS moves (id TEXT PRIMARY KEY, at TEXT NOT NULL, sats INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, gig TEXT) WITHOUT ROWID;
+-- Session ms01a: sats on their way to the artist's own wallet (server/moving.js): one row at most, one move at a time. Never the
+-- address (finger: a fingerprint of it), a coin or a key. parts: the mint's number for each payment, gone once they've landed.
+CREATE TABLE IF NOT EXISTS moving (one INTEGER PRIMARY KEY CHECK (one = 1), id TEXT NOT NULL, at INTEGER NOT NULL, gig TEXT, sats INTEGER NOT NULL, fee INTEGER NOT NULL, finger TEXT NOT NULL, parts TEXT);
 CREATE TABLE IF NOT EXISTS passes (id TEXT PRIMARY KEY, created TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS paid (pass TEXT NOT NULL, piece INTEGER NOT NULL, sats INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY (pass, piece));
 -- The live picture: how long this pass's token lasts, and what it has paid tonight. One row per pass, however long it watches.
