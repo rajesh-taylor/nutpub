@@ -25,7 +25,7 @@ test('What to expect, the name and the venue: a $ is only a $, on the ticket pag
 });
 test('every page may be shown only inside the NutPub’s own', async () => {
   await k.on(() => people(gig({ stream: { mode: 'free' } })));
-  const pages = [...readdirSync('public').filter((f) => f.endsWith('.html')).map((f) => `/${f}`), '/', '/setup', '/cellar', '/keys', '/show', '/takings', '/mod', '/ticket', '/longy', '/longy?live', '/longy/poster', '/longy/screen', '/privacy'];
+  const pages = [...readdirSync('public').filter((f) => f.endsWith('.html')).map((f) => `/${f}`), '/', '/my-ticket', '/setup', '/cellar', '/keys', '/show', '/takings', '/mod', '/ticket', '/longy', '/longy?live', '/longy/poster', '/longy/screen', '/privacy'];
   for (const where of ['stage', 'front']) for (const path of pages) {
     const r = await k.raw('GET', path, {}, undefined, where);
     if (!(r.headers.get('content-type') || '').startsWith('text/html')) continue;

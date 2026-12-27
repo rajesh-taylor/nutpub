@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import { one, all, run, sql, kv, siteUrl } from './db.js';
 import { cashuGate } from './gate.js';
 import { makeGigKey, signBlind, isPoint, shortY } from './blind.js';
-import { current, currentShow, showOf, calledOff, stageNow, barCollab, ukDate } from './shows.js';
+import { current, currentShow, showOf, calledOff, stageNow, barCollab, ukDate, notOpen } from './shows.js';
 import { artistKey } from './takings.js';
 import { json, body, now, randomHex, str } from './http.js';
 import { isFree, FREE_WORDS, nightIsOver, ukTime } from '../client/ticketview.js';
@@ -75,7 +75,8 @@ export function mountTickets(route, pass) {
     return show.ticket.on && show.ticket.price ? null : json({ error: 'not_ready', detail: 'No ticket price set yet.' }, 409);
   };
   // No date, no tickets, free or paid: asked before any payment, and never of somebody who has theirs.
-  const dated = async (c) => ((await showOf(c)).date ? null : json({ error: 'not_ready', detail: FREE_WORDS.changed }, 409));
+  // Nor before the artist has opened it (Your ticket, myticket.js).
+  const dated = async (c) => (notOpen(await current(c)) ? json({ error: 'not_open', detail: FREE_WORDS.notyet }, 409) : (await showOf(c)).date ? null : json({ error: 'not_ready', detail: FREE_WORDS.changed }, 409));
   const inNow = async (c) => json({ in: true, ...(await signedFor(c.pass, blindOf(c))) });
   const soldOut = () => json({ error: 'sold_out', detail: 'Sold out.' }, 409);
   // Everything that could refuse a ticket, before any payment (session fx04): the sats are the artist's the moment they're
@@ -117,14 +118,16 @@ export function mountTickets(route, pass) {
     const show = await showOf(c);
     const blind = str((await body(c))?.blind).toLowerCase();
     if (!isPoint(blind)) return json({ error: 'no_blind', detail: FREE_WORDS.changed }, 400);
-    if (!isFree(show) || !show.capacity) return json({ error: 'not_ready', detail: FREE_WORDS.changed }, 409);
+    const now_ = await current(c);
+    if (notOpen(now_)) return dated(c);
+    if (!isFree(show) || !(show.capacity || now_.making)) return json({ error: 'not_ready', detail: FREE_WORDS.changed }, 409); // no number of places: no limit, on Your ticket only
     if (!(await hasTicket(c.pass))) {
       if (calledOff(await current(c))) return json({ error: 'called', detail: FREE_WORDS.changed }, 409);
       if (!show.date) return dated(c);
       if (nightIsOver(show, await stageNow(show), ukTime())) return json({ error: 'over', detail: FREE_WORDS.over }, 409);
       // One internet address at a time (limits.js): before the gig's day, half the places at most.
       if (await roomFull(show, c.pass)) return json({ error: 'full', detail: FREE_WORDS.full }, 409);
-      const may = await takeTicket(c, dayToCome(show.date, ukDate()) ? half(show.capacity) : null);
+      const may = await takeTicket(c, show.capacity && dayToCome(show.date, ukDate()) ? half(show.capacity) : null);
       if (may.share || may.wait) await heldUp(c, may.share ? 'tickets' : 'ticketsWait');
       if (may.share) return json({ error: 'busy', detail: BUSY.tickets }, 429);
       if (may.wait) return json({ error: 'soon', wait: may.wait, detail: BUSY.ticketSoon(may.wait) }, 429);

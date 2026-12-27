@@ -14,7 +14,8 @@ import { EXPECT_MAX, expectOf, nightIsOver, ukTime } from '../client/ticketview.
 export const LANGUAGES = ['en', 'de', 'es', 'fr', 'pt'];
 
 // A page address: "Longy" -> longy, "Bitfest '26" -> bitfest-26. Names the site's own folders use are left out.
-const TAKEN = ['api', 'img', 'js', 'fonts', 'gig', 'mod', 'ticket']; // gig: a stage's gig with no page name yet (below); mod: the Mod page; ticket: the ticket page (session 85)
+const TAKEN = ['api', 'img', 'js', 'fonts', 'gig', 'mod', 'ticket', // gig: a stage's gig with no page name yet (below); mod: the Mod page; ticket: the ticket page (session 85)
+  'my-ticket', 'setup', 'cellar', 'keys', 'show', 'doors', 'takings', 'last-orders', 'practice', 'crew', 'demo', 'judge', 'join', 'menu', 'kitchen', 'privacy', 'support', 'agents', 'board', 'noticeboard', 'badges', 'logos', 'sign', 'set-media']; // the rest of the site's own (or01b: the address follows a name as it's typed)
 export const pageName = (name) => {
   const s = String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -219,12 +220,18 @@ const now = () => new Date().toISOString();
 export const ukDate = (at = Date.now()) => new Date(at).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 
 export async function currentShow() {
-  const [row, c] = await Promise.all([one("SELECT settings, updated FROM shows WHERE id = 'current'"), kv.get('called', null)]);
-  const { show, problems } = clean(row ? JSON.parse(row.settings) : blank());
+  const id = stageDb()?.id;
+  const [row, c, making] = await Promise.all([one("SELECT settings, updated FROM shows WHERE id = 'current'"), kv.get('called', null), id ? kv.get('making', null) : null]);
+  // Nothing saved yet: the name an invite was made for is on the ticket already (or01b, ar29).
+  const { show, problems: all_ } = clean(row ? JSON.parse(row.settings) : { ...blank(), artist: stageDb()?.who || '' });
+  const problems = making ? all_.filter((p) => p !== 'capacity') : all_; // Your ticket: no number of places is no limit
   // No page name yet: on Longy's site the home page; on a stage (whose / is the setlist) /gig, so Plan gig's phone and
   // the fan's tab show the ticket, not the setlist (Rajesh 15 Nov).
-  return { show, problems, called: c, updated: row?.updated ?? null, path: show.page ? `/${show.page}` : stageDb()?.id ? '/gig' : '/' };
+  return { show, problems, called: c, making, updated: row?.updated ?? null, path: show.page ? `/${show.page}` : id ? '/gig' : '/' };
 }
+
+// Made on Your ticket and not opened yet (myticket.js): no ticket is given, whatever its boxes say.
+export const notOpen = (settled) => !!settled.making && !settled.making.open;
 
 // Postponed or cancelled (plans.js): nobody new gets a ticket and the door doesn't scan.
 export const calledOff = (settled) => (['postponed', 'cancelled'].includes(settled.called?.state) ? settled.called.state : '');
@@ -256,7 +263,7 @@ export async function clearGig() {
   const { called } = await currentShow();
   await keepGigLine((await kv.get('endedAt')) || undefined);
   await keepOldKey();
-  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM places WHERE coins IS NULL'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM nutzaps'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom', 'called', 'pricesOn')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'seats:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1'), ...endPasses()]);
+  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM places WHERE coins IS NULL'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM nutzaps'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom', 'called', 'pricesOn', 'making')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'seats:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1'), ...endPasses()]);
   const at = now();
   if (calledOff({ called }) === 'cancelled' && called.was >= ukDate()) await kv.set('called', { state: 'next', was: called.was, line: '', at }); // whoever had a ticket still reads that the night is off
   await kv.set('nightStart', at); // Takings counts this gig from here
@@ -291,8 +298,10 @@ export async function nextGig() {
   const was = await currentShow();
   if (!(await gigOver(was))) throw new Error('This gig isn\u2019t over yet.');
   await clearGig();
-  if (calledOff(was) || was.problems.includes('date.past')) { // after a cancelled one: no date until the artist gives it
-    const show = { ...was.show, date: calledOff(was) ? '' : ukDate() };
+  // One from Your ticket: the same ticket with no date, and not open until it's pressed again.
+  if (was.making) await kv.set('making', { said: ['who', 'name', 'price', 'pic'] });
+  if (was.making || calledOff(was) || was.problems.includes('date.past')) { // after a cancelled one: no date until the artist gives it
+    const show = { ...was.show, date: was.making || calledOff(was) ? '' : ukDate() };
     await run("UPDATE shows SET settings = ?, updated = ? WHERE id = 'current'", JSON.stringify(show), now());
   }
   return currentShow();
@@ -319,7 +328,8 @@ export const ticketsOut = async (show) => (demoGig(show) ? 0 : (await one('SELEC
 
 // keep (session 55): a show producer's save. The artist's own fields stay as stored, whatever the page sent: the name
 // and page address (Cellar's You), the Lightning address and the splits (who gets paid).
-export async function saveShow(input, { keep = false } = {}) {
+// here: from Your ticket (myticket.js), which keeps its own word on whether it's open.
+export async function saveShow(input, { keep = false, here = false } = {}) {
   const was = await currentShow();
   if (keep) input = { ...input, artist: was.show.artist, page: was.show.page, lightning: was.show.lightning, splits: was.show.splits };
   // Called off (plans.js): the date moves only from the card's Set a new date (newDate: that postponement's own time), so
@@ -362,6 +372,8 @@ export async function saveShow(input, { keep = false } = {}) {
   await neverDearer(was.show, show);
   await run(`INSERT INTO shows (id, settings, updated) VALUES ('current', ?, ?)
              ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated = excluded.updated`, JSON.stringify(show), now());
+  // Begun on Your ticket, given a price or a stream and saved on Plan gig: Plan gig's from here. A free one stays held.
+  if (!here && notOpen(was) && !show.ticket.free) await run("DELETE FROM kv WHERE key = 'making'");
   return currentShow();
 }
 

@@ -204,11 +204,13 @@ export function homeLine(show, kind, where = 'page', soldOut = false) {
 
 // What this browser sees. door: /api/door/me's answer (or {} with no pass yet); preview: Plan gig's phone, which
 // always shows what a new fan sees.
+// draft: made on Your ticket and not opened yet; anyNumber: no number of places was typed there, so no limit (server/myticket.js).
 // payable: Cellar has been opened, so a Bitcoin payment has an owner to lock to; before that the press could only fail.
-export function viewOf({ show, door = {}, kind, cardOk = false, payable = true, preview = false, over = false, called = null }) {
+export function viewOf({ show, door = {}, kind, cardOk = false, payable = true, preview = false, over = false, called = null, draft = false, anyNumber = false }) {
   if (!kind) return 'none';
   const off = ['postponed', 'cancelled'].includes(called?.state);
   if (off) return !preview && door.ticket ? 'bought' : 'called';
+  if (draft && !preview) return 'notyet';
   const free = kind === 'room' && isFree(show);
   if (free && over && !preview) return 'over'; // the gig's link stays here all night and after (wn15)
   if (!preview && door.ticket && (kind === 'home' ? door.ticketKind === 'home' : door.ticketKind === 'room')) return 'bought';
@@ -216,7 +218,7 @@ export function viewOf({ show, door = {}, kind, cardOk = false, payable = true, 
   const { pence, sats } = priceOf(show, kind);
   const btc = sats > 0 && payable;
   const card = cardOk && pence > 0;
-  if (!show.date || (free ? !show.capacity : !btc && !card)) return 'notyet'; // no date, no tickets (server/tickets.js)
+  if (!show.date || (free ? !show.capacity && !anyNumber : !btc && !card)) return 'notyet'; // no date, no tickets (server/tickets.js)
   if (kind === 'room' && door.soldOut && !preview) return 'soldout';
   return 'buy';
 }
@@ -325,6 +327,7 @@ export function shotOf(show = {}, info = {}, where = 'laptop') {
   const own = { phone: phoneFocusOf(show), laptop: focusOf(show), logo: '50% 50%' };
   if (set) {
     const name = (where === 'phone' ? ['phone', 'laptop', 'logo'] : ['laptop', 'logo', 'phone']).find((k) => set[k]);
+    if (!name && info.bare) return { url: '', small: '', id: '', focus: '50% 50%', logo: false, bare: true }; // made on Your ticket, no picture: none, never Longy's
     if (!name) { const url = where === 'phone' ? DEFAULT_TALL : DEFAULT_PHOTO; return { url, small: url, id: '', focus: where === 'phone' ? '32% 35%' : '53% 30%', logo: false }; }
     const p = set[name];
     return { url: p.url, small: p.small || p.url, id: p.id, focus: own[name], logo: name === 'logo' };

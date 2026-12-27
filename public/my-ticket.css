@@ -1,0 +1,125 @@
+/* Your ticket (or01b), as drawn in ap01 and fp01: the dark table, one question at a time, and the paper ticket beside it
+   (paper.css). Amber is the next press, one at a time. */
+@font-face { font-family: "Bebas Neue"; src: url(/fonts/BebasNeue-Regular.ttf) format("truetype"); font-display: swap; }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 100 700; font-display: swap; src: url(/fonts/IBMPlexSans-var-latin.woff2) format("woff2"); }
+:root { --cream: #f2e5ca; --smoke: #b8b0a1; --line: rgb(242 229 202 / .28); --hair: rgb(242 229 202 / .18); --bebas: "Bebas Neue", "Arial Narrow", sans-serif; --plex: "IBM Plex Sans", -apple-system, sans-serif; }
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html { overflow-x: clip; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overflow-x: clip; color: var(--cream); font: 17px/1.4 var(--plex);
+  background: radial-gradient(ellipse 62% 58% at 50% 66%, #4a3826 0, #33271b 38%, #1c1611 78%) #1c1611; }
+button, input { font-family: var(--plex); }
+:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
+.top { width: 100%; max-width: 1160px; margin: 0 auto; padding: 28px 20px 0; display: flex; justify-content: space-between; align-items: center; }
+.mark { font: 400 34px/1 var(--bebas); letter-spacing: .08em; color: var(--cream); text-decoration: none; min-height: 44px; padding-top: 4px; display: flex; align-items: center; }
+.mark i { font-style: normal; color: #f7931a; }
+.set { min-height: 44px; display: flex; align-items: center; color: var(--cream); font-size: 16px; text-decoration: none; }
+.set:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.desk { flex: 1; width: 100%; max-width: 1160px; margin: 0 auto; padding: 24px 20px 40px; display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr); gap: 72px; align-items: center; }
+.ask { min-height: 400px; display: flex; flex-direction: column; justify-content: center; gap: 20px; }
+.ask h1 { margin: 0; font: 400 60px/.95 var(--bebas); letter-spacing: .02em; text-wrap: balance; }
+.ask h1:focus { outline: 0; } /* moved to for a screen reader, never pressed */
+.ask p { margin: 0; }
+.count, .hint, .url { color: var(--smoke); }
+.count, .hint { font-size: 15px; } .url { font-size: 16px; overflow-wrap: anywhere; }
+.say { font-size: 19px; }
+.wrong { font-size: 16px; font-weight: 600; color: #f0a48c; }
+
+.opts { display: grid; gap: 12px; }
+.opt { min-height: 64px; padding: 11px 20px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--cream); font: 600 18px/1.3 var(--plex); text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 2px; justify-content: center; }
+.opt small { font-weight: 400; font-size: 15px; color: var(--smoke); }
+.opt[aria-pressed="true"] { border-color: var(--cream); background: rgb(242 229 202 / .1); box-shadow: inset 0 0 0 1px var(--cream); }
+.opt:disabled { opacity: .45; cursor: default; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 46px; padding: 0 18px; border: 1px solid rgb(242 229 202 / .3); border-radius: 10px; background: none; color: var(--cream); font: 600 16px var(--plex); cursor: pointer; }
+.chip[aria-pressed="true"] { background: rgb(242 229 202 / .12); border-color: var(--cream); box-shadow: inset 0 0 0 1px var(--cream); }
+
+.row { display: flex; gap: 12px; } .row > * { flex: 1; } .row.place > :first-child { flex: 2.6; } .row.place > :last-child:not(:first-child) input { padding: 0 12px; }
+.f { display: flex; flex-direction: column; gap: 7px; font-size: 15px; color: var(--smoke); }
+.f input { width: 100%; height: 56px; margin: 0; padding: 0 16px; border: 1px solid rgb(242 229 202 / .32); border-radius: 12px; background: rgb(0 0 0 / .24); color: var(--cream); font-size: 19px; color-scheme: dark; -webkit-appearance: none; appearance: none; }
+.f input::placeholder { color: rgb(184 176 161 / .75); opacity: 1; }
+.f input[aria-invalid="true"] { border-color: #f0a48c; }
+/* A phone's own date box: Safari shows today's in an empty one, as if it were picked. */
+.f input[type="date"].empty:not(:focus)::-webkit-datetime-edit, .f input[type="date"].empty:not(:focus)::-webkit-date-and-time-value { opacity: 0; }
+/* A laptop's date: words, typed whole, with the browser's calendar behind the button. */
+.day { position: relative; display: block; }
+.day .plain-day { padding-right: 54px; }
+.day .native { position: absolute; right: 8px; bottom: 0; width: 40px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.day button { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: var(--smoke); display: grid; place-items: center; cursor: pointer; }
+.day button:hover { color: var(--cream); } .day svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+.nav { display: flex; gap: 14px; align-items: center; margin-top: 4px; } .nav.flat { margin: 0; }
+.next, .second { min-height: 56px; border-radius: 12px; white-space: nowrap; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.next { padding: 0 34px; border: 0; background: #d9953a; color: #1a1408; font: 600 18px var(--plex); }
+.next:disabled { background: rgb(242 229 202 / .14); color: var(--smoke); cursor: default; }
+.second { padding: 0 24px; border: 1px solid rgb(242 229 202 / .4); background: none; color: var(--cream); font: 600 17px var(--plex); }
+.second.small { min-height: 48px; padding: 0 18px; font-size: 16px; justify-self: start; }
+.plain { min-height: 56px; padding: 0 14px; border: 0; background: none; color: var(--cream); font: 600 16px var(--plex); cursor: pointer; }
+
+/* What a first-timer never sees until a part is pressed: one line each, opening in place. */
+.more { border-top: 1px solid var(--hair); }
+.more details { border-bottom: 1px solid var(--hair); }
+.more summary { min-height: 54px; display: flex; justify-content: space-between; align-items: center; gap: 16px; cursor: pointer; list-style: none; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary small { font-size: 15px; color: var(--smoke); text-align: right; }
+.more summary small::after { content: "+"; display: inline-block; width: 14px; margin-left: 10px; text-align: center; font-size: 18px; color: var(--cream); }
+.more details[open] summary small::after { content: "–"; }
+.more .in { padding: 2px 0 18px; display: grid; gap: 12px; } .more .in p { font-size: 15px; color: var(--smoke); }
+.face { position: relative; display: block; justify-self: start; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: none; cursor: crosshair; touch-action: manipulation; }
+.face img { display: block; max-width: 100%; max-height: 300px; }
+.face i { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgb(0 0 0 / .55), inset 0 0 0 2px rgb(0 0 0 / .35); pointer-events: none; }
+
+.jobs { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); } .jobs li { border-bottom: 1px solid var(--hair); }
+.jobs a { min-height: 56px; padding: 6px 0; color: var(--cream); text-decoration: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.jobs a:hover span { text-decoration: underline; text-underline-offset: 4px; }
+.jobs small { font-size: 15px; color: var(--smoke); } .jobs small::after { content: "›"; margin-left: 10px; }
+.lab { margin: 0 0 6px !important; font-size: 15px; color: var(--smoke); }
+.links a { min-height: 44px; display: inline-flex; align-items: center; color: var(--cream); font-size: 16px; text-underline-offset: 4px; text-decoration-color: rgb(242 229 202 / .4); }
+
+/* ---- The ticket: paper.css's, with a picture of any shape on its right, and each part pressable once it's whole. */
+.show .pt-name { white-space: normal; overflow-wrap: anywhere; line-height: .9; }
+.show .pt-w > .words { flex: 1; } .show .pt-w { gap: 14px; }
+.show .pt-bits { display: block; } .show .pt-bits [data-go] { display: block; }
+.show .pt-bits :is(.pt-day, .pt-time, .pt-place) { overflow: hidden; text-overflow: ellipsis; }
+.show .pt-place { display: block; } .show .pt-big { display: inline-block; margin-top: 2px; }
+.show .faint, .show .blank { color: rgb(26 20 8 / .36); } .show .gig :is(.faint, .blank) { color: rgb(242 229 202 / .5); }
+.show .pt-art { flex: none; object-fit: contain; border-radius: 6px; filter: none; } .show svg.pt-art { border-radius: 0; }
+.show .gig .pt-b { background: #0d0c0b; }
+.show .gig .pt-b::before { content: ""; position: absolute; inset: 0 0 0 40%; background: linear-gradient(90deg, #0d0c0b, rgb(13 12 11 / .45) 26%, transparent 52%), var(--photo) var(--face, 50% 24%)/cover no-repeat; }
+.show .gig .words { max-width: 58%; } .show .gig .spot { position: absolute; right: -24px; top: -20px; bottom: -20px; width: 40%; }
+.show .gig .pt-name { line-height: .87; }
+.prices { display: flex; gap: 18px; margin-top: 4px; } .prices span { font: 400 36px/.95 var(--bebas); } .prices small { display: block; font: 400 14px/1.2 var(--plex); }
+.show .pt { cursor: default; }
+.live [data-go] { cursor: pointer; border-radius: 6px; outline: 1.5px dashed transparent; outline-offset: 4px; }
+.live .pt-bits [data-go] { width: fit-content; max-width: 100%; }
+.live [data-go]:is(:hover, :focus-visible) { outline-color: currentColor; }
+.live .spot { outline-offset: -8px; }
+.see { display: block; margin: 26px auto 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+
+/* The fan's page itself, in a phone 412 × 915. */
+.fan { --k: .61; box-sizing: content-box; width: calc(412px * var(--k)); height: calc(915px * var(--k)); margin: 0 auto; border: 8px solid #0b0806; border-radius: 38px; overflow: hidden; background: #1c1611; box-shadow: 0 0 0 1px rgb(242 229 202 / .22), 0 24px 50px rgb(0 0 0 / .55); }
+.fan iframe { display: block; width: 412px; height: 915px; border: 0; background: #1c1611; transform: scale(var(--k)); transform-origin: 0 0; }
+
+/* The start: the question over a blank ticket, both in the middle. */
+.home { grid-template-columns: 1fr; justify-items: center; align-content: center; gap: 56px; }
+.home .ask { align-items: center; text-align: center; min-height: 0; gap: 34px; } .home .show { width: min(560px, 100%); }
+.tip { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 31; margin: 0; padding: 10px 18px; border-radius: 10px; background: var(--cream); color: #1a1408; font-weight: 600; font-size: 15px; box-shadow: 0 8px 24px rgb(0 0 0 / .5); max-width: calc(100vw - 32px); }
+.tip.up { bottom: 90px; }
+
+@media (min-width: 761px) and (max-width: 1000px) { .row.date > :first-child { flex: 1.45; } .desk { gap: 36px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .home { grid-template-columns: 1fr; } .ask h1 { font-size: 48px; } .show .pt-art { width: 96px; height: 96px; } }
+@media (max-width: 760px) {
+  .top { padding: 18px 20px 0; } .mark { font-size: 30px; }
+  .desk { grid-template-columns: 1fr; gap: 30px; padding: 16px 20px max(24px, env(safe-area-inset-bottom)); align-items: start; align-content: start; }
+  .show { order: 0; } .ask { order: 1; min-height: 0; gap: 16px; justify-content: flex-start; } .ask h1 { font-size: 44px; }
+  .home .show { order: 2; }
+  .say { font-size: 18px; } .opt { min-height: 58px; padding: 9px 16px; font-size: 17px; }
+  .nav { margin-top: 6px; } .next { flex: 1; } .nav .plain { order: -1; }
+  .stack { flex-direction: column; align-items: stretch; gap: 8px; } .stack :is(.next, .second) { flex: none; width: 100%; }
+  .see { margin: 14px auto 0; }
+  .show .gig .spot { right: -16px; top: -14px; bottom: -14px; }
+  .fan { position: fixed; inset: 0; z-index: 20; width: auto; height: auto; border: 0; border-radius: 0; box-shadow: none; padding-bottom: 80px; }
+  .fan iframe { width: 100%; height: 100%; transform: none; }
+  .fan:not([hidden]) ~ .see { position: fixed; z-index: 21; left: 20px; right: 20px; bottom: 14px; margin: 0; min-height: 52px; background: #1c1611; border: 1px solid rgb(242 229 202 / .4); border-radius: 12px; text-decoration: none; }
+}
+@media (max-width: 400px) { .set { font-size: 15px; } .row.place > :first-child { flex: 2; } }

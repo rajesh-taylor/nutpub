@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="any">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1c1611">
+  <title>Your ticket · The NutPub</title>
+  <link rel="preload" href="/fonts/BebasNeue-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/fonts/IBMPlexSans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/paper.css">
+  <link rel="stylesheet" href="/my-ticket.css">
+</head>
+<!-- Your ticket (or01b; drawn in ap01): where an artist's invite opens. The ticket, five questions, then Open for tickets.
+     client/myticket.js fills it; server/myticket.js keeps it, and gives no ticket until it's opened. -->
+<body>
+  <header class="top"><a class="mark" id="mark" href="/">THE NUTPU<i>₿</i></a><a class="set" id="set" href="/cellar" hidden>Settings</a></header>
+  <main class="desk" id="desk">
+    <section class="ask" id="ask" aria-label="Your night"></section>
+    <section class="show" aria-label="Your ticket">
+      <div class="pt-pile" id="pile"><div class="pt-deck" id="deck"></div></div>
+      <div class="fan" id="fan" hidden></div>
+      <button type="button" class="plain see" id="see" hidden></button>
+    </section>
+  </main>
+  <p class="tip" id="tip" role="status" hidden></p>
+  <noscript><p class="tip">This page needs JavaScript.</p></noscript>
+  <script type="module" src="/js/myticket.js"></script>
+</body>
+</html>

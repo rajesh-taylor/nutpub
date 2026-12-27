@@ -19,7 +19,7 @@
 // straight after paying has it waiting on their next visit; whichever comes first takes the note, the other finds the
 // ticket made. A refund the artist gives in Stripe stops the ticket (refunded, below).
 import { one, run, sql, batch, kv, all } from './db.js';
-import { current, currentShow, barCollab, calledOff, stageNow } from './shows.js';
+import { current, currentShow, barCollab, calledOff, stageNow, notOpen } from './shows.js';
 import { json, body, now, randomHex } from './http.js';
 import { stripe, stripeAccount, payAccount, stageTag, cardTipsOn, testKey, DEMO_ACCOUNT, fee, fees } from './stripe.js';
 import { tryNow } from './setlist.js';
@@ -186,6 +186,7 @@ export function mountCardTickets(route, pass) {
     // Session 83: a card ticket refunded in full leaves its row (Takings keeps the refund), keyed by this browser: a
     // second one couldn't be kept, so it isn't sold here (the money would be taken with no ticket to give).
     if (await one('SELECT 1 AS x FROM card_tickets WHERE pass = ?', c.pass)) return json({ error: 'refunded_here', detail: 'This browser’s ticket was refunded. To buy again, use another browser.' }, 409);
+    if (notOpen(await current(c))) return json({ error: 'not_open', detail: FREE_WORDS.notyet }, 409); // not opened on Your ticket yet (myticket.js)
     if (!show.date) return json({ error: 'not_ready', detail: 'This gig has changed. Reload the page.' }, 409); // no date, no tickets (tickets.js)
     if (kind === 'room' && !isPoint(blind)) return json({ error: 'no_blind', detail: 'Reload the page, then buy the ticket again.' }, 400);
     // Nobody pays for a night that has been, or was called off (session fx04), nor twice: a Bitcoin payment this phone was

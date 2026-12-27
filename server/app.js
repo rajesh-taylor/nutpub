@@ -15,6 +15,7 @@ import { mountRecover } from './recover.js';
 import { mountTakingsSeal } from './takings-seal.js';
 import { mountPlans, plansFor, calledForAll } from './plans.js';
 import { mountPhoto, photoInfo } from './photo.js';
+import { mountMyTicket } from './myticket.js';
 import { shotOf, isFree } from '../client/ticketview.js';
 import { mountLive, useStream } from './live.js';
 import { mountReplay } from './replay.js';
@@ -40,7 +41,7 @@ import { mountDemoTip } from './demotip.js';
 import { setlist, finished, again, cue, cueTimes, tryNow, showAfresh, FAN_DEMOS, tryAt } from './setlist.js';
 import { keepMoved } from './closing.js';
 import { holdFree, demoGig, held } from './onsale.js';
-import { current, stageNow, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
+import { current, stageNow, notOpen, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
 
 const routes = [];
 // route(method, '/exact/path' or /regex with (?<named>) groups/, ...steps)
@@ -93,6 +94,7 @@ route('GET', '/practice', (c) => (stageDb().id ? page('practice.html')(c) : Resp
 route('GET', /^\/try\/(?<demo>[a-z]+)$/, (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : tryAt(c.params.demo) ? page('try.html')(c) : null));
 route('GET', '/mod', page('mod.html')); // the Mod page (session 55e): a gig's moderators, signed in as now (passkey or Nostr)
 route('GET', '/takings', page('night-takings.html'));
+route('GET', '/my-ticket', (c) => (stageDb().id ? page('my-ticket.html')(c) : Response.redirect(new URL('/', c.url), 302))); // or01b: where an invite opens, the artist's own ticket
 route('GET', '/ticket', (c) => ticketPage(c)); // session 85: the gig's ticket page, always here (the gig's link shows it until live)
 route('GET', '/last-orders', redirect('/takings')); // its name before 29 Oct
 
@@ -159,7 +161,8 @@ route('GET', '/api/show', async (c) => {
   const list = stageDb().id ? await kv.get('setlist', null) : null;
   const judge = !!list?.only && !FAN_DEMOS[list.at]; // a fan's page only (bt01, bt02, dg01a): no Judges' list
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
-  return json({ ...now, called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, demo: await tryNow(), asDemo: demoGig(now.show), testMoney: mintTest() && !isFree(now.show), cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), demoCard: await demoCard(), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, freeOnly: held(), practice: (await practiceGig()) || demoGig(now.show) } : {}) });
+  // draft, anyNumber: a gig from Your ticket, not opened yet; one with no number of places typed (myticket.js).
+  return json({ ...now, making: role === 'artist' ? now.making : undefined, draft: notOpen(now), anyNumber: !!now.making && !now.show.capacity, bare: !!now.making && !Object.values(pictures).some(Boolean), called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, demo: await tryNow(), asDemo: demoGig(now.show), testMoney: mintTest() && !isFree(now.show), cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), demoCard: await demoCard(), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, freeOnly: held(), practice: (await practiceGig()) || demoGig(now.show) } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link. ?to=ticket: the ticket
 // page's own (its Or scan to buy on your phone, 8 Dec: after the start time the gig's link opens the night, not the
@@ -176,7 +179,7 @@ route('GET', '/api/show/qr.svg', async (c) => {
 // With the replay's price and the free stream's (session 35): Plan gig's cards follow each save.
 route('PUT', '/api/admin/show', crew, attempt(async (c) => {
   const now = await saveShow(await body(c), await keep(c));
-  return forRole(c, { ...now, called: plansFor(now.called), replay: await replayPrice(now.show), free: await freeStatus(now.show) });
+  return forRole(c, { ...now, draft: notOpen(now), called: plansFor(now.called), replay: await replayPrice(now.show), free: await freeStatus(now.show) });
 }));
 // Finish gig. On a stage it also ticks the gig off the setlist and opens the next one (setlist.js).
 // The page sends what its Move took out (the amount and the mint's fee), for the gig's receipt; it's only kept on the
@@ -235,6 +238,7 @@ mountNostrLive(route, admin); // the gig listed live on Nostr (NIP-53, session 5
 mountStageDoor(route); // the artist's passkey, Back to your gigs, the judges' stages (thenutpub.com only)
 mountJoin(route, admin); // artists by invite, from Rajesh's own Cellar (thenutpub.com only, session 70)
 mountRecover(route, admin); // the 12 words win the gig back (stages only, session 54)
+mountMyTicket(route, admin); // Your ticket: made a part at a time, then opened with a press (or01b)
 mountPlans(route, admin); // Postpone and Cancel (mo36a)
 mountTakingsSeal(route, admin); // the takings key kept with the artist's passkey (stages only, session 76)
 mountCrew(route, admin); // show producers by invite (stages only, session 55)
@@ -249,7 +253,7 @@ mountRefunds(route, admin); // the artist's refund policy, set once in Cellar, s
 export async function ticketFirst(c) {
   if (['view', 'live'].some((k) => c.url.searchParams.has(k))) return false;
   const now = await current(c);
-  if (isFree(now.show)) return true; // a free room only night (wn15): nothing to play or tip, so the ticket all night
+  if (isFree(now.show) || notOpen(now)) return true; // not opened yet: the ticket page says so. Else a free room only night (wn15): nothing to play or tip, so the ticket all night
   return (await stageNow(now.show)) === 'doors' && !now.problems.includes('date.past');
 }
 
@@ -269,7 +273,7 @@ async function ticketPage(c) {
   // The page's picture (tp09): a phone's or a laptop's, whichever this screen shows (client/ticketpage.js).
   const attr = (u) => String(u).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   const [onPhone, onLaptop] = ['phone', 'laptop'].map((w) => attr(shotOf(info.show, info, w).url));
-  const head = onPhone === onLaptop ? `<link rel="preload" as="image" href="${onPhone}" fetchpriority="high">`
+  const head = !onPhone ? '' : onPhone === onLaptop ? `<link rel="preload" as="image" href="${onPhone}" fetchpriority="high">`
     : `<link rel="preload" as="image" href="${onPhone}" media="(max-width: 760px)" fetchpriority="high">\n<link rel="preload" as="image" href="${onLaptop}" media="(min-width: 761px)" fetchpriority="high">`;
   // A demo's last screen (dg01c): its paper tickets. No other gig's page asks for them.
   const paper = info.demo ? ['paper', 'try'].map((f) => `\n<link rel="stylesheet" href="/${f}.css?v=${VERSION}">`).join('') : '';

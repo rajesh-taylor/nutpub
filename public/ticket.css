@@ -543,6 +543,12 @@ body.tp {
   .tp[data-view="buy"] .tp-pays { max-width: 480px; gap: 14px; }
 }
 
+/* ---- or01b: a night from Your ticket with no picture yet: the name leads, on the brown. */
+.tp-bare :is(.tp-hero, #tp-mini-photo, #tk-photo) { display: none; }
+.tp-bare .tp-main { margin-top: 72px; }
+.tp-bare .tp-name h1.long { font-size: clamp(60px, 7.4vw, 112px); line-height: .88; max-width: none; }
+@media (max-width: 760px) { .tp-bare .tp-main { margin-top: 28px; } .tp-bare .tp-name h1.long { font-size: 52px; line-height: .92; } }
+
 /* ---- tp09: a logo is a record sleeve (Rajesh, 23 Dec): square, whole, on its own colour, and never faded. A laptop: at the
    left, the name and the facts beside it. A phone: across the page, the name under it. */
 .tp-sleeve .tp-brown { display: none; }

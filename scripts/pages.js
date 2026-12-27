@@ -4,7 +4,7 @@
 // under two addresses (with and without ?v=: it runs twice, as Plan gig did in session 69 with all its tests passing),
 // and a page in public/ or a built script in public/js that no page here opens (add it to PAGES below).
 // Three judge stages are made once (one per demo gig) and kept in a browser profile of the check's own, so each run
-// opens the same stages without filling the stage cap. Localhost only: it never opens thenutpub.com.
+// opens the same stages without filling the stage cap; and an invited artist's stage, the same way. Localhost only: it never opens thenutpub.com.
 //   npm run pages                                  (the site at http://localhost:8787)
 //   SITE=http://localhost:8838 npm run pages
 //   ENGINES=webkit npm run pages                   (or chromium; both by default)
@@ -16,6 +16,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { invited } from './invited.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // this Mac can be slow to answer on its other local address, ::1: Chrome's engine then loses files
@@ -38,7 +39,7 @@ async function playwright() {
   process.exit(1);
 }
 
-// Every page, where it's opened, and as whom. at: 'site' (thenutpub.com's own pages) or 'stage' (a judge stage).
+// Every page, where it's opened, and as whom. at: 'site' (thenutpub.com's own pages), 'stage' (a judge stage) or 'invited' (an invited artist's).
 // fan: the gig's own address (/longy); key: the artist's setup key in the browser; phone: also at phone size.
 const PAGES = [
   { file: 'home.html', at: 'site', path: '/home.html', phone: true }, // 8 Dec: / opens on the three demo gigs again
@@ -59,6 +60,8 @@ const PAGES = [
   { file: 'setup.html', at: 'site', path: '/setup', key: true }, // Rajesh's own Cellar: the invites
   { file: 'stage.html', at: 'stage', path: '/', key: true, phone: true },
   { file: 'stage.html', at: 'stage', path: '/', phone: true, as: 'signed out' }, // session 77: Sign in with your passkey
+  { file: 'my-ticket.html', at: 'invited', path: '/my-ticket', key: true, phone: true }, // or01b: where an invite opens
+  { file: 'stage.html', at: 'invited', path: '/', key: true, as: 'on to your ticket' },
   { file: 'index.html', at: 'stage', path: 'fan', phone: true },
   { file: 'index.html', at: 'stage', path: 'fan', key: true, as: 'the artist' },
   { file: 'index.html', at: 'stage', path: 'fan', phone: true, cut: 5000, as: 'a fan, no signal for 5 s' }, // se24
@@ -250,6 +253,18 @@ async function stagesFor(ctx, profile, engine) {
     const origin = `${SITE.protocol}//${id}.${SITE.host}`;
     stages[gig] = { id, origin, path: (await ask(`${id}.${SITE.host}`, '/api/show')).path };
   }
+  // An invited artist's stage (or01b): its passkey is made in Chrome's engine, its key kept in this profile as the others' are.
+  let mine = kept.invited;
+  if (!mine || !(await keyOk(mine).catch(() => false))) {
+    const joiner = await chromium.launch({ args: [QUICK] });
+    try {
+      const made = await invited(joiner, SITE, ADMIN);
+      mine = made.id;
+      await there.goto(`${made.origin}/api/health`, { waitUntil: 'load' });
+      await there.evaluate((k) => localStorage.setItem('nutpub-admin', k), made.key);
+    } finally { await joiner.close(); }
+  }
+  stages.invited = { id: mine, origin: `${SITE.protocol}//${mine}.${SITE.host}` };
   await there.close();
   await page.close();
   writeFileSync(file, JSON.stringify(Object.fromEntries(Object.entries(stages).map(([g, s]) => [g, s.id]))));
@@ -287,6 +302,7 @@ async function run(engine) {
         add(item.key ? ctx : fan, s.origin, { ...item, resolved, as: item.as || (item.key ? '' : 'a fan') }, `${s.id} ${gig}`);
       }
     }
+    for (const item of PAGES.filter((p) => p.at === 'invited')) add(ctx, stages.invited.origin, { ...item, resolved: item.path }, `${stages.invited.id} invited`);
     await pool(jobs);
     await fanBrowser.close();
   } finally {

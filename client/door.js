@@ -72,7 +72,8 @@ function setGig(next) {
 function picture() {
   const shot = shotOf(gig.show, gig.info, 'phone');
   const img = el('img', shot.logo ? 'logo' : '');
-  img.src = shot.url; img.alt = ''; img.style.objectPosition = shot.focus;
+  if (shot.url) img.src = shot.url; // none: made on Your ticket, no picture yet (or01b)
+  img.alt = ''; img.style.objectPosition = shot.focus;
   return img;
 }
 const artistPlain = () => gig.show.artist || (gig.show.meetup ? 'the organiser' : 'the artist');
@@ -264,7 +265,7 @@ async function ready(again = false) {
   const asked = refresh();
   if (again) await Promise.race([asked, new Promise((ok) => setTimeout(ok, 4500))]);
   if (screen !== 'ready') return;
-  if (p.signal === 'ok') keepPage('door', { path: '/door.html', also: [shotOf(gig.show, gig.info, 'phone').url] }); // here before the signal goes
+  if (p.signal === 'ok') keepPage('door', { path: '/door.html', also: [shotOf(gig.show, gig.info, 'phone').url].filter(Boolean) }); // here before the signal goes
   if (pending) { const p = pending; pending = null; await scan(p); return; }
   if (oldPage) answer('retry');
 }

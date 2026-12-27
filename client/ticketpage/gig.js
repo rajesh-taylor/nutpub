@@ -12,6 +12,8 @@ if (COLOURS.ground) body.style.setProperty('--ground', COLOURS.ground);
 let SHOT;
 function drawShot() {
   SHOT = shotOf(show, info, PHONE.matches ? 'phone' : 'laptop');
+  body.classList.toggle('tp-bare', !!SHOT.bare); // or01b: no picture yet
+  if (SHOT.bare) return;
   for (const [id, src] of [['tp-photo', SHOT.url], ['tp-mini-photo', SHOT.small], ['tk-photo', SHOT.small]]) { $(id).src = src; $(id).style.objectPosition = SHOT.focus; }
   body.classList.toggle('tp-sleeve', SHOT.logo);
 }

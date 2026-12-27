@@ -3,7 +3,7 @@
 // logo is never cropped. The server keeps the original untouched and makes two sharp copies (server/photo.js). Once a
 // picture is in, its colours are read here (client/colour.js) for the door phone's edge and the ticket's QR.
 import { form, $, status, key, read } from './main.js';
-import { coloursOf } from '/js/colour.js';
+import { coloursOf, pixelsOf } from '/js/colour.js';
 
 const MAX = 25 * 1024 * 1024;
 const NAMES = ['phone', 'laptop', 'logo'];
@@ -164,23 +164,12 @@ async function cross(name) {
 
 // ---- The colours, read from a 48-pixel copy: the photo's strongest (the phone's, else the laptop's, else the logo's), and
 // a logo's own ground.
-async function pixels(p) {
-  const im = new Image();
-  im.src = p.small || p.url;
-  await im.decode();
-  const k = 48 / Math.max(im.naturalWidth, im.naturalHeight);
-  const [w, h] = [im.naturalWidth, im.naturalHeight].map((v) => Math.max(1, Math.round(v * k)));
-  const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(im, 0, 0, w, h);
-  return [g.getImageData(0, 0, w, h).data, w, h];
-}
 async function readColours() {
   const { phone, laptop, logo } = info.pictures || {};
   if (!mine() || !(phone || laptop || logo)) return;
-  const ofLogo = logo ? coloursOf(...(await pixels(logo)), { logo: true }) : null;
+  const ofLogo = logo ? coloursOf(...(await pixelsOf(logo)), { logo: true }) : null;
   const photo = phone || laptop;
-  const main = photo ? coloursOf(...(await pixels(photo))) : ofLogo;
+  const main = photo ? coloursOf(...(await pixelsOf(photo))) : ofLogo;
   info = { ...info, ...(await ask('PUT', '/api/admin/photo-colours', { edge: main.edge, eye: main.eye, ground: ofLogo?.ground || '' })) };
 }
 

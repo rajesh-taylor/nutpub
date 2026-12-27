@@ -19,7 +19,8 @@
     .sheet .fade { position: absolute; left: 0; right: 0; top: 30%; height: 18%;
       background: linear-gradient(rgb(28 22 17 / 0), #1c1611); }
     .sheet.logo .photo { background-color: var(--ground, #2a2119); background-size: contain; }
-    .sheet.logo .fade { display: none; }
+    .sheet:is(.logo, .bare) .fade { display: none; }
+    .sheet.bare .photo { height: 14%; }
     .sheet.logo .body { padding-top: 12mm; }
     .sheet .body { position: relative; flex: 1; padding: 0 16mm 10mm; display: flex; gap: 10mm; }
     .sheet .words { flex: 1; display: flex; flex-direction: column; }

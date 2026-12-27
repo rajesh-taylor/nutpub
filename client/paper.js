@@ -24,9 +24,9 @@ export const night = (day, time) => [span('pt-day', day), time ? span('pt-time',
 export const admit = (words = 'Admit one') => span('pt-admit', words);
 export const inTick = () => span('pt-in', 'In'); // the door's own tick, on the torn stub
 
-// The biggest letters that fit a width in two lines, never breaking a word (one far too long breaks, at the smallest).
+// The biggest letters that fit a width in two lines (three, if a size for them is given), never breaking a word (one far too long breaks, at the smallest).
 let pen;
-export function nameSize(text, width, { one = 72, two = 66, least = 20 } = {}) {
+export function nameSize(text, width, { one = 72, two = 66, three = 0, least = 20 } = {}) {
   pen ??= document.createElement('canvas').getContext('2d');
   const words = text.toUpperCase().trim().split(/\s+/);
   for (let size = one; size > least; size -= 2) {
@@ -35,7 +35,7 @@ export function nameSize(text, width, { one = 72, two = 66, least = 20 } = {}) {
     if (words.some((w) => wide(w) > width)) continue;
     let lines = 1; let line = '';
     for (const w of words) { const next = `${line} ${w}`.trim(); if (line && wide(next) > width) { lines += 1; line = w; } else line = next; }
-    if (lines === 1 || (lines === 2 && size <= two)) return size;
+    if (lines === 1 || (lines === 2 && size <= two) || (lines === 3 && size <= three)) return size;
   }
   return least;
 }

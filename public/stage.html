@@ -262,16 +262,14 @@
     }
     // The setlist: each gig ticks off at Finish gig; the one on now is in red, and the buttons open it.
     const list = r?.setlist;
-    // An invited artist's own stage (session 70): no setlist, no example gigs. Cellar the first time, then as a judge's
-    // stage does: Show Time once the show's on, Takings once the night's over, else Plan gig.
+    // An invited artist's own stage (session 70): no setlist, no example gigs. Your ticket (or01b), the first time too; Show
+    // Time once the show's on, Takings once the night's over. A priced night: Your ticket sends it on to Plan gig.
     if (r && !list) {
       document.getElementById('mine').hidden = true;
       document.getElementById('wait').textContent = 'Opening your stage…';
       await import('/js/artist-key.js').then((m) => m.artistKeyHere(key)).catch(() => {});
       const st = await fetch('/api/stage').then((x) => x.json()).catch(() => null);
-      let seen = false;
-      try { seen = !!localStorage.getItem('nutpub-cellar-seen'); localStorage.setItem('nutpub-cellar-seen', '1'); } catch {}
-      location.replace(st?.stage === 'closed' ? '/takings' : st?.stage === 'on' ? '/show' : seen ? '/setup' : '/cellar');
+      location.replace(st?.stage === 'closed' ? '/takings' : st?.stage === 'on' ? '/show' : '/my-ticket');
       await new Promise(() => {});
     }
     // One gig (a card on /judge, 14 Nov): no setlist, no Repeat gig; what to do, the two buttons, the way back.

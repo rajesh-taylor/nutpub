@@ -72,3 +72,16 @@ export function coloursOf(px, w, h, { logo = false } = {}) {
   if (!out.eye && hue != null) { const c = deep(hue); if (c) out.eye = hex(c); }
   return out;
 }
+
+// A picture's pixels, from a 48-pixel copy drawn here: what coloursOf reads (Plan gig, Your ticket). p: { url, small }.
+export async function pixelsOf(p) {
+  const im = new Image();
+  im.src = p.small || p.url;
+  await im.decode();
+  const k = 48 / Math.max(im.naturalWidth, im.naturalHeight);
+  const [w, h] = [im.naturalWidth, im.naturalHeight].map((v) => Math.max(1, Math.round(v * k)));
+  const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(im, 0, 0, w, h);
+  return [g.getImageData(0, 0, w, h).data, w, h];
+}

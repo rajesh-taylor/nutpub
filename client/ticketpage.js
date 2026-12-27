@@ -97,10 +97,11 @@ function drawNotice(ticket) {
 }
 let roomOut = !!first?.soldOut;
 function render() {
-  let v = viewOf({ show, door, kind, cardOk, payable, preview: PREVIEW && !SAVED, over, called });
+  const { draft, anyNumber } = info; // or01b: not opened on Your ticket yet; no number of places
+  let v = viewOf({ show, door, kind, cardOk, payable, preview: PREVIEW && !SAVED, over, called, draft, anyNumber });
   if (kind === 'room') roomOut = !!door.soldOut && !PREVIEW;
   // Two tickets, and only one of them can be had: the two still show, the room's with Sold out on it (tp07; dg01e2).
-  if (BOTH && ['soldout', 'notyet'].includes(v) && viewOf({ show, kind: 'home', cardOk, payable, over, called }) === 'buy') v = 'buy';
+  if (BOTH && ['soldout', 'notyet'].includes(v) && viewOf({ show, kind: 'home', cardOk, payable, over, called, draft }) === 'buy') v = 'buy';
   drawNotice(v === 'bought');
   // Called off (Rajesh 22 Dec): one card for everyone, the news left, the night right; a ticket is only a line in it.
   if (OFF) { $('tp-notice').append(document.querySelector('.tp-facts')); $('nt-kind').hidden = v !== 'bought'; $('nt-kind').textContent = info.asDemo ? DEMO_WORDS[kind === 'room' ? 'kind' : 'kindHome'] : kind === 'room' ? 'Your ticket · the room' : 'Your ticket · watch online'; setTimeout(keepTicket, 0); return setView('called'); }
@@ -158,7 +159,7 @@ if (linked.has('get')) {
 
 // ---- The gig as it is now (mo36a): each time the fan looks at an open page, and when the gig has been saved since, its
 // date, times, place and news are asked again; anything changed, and the page is loaded afresh. Not in the middle of paying.
-const factsOf = (i) => JSON.stringify([priceOf(i.show || {}, 'room'), priceOf(i.show || {}, 'home'), i.show?.date, i.show?.doors, i.show?.streams, i.show?.lastOrders, i.show?.venue, i.show?.town, i.show?.postcode, i.show?.meetup, i.show?.support, i.called || null]);
+const factsOf = (i) => JSON.stringify([priceOf(i.show || {}, 'room'), priceOf(i.show || {}, 'home'), i.show?.date, i.show?.doors, i.show?.streams, i.show?.lastOrders, i.show?.venue, i.show?.town, i.show?.postcode, i.show?.meetup, i.show?.support, i.called || null, !!i.draft]);
 let looked = Date.now();
 async function lookAgain() {
   if (PREVIEW || DEMO || ['card', 'btc'].includes(view)) return false; // a demo's gig never changes, and a visitor may be writing on its ticket (dg01c)

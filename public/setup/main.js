@@ -423,11 +423,13 @@ function saved(res, typing = false) {
   if (cellar) todo.push('your payments');
   // One status line at the top (session 84): "Ready to sell · Saved 17:02", or what's still to fill in.
   status(todo.length && res.updated ? head : '', todo.length ? 'todo' : 'ok');
-  $('ready-box').classList.toggle('ok', !todo.length);
-  $('copy-top').hidden = !!todo.length || $('ready-box').hidden; // a page worth sharing: whole, and not called off (rh01c, Rajesh 24 Dec)
-  $('ready-head').textContent = todo.length ? 'Still to fill in' : [show.ticket?.free ? 'Ready' : 'Ready to sell', res.updated && `Saved ${at}`].filter(Boolean).join(' · ');
+  const held = !todo.length && !!res.draft; // or01b: made on Your ticket, not opened there yet, so no ticket is given
+  $('ready-box').classList.toggle('ok', !todo.length && !held);
+  $('copy-top').hidden = held || !!todo.length || $('ready-box').hidden; // a page worth sharing: whole, and not called off (rh01c, Rajesh 24 Dec)
+  $('ready-head').textContent = todo.length ? 'Still to fill in' : held ? 'Not open yet' : [show.ticket?.free ? 'Ready' : 'Ready to sell', res.updated && `Saved ${at}`].filter(Boolean).join(' · ');
   const list = todo.join(', ');
   $('ready-text').textContent = todo.length ? `${list[0].toUpperCase()}${list.slice(1)}${cellar ? ': ' : '.'}` : '';
+  if (held) $('ready-text').append(Object.assign(document.createElement('a'), { href: '/my-ticket', textContent: 'Open it on your ticket' }));
   if (cellar) $('ready-text').append(Object.assign(document.createElement('a'), { href: '/cellar', textContent: 'open Cellar once' }), '.');
 }
 // ---- Prices, the date warning and templates (setup/prices.js); the date and time boxes (setup/times.js)

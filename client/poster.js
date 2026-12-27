@@ -9,7 +9,8 @@ const n = (v) => Number(v || 0).toLocaleString('en-GB');
 // The gig's wide picture round its focus point, as on the ticket page; the 2,560 px copy prints at about 300 dpi. A logo
 // (tp09): whole, on its own ground, with no fade over it.
 const shot = shotOf(show, info, 'laptop');
-$('photo').style.backgroundImage = `url("${shot.url}")`;
+$('sheet').classList.toggle('bare', !!shot.bare); // or01b: no picture yet, so none
+if (!shot.bare) $('photo').style.backgroundImage = `url("${shot.url}")`;
 $('photo').style.backgroundPosition = shot.focus;
 $('sheet').classList.toggle('logo', shot.logo);
 if (info.colours?.ground) $('sheet').style.setProperty('--ground', info.colours.ground);
