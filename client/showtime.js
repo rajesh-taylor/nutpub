@@ -2,6 +2,7 @@
 // is lit: Start stream (the public sees it from now; it opens by itself at the start time), Start show (room
 // phones change to the picture), End night.
 import { ask, whyNot } from './ask.js'; // session 56: the site's own sheet, not the browser's boxes
+import { stayAwake } from './awake.js';
 const $ = (id) => document.getElementById(id);
 let key = null;
 try { key = localStorage.getItem('nutpub-admin'); } catch {}
@@ -19,6 +20,7 @@ try { await api('GET', '/api/admin/door-link'); } catch (e) {
   throw new Error('signed out');
 }
 $('page').hidden = false;
+stayAwake();
 const info = await fetch('/api/show').then((r) => r.json());
 // Session 73: each view of the fan page loads only once it's on screen (What fans see opened, the phone in view): each
 // is the whole fan page with a wallet of its own, about 900 KB of script, so The chat or Door and bar alone loads none.

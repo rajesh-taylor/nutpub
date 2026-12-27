@@ -8,7 +8,7 @@ import { one, run, kv, sql, batch, stageDb } from './db.js';
 import { currentShow, replayPrice, showOf, stageNow, showMinutes, WATCH_TIMES } from './shows.js';
 import { closesAt } from './stages.js';
 import { json } from './http.js';
-import { cashuGate } from './gate.js';
+import { cashuGate, gigNow } from './gate.js';
 import { artistKey } from './takings.js';
 import { recordings, signToken } from './live.js';
 
@@ -27,7 +27,7 @@ export async function startReplay() {
   let until = new Date(Date.parse(ended) + KEEP).toISOString();
   if (closes && closes < until) until = closes;
   await batch([...TABLES.map((t) => sql(`DELETE FROM ${t}`)), sql('INSERT OR IGNORE INTO replay_free (pass) SELECT pass FROM tickets')]);
-  return kv.set('replay', { start: await kv.get('nightStart', ''), ended, until, recorded: !!(await kv.get('reachedAt')), deleted: null });
+  return kv.set('replay', { start: await kv.get('nightStart', ''), ended, until, recorded: !!(await kv.get('reachedAt')), deleted: null, gig: await gigNow() });
 }
 
 // The replay is over (a new date, another gig on a judge's stage, or 7 days on): its rows go with it.
@@ -54,6 +54,9 @@ export async function replayNow(show = null) {
   if (!state) return null;
   return { state, price: sats, pence, times: WATCH_TIMES, days: Math.max(0, Math.ceil(left / DAY)), until: r.until, recorded: r.recorded, start: r.start };
 }
+
+// Which gig it's of (kp01): it sells on for days after the next gig has begun. Never sent to a page.
+export const replayGig = async () => (await kv.get('replay', null))?.gig || null;
 
 // The replay is what plays now: it's on, and no new gig has opened its stream (Start stream ends it, night.js).
 export async function replayPlaying(c) {
@@ -116,7 +119,7 @@ export function mountReplay(route, pass) {
       c.price = r.price;
       return null;
     },
-    cashuGate((c) => c.price, async (c) => `${(await showOf(c)).title || 'The show'}: the replay, twice through`, { lockTo: artistKey, kind: 'replay',
+    cashuGate((c) => c.price, async (c) => `${(await showOf(c)).title || 'The show'}: the replay, twice through`, { lockTo: artistKey, kind: 'replay', place: () => 'home', gig: replayGig,
       grant: (c, sats) => [letInSql(c.pass, sats)] }),
     async (c) => json({ bought: true, paid: c.paid }));
 

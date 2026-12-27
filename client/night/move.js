@@ -35,6 +35,24 @@ async function collectAllHere(say) {
 const KEPT = 'nutpub-sent-artist-token';
 const MOVED = 'nutpub-moved-artist'; // the last code that landed: "Moved 121,937 sats · the mint kept 43"
 function lastMoved() { try { return JSON.parse(localStorage.getItem(MOVED) || 'null'); } catch { return null; } }
+// Each move that landed, told to the NutPub as it happens (kp01): how much and the fee, never where to. Written down here
+// first and kept until it has been heard, so no signal loses one. Its id is made from the move itself: one move, seen by two
+// tabs or told twice, counts once.
+const UNTOLD = 'nutpub-moves-untold';
+const untold = () => { try { return JSON.parse(localStorage.getItem(UNTOLD) || '[]'); } catch { return []; } };
+const keepUntold = (list) => { try { if (list.length) localStorage.setItem(UNTOLD, JSON.stringify(list)); else localStorage.removeItem(UNTOLD); } catch {} };
+async function landed(what, { amount, fee, to }) {
+  const at = Date.now();
+  const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(what)))].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join('');
+  if (amount) keepUntold([...untold().filter((x) => x.id !== id), { id, sats: amount, fee: fee || 0, at }]);
+  try { localStorage.setItem(MOVED, JSON.stringify({ amount, fee, ...(to ? { to } : {}) })); } catch {}
+}
+async function tellMoves() {
+  for (const m of untold()) {
+    const heard = await api('POST', '/api/admin/moves', m).then(() => true, (e) => e.status === 400);
+    if (heard) keepUntold(untold().filter((x) => x.id !== m.id));
+  }
+}
 function keepToken(token, amount, fee) {
   try { localStorage.setItem(KEPT, JSON.stringify({ token, amount, fee })); } catch {}
   showKept();
@@ -65,7 +83,8 @@ function showKept() {
     try {
       if (!(await artist.landed(k.token))) return;
       clearInterval(watching);
-      try { localStorage.removeItem(KEPT); localStorage.setItem(MOVED, JSON.stringify({ amount: k.amount, fee: k.fee })); } catch {}
+      await landed(k.token, { amount: k.amount, fee: k.fee });
+      try { localStorage.removeItem(KEPT); } catch {}
       $('moved-wait').lastElementChild.textContent = 'In your wallet.';
       setTimeout(() => { showKept(); refresh().catch(() => {}); }, 300);
     } catch {}
@@ -109,7 +128,7 @@ Lightning’s fee: up to ${n(fee)} sat${fee === 1 ? '' : 's'}. What it doesn’t
     for (let i = 0; now === 'pending' && i < 20; i += 1) { await new Promise((ok) => setTimeout(ok, 3000)); now = await artist.lnCheck(op.id).catch(() => now); }
     if (now !== 'finalized') { say(`On its way: ${n(amount)} sats to ${address}. Lightning is still finding a route; open Takings again later to see it land.`); return; }
     const spent = have - (await artist.balance());
-    try { localStorage.setItem(MOVED, JSON.stringify({ amount, fee: Math.max(0, spent - amount), to: address })); } catch {}
+    await landed(op.id, { amount, fee: Math.max(0, spent - amount), to: address });
     say(`Sent ${n(amount)} sats to ${address}.`);
     return;
   }
@@ -154,4 +173,4 @@ export function moveStart() {
   };
 }
 
-export { kept, lastMoved, MOVED, showKept };
+export { kept, lastMoved, MOVED, showKept, tellMoves };

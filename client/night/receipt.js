@@ -1,7 +1,8 @@
 // Takings: the till receipt (on screen, Save receipt, a past gig's Receipt) and Past gigs.
 import { ask, tell, whyNot } from '../ask.js';
-import { sums, info, shortDay, n, sats, gbp, health, $, finishedLine, onSetlist, judgePage, finishedNext, api, byCard, refresh } from '../night.js';
+import { sums, info, health, $, finishedLine, onSetlist, judgePage, finishedNext, api, byCard, refresh } from '../night.js';
 import { lastMoved, showKept } from './move.js';
+import { slipLines, freeTile, showRecordings, shortDay, n, sats, gbp } from './slip.js';
 
 // ---- The till receipt (Ending 2): one slip for the screen, Save receipt and a past gig's Receipt. Always in sats.
 const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
@@ -10,80 +11,10 @@ const ln = (what, v, cls = '', muted = false) => {
   d.append(el('span', '', what), el('span', muted ? 'm' : '', v));
   return d;
 };
-// The gig as Takings sees it now, in the shape of a past gig's line (closing.js, keepGigLine).
-function liveLine() {
-  const s = sums;
-  const { show } = info;
-  return { artist: show.artist, date: show.date, venue: (show.venue || '').split(',')[0].trim(),
-    // Tickets by card (session 80) go on the card lines, so these count the sats ones.
-    tickets: { room: (s.sold.room?.count || 0) - (s.sold.room?.card || 0), home: (s.sold.home?.count || 0) - (s.sold.home?.card || 0), inside: s.sold.room?.inside || 0, sats: s.tickets, roomSats: s.sold.room?.sats ?? null, ...(s.free ? { free: true } : {}) },
-    tips: s.tips, tipsN: s.tipsN, home: s.home, replay: s.replay, drinks: s.drinks, drinksN: s.drinksN, poured: s.poured, drinksAll: s.drinksAll,
-    sats: s.came, feePercent: s.feePercent, upfront: s.upfront, moved: lastMoved() || true, ...(s.card ? { card: s.card } : {}) };
-}
-function slip(g, { folded = false } = {}) {
-  const out = [el('p', 'mark', 'THE NUTPUB')];
-  if (g.artist) out.push(el('p', '', folded ? [g.artist, shortDay(g.date)].filter(Boolean).join(' · ') : g.artist));
-  if (!folded) out.push(el('p', '', [shortDay(g.date), g.venue || g.page].filter(Boolean).join(' · ')));
-  out.push(el('div', 'rule'));
-  const t = g.tickets || {};
-  // A free gig (wn15): who took a ticket and who came, and no money lines where there was no money.
-  if (t.free && !g.sats && !g.card) {
-    out.push(ln(`${n(t.room)} × free ticket`, ''), ln('Came in', `${n(t.inside || 0)} of ${n(t.room)}`, '', true), el('div', 'rule'), el('p', '', 'Thank you for sharing the night with us.'));
-    return out;
-  }
-  if (!folded) {
-    const room = t.room || 0, home = t.home || 0;
-    if (room) out.push(ln(`${n(room)} × venue ticket`, t.roomSats == null ? (home ? '' : n(t.sats)) : n(t.roomSats)));
-    if (room) out.push(ln('Let in at the door', `${n(t.inside || 0)} of ${n(room)}`, '', true));
-    if (home) out.push(ln(`${n(home)} × online ticket`, t.roomSats == null ? (room ? '' : n(t.sats)) : n((t.sats || 0) - t.roomSats)));
-    if (!room && !home && t.sats) out.push(ln('Tickets', n(t.sats)));
-    if (g.home) out.push(ln('Watching online', n(g.home)));
-    if (g.replay) out.push(ln('Replays', n(g.replay)));
-    if (g.tips) out.push(ln(g.tipsN ? `${n(g.tipsN)} × tip` : 'Tips', n(g.tips)));
-    if (g.drinksAll || g.poured) out.push(ln('Free first drink', g.drinksAll ? `${n(g.poured || 0)} of ${n(g.drinksAll)} poured` : `${n(g.poured)} poured`, '', true));
-    if (g.drinks) out.push(ln(g.drinksN ? `${n(g.drinksN)} × unpoured drink` : 'Unpoured drinks', n(g.drinks)));
-    out.push(el('div', 'rule'));
-  }
-  out.push(ln('YOURS', sats(g.sats), 'tot'));
-  // The NutPub's fee on every receipt, folded too (Rajesh 15 Nov: after Finish gig it was missing).
-  const pct = g.feePercent ?? 10;
-  out.push(ln(`The NutPub's ${pct}%`, `(${n(Math.round(((g.sats || 0) * pct) / 100))})`));
-  out.push(el('p', 'small', 'not taken on the test mint'));
-  // Card tips (session 62b): pounds, through the artist's own Stripe; the fee there is Stripe's application fee.
-  const c = g.card;
-  if (c?.count || c?.tickets) {
-    out.push(el('div', 'rule'));
-    if (folded) out.push(ln('By card', gbp(c.pence)));
-    else {
-      if (c.count) out.push(ln(`${n(c.count)} × card tip`, gbp(c.tipPence ?? c.pence)));
-      if (c.tickets) out.push(ln(`${n(c.tickets)} × ticket by card`, gbp(c.ticketPence))); // session 80
-      if (c.refunds) out.push(ln(`${n(c.refunds)} × refunded in Stripe`, `(${gbp(c.refundPence)})`)); // session 81
-    }
-    if (!folded) {
-      if (c.stripeFee != null) out.push(ln('Stripe’s fee', `(${gbp(c.stripeFee)})`));
-      out.push(ln(`The NutPub's ${pct}%`, `(${gbp(c.nutpub || 0)})`));
-      if (c.net != null) out.push(ln('Stripe pays you', gbp(c.net)));
-      // Card drinks poured (session 83): in the tickets' pounds; the artist settles them with the venue.
-      if (c.poured) out.push(ln(`${n(c.poured)} card drink${c.poured === 1 ? '' : 's'} poured: pay the bar`, gbp(c.barPence)));
-    }
-    out.push(el('p', 'small', 'through your own Stripe, test mode'));
-  }
-  // A free stream's cost, paid up front (session 35): the artist's own money, so not in YOURS or the fee.
-  if (g.upfront) {
-    out.push(ln('Free stream, paid before the gig', `(${n(g.upfront)})`));
-    if (!folded) out.push(el('p', 'small', 'from your own wallet, to the NutPub'));
-  }
-  out.push(el('div', 'rule'));
-  const m = g.moved;
-  if (m?.amount) {
-    out.push(ln('Moved to your own wallet', n(m.amount)));
-    if (!folded && m.fee) out.push(ln('Mint fees', n(m.fee)));
-  } else if (m) out.push(ln('Moved to your own wallet', '✓'));
-  out.push(el('div', 'rule'));
-  if (folded) out.push(el('p', '', 'Thank you for sharing the night with us.'));
-  else if (health.mint?.test !== false) out.push(el('p', 'test', '*** TEST SATS. NO REAL MONEY. ***'));
-  return out;
-}
+// The gig as it stands: the very line Finish gig will keep (closing.js, gigLine), and what this browser moved, if only it knows.
+const liveLine = () => ({ ...sums.line, moved: sums.line.moved || lastMoved() || true });
+const slip = (g, { folded = false } = {}) => slipLines(g, { folded, test: health.mint?.test !== false })
+  .map((l) => (Array.isArray(l) ? ln(...l) : l.rule ? el('div', 'rule') : el('p', l.cls, l.p)));
 function printSlip(g) {
   $('r-slip').replaceChildren(...slip(g));
   print();
@@ -120,14 +51,17 @@ function drawWrap(view, s) {
 }
 // ---- Past gigs: one line each, with Receipt (printed: the phone's own Save as PDF) and Delete (asks first).
 const gigWhen = (g) => [shortDay(g.date), g.venue || g.page].filter(Boolean).join(' · ');
-const gigSum = (g) => (g.tickets?.free && !g.sats && !g.card ? `${n(g.tickets.room)} free ticket${g.tickets.room === 1 ? '' : 's'} · ${n(g.tickets.inside || 0)} came in` : sats(g.sats) + byCard(g)); // wn15
+const gigSum = (g) => (g.tickets?.free && !g.sats && !g.card ? Object.values(freeTile({ count: g.tickets.room, inside: g.tickets.inside })).join(' ') : sats(g.sats) + byCard(g)); // wn15
 let pastList = [];
 // ---- Your recordings: Stream's copy of each broadcast. Download asks Stream for an MP4 (made once, a few minutes for
 // a long set: the button counts the percent), then opens the signed link; Delete asks first.
 const day = (iso) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' });
 async function recordings() {
+  const stream = info.show.stream?.mode;
+  if (!showRecordings({ stream, list: [] })) $('recs').hidden = true;
   const list = await api('GET', '/api/admin/recordings').catch(() => null);
-  if (!Array.isArray(list)) { $('recs').hidden = true; return; } // Stream not set up here
+  $('recs').hidden = !Array.isArray(list) || !showRecordings({ stream, list }); // not a list: Stream not set up here
+  if ($('recs').hidden) return;
   $('recs-list').replaceChildren(...(list.length ? list.map((v) => {
     const row = el('div', 'past-row');
     const p = el('p');

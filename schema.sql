@@ -15,8 +15,18 @@ CREATE TABLE IF NOT EXISTS locked (
   pubkey       TEXT NOT NULL,     -- the key it's locked to: it collects only where that key is
   at           TEXT NOT NULL,
   collected_at TEXT,
-  collected_by TEXT               -- 'artist' | 'bar'
+  collected_by TEXT,              -- 'artist' | 'bar'
+  -- Session kp01: what a receipt needs a year on, written with the payment (server/gate.js, kept). Each may be empty: a paid
+  -- payment is never refused for one. Older rows have none.
+  pence        REAL,              -- its worth in pence when it was paid, finer than a thousandth of a penny, so small ones add up
+  price        REAL,              -- the £ price of a bitcoin used; never the fixed one in rate.js
+  price_at     TEXT,              -- when that price was read (up to 30 minutes before, or older); a day alone: filled in later, that day's price
+  place        TEXT,              -- 'room' | 'home': where it was for
+  gift         TEXT,              -- whose gift a tip was: 'artist' | 'nutpub'; empty: the fan's own (as01c)
+  gig          TEXT               -- the gig key's id (tickets.js gigKey): Watch again sells for a week while the next gig sells too
 );
+-- Session kp01: each time the artist's sats landed in a wallet of their own, as it happens (server/takings.js): never where they went.
+CREATE TABLE IF NOT EXISTS moves (id TEXT PRIMARY KEY, at TEXT NOT NULL, sats INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, gig TEXT) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS passes (id TEXT PRIMARY KEY, created TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS paid (pass TEXT NOT NULL, piece INTEGER NOT NULL, sats INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY (pass, piece));
 -- The live picture: how long this pass's token lasts, and what it has paid tonight. One row per pass, however long it watches.

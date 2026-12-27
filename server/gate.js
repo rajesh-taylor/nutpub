@@ -16,6 +16,8 @@ import { PaymentRequest, getTokenMetadata, getDecodedToken, getEncodedToken, has
 import { mintUrl, dleqOn } from './mint.js';
 import { one, sql, batch } from './db.js';
 import { showOf } from './shows.js';
+import { rateKept } from './rate.js';
+import { gigKey } from './tickets.js';
 import { json, randomHex, now } from './http.js';
 
 const norm = (url) => String(url || '').replace(/\/+$/, '');
@@ -121,16 +123,32 @@ function lockProblem(secret, pubkey, want) {
   }
 }
 
+// What's kept with a payment (session kp01), so its receipt adds up a year on: its pounds, the price used and when that was
+// read, room or home, whose gift, and which gig. Whatever isn't known is empty, never guessed. In pence, to a millionth:
+// 360 payments of 10 sats must come to the same pounds as one of 3,600.
+export function kept({ sats, rate = null, place = null, gift = null, gig = null }) {
+  const price = Number.isFinite(rate?.gbp) && rate.gbp > 0 ? rate.gbp : null;
+  return { pence: price && Math.round(sats * price) / 1e6, price, price_at: price && rate.at ? new Date(rate.at).toISOString() : null,
+    place: place === 'room' || place === 'home' ? place : null, gift: gift === 'artist' || gift === 'nutpub' ? gift : null, gig: gig || null };
+}
+// Read before the payment is written, from this database alone, and never waited for: what can't be had is left empty.
+const orNull = async (fn) => { try { return (await fn()) ?? null; } catch (e) { console.log(`kept: ${String(e.message || e).slice(0, 120)}`); return null; } };
+export const gigNow = async () => (await gigKey()).id;
+
 // One transaction, so two requests carrying the same token can't both pass: a secret seen before fails the whole
 // batch, and so does a grant that can't be given. Returns the payment's id, 'reused', or 'refused' (nothing kept then).
-async function record(token, proofs, sats, kind, pubkey, grant = []) {
+// notes: { rate, place, gift, gig }, for kept() above. A database without those columns yet takes the payment without them.
+async function record(token, proofs, sats, kind, pubkey, grant = [], notes = {}) {
   const at = now();
+  const write = (first) => batch([first, ...proofs.map((p) => sql('INSERT INTO seen (secret, at) VALUES (?, ?)', p.secret, at)), ...grant]);
+  const k = (await orNull(() => kept({ ...notes, sats }))) || kept({ sats });
   try {
-    const [first] = await batch([
-      sql('INSERT INTO locked (token, sats, kind, pubkey, at) VALUES (?, ?, ?, ?, ?) RETURNING id', token, sats, kind, pubkey, at),
-      ...proofs.map((p) => sql('INSERT INTO seen (secret, at) VALUES (?, ?)', p.secret, at)),
-      ...grant,
-    ]);
+    const [first] = await write(sql('INSERT INTO locked (token, sats, kind, pubkey, at, pence, price, price_at, place, gift, gig) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
+      token, sats, kind, pubkey, at, k.pence, k.price, k.price_at, k.place, k.gift, k.gig)).catch((e) => {
+      if (!/locked has no column/i.test(String(e.message))) throw e;
+      console.log(`kept: ${String(e.message).slice(0, 120)}`);
+      return write(sql('INSERT INTO locked (token, sats, kind, pubkey, at) VALUES (?, ?, ?, ?, ?) RETURNING id', token, sats, kind, pubkey, at));
+    });
     return first.results[0].id;
   } catch (e) {
     if (!/UNIQUE|constraint/i.test(String(e.message))) throw e;
@@ -208,8 +226,8 @@ async function check(token, { amount, pubkey, want = [], signed = true, kept = f
 // (default none); kind: 'piece' | 'tip' | 'ticket' | 'drink' | 'replay' (or a function of c); signed: false skips the
 // NUT-12 check (no payment does since session 72). grant(c, sats) -> what it buys, as statements kept with the payment or
 // not at all; one that can't be given takes nothing, and refused(c) answers. On success: c.paid = sats locked to the
-// owner, c.lockedId = the payment's id.
-export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed = true, owner = async (c) => (await showOf(c)).artist || 'the artist', grant = () => [], refused = null }) {
+// owner, c.lockedId = the payment's id. place(c), gift(c), gig(c): kept with the payment (kp01), each only if it can be had.
+export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed = true, owner = async (c) => (await showOf(c)).artist || 'the artist', grant = () => [], refused = null, place = () => null, gift = () => null, gig = gigNow }) {
   return async (c) => {
     const amount = await price(c);
     const pubkey = await lockTo(c);
@@ -218,6 +236,7 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed 
       return refuse(c, 409, 'not_ready', `Open ${await owner(c)}’s takings page once first.`);
     }
     const token = c.req.headers.get('X-Cashu')?.trim();
+    const rate = await rateKept();
 
     if (!token) {
       const lock = { kind: 'P2PK', data: pubkey, tags: want }; // no tags: the owner's for good
@@ -230,7 +249,8 @@ export function cashuGate(price, label, { lockTo, kind, tags = () => [], signed 
     const { no, proofs, sats, took } = await check(token, { amount, pubkey, want, signed, kept: !!c.req.headers.get('X-Kept') });
     if (no) return refuse(c, ...no);
     const what = typeof kind === 'function' ? kind(c) : kind; // 'piece' or 'replay' on the set's sound (session 34)
-    const id = await record(token, proofs, sats, what, pubkey, await grant(c, sats));
+    const notes = { rate, place: await orNull(() => place(c)), gift: await orNull(() => gift(c)), gig: await orNull(() => gig(c)) };
+    const id = await record(token, proofs, sats, what, pubkey, await grant(c, sats), notes);
     if (id === 'reused') return refuse(c, 400, 'reused', 'token already used here');
     if (id === 'refused') return (refused && (await refused(c))) || refuse(c, 409, 'refused', 'nothing was taken');
     log(c, `paid ${sats} sats (${what}) · ${took}`);
@@ -276,9 +296,10 @@ export async function madeFrom(coins) {
   return getEncodedToken({ mint: mintUrl(), unit: 'sat', proofs });
 }
 // That token, taken as the gate takes one: the payment's id, 'reused' (it came by itself meanwhile), 'refused', or throws.
-export async function takeMade(token, { amount, pubkey, kind, grant }) {
+// place, gig: as the place was kept (places.js); its price is the last one read when it lands.
+export async function takeMade(token, { amount, pubkey, kind, grant, place, gig }) {
   const { no, proofs, sats } = await check(token, { amount, pubkey });
   if (no?.[1] === 'reused') return 'reused';
   if (no) throw new Error(`${no[1]}: ${no[2] || ''}`);
-  return record(token, proofs, sats, kind, pubkey, grant(sats));
+  return record(token, proofs, sats, kind, pubkey, grant(sats), { rate: await rateKept(), place, gig });
 }

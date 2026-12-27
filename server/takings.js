@@ -10,6 +10,8 @@ import { json, body, now } from './http.js';
 import { FEE_PERCENT } from './config.js';
 import { cardMoney } from './stripe.js';
 import { mintTest } from './mint.js';
+import { gigLine } from './closing.js';
+import { gigNow } from './gate.js';
 import { invoiceFor } from './payout.js';
 
 export const artistKey = () => kv.get('artistKey');
@@ -86,7 +88,9 @@ export function mountTakings(route, admin) { // the artist's alone: a show produ
     // card: of those, bought by card (session 80), with their pounds.
     const sold = Object.fromEntries((await all('SELECT t.kind, COUNT(*) AS n, COALESCE(SUM(t.sats), 0) AS sats, COUNT(ct.pi) AS card, COALESCE(SUM(ct.pence), 0) AS pence FROM tickets t LEFT JOIN card_tickets ct ON ct.pass = t.pass GROUP BY t.kind'))
       .map((r) => [r.kind, { count: r.n, sats: r.sats, card: r.card, pence: r.pence, inside: r.kind === 'room' ? inside : 0 }]));
+    const card = await cardMoney(); // card tips through the artist's own Stripe (session 62): null with no Stripe
     return json({
+      line: await gigLine(await showOf(c), card), // the receipt, as Finish gig will keep it (kp01)
       locked: kinds,
       sold,
       before: 0, // the server's own purse, before Sat 10 Oct: emptied on 29 Oct
@@ -99,10 +103,21 @@ export function mountTakings(route, admin) { // the artist's alone: a show produ
       upfront: await kv.get('freePaid', null), // a free stream, paid before the gig: its own line on the receipt (session 35)
       // A Bar collab (session 85c): drinks poured of room tickets sold, paid to the venue before the night.
       bar: barCollab(await showOf(c)) ? await one("SELECT (SELECT COUNT(*) FROM pours) AS poured, (SELECT COUNT(*) FROM tickets WHERE kind = 'room') AS sold") : null,
-      card: await cardMoney(), // card tips through the artist's own Stripe (session 62): null with no Stripe
+      card,
       // Send to my Lightning wallet (session 72): on real sats only, to the address on Plan gig ('' : no button).
       lightning: mintTest() ? '' : (await showOf(c)).lightning || '',
     });
+  });
+
+  // Sats that landed in a wallet of the artist's own, told as it happens by the browser that moved them (night/move.js,
+  // kp01): { id, sats, fee, at }. Its own id, so one told twice counts once. Never where they went.
+  route('POST', '/api/admin/moves', admin, async (c) => {
+    const b = (await body(c)) || {};
+    const whole = (n, least) => Number.isSafeInteger(n) && n >= least;
+    if (!/^[0-9a-f]{32}$/.test(b.id || '') || !whole(b.sats, 1) || !whole(b.fee ?? 0, 0)) return json({ error: 'bad_move' }, 400);
+    const at = Math.min(whole(b.at, 1) ? b.at : Date.now(), Date.now());
+    await run('INSERT OR IGNORE INTO moves (id, at, sats, fee, gig) VALUES (?, ?, ?, ?, ?)', b.id, new Date(at).toISOString(), b.sats, b.fee ?? 0, await gigNow());
+    return json({ ok: true });
   });
 
   // An invoice from the artist's own Lightning address, for Send to my Lightning wallet (payout.js). The page pays it

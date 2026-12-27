@@ -206,7 +206,7 @@ test('a date taken off after tickets went out: whoever has one is still answered
 
 // ---- What the Privacy page says is gone.
 test('Finish gig: nothing about a fan is left in the Nutzaps', async () => {
-  await k.on(() => people(gig({ date: day(-1) })));
+  await k.on(() => people(gig({ date: day(-2) })));
   await k.on(() => run("INSERT INTO nutzaps (locked, message, pubkey, name, event, at) VALUES (1, 1, ?, 'Fan', '{\"content\":\"hi\"}', ?)", 'f'.repeat(64), new Date().toISOString()));
   assert.equal((await k.call('POST', '/api/admin/next-gig', P.artist, {})).status, 200);
   assert.equal(await k.on(() => count('nutzaps')), 0);

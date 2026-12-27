@@ -20,7 +20,7 @@ let d1Columns = null;
 const d1Ready = (d1) => (d1Columns ??= addColumns(d1Stage(d1)).catch((e) => { d1Columns = null; console.log(`columns: ${String(e.message || e).slice(0, 200)}`); }));
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     configure(env);
     const url = new URL(req.url);
     const id = stageIdOf(url.hostname);
@@ -41,7 +41,7 @@ export default {
       return stripeWebhook(req, (stage, ev) => (stage === 'apex' ? withStage(d1Stage(env.DB), () => onStripeEvent(ev))
         : isStageName(stage) ? stageStub(env, stage).stripeEvent(ev) : { ignored: 'stage' }));
     }
-    return withStage(d1Stage(env.DB), () => serve(req, env));
+    return withStage(d1Stage(env.DB, (p) => ctx.waitUntil(p)), () => serve(req, env));
   },
   // Once a day (wrangler.jsonc, triggers): each stage's night records and recordings, 7 days after its gig (closing.js).
   async scheduled(event, env, ctx) {

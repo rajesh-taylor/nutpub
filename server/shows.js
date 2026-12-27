@@ -227,8 +227,9 @@ export async function currentShow() {
 
 // Postponed or cancelled (plans.js): nobody new gets a ticket and the door doesn't scan.
 export const calledOff = (settled) => (['postponed', 'cancelled'].includes(settled.called?.state) ? settled.called.state : '');
-// The gig has been: the host ended the night, its date has gone, or it was cancelled. A postponed one hasn't.
-export const gigOver = async (settled) => (calledOff(settled) ? calledOff(settled) === 'cancelled' : (await kv.get('stage')) === 'closed' || settled.problems.includes('date.past'));
+// The gig has been: the host ended the night, it's 6am the morning after (never midnight: a gig may run past it, kp01), or it
+// was cancelled. A postponed one hasn't.
+export const gigOver = async (settled, at = Date.now()) => (calledOff(settled) ? calledOff(settled) === 'cancelled' : nightIsOver(settled.show, await kv.get('stage'), ukTime(at)));
 
 // Past gigs' keys (wn14, item 5), 31 days: a ticket from another night then says which night it's for, not just Sorry. The
 // key signs nothing any more (gigKey() makes the next gig its own): it only checks, and only the server's half of a
@@ -254,7 +255,7 @@ export async function clearGig() {
   const { called } = await currentShow();
   await keepGigLine((await kv.get('endedAt')) || undefined);
   await keepOldKey();
-  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM places WHERE coins IS NULL'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM nutzaps'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom', 'called', 'pricesOn')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1'), ...endPasses()]);
+  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM places WHERE coins IS NULL'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM nutzaps'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom', 'called', 'pricesOn')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'seats:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1'), ...endPasses()]);
   const at = now();
   if (calledOff({ called }) === 'cancelled' && called.was >= ukDate()) await kv.set('called', { state: 'next', was: called.was, line: '', at }); // whoever had a ticket still reads that the night is off
   await kv.set('nightStart', at); // Takings counts this gig from here
@@ -267,7 +268,7 @@ export async function clearGig() {
 // for a night that didn't happen (doorFrom, server/door-late.js).
 async function moveGig() {
   await kv.set('doorFrom', now());
-  await batch([sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql("DELETE FROM kv WHERE key IN ('endedAt', 'drinkSaid')"), ...endPasses()]); // the drink is announced again, on the night
+  await batch([sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql("DELETE FROM kv WHERE key LIKE 'seats:%'"), sql("DELETE FROM kv WHERE key IN ('endedAt', 'drinkSaid')"), ...endPasses()]); // the drink is announced again, on the night
   await kv.set('stage', 'doors');
   await kv.set('stageAt', now());
 }
@@ -332,7 +333,8 @@ export async function saveShow(input, { keep = false } = {}) {
     const closed = (await kv.get('stage')) === 'closed';
     // Plan gig saves while a date is typed: a year half typed (0002) would make the gig look over.
     if (past && (sold || off) && !closed) throw new Error('That date has passed.');
-    if (!past && (await gigOver(was))) {
+    // Between midnight and 6am the gig isn't over (gigOver), but its date has gone: still ask, never move its tickets by itself.
+    if (!past && ((await gigOver(was)) || (!off && was.problems.includes('date.past')))) {
       if (closed || !sold || input.happened === 'yes') await clearGig();
       else if (input.happened === 'no') { await moveGig(); await movedFrom(was); }
       else throw Object.assign(new Error('Not saved yet: did the last gig happen? Change the date on Plan gig to say.'), { extra: { happened: { was: was.show.date, sold } } });
@@ -463,6 +465,8 @@ export function barHours(show) {
   if (opens && ends && ends <= opens) ends += 24 * 3600;
   return { opens, ends, opensAt: show.doors || show.streams || '', endsAt: show.drink?.until || show.lastOrders || '' };
 }
+// When the doors open, in ms, as set on Plan gig (the start where no doors time is), or null.
+export const doorsAt = (show) => (ukAt(show.date, show.doors || show.streams) || 0) * 1000 || null;
 // The door's state, in words anyone at a venue gets (wn14b): 'before' (Doors 7:30pm), 'doors' (Doors open), 'live' (Stage
 // live), 'ended' (Show ended), 'closed' (Door closed: an hour after Ends, or after End night where no end is set).
 export const DOOR_CLOSES_MS = 3_600_000;

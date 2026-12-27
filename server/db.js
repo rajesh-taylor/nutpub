@@ -15,7 +15,8 @@ let fallback = null; // tests (and the cron for Longy) set one database for ever
 export const stageDb = () => here.getStore() ?? fallback;
 export const withStage = (s, fn) => here.run(s, fn);
 // D1 itself, as a stage (Longy's, and the tests' stand-in for it).
-export const d1Stage = (d1) => ({ id: '', prefix: '', prepare: (t) => d1.prepare(t), batch: (l) => d1.batch(l) });
+// later: work that goes on after the answer has gone (the Worker's waitUntil); a stage's object needs none.
+export const d1Stage = (d1, later = null) => ({ id: '', prefix: '', later, prepare: (t) => d1.prepare(t), batch: (l) => d1.batch(l) });
 export const useDb = (d1) => { fallback = d1Stage(d1); };
 
 export const sql = (text, ...args) => stageDb().prepare(text).bind(...args);
@@ -72,10 +73,13 @@ export const ADDED_COLUMNS = [['messages', 'pence', 'INTEGER NOT NULL DEFAULT 0'
   ['card_tickets', 'refunded', 'INTEGER NOT NULL DEFAULT 0'], ['card_tickets', 'fee_back', 'INTEGER NOT NULL DEFAULT 0'], // session 81
   ['drinks', 'pence', 'INTEGER NOT NULL DEFAULT 0'], ['drinks', 'poured_at', 'TEXT'], // session 83: card drinks
   ['door_in', 'scan', 'TEXT'], // wn14 Part B: a scan's own id
-  ['crew', 'tonight', 'INTEGER']]; // wn14e: a Door pass for tonight
+  ['crew', 'tonight', 'INTEGER'], // wn14e: a Door pass for tonight
+  ['locked', 'pence', 'REAL'], ['locked', 'price', 'REAL'], ['locked', 'price_at', 'TEXT'], // kp01: what's kept with each payment
+  ['locked', 'place', 'TEXT'], ['locked', 'gift', 'TEXT'], ['locked', 'gig', 'TEXT']];
 // And a table Longy's D1 lacks (a stage runs schema.sql when it wakes): made here, so a deploy needs no step by hand.
 const ADDED_TABLES = ['CREATE TABLE IF NOT EXISTS places (pass TEXT PRIMARY KEY, kind TEXT NOT NULL, sats INTEGER NOT NULL, until INTEGER NOT NULL, blind TEXT, gig TEXT NOT NULL, coins TEXT) WITHOUT ROWID', // fx04
   'CREATE TABLE IF NOT EXISTS door_log (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL, who TEXT, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID',
+  'CREATE TABLE IF NOT EXISTS moves (id TEXT PRIMARY KEY, at TEXT NOT NULL, sats INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, gig TEXT) WITHOUT ROWID', // kp01
   // Empty there (Longy's stage has no crew), but the nightly close and a new gig tidy it on every stage alike (wn14e).
   'CREATE TABLE IF NOT EXISTS crew (id INTEGER PRIMARY KEY, role TEXT NOT NULL, name TEXT NOT NULL, icon TEXT, invite TEXT UNIQUE, until INTEGER, who TEXT, npub TEXT, mod INTEGER, code TEXT, code_until INTEGER, created TEXT NOT NULL, tonight INTEGER)'];
 export async function addColumns(st) {

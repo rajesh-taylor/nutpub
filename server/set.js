@@ -5,7 +5,7 @@
 // Every 402 is locked to the artist's key (server/gate.js); the takings are in server/takings.js.
 import { ASSETS } from './config.js';
 import { one, run, sql, stageDb } from './db.js';
-import { cashuGate } from './gate.js';
+import { cashuGate, gigNow } from './gate.js';
 import { showOf, piecePrice, freeStatus } from './shows.js';
 import { artistKey } from './takings.js';
 import { hasTicket } from './tickets.js';
@@ -16,7 +16,7 @@ import { nutzapInfo, checkNutzap, tokenProofs, nutzapSql, WHY } from './nutzap.j
 import { MIN_TIP } from './chat.js';
 import { noBadWords, caught, extraWords, NOT_WELCOME } from './wordlist.js';
 import { json, body, randomHex, now } from './http.js';
-import { replayPlaying, replayPieceOk, replayPieceSeen, replayPieceNext, replayPieceKeep } from './replay.js';
+import { replayGig, replayPlaying, replayPieceOk, replayPieceSeen, replayPieceNext, replayPieceKeep } from './replay.js';
 
 const MAX_PIECE = 100_000; // the set loops; n counts pieces played, n % pieces() is the file
 
@@ -103,7 +103,7 @@ export function mountSet(route) {
       if (!stream.perMinute) return json({ error: 'not_ready', detail: 'No price a minute set yet.' }, 409);
       return null;
     },
-    cashuGate(async (c) => piecePrice(await showOf(c)), async (c) => `${(await showOf(c)).title || 'The set'}: 10 seconds`, { lockTo: artistKey, kind: 'piece',
+    cashuGate(async (c) => piecePrice(await showOf(c)), async (c) => `${(await showOf(c)).title || 'The set'}: 10 seconds`, { lockTo: artistKey, kind: 'piece', place: () => 'home',
       grant: (c, sats) => [sql('INSERT OR IGNORE INTO paid (pass, piece, sats, at) VALUES (?, ?, ?, ?)', c.pass, c.piece, sats, now())] }),
     async (c) => send(c, 'audio'));
 
@@ -121,7 +121,9 @@ export function mountSet(route) {
   });
 
   // A tip and its line in the chat, highlighted, with or without words: kept with the payment, or none of it (fx04).
-  const TIP = { lockTo: artistKey, kind: 'tip', grant: async (c, sats) => [sql('INSERT INTO tips (pass, sats, at) VALUES (?, ?, ?)', c.pass, sats, now()), await messageSql(c.pass, tipMessage(c), sats, await modOf(c))] };
+  // Room or home (kp01): as their ticket says; with none, home, unless the gig isn't streamed.
+  const tipFrom = async (c) => (await one('SELECT kind FROM tickets WHERE pass = ?', c.pass))?.kind || ((await showOf(c)).stream.mode === 'off' ? 'room' : 'home');
+  const TIP = { lockTo: artistKey, kind: 'tip', place: tipFrom, grant: async (c, sats) => [sql('INSERT INTO tips (pass, sats, at) VALUES (?, ?, ?)', c.pass, sats, now()), await messageSql(c.pass, tipMessage(c), sats, await modOf(c))] };
   const thanks = async (c) => json({ tipped: c.paid, total: await tipped(c.pass) });
 
   // The tip button: its own 402, at the label and price set on the setup page.
@@ -177,7 +179,8 @@ export function mountSet(route) {
   // else can ever have them: kept here for the artist to collect, and the fan's page says where they went.
   route('POST', '/api/late',
     async (c) => { c.what = { minute: 'piece', piece: 'piece', replay: 'replay', tip: 'tip', ticket: 'ticket' }[c.url.searchParams.get('what')]; return c.what && c.req.headers.get('X-Cashu') ? null : json({ error: 'bad_payment' }, 400); },
-    cashuGate(() => null, () => '', { lockTo: artistKey, kind: (c) => c.what }),
+    cashuGate(() => null, () => '', { lockTo: artistKey, kind: (c) => c.what,
+      place: (c) => (c.what === 'piece' || c.what === 'replay' ? 'home' : null), gig: (c) => (c.what === 'replay' ? replayGig() : gigNow()) }), // no pass is sent, so a tip can't say
     async (c) => json({ late: true, sats: c.paid }));
   return pass;
 }

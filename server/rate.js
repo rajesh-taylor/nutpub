@@ -1,7 +1,7 @@
 // What a bitcoin costs in £, $ and €: CoinGecko's free price API (or mempool.space's), asked at most every 30 minutes, the answer kept in D1.
 // CoinGecko down or refusing: the last answer we had, however old (and the page is told it's old). Never had one:
 // a fixed rough figure, said plainly, so setup still works.
-import { kv } from './db.js';
+import { kv, stageDb } from './db.js';
 import { json } from './http.js';
 
 const FRESH_FOR = 30 * 60 * 1000; // 30 min: bitcoin seldom moves 0.5% in that time, and fewer asks means fewer refusals
@@ -25,9 +25,7 @@ async function ask() {
       if (!res.ok) throw new Error(`${res.status}`);
       const [gbp, usd, eur] = read(await res.json()).map(Number);
       if (!(gbp > 1000 && usd > 1000)) throw new Error('no price');
-      const rate = { gbp, usd, ...(eur > 1000 ? { eur } : {}), at: Date.now(), source }; // € only for display (Takings, 13 Nov)
-      await kv.set('rate', rate);
-      return rate;
+      return { gbp, usd, ...(eur > 1000 ? { eur } : {}), at: Date.now(), source }; // € only for display (Takings, 13 Nov)
     } catch (e) { errors.push(`${source} ${String(e.message || e)}`); }
   }
   throw new Error(errors.join(', '));
@@ -46,11 +44,26 @@ export async function getRate() {
   if (saved && Date.now() - saved.at < FRESH_FOR) return { ...saved, stale: false };
   if (Date.now() - failedAt < 60_000) return { ...(saved || FALLBACK), stale: true };
   try {
-    return { ...(await (asking ??= ask().finally(() => { asking = null; }))), stale: false };
+    const rate = await (asking ??= ask().finally(() => { asking = null; }));
+    if ((await kv.get('rate'))?.at !== rate.at) await kv.set('rate', rate); // every stage that waited keeps it, not only the one that asked (kp01)
+    return { ...rate, stale: false };
   } catch (e) {
     failedAt = Date.now();
     console.log(`rate: ${String(e.message || e)}; using ${saved ? 'the last one' : 'the fixed one'}`);
     return { ...(saved || FALLBACK), stale: true };
+  }
+}
+
+// The price for a payment being written down (kp01): the last one this stage kept, with the time it was read, or null.
+// Never waited for, and never the fixed one. Over 30 minutes old: a new one is asked for behind the payment, for the next.
+export async function rateKept() {
+  try {
+    const saved = await kv.get('rate');
+    if (!(Date.now() - saved?.at < FRESH_FOR)) { const asked = getRate().catch(() => {}); stageDb()?.later?.(asked); }
+    return saved?.at && saved.source !== 'fixed' ? { gbp: saved.gbp, at: saved.at } : null;
+  } catch (e) {
+    console.log(`rate: ${String(e.message || e).slice(0, 120)}`);
+    return null;
   }
 }
 

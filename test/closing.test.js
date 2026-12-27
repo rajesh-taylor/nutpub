@@ -124,7 +124,7 @@ test('the fee shown is 10%', async () => {
   // The words artists read: Cellar's card tips line and the receipt's fallback say 10, never 5.
   assert.match(readFileSync('public/setup.html', 'utf8'), /the NutPub’s 10%, then pays you/);
   assert.doesNotMatch(readFileSync('public/setup.html', 'utf8'), /NutPub’s 5%/);
-  assert.match(readFileSync('client/night/receipt.js', 'utf8'), /feePercent \?\? 10/);
+  assert.match(readFileSync('client/night/slip.js', 'utf8'), /feePercent \?\? 10/);
 });
 
 // Longy's own database was made before the stages' tables: what's missing is added when the Worker starts (db.js).

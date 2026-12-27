@@ -68,7 +68,7 @@ async function weeks(seed, stats) {
   let nextFan = 0;
   const past = () => !!m.date && uk(clock) > m.date;
   const nightOn = () => uk(clock) <= m.date || (uk(clock - DAY) <= m.date && ukHour(clock) < 6); // until 6am the next morning, UK time
-  const over = () => (m.off ? m.off === 'cancelled' : m.closed || past());
+  const over = () => (m.off ? m.off === 'cancelled' : m.closed || (past() && !nightOn())); // at 6am or End night, never at midnight (kp01)
   const toCome = () => m.off === 'postponed' || (!m.off && (!m.date || uk(clock) <= m.date)); // whatever was pressed: the night isn't over yet
   const due = () => { // the first moment the clean-up may take the night's tickets (the Privacy page's days)
     if (m.off === 'cancelled') return m.offAt + 30 * DAY;
@@ -144,7 +144,7 @@ async function weeks(seed, stats) {
       const to = uk(clock + (1 + r.n(20)) * DAY);
       const answer = r.pick(['yes', 'no']);
       const who = r.pick([PEOPLE.artist, PEOPLE.producer]);
-      const wasOver = over(); const had = m.fans.size;
+      const wasOver = over() || (!m.off && past()); const had = m.fans.size; // past midnight its date has gone: still asked
       const o = await k.call('PUT', '/api/admin/show', who, { ...show, date: to, ...(m.off === 'postponed' ? { newDate: called.at } : {}), happened: answer });
       assert.equal(o.status, 200, `new date: ${o.error}${why()}`);
       if (m.off === 'postponed') { m.off = ''; m.date = to; m.inn.clear(); m.closed = false; } else if (m.off !== 'cancelled' && to !== m.date) {

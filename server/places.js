@@ -87,7 +87,7 @@ export async function settlePlaces({ pass = '', all: every = false } = {}) {
         if (p.until <= at) { await gone.run(); done += 1; } // never made: nothing was paid
         continue;
       }
-      const it = { amount: p.sats, pubkey: String(JSON.parse(coins[0].secret)[1].data).toLowerCase(), kind: 'ticket' };
+      const it = { amount: p.sats, pubkey: String(JSON.parse(coins[0].secret)[1].data).toLowerCase(), kind: 'ticket', place: p.kind, gig: p.gig };
       const ticket = p.gig === gig ? await ticketSql(p) : null; // another gig since: the payment is the artist's, its night has been
       let took = await takeMade(token, { ...it, grant: () => ticket || [gone] });
       if (took === 'refused') took = await takeMade(token, { ...it, grant: () => [gone] });

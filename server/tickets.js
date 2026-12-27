@@ -102,7 +102,7 @@ export function mountTickets(route, pass) {
     placed,
     cashuGate((c) => c.place.sats,
       async (c) => `${(await showOf(c)).title || 'The show'}: ${home(c) ? 'watch online' : 'venue ticket'}`,
-      { lockTo: artistKey, kind: 'ticket',
+      { lockTo: artistKey, kind: 'ticket', place: (c) => c.place.kind,
         grant: (c, sats) => ticketSql({ pass: c.pass, kind: c.place.kind, sats, blind: blindOf(c) }), // a Bar collab's drink rides on this ticket's door QR (session 85c)
         refused: async (c) => ((await hasTicket(c.pass)) ? inNow(c) : soldOut()) }),
     async (c) => { await holdPlace(c, 0, null); return home(c) ? json({ in: true }) : inNow(c); });

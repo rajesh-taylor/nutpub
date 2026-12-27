@@ -6,13 +6,12 @@ import { openWallet } from './wallet.js';
 import { money } from '../server/money.js';
 import { isFree } from './ticketview.js';
 import { artistKeyHere, settleWords, drawLock, keyAway, keysStart } from './night/keys.js';
-import { kept, lastMoved, MOVED, moveStart } from './night/move.js';
+import { kept, lastMoved, MOVED, moveStart, tellMoves } from './night/move.js';
+import { n, sats, gbp, shortDay, freeTile } from './night/slip.js';
 import { day, drawCard, drawWrap, pastGigs, pastList, printSlip, liveLine, receiptStart1, receiptStart2 } from './night/receipt.js';
 
 
 const $ = (id) => document.getElementById(id);
-const n = (v) => Number(v || 0).toLocaleString('en-GB');
-const sats = (v) => `${n(v)} sats`;
 
 let key = null;
 try { key = localStorage.getItem('nutpub-admin'); } catch {}
@@ -59,7 +58,6 @@ let rate = null;
 const fiatOn = () => !!rate?.[unit] && !!SYMBOL[unit];
 const fig = (v) => (fiatOn() ? money(v, rate[unit], SYMBOL[unit]) : n(v));
 // Card money is pounds (session 62b): as sats at today's rate when the page shows £, $ or €; beside the sats in ₿.
-const gbp = (p) => `${p < 0 ? "−" : ""}£${(Math.abs(p) / 100).toFixed(2)}`; // session 83: −£1.30, never £-1.30 (Stripe keeps its fee on a refund)
 const cardSats = (p) => (p && rate?.gbp > 0 ? Math.round((p / 100 / rate.gbp) * 1e8) : 0);
 const byCard = (g) => (g.card?.pence ? ` + ${gbp(g.card.pence)} by card` : '');
 function drawUnit() {
@@ -87,8 +85,8 @@ let sums = null; // what paint() draws
 const afterLastOrders = () => state.lastOrdersAt && Date.now() / 1000 > state.lastOrdersAt + 5;
 // Old gigs' drinks (before 85c) nobody poured, under the bar's key once last orders has gone: the artist's to collect.
 const lateWaiting = () => (afterLastOrders() ? state.waiting.filter((p) => p.kind === 'drink' && p.pubkey !== state.pubkey).reduce((t, p) => t + p.sats, 0) : 0);
-const shortDay = (d) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' }) : '');
 async function refresh() {
+  await tellMoves(); // a move the NutPub hasn't heard of yet (no signal then): first, so the receipt has it
   const [takings, locked] = await Promise.all([api('GET', '/api/admin/takings'), api('GET', '/api/admin/locked')]);
   info = await fetch('/api/show').then((r) => r.json());
   const pubkey = await artistKeyHere(locked.pubkey);
@@ -105,6 +103,7 @@ async function refresh() {
   const came = all('ticket') + all('tip') + all('piece') + all('replay');
   sums = {
     tickets: all('ticket'), ticketsN: count('ticket'), tips: all('tip'), tipsN: count('tip'), zaps, home: all('piece'), replay: all('replay'), replayN: count('replay'), replayOn: takings.replay,
+    line: takings.line, // the receipt (kp01)
     bar: takings.bar || null, came, // a Bar collab: { poured, sold }
     late: lateWaiting(), // an old gig's unpoured drinks, still locked to the bar's key: Move takes them by the refund path
     feePercent: takings.feePercent ?? 10,
@@ -140,7 +139,7 @@ function paint() {
   $('s-tickets').textContent = `${n(s.ticketsN + byCardN)} sold${byCardN ? ` · ${n(byCardN)} by card` : ''}${s.card?.ticketsBack ? ` · ${n(s.card.ticketsBack)} refunded` : ''}`;
   // A free gig (wn15): the tickets out and who came, no £0 and no sats, unless some money did come in.
   const freeNight = s.free && !s.came && !card;
-  if (s.free) { const r = s.sold.room || {}; $('v-tickets').textContent = n(r.count); $('s-tickets').textContent = `free ticket${r.count === 1 ? '' : 's'} · ${n(r.inside)} came in`; }
+  if (s.free) { const { figure, words } = freeTile(s.sold.room); $('v-tickets').textContent = figure; $('s-tickets').textContent = words; }
   $('v-tips').textContent = fig(s.tips);
   $('s-tips').textContent = `${n(s.tipsN)} tip${s.tipsN === 1 ? '' : 's'}${s.zaps ? ` · ${n(s.zaps)} Nutzap${s.zaps === 1 ? '' : 's'}` : ''}`;
   $('v-home').textContent = fig(s.home);
@@ -206,7 +205,8 @@ let finishedNext = null; // what comes next (the status line's words)
 async function finishGig(btn) {
   btn.disabled = true;
   try {
-    const out = await api('POST', '/api/admin/next-gig', { moved: lastMoved() });
+    await tellMoves();
+    const out = await api('POST', '/api/admin/next-gig', { moved: lastMoved() || (sums?.came ? true : null) }); // true: moved from another browser
     try { localStorage.removeItem(MOVED); } catch {}
     const wrapped = !$('wrap').hidden;
     await pastGigs();
@@ -236,4 +236,4 @@ if (onSetlist?.only && onSetlist.done?.includes(onSetlist.at) && pastList[0]) fi
 // ---- The till receipt and Past gigs (night/receipt.js)
 await receiptStart2();
 
-export { artist, api, $, refresh, state, key, health, sats, afterLastOrders, lateWaiting, sums, n, info, shortDay, gbp, finishedLine, onSetlist, judgePage, finishedNext, byCard };
+export { artist, api, $, refresh, state, key, health, sats, afterLastOrders, lateWaiting, sums, n, info, finishedLine, onSetlist, judgePage, finishedNext, byCard };

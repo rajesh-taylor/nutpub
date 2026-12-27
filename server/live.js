@@ -185,8 +185,14 @@ export async function takeSeat(c, show, ticketed) {
   }
   await run(`INSERT INTO watchers (pass, screen, until) VALUES (?, ?, ?)
              ON CONFLICT(pass) DO UPDATE SET screen = excluded.screen, until = excluded.until`, c.pass, screen, t + SEAT);
+  await countSeats(t).catch((e) => console.log(`seats: ${String(e.message || e).slice(0, 120)}`));
   return null;
 }
+// How many are watching at home, counted by the first of them to renew in each five minutes (kp01): a number, never whose. Kept
+// with the gig's line at the end (closing.js nightNumbers).
+export const EVERY = 300;
+export const countSeats = (t = seconds()) => run(`INSERT OR IGNORE INTO kv (key, value) SELECT ?1, (SELECT COUNT(*) FROM watchers WHERE until > ?2)
+  WHERE NOT EXISTS (SELECT 1 FROM kv WHERE key = ?1)`, `seats:${t - (t % EVERY)}`, t);
 
 // Free, then paid (Pay as you watch only): the first minutes are free for everyone, timed from the first moment the
 // stream is both on air and public (a sound check before the start time doesn't count). One clock for the night: a
@@ -278,7 +284,7 @@ export function mountLive(route, admin, pass, crew = admin) { // crew: the artis
       return null;
     },
     cashuGate(async (c) => (await showOf(c)).stream.perMinute, async (c) => `${(await showOf(c)).title || 'The show'}: a minute live`,
-      { lockTo: artistKey, kind: 'piece',
+      { lockTo: artistKey, kind: 'piece', place: () => 'home',
         grant: (c, sats) => [sql(`INSERT INTO live_paid (pass, until, sats) VALUES (?, ?, ?)
           ON CONFLICT(pass) DO UPDATE SET until = excluded.until, sats = sats + excluded.sats`, c.pass, seconds() + MINUTE + SLACK, sats)] }),
     async (c) => {
