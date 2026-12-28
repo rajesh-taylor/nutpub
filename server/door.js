@@ -2,7 +2,7 @@
 // door-phones.js, what it did with no signal door-late.js, its list door-list.js. mountDoor puts up the whole night, each part
 // in a file of its own (session se27).
 import { one, all, run, sql, batch } from './db.js';
-import { showOf, calledOff, current, barCollab, doorState } from './shows.js';
+import { showOf, calledOff, current, barCollab } from './shows.js';
 import { json, body, now, list, str } from './http.js';
 import { SCAN_ID, counts, scanId, logOut, undoOut, logBack, doorCheck, markIn } from './door-list.js';
 import { doorGuards, doorSession, practiceStage, who, mountPasses, mountDoorPhones } from './door-phones.js';
@@ -12,6 +12,7 @@ import { gigLine, drinkLine, mountBar } from './bar.js';
 import { mountMessages, mountDelete } from './messages.js';
 import { mountNight, mountTick } from './night.js';
 import { againNow } from './rules.js';
+import { mountDoorOpen, doorPresses, doorsOf, doorsNow, isShut, doorSays, bossOf, artistSays, presser } from './door-open.js';
 import { tryNow } from './setlist.js';
 import { dayShort } from '../client/ticketview.js';
 
@@ -44,6 +45,11 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     const b = await body(c);
     const { capacity: limit, date } = await showOf(c);
     const { y, ...out } = await doorCheck(str(b?.proof), date);
+    // Closed (dr01): a ticket that would come in isn't used up. This very scan sent twice, let in before that: as it was.
+    if (['ok', 'already', 'stale'].includes(out.result) && !againNow({ result: out.result, fresh: out.checks.fresh, at: out.at, now: Date.now() })) {
+      const doors = await doorsNow();
+      if (doors.is === 'shut') return json({ result: 'shut', doors, ...(await counts()) });
+    }
     if (out.result === 'ok') return json(await markIn(y, out.checks, { limit, scan: scanId(b) }));
     if (againNow({ result: out.result, fresh: out.checks.fresh, at: out.at, now: Date.now() })) return json({ ...out, result: 'in', again: true });
     return json(out);
@@ -68,19 +74,23 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     await touched(c);
     const { door, capacity: limit } = await showOf(c);
     if (!['stamp', 'wrist'].includes(door.reentry)) return json({ error: 'no_reentry' }, 409);
+    const doors = await doorsNow();
+    if (doors.is === 'shut') return json({ result: 'shut', doors, ...(await counts()) });
     const id = scanId(await body(c));
     const { meta } = await logBack(id, who(c), { limit });
     const back = meta.changes === 1 || (await one('SELECT 1 AS x FROM door_log WHERE id = ?', id)); // this very press, sent twice
     return json({ ...(back ? { result: 'back' } : { result: 'full', limit }), ...(await counts()) });
   });
   mountLate(route, doorman);
+  mountDoorOpen(route, doorman, { doorOn, touched });
   // ---- A message to the artist (wn14 Part B): one of three set lines, to Show Time only. Nothing the door asks for
-  // (/api/door/*) ever carries one back, so the queue can't read it. The same line again replaces the one waiting.
+  // (/api/door/*) ever carries one back, so the queue can't read it. The same line again from the same helper replaces theirs;
+  // another helper's stays, so each phone hears when somebody's on it.
   route('POST', '/api/door/message', doorman, async (c) => {
     await touched(c);
     const b = await body(c);
     if (!['full', 'help', 'queue'].includes(b?.which)) return json({ error: 'bad_message' }, 400);
-    await batch([sql('DELETE FROM door_log WHERE kind = ?', `msg-${b.which}`),
+    await batch([sql("DELETE FROM door_log WHERE kind = ? AND COALESCE(who, '') = ?", `msg-${b.which}`, who(c)),
       sql('INSERT OR IGNORE INTO door_log (id, kind, at, who) VALUES (?, ?, ?, ?)', scanId(b), `msg-${b.which}`, now(), who(c))]);
     return json({ ok: true });
   });
@@ -92,6 +102,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     if (said.result === 'night') return json({ ...said, detail: `This ticket is for ${dayShort(said.date)}.` });
     const forBar = said.result === 'already' && said.checks?.fresh && barCollab(await showOf(c));
     if (said.result !== 'ok' && !forBar) return json(said);
+    if (!forBar && (await isShut())) return json({ result: 'shut' }); // Close door entry
     const out = { ...said, y };
     const since = Date.now() - WORD_MS;
     await run('DELETE FROM door_words WHERE at < ? AND y NOT IN (SELECT y FROM door_in)', since);
@@ -106,13 +117,17 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   });
   // Let in by hand (Rajesh 14 Nov: "I don't have my phone on me"): Show Time lists the door words waiting, and lets one
   // in; the same once-only mark as a scan. It can't list tickets by buyer any more: the NutPub doesn't know whose is whose.
-  route('GET', '/api/admin/door', crew, async (c) => json({ ...(await counts()), limit: (await showOf(c)).capacity,
-    messages: (await all("SELECT id, kind, at, who FROM door_log WHERE kind LIKE 'msg-%' AND seen = 0 ORDER BY at DESC")).map((m) => ({ ...m, kind: m.kind.slice(4) })),
-    flags: await all("SELECT id, kind, at, who FROM door_log WHERE kind IN ('forged', 'twice', 'after') AND seen = 0 ORDER BY at"),
-    words: await all('SELECT w.word, w.at, i.at AS in_at FROM door_words w LEFT JOIN door_in i ON i.y = w.y WHERE w.at >= ? OR i.y IS NOT NULL ORDER BY w.at', Date.now() - WORD_MS) }));
-  // Got it, on Show Time: a message, or the late scans that didn't check out.
+  // lines: the door opened and closed, by whom and when. phone: somebody's phone is on the door, or has let somebody in.
+  route('GET', '/api/admin/door', crew, async (c) => { const lines = await doorPresses(); return json({ ...(await counts()), limit: (await showOf(c)).capacity,
+    messages: (await all("SELECT id, kind, at, who FROM door_log WHERE kind LIKE 'msg-%' AND seen = 0 ORDER BY at DESC, id")).map((m) => ({ ...m, kind: m.kind.slice(4) })).filter((m, i, every) => every.findIndex((x) => x.kind === m.kind) === i),
+    flags: await all("SELECT id, kind, at, who FROM door_log WHERE kind IN ('forged', 'twice', 'after', 'after-shut') AND seen = 0 ORDER BY at"),
+    lines, doors: doorsOf(lines), state: await doorSays(c, doorsOf(lines)), phone: !!(await one("SELECT (SELECT COUNT(*) FROM kv WHERE key LIKE 'door:%') + (SELECT COUNT(*) FROM kv WHERE key = 'doorMine' AND value = 'true') + (SELECT COUNT(*) FROM door_in WHERE scan IS NOT NULL) AS n")).n,
+    words: await all('SELECT w.word, w.at, i.at AS in_at FROM door_words w LEFT JOIN door_in i ON i.y = w.y WHERE w.at >= ? OR i.y IS NOT NULL ORDER BY w.at', Date.now() - WORD_MS) }); });
+  // I'm on it, on Show Time: a message, whichever phones sent the same one, with who pressed. Got it: the late scans that
+  // didn't check out.
   route('POST', '/api/admin/door/seen', crew, async (c) => {
-    await run('UPDATE door_log SET seen = 1 WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(list((await body(c))?.ids).filter(str).slice(0, 200)));
+    const ids = JSON.stringify(list((await body(c))?.ids).filter(str).slice(0, 200));
+    await run("UPDATE door_log SET seen = 1, seen_by = ? WHERE seen = 0 AND (id IN (SELECT value FROM json_each(?)) OR (kind LIKE 'msg-%' AND kind IN (SELECT kind FROM door_log WHERE id IN (SELECT value FROM json_each(?)))))", await presser(c), ids, ids);
     return json({ ok: true });
   });
   route('POST', '/api/admin/door/let-in', crew, async (c) => {
@@ -121,15 +136,16 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     if (!w) return json({ result: 'unknown' });
     if (await one('SELECT 1 AS x FROM door_in WHERE y = ?', w.y)) return json({ result: 'already' });
     if (w.at < Date.now() - WORD_MS) return json({ result: 'old' });
+    if (await isShut()) return json({ result: 'shut' });
     return json(await markIn(w.y, { signed: true, fresh: true, first: true }, { limit: (await showOf(c)).capacity }));
   });
   // used: the phone has been used since it last asked (Sell a ticket), so its session lives on; asking alone doesn't count.
-  // msg: the last message this phone sent, by its own id: whether the artist has pressed Got it, and never which one it was.
-  const seenIt = async (id) => (SCAN_ID.test(id || '') && (await one("SELECT seen FROM door_log WHERE id = ? AND kind LIKE 'msg-%'", id))?.seen ? { seen: true } : {});
-  route('GET', '/api/door/count', doorman, async (c) => { if (c.url.searchParams.get('used')) await touched(c); const show = await showOf(c); return json({ ...(await seenIt(c.url.searchParams.get('msg'))), on: await doorOn(c), gig: await gigLine(c), state: calledOff(await current(c)) || await doorState(show), limit: show.capacity, reentry: show.door.reentry, drink: await drinkLine(show), now: Date.now(), ...(await counts()) }); });
+  // msg: the last message this phone sent, by its own id: whether somebody's on it, and who, and never which one it was.
+  const seenIt = async (id, show) => { const m = SCAN_ID.test(id || '') ? await one("SELECT seen, seen_by FROM door_log WHERE id = ? AND kind LIKE 'msg-%'", id) : null; return m?.seen ? { seen: true, by: m.seen_by || artistSays(show) } : {}; };
+  route('GET', '/api/door/count', doorman, async (c) => { if (c.url.searchParams.get('used')) await touched(c); const show = await showOf(c); const doors = await doorsNow(); return json({ ...(await seenIt(c.url.searchParams.get('msg'), show)), on: await doorOn(c), gig: await gigLine(c), state: await doorSays(c, doors), doors, boss: await bossOf(show, c), limit: show.capacity, reentry: show.door.reentry, drink: await drinkLine(show), now: Date.now(), ...(await counts()) }); });
   // Screen 1 (wn14a), before the passkey: only what the gig's own ticket page shows anyone (the page reads /api/show for
   // the rest), and the door's state. practice: a demo's door, opened without a passkey.
-  route('GET', '/api/door/front', async (c) => json({ state: calledOff(await current(c)) || await doorState(await showOf(c)), on: await doorOn(c), practice: await practiceStage(), called: calledOff(await current(c)) }));
+  route('GET', '/api/door/front', async (c) => { const doors = await doorsNow(); return json({ state: await doorSays(c, doors), doors: { is: doors.is }, on: await doorOn(c), practice: await practiceStage(), called: calledOff(await current(c)) }); });
   mountDoorPhones(route);
   mountNight(route, crew);
   mountTickets(route, pass);

@@ -208,7 +208,7 @@ export function ticketStart3() {
       const out = await fetch('/api/door/word', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ proof: proofAt(door.mine, stepAt(Date.now() + skew)) }) }).then((r) => r.json());
       if (out.result === 'word') doorWord = out;
-      else say(out.result === 'already' ? 'This ticket is already in.' : out.result === 'off' ? 'The door check is off for this gig.' : out.detail || 'That didn’t work: try again.');
+      else say(out.result === 'already' ? 'This ticket is already in.' : out.result === 'off' ? 'The door check is off for this gig.' : out.result === 'shut' ? 'The door’s closed.' : out.detail || 'That didn’t work: try again.');
     } catch { say('No connection: try again in a moment.'); }
     $('door-word-btn').disabled = false;
     render();

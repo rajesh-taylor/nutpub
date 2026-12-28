@@ -13,6 +13,7 @@ export const ANSWERS = {
   retry: { colour: 'check', mark: '↻', word: 'Try again', line: 'Open your ticket again, please.', next: '' },
   full: { colour: 'check', mark: '⏸', word: 'Full', line: 'The room’s full.', next: 'In when someone leaves.' }, // the ticket isn't used up
   buycode: { colour: 'check', mark: '↻', word: 'Buy code', line: 'Buy on your phone, then show your ticket.', next: '' },
+  shut: { colour: 'check', mark: '⏸', word: 'Door closed', line: 'Nobody else gets in now.', next: '' }, // dr01: Close door entry, pressed on another phone a moment ago; the ticket isn't used up
   off: { colour: 'check', mark: '⏸', word: 'Door off', line: 'The artist hasn’t turned the door on.', next: '' },
   postponed: { colour: 'check', mark: '⏸', word: 'Postponed', line: 'Tickets work on the new date.', next: '' }, // mo36a: a door phone already open when the artist pressed it
   cancelled: { colour: 'no', mark: '✕', word: 'Cancelled', line: 'This one isn’t happening.', next: '' },
@@ -32,7 +33,7 @@ const byDay = (t) => t.replace(/([Tt]h(?:is|e)) (gig|night)/g, '$1 meetup').repl
 const DAY_ANSWERS = [ANSWERS, FREE_ANSWERS].map((all) => Object.fromEntries(Object.entries(all).map(([k, a]) => [k, { ...a, word: byDay(a.word), line: byDay(a.line), next: byDay(a.next), ...(a.warm && { warm: 'Good to see you!' }) }])));
 export const answersFor = (free, meetup = false) => (meetup ? DAY_ANSWERS[free ? 1 : 0] : free ? FREE_ANSWERS : ANSWERS);
 // The server's answer (POST /api/door/scan) → the table's.
-export const answerOf = (result) => ({ in: 'in', back: 'back', already: 'already', night: 'night', full: 'full', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off', postponed: 'postponed', cancelled: 'cancelled', demo: 'demo' })[result] || 'nope';
+export const answerOf = (result) => ({ in: 'in', back: 'back', already: 'already', night: 'night', full: 'full', unknown: 'nope', stale: 'retry', old: 'retry', off: 'off', shut: 'shut', postponed: 'postponed', cancelled: 'cancelled', demo: 'demo' })[result] || 'nope';
 // A ticket let in under 30 s ago is Come in again on the phone that let it in (the double scan); on any other door phone the
 // helper is told. Only the phone knows which it was (its own list, hereAt): the server never keeps which phone scanned whom.
 export const scanAnswer = (out, hereAt, now = Date.now()) => (out.again && !(now - hereAt < 60_000) ? 'other' : answerOf(out.result));
@@ -55,7 +56,7 @@ export const SAY = {
   noCamera: 'No camera here. Use the phone’s camera app: the answer shows here.',
   cameraOff: 'Allow the camera, then press Start the camera.',
   startCamera: 'Start the camera',
-  locked: 'Locked. Press Start scanning tickets.',
+  locked: 'Locked. Press the button again.',
   lockNow: 'Lock now',
   cameraApp: 'Camera not working?',
   cameraAppSay: 'Use the phone’s camera app on the ticket. The answer shows here.',
@@ -75,11 +76,10 @@ export const SAY = {
   signalSay: 'Keep scanning. It catches up by itself.', // in the menu, under either of those: the door's own screen never says them (Rajesh, 22 Dec)
   toSend: 'Keep scanning · {n} to send later', // the cream strip, only while something waits
   later: '{n} to send when the signal’s back.', // on the first screen, locked
-  again: 'Signal’s back. Press Start scanning tickets to send {n}.',
+  again: 'Signal’s back. Press the button to send {n}.',
   openOnce: 'No signal. This phone needs it once to open tonight’s door.',
   ended: 'This phone is off the door now. Thanks for helping.',
   passGone: 'That pass has run out. Ask the artist for a new one.',
-  seen: 'Seen by {artist}',
   // The end of this helper's shift, never of the gig (rh01b, Rajesh 24 Dec): the menu's button, then the last screen.
   finish: 'Finish ticket scanning',
   finishSay: 'Only on this phone. The gig carries on.',
@@ -99,9 +99,25 @@ export const SAY = {
   scanToBuy: 'Scan to buy',
   soldOut: 'Sold out',
   backToDoor: 'Back to the door',
-  message: 'Message the artist',
-  messageSay: 'Only the artist sees it.',
-  sent: 'Sent to {artist}.',
+  // dr01: opened, closed, and help
+  openDoors: 'Open the doors',
+  tryFirst: 'Try it first',
+  doors: 'Doors {at}',
+  starts: 'Starts {at}',
+  onStage: 'On stage {at}',
+  taken: 'of {n} taken',
+  takenNoLimit: 'taken',
+  closeDoor: 'Close door entry',
+  closeSay: 'Nobody else gets in. The show carries on.',
+  notYet: 'Not yet',
+  doorClosed: 'Door closed',
+  openAgain: 'Open it again',
+  closedBy: '{who} closed it at {at}.',
+  thanksName: 'Thanks for helping, {name}.',
+  tell: 'Tell {who}',
+  sentTo: 'Sent to {who}: {what}',
+  onIt: '{who} is on it: {what}',
+  organiser: 'the organiser',
   notSent: 'No signal. Try again in a moment.',
   roomLimit: 'Room limit: {n}',
   roomLimitSay: 'Set by the artist.',
@@ -110,7 +126,10 @@ export const SAY = {
   practiceTag: 'Practice',
 };
 const FREE_SAY = { ...SAY, sell: 'Walk-in ticket', scanToBuy: 'Scan for a ticket', soldOut: 'All tickets taken' };
-const DAY_SAY = [SAY, FREE_SAY].map((all) => Object.fromEntries(Object.entries(all).map(([k, t]) => [k, byDay(t)])));
+const DAY_SAY = [SAY, FREE_SAY].map((all) => ({ ...Object.fromEntries(Object.entries(all).map(([k, t]) => [k, byDay(t)])), onStage: SAY.starts, closeSay: 'Nobody else gets in.' })); // a meetup has no show to carry on
 export const sayFor = (free, meetup = false) => (meetup ? DAY_SAY[free ? 1 : 0] : free ? FREE_SAY : SAY);
-// The three set lines to the artist's Show Time (never on the door's own screen).
-export const MESSAGES = { full: 'Nearly full', help: 'Need help at the door', queue: 'Queue outside' };
+// The three set lines to whoever runs the night (Show Time), help two presses away (dr01); and as the door phone's own strip
+// says them back, from what it kept: the site's answers never carry one.
+export const MESSAGES = { queue: 'Queue outside', help: 'Need help at the door', full: 'Nearly full' };
+export const DOOR_PHONE = 'the door phone'; // the name of a phone let on by Show Time's code (doorsrow.js): nobody's
+export const MESSAGE_SAID = { queue: 'queue outside', help: 'help at the door', full: 'nearly full' };

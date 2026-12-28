@@ -14,6 +14,7 @@ import { closeReplay } from './replay.js';
 import { cardMoney } from './stripe.js';
 import { midnightAfter } from './rules.js';
 import { settlePlaces } from './places.js';
+import { doorPresses } from './door-open.js';
 
 export const KEEP_DAYS = 7; // after a gig that happened
 export const KEEP_LONG = 30; // after a cancelled one, or one nobody said happened: its date gone, tickets out, End night never pressed and nobody let in (board room, 20 Dec)
@@ -59,7 +60,7 @@ export async function gigLine(show, c) {
 }
 
 // The night in numbers (kp01), for good on the gig's line: how many were in, and watching at home, at each five minutes from
-// `from`; and when the doors opened (the time set, or the first one in if that was sooner) and closed (End night). Worked out
+// `from`; and when the doors opened (the press, or else the time set, or the first one in if that was sooner) and closed (Close door entry, if it stayed closed, or End night). Worked out
 // from the door's list and the seats counted (live.js) before they're cleared: numbers and times, no name and no ticket.
 export async function nightNumbers(show) {
   const came = (await all('SELECT at FROM door_in')).map((r) => [Date.parse(r.at), 1, 0]);
@@ -78,9 +79,10 @@ export async function nightNumbers(show) {
   }
   const firstIn = came.length ? Math.min(...came.map(([at]) => at).filter(Boolean)) : 0, set = doorsAt(show);
   const stage = await kv.get('stageTimes', {});
-  const opened = came.length ? Math.min(...[firstIn, set].filter(Boolean)) : 0;
+  const presses = await doorPresses(), pressed = Date.parse(presses.find((p) => p.kind === 'open')?.at) || 0, last_ = presses.at(-1);
+  const opened = came.length ? Math.min(...[firstIn, pressed || set].filter(Boolean)) : pressed;
   return { every: EVERY / 60, from: new Date(from).toISOString(), inside, home,
-    doors: { opened: opened ? new Date(opened).toISOString() : null, closed: opened ? stage.closed || null : null }, stage };
+    doors: { opened: opened ? new Date(opened).toISOString() : null, closed: opened ? (last_?.kind === 'shut' && last_.at) || stage.closed || null : null }, stage };
 }
 
 // One line per gig kept for good (Takings' Past gigs, and its receipt): the totals above and the night's numbers. Written by

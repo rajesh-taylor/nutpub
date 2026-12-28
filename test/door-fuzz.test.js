@@ -139,8 +139,8 @@ const aloneAt = (proof) => { const k = `${proof}${stepAt(clock)}`; if (!alone.ha
 // ---- Nonsense.
 const ODD = ['null', 'true', '7', '-1', '1e400', '""', '"x"', '[]', '{}', '[[]]', '[null]', `"${'x'.repeat(5000)}"`, `"${'a'.repeat(32)}"`, `["${'a'.repeat(32)}"]`, `[["${'b'.repeat(32)}"]]`,
   '{"toString":1,"valueOf":1}', '{"length":3}', '"\\u0000"', '"\'; DROP TABLE door_in; --"', '"2026-12-20T20:00:00Z"'];
-const FIELDS = ['items', 'kind', 'which', 'undo', 'at', 'id', 'of', 'proof', 'word', 'blind', 'B_', 'code', 'challenge', 'ids'];
-const DOOR_ROUTES = [...['door', 'door-phones', 'door-late', 'tickets', 'bar'].map((f) => readFileSync(`server/${f}.js`, 'utf8')).join('\n').matchAll(/route\('(GET|POST|DELETE|PUT)', '(\/api\/(?:admin\/)?(?:door|bar)[^']*)'/g)].map((m) => [m[1], m[2]]);
+const FIELDS = ['items', 'kind', 'to', 'which', 'undo', 'at', 'id', 'of', 'proof', 'word', 'blind', 'B_', 'code', 'challenge', 'ids'];
+const DOOR_ROUTES = [...['door', 'door-open', 'door-phones', 'door-late', 'tickets', 'bar'].map((f) => readFileSync(`server/${f}.js`, 'utf8')).join('\n').matchAll(/route\('(GET|POST|DELETE|PUT)', '(\/api\/(?:admin\/)?(?:door|bar)[^']*)'/g)].map((m) => [m[1], m[2]]);
 const JS_ERROR = /Cannot read|is not a function|is not iterable|Unexpected token|SQLITE|TypeError|RangeError|server_error|convert object/;
 
 test('every door route, with a door helper’s own session and the door on, sent the wrong thing: no 500, and the count still stands', async () => {
@@ -157,7 +157,7 @@ test('every door route, with a door helper’s own session and the door on, sent
       for (const f of FIELDS) for (const v of ODD) bodies.push(`{"${f}":${v}}`);
       // A good list with one field wrong, and wrong lists of every kind.
       for (const f of ['id', 'kind', 'at', 'of', 'proof']) for (const v of ODD) bodies.push(`{"id":"${'c'.repeat(32)}","which":"help","items":[{"id":"${'d'.repeat(32)}","kind":"scan","at":${clock},"proof":"${real}","${f}":${v}},${v}]}`);
-      for (const v of ODD) bodies.push(`{"proof":"${real}","id":${v}}`, `{"which":"help","id":${v}}`, `{"undo":true,"id":${v}}`);
+      for (const v of ODD) bodies.push(`{"proof":"${real}","id":${v}}`, `{"to":"open","id":${v}}`, `{"which":"help","id":${v}}`, `{"undo":true,"id":${v}}`);
       for (const [method, path] of DOOR_ROUTES) {
         if (path === '/api/door/lock') continue; // it ends the session; below
         for (const headers of [{ 'X-Door': KEYS[0], 'X-Pass': pass }, { 'X-Admin': SETUP, 'X-Pass': pass }]) {
@@ -199,6 +199,11 @@ async function night(seed) {
   for (let n = 1; n <= 2 + r.n(9); n++) tickets.push(await ticket(n));
   tickets.push(await ticket(100 + r.n(2)));
   const sum = { inn: new Map(), inside: 0, seen: new Map(), flagged: new Set() }; // seen: each press by its id, and whether it counted
+  // The door as pressed (dr01): every Open and Close by its id, with the time it was pressed. As it was at a moment: the last one
+  // before it; closed in the very same millisecond, a ticket was first.
+  const doors = new Map();
+  const doorAt = (t = Infinity) => [...doors.values()].filter((d) => d.at < t || (d.at === t && d.to === 'open')).sort((a, b) => b.at - a.at || (a.to === 'open' ? -1 : 1))[0]?.to || '';
+  const pressDoor = (x) => { if (!doors.has(x.id)) doors.set(x.id, { to: x.kind, at: x.at }); };
   const story = [];
   const phones = [0, 1].map((i) => ({ i, on: true, queue: [], mine: new Map(), sent: [], counted: 0 }));
   const same = async (what) => {
@@ -213,7 +218,8 @@ async function night(seed) {
     out: (x) => { if (sum.seen.has(x.id)) return; const did = sum.inside > 0; if (did) sum.inside -= 1; sum.seen.set(x.id, { did }); },
     undo: (of) => { const o = sum.seen.get(of); if (!o?.did || o.undone) return; o.undone = true; if (sum.inside < sum.inn.size) sum.inside += 1; },
     back: (x) => { if (sum.seen.has(x.id)) return; sum.seen.set(x.id, {}); if (x.held) return; if (sum.inside < sum.inn.size) sum.inside += 1; },
-    scan: (x) => { if (!x.t.real) { sum.flagged.add(x.id); return; } if (!sum.inn.has(x.t.n)) { sum.inn.set(x.t.n, x.id); sum.inside += 1; } else if (sum.inn.get(x.t.n) !== x.id) sum.flagged.add(x.id); },
+    scan: (x) => { if (!x.t.real) { sum.flagged.add(x.id); return; } if (!sum.inn.has(x.t.n)) { if (sum.flagged.has(x.id)) return; if (doorAt(x.at) === 'shut') { sum.flagged.add(x.id); return; } sum.inn.set(x.t.n, x.id); sum.inside += 1; } else if (sum.inn.get(x.t.n) !== x.id) sum.flagged.add(x.id); },
+    open: pressDoor, shut: pressDoor,
   };
   const wire = (x) => (x.kind === 'scan' ? { id: x.id, kind: 'scan', at: x.at, proof: x.proof } : { id: x.id, kind: x.kind, at: x.at, ...(x.of ? { of: x.of } : {}) });
   const deliver = async (p, list) => {
@@ -251,7 +257,8 @@ async function night(seed) {
         const full = capacity && sum.inside >= capacity;
         const wait = had ? (await withStage(stage, () => one('SELECT at FROM door_in WHERE scan = ?', sum.inn.get(t.n))))?.at : null;
         const out = await door(p.i, '/api/door/scan', { proof, id: x.id });
-        const want = !t.real ? 'unknown' : had ? (fresh && clock - Date.parse(wait) < AGAIN_MS ? 'in' : 'already') : !fresh ? 'stale' : full ? 'full' : 'in';
+        const shut = doorAt() === 'shut';
+        const want = !t.real ? 'unknown' : had && fresh && clock - Date.parse(wait) < AGAIN_MS ? 'in' : shut ? 'shut' : had ? 'already' : !fresh ? 'stale' : full ? 'full' : 'in';
         assert.equal(out.result, want, story.slice(-12).join('\n'));
         if (want === 'in' && !had) { sum.inn.set(t.n, x.id); sum.inside += 1; }
         if (gets === 'answer') said = out.result;
@@ -271,10 +278,21 @@ async function night(seed) {
         const full = capacity && sum.inside >= capacity && sum.inn.size > capacity;
         const out = await door(p.i, '/api/door/back', { id: x.id });
         if (reentry === 'none') assert.equal(out.status, 409);
-        else { assert.equal(out.result, full ? 'full' : 'back'); if (!full) press.back(x); if (r.yes(0.3)) { p.queue.push({ ...x, kind: 'back' }); story.push('its answer lost'); } }
+        else { const shut = doorAt() === 'shut'; assert.equal(out.result, shut ? 'shut' : full ? 'full' : 'back'); if (!full && !shut) press.back(x); if (r.yes(0.3)) { p.queue.push({ ...x, kind: 'back' }); story.push('its answer lost'); } }
         await same(`back phone ${p.i}`);
       }
-    } else if (what < 92) { p.on = !p.on; story.push(`phone ${p.i} ${p.on ? 'signal' : 'no signal'}`); await flush(p); await same('sent'); } else if (p.sent.length) { await again(p.i, r.pick(p.sent)); await same('an old list sent again'); }
+    } else if (what < 88) { // Open the doors, Close door entry, Open it again
+      const to = r.pick(doorAt() === 'shut' ? ['open', 'open', 'shut'] : ['open', 'shut']);
+      if (p.on) {
+        const last = [...doors.values()].sort((a, b) => a.at - b.at || (a.to === 'open' ? 1 : -1)).at(-1);
+        const out = await door(p.i, '/api/door/doors', { to, id: x.id });
+        pressDoor({ ...x, kind: to, at: last && last.to !== to ? Math.max(clock, last.at + 1) : clock });
+        assert.deepEqual([out.doors.is, out.doors.is, doorAt()], [to, to, to], story.slice(-12).join('\n'));
+        if (r.yes(0.3)) { p.queue.push({ ...x, kind: to }); story.push('its answer lost'); }
+      } else p.queue.push({ ...x, kind: to });
+      await same(`${to} phone ${p.i}${p.on ? '' : ' (no signal)'}`);
+      assert.equal((await door(0, '/api/door/count')).doors.is, doorAt(), story.slice(-12).join('\n'));
+    } else if (what < 96) { p.on = !p.on; story.push(`phone ${p.i} ${p.on ? 'signal' : 'no signal'}`); await flush(p); await same('sent'); } else if (p.sent.length) { await again(p.i, r.pick(p.sent)); await same('an old list sent again'); }
   }
   for (const p of phones) { p.on = true; await flush(p); }
   await same('the end');
@@ -368,6 +386,7 @@ async function badNight(seed) {
   const lets = new Map(); // a scan's id → { t, ended }: let in, by the site or by a phone alone, and the site has it or will
   const came = new Map(); // the same, by the time in the ticket's QR, for a phone whose session was ended
   const wrong = [];
+  const kept = []; // the door's own presses made with no signal: { id, u }
   const admin = { 'X-Admin': SETUP };
   let nextKey = 0;
   const session = async (u) => { // a passkey pressed with a signal, or the pass's QR (both in test/door.test.js)
@@ -393,6 +412,7 @@ async function badNight(seed) {
       const out = JSON.parse(text);
       if (path === '/api/door/scan' && out.result === 'in' && !out.again) {
         lets.set(sent.id, { t: byId.get(ticketId(sent.proof)), u, live: true });
+        if ((await withStage(stage, () => one("SELECT kind FROM door_log WHERE kind IN ('open', 'shut') ORDER BY at DESC, kind LIMIT 1")))?.kind === 'shut') wrong.push(`a live scan let in at a closed door${why()}`);
         if (capacity && out.inside > capacity) wrong.push(`a live scan past the limit: ${text}${why()}`); // said below: thrown here, it would only be no signal to the phone
       }
       if (how === 'lost') { story.push(`  (answer lost: ${path})`); throw new TypeError('Failed to fetch'); }
@@ -457,7 +477,9 @@ async function badNight(seed) {
       start(u);
       story.push(`phone ${u.i} closed and opened again, ${u.p.queue.length} to send`);
       if (u.p.open && u.p.idle()) await u.p.lock();
-    } else if (what < 92) { await press(u); story.push(`phone ${u.i} pressed Start: ${u.p.open ? 'open' : 'no'}`); await refresh(u); } else if (what < 94 && alive().length > 1) { u.dead = true; story.push(`phone ${u.i} dies with ${u.p.queue.length} to send`); } else if (what < 96 && u.ended === null) {
+    } else if (what < 91) { // the door opened or closed, on whichever phone
+      if (u.p.open) { const to = r.pick(u.p.counted.doors.is === 'shut' ? ['open'] : ['open', 'shut', 'shut']); const x = await u.p.press(to); story.push(`phone ${u.i} (${u.net}) ${to}: ${x}`); if (x === null) await shut(u); else { if (x === 'kept') kept.push({ id: u.p.queue.at(-1).id, u }); assert.equal(u.p.counted.doors.is, to, `the press didn’t show${why()}`); await refresh(u); } }
+    } else if (what < 93) { await press(u); story.push(`phone ${u.i} pressed Start: ${u.p.open ? 'open' : 'no'}`); await refresh(u); } else if (what < 95 && alive().length > 1) { u.dead = true; story.push(`phone ${u.i} dies with ${u.p.queue.length} to send`); } else if (what < 97 && u.ended === null) {
       u.ended = clock;
       const del = await call('DELETE', `/api/admin/crew/${u.crew}`, {}, admin);
       assert.equal(del.ok, true, JSON.stringify(del));
@@ -474,10 +496,11 @@ async function badNight(seed) {
     for (const u of alive()) { u.net = 'ok'; u.sure = go > 1; /* two rounds still dropping answers, then none */ if (u.gone) continue; await refresh(u); if (u.ended === null) await press(u); await refresh(u); if (u.ended !== null && !u.p.session && (u.noKey || !u.p.queue.length)) u.gone = true; if (go === 40 && u.ended !== null && !u.p.session) u.stuck = true; }
     if (alive().every((u) => u.gone || u.stuck || (u.p.open && !u.p.queue.length))) if (go > 3) break;
   }
-  const db = await withStage(stage, async () => ({ in: await all('SELECT y, scan FROM door_in'), log: await all("SELECT id, kind FROM door_log WHERE kind IN ('forged', 'twice', 'after')") }));
+  const db = await withStage(stage, async () => ({ in: await all('SELECT y, scan FROM door_in'), log: await all("SELECT id, kind FROM door_log WHERE kind IN ('forged', 'twice', 'after', 'after-shut')"), shut: !!(await one("SELECT 1 AS x FROM door_log WHERE kind = 'shut'")) }));
   const flag = new Map(db.log.map((f) => [f.id, f.kind]));
   const inBy = new Map(db.in.map((x) => [x.scan, x.y]));
   assert.ok(db.in.length <= tickets.length - 1, why());
+  for (const k of kept) if (!k.u.dead && k.u.ended === null) assert.ok(await withStage(stage, () => one('SELECT 1 AS x FROM door_log WHERE id = ?', k.id)), `the door pressed with no signal, and never sent${why()}`);
   let twice = 0;
   for (const [id, l] of lets) {
     const where = inBy.has(id) ? 'in' : flag.get(id) || 'lost';
@@ -485,7 +508,7 @@ async function badNight(seed) {
     if (l.u.dead && left.has(id) && where === 'lost') continue; // it died with that one unsent: told to Rajesh, not hidden here
     const after = l.kept && l.u.ended !== null && l.at > l.u.ended;
     if (l.u.noKey && l.u.ended !== null && where === 'lost') continue; // no session left to send it by, and removed since
-    const ok = !l.t.real ? ['forged'] : after ? ['after', ...(l.live ? ['in'] : [])] : ['in', 'twice'];
+    const ok = !l.t.real ? ['forged'] : after ? ['after', ...(l.live ? ['in'] : [])] : ['in', 'twice', ...(l.kept && db.shut ? ['after-shut'] : [])]; // let in alone after somebody closed the door: shown, not counted
     assert.ok(ok.includes(where), `ticket ${l.t.n} on phone ${l.u.i}: ${where}, not ${ok}${why()}`);
     if (where === 'twice') { twice += 1; assert.ok(db.in.some((x) => x.y === l.t.t.y), `twice, but not in${why()}`); }
   }
@@ -495,7 +518,8 @@ async function badNight(seed) {
   for (const u of alive()) {
     if (u.gone || u.ended !== null) continue;
     await u.p.count();
-    assert.deepEqual([u.p.queue.length, u.p.counted.inside, u.p.counted.came], [0, c.inside, c.came], `phone ${u.i} at the end${why()}`);
+    const is = (await withStage(stage, () => one("SELECT kind FROM door_log WHERE kind IN ('open', 'shut') ORDER BY at DESC, kind LIMIT 1")))?.kind || '';
+    assert.deepEqual([u.p.queue.length, u.p.counted.inside, u.p.counted.came, u.p.counted.doors.is], [0, c.inside, c.came, is], `phone ${u.i} at the end${why()}`);
     u.p.forget();
     assert.deepEqual([...u.kept.keys()], [], 'left behind');
   }
@@ -513,7 +537,7 @@ test(`nights when things fail: no scan lost or counted twice, clashes flagged, e
 test('what’s kept on the phone, read back from anything at all: a line, a count and a ticket are whole or not there', async () => {
   const r = chance(SEED);
   const line = JSON.stringify({ id: 'a'.repeat(32), kind: 'scan', at: T0, n: 1, proof: qrAt(await ticket(1)) });
-  const count = JSON.stringify({ gig: 'g', inside: 2, came: 3, sold: 4, limit: 5, skew: 0, reentry: 'stamp', drink: null });
+  const count = JSON.stringify({ gig: 'g', inside: 2, came: 3, sold: 4, limit: 5, skew: 0, reentry: 'stamp', drink: null, doors: { is: 'shut', at: '2026-12-20T20:00:00.000Z', who: 'Tom' }, boss: 'Jo' });
   const me = JSON.stringify({ pass: 'p'.repeat(20), d: { ticket: true, ticketKind: 'room', blind: '02' + 'a'.repeat(64), sig: { C_: '02' + 'b'.repeat(64) }, inside: [['x', '2026-12-20T20:00:00Z']] } });
   assert.ok(readLine(line) && readCount(count, 'g') && readMe(me, 'p'.repeat(20)));
   const spoil = (t) => { const i = r.n(t.length); return r.pick([() => t.slice(0, i), () => t.slice(0, i) + r.text(1 + r.n(4)) + t.slice(i + r.n(5)), () => r.text(r.n(80)), () => r.pick(ODD), () => t.replace(/"[^"]*"(?=[,}])|\d+/g, (m) => (r.yes(0.3) ? r.pick(ODD) : m))])(); };
@@ -521,7 +545,7 @@ test('what’s kept on the phone, read back from anything at all: a line, a coun
     const l = readLine(spoil(line));
     if (l) assert.ok(/^[0-9a-f]{32}$/.test(l.id) && Number.isSafeInteger(l.at) && l.at > 0 && (l.kind !== 'scan' || typeof l.proof === 'string'));
     const c = readCount(spoil(count), 'g');
-    if (c) { assert.ok(c.inside >= 0 && c.inside <= c.came && (c.limit === null || c.limit > 0) && Number.isFinite(c.skew)); new Date(T0 + c.skew).toISOString(); }
+    if (c) { assert.ok(c.inside >= 0 && c.inside <= c.came && (c.limit === null || c.limit > 0) && Number.isFinite(c.skew) && ['', 'open', 'shut'].includes(c.doors.is) && (c.boss === null || typeof c.boss === 'string')); new Date(T0 + c.skew).toISOString(); }
     const d = readMe(spoil(me), 'p'.repeat(20));
     if (d) { assert.equal(d.ticket, true); assert.ok(Array.isArray(d.inside)); for (const [, at] of d.inside) new Date(at).toISOString(); }
   }

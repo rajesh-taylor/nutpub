@@ -301,6 +301,8 @@ export function nightOf({ show, door = {}, short, now }) {
 }
 const nextDay = (date) => { const t = new Date(`${date}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
 // "7:42pm" from the server's ISO time, in London.
+// The gig's own night: from its day's first minute to 6am the next day.
+export const isNight = (date, at = Date.now()) => !!date && ukTime(at).slice(0, 10) >= date && at < Date.parse(`${date}T12:00:00Z`) + 18 * 3_600_000;
 export const atClock = (iso) => (iso ? clock(new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })) : '');
 // The night's words under the QR (84's spec, Rajesh's call 5 Dec): the reveal, then the pour.
 export const nightWords = (show, night) => {

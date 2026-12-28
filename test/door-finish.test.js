@@ -33,12 +33,12 @@ test('a meetup’s door never says tonight, stage or artist, nor gig; a gig’s 
     const all = [...Object.values(W.sayFor(free, true)), ...Object.values(W.answersFor(free, true)).flatMap((a) => [a.word, a.line, a.next]), ...Object.values(W.statesFor(true)).map((f) => f('1pm'))];
     for (const t of all) assert.doesNotMatch(t.replace(/\{artist\}/g, ''), /tonight|\bstage\b|artist|\bgigs?\b|show ended/i, t);
   }
-  assert.equal(W.sayFor(true, true).message, 'Message the organiser');
+  assert.deepEqual([W.sayFor(true, true).onStage, W.sayFor(true, true).closeSay], ['Starts {at}', 'Nobody else gets in.']); // dr01
+  assert.deepEqual([W.SAY.onStage, W.SAY.closeSay], ['On stage {at}', 'Nobody else gets in. The show carries on.']);
   assert.equal(W.answersFor(true, true).nope.next, 'The organiser can help.');
   assert.deepEqual([W.statesFor(true).live(), W.statesFor(true).ended()], ['Started', 'Meetup ended']);
   assert.equal(W.statesFor(false), W.STATE_WORDS);
-  assert.deepEqual([W.STATE_WORDS.live(), W.STATE_WORDS.ended(), W.SAY.message, W.ANSWERS.nope.next], ['Stage is live', 'Show ended', 'Message the artist', 'The artist can help.']);
-  assert.match(door, /show\.meetup \? 'Starts' : 'Stage'/);
+  assert.deepEqual([W.STATE_WORDS.live(), W.STATE_WORDS.ended(), W.ANSWERS.nope.next], ['Stage is live', 'Show ended', 'The artist can help.']);
 });
 
 test('the strip over a meetup’s own pages says Today, a gig’s Tonight', () => {

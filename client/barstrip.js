@@ -6,6 +6,7 @@ import { unlockAudio, trombone, clink } from './sound.js';
 import { ask } from './ask.js';
 import { MESSAGES } from './door-words.js';
 import { atClock, isFree } from './ticketview.js';
+import { mountDoors } from './doorsrow.js';
 
 const $ = (id) => document.getElementById(id);
 let key = null;
@@ -107,7 +108,7 @@ async function letIn(word) {
   doorSaid = Date.now();
   try {
     const { result } = await api('POST', '/api/admin/door/let-in', { word });
-    $('door-say').textContent = result === 'in' ? `${word} let in. Watch the phone.` : result === 'already' ? `${word} is already in.` : result === 'full' ? `The room’s full: ${word} can come in when someone leaves.`
+    $('door-say').textContent = result === 'in' ? `${word} let in. Watch the phone.` : result === 'already' ? `${word} is already in.` : result === 'shut' ? `The door’s closed. Open it again to let ${word} in.` : result === 'full' ? `The room’s full: ${word} can come in when someone leaves.`
       : result === 'old' ? `${word} is more than 10 minutes old: ask for a new one.` : `No door word ${word}.`;
   } catch (e) { $('door-say').textContent = e.message; }
   refresh().catch(() => {});
@@ -132,8 +133,9 @@ async function pourBy(word) {
 }
 
 // ---- What the door sent: one of its three lines, or scans made with no signal that didn't check out (wn14 Part B).
-const gotIt = (ids) => {
-  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn quiet', textContent: 'Got it' });
+// A message: I'm on it, and the phone that sent it says so, with who (dr01).
+const gotIt = (ids, words) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn quiet', textContent: words });
   b.onclick = async () => { b.disabled = true; await api('POST', '/api/admin/door/seen', { ids }).catch(() => {}); refresh().catch(() => {}); };
   return b;
 };
@@ -142,18 +144,19 @@ function drawNews({ messages = [], flags = [] }) {
   const is = JSON.stringify([messages, flags]);
   if (is === newsDrawn) return; // said once, not every 4 seconds
   newsDrawn = is;
-  const row = (title, say, ids) => {
+  const row = (title, say, ids, words = 'Got it') => {
     const d = Object.assign(document.createElement('div'), { className: 'host door-news' });
-    d.append(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('span'), { className: 'count', textContent: say }), gotIt(ids));
+    d.append(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('span'), { className: 'count', textContent: say }), gotIt(ids, words));
     return d;
   };
   const n = (kind) => flags.filter((f) => f.kind === kind).length;
-  const bad = [n('forged') && `${n('forged')} not a ticket for this gig`, n('twice') && `${n('twice')} let in twice`, n('after') && `${n('after')} after you ended that door phone`].filter(Boolean).join(', ');
+  const bad = [n('forged') && `${n('forged')} not a ticket for this gig`, n('twice') && `${n('twice')} let in twice`, n('after') && `${n('after')} after you ended that door phone`, n('after-shut') && `${n('after-shut')} after the door closed`].filter(Boolean).join(', ');
   $('door-news').replaceChildren(
-    ...messages.map((m) => row(MESSAGES[m.kind] || m.kind, `${m.who || 'The door'}, ${atClock(m.at)}`, [m.id])),
+    ...messages.map((m) => row(MESSAGES[m.kind] || m.kind, `${m.who || 'The door'}, ${atClock(m.at)}`, [m.id], 'I’m on it')),
     ...(flags.length ? [row('Let in while the door had no signal', `${bad}. The count leaves ${flags.length === 1 ? 'this one' : 'them'} out.`, flags.map((f) => f.id))] : []));
 }
 
+const drawDoors = mountDoors({ api, row: $('doors-row'), code: $('door-code'), again: () => refresh() });
 let night = { collab: false };
 let practice = true;
 async function refresh() {
@@ -182,6 +185,7 @@ async function refresh() {
   }));
   if (Date.now() - doorSaid > 15_000) $('door-say').textContent = `${d.inside ?? 0} inside now${d.limit ? `, room for ${Math.max(0, d.limit - d.inside)}` : ''}. ${d.came ?? 0} came in, of ${d.sold} ${isFree(show) ? `ticket${d.sold === 1 ? '' : 's'} out` : 'sold'}. The doormen’s phone scans each ticket’s QR. No phone? The fan shows a door word: Let in.`;
   drawNews(d);
+  drawDoors(d, show, practice);
   $('door-strip').hidden = !doorOn || !d.sold;
   // Pour by hand: each door word let in, with its pour.
   const words = b?.words || [];

@@ -116,7 +116,7 @@ async function engineRun(engine) {
     const again = await reopen(ctx, page, `http://${host}/ticket`);
     await again.locator('#tk-qr-img[src^="data:"]').waitFor({ timeout: 10_000 });
     await again.waitForTimeout(1500);
-    const step = await qrStep(again);
+    const step = await qrStep(again); const want = stepAt(Date.now() + 4 * 60_000); // now, not after the rest: on a busy Mac that was 10 seconds late
     const says = await again.locator('#tk-note').textContent();
     const top = await again.locator('#no-signal').isVisible();
     // After the night: the page opens once more, then nothing of it is kept.
@@ -128,7 +128,6 @@ async function engineRun(engine) {
     await later.goto(`http://${host}/ticket`, { waitUntil: 'load' });
     await until(later, async () => !(await caches.keys()).length && !(await navigator.serviceWorker.getRegistrations()).length && localStorage.getItem('nutpub-ticket-me') === null);
     await ctx.close();
-    const want = stepAt(Date.now() + 4 * 60_000);
     return Math.abs(step - want) > 1 ? `its QR is for ${(want - step) * 10} seconds ago: the door says Try again` : !/your ticket still works/.test(says) ? `under the QR it says “${says}”` : top ? 'the line is at the top too' : '';
   });
 
@@ -319,15 +318,14 @@ async function engineRun(engine) {
     const page = await passPhone(ctx, stage);
     await note(page);
     await page.locator('button[aria-label="Menu"]').click(); await note(page);
-    await sheet(page, 'Message the').click(); await note(page);
-    await sheet(page, 'Close').last().click();
+    await sheet(page, 'Queue outside').click(); await page.locator('.told', { hasText: 'Sent to the organiser' }).waitFor(); await note(page);
     await show(page, () => 'x'.repeat(222)).catch(() => {});
     await page.locator('.tools .btn-quiet').click(); await note(page);
     await page.getByRole('button', { name: 'Back to the door' }).click();
     read.push(await finish(page));
     await ctx.close();
     const bad = read.map((t) => t.replace(/The answer shows here/g, '')).filter((t) => /tonight|\bstage\b|artist/i.test(t));
-    return bad.length ? JSON.stringify(bad[0]).slice(0, 300) : !/Starts \d/.test(read[0]) ? `the start screen says ${JSON.stringify(read[0]).slice(0, 200)}` : '';
+    return bad.length ? JSON.stringify(bad[0]).slice(0, 300) : !/Starts \d/i.test(read[0]) ? `the start screen says ${JSON.stringify(read[0]).slice(0, 200)}` : '';
   });
 
   // Rajesh's door run (mo36a): the Pixel showed Start for 2 seconds, then the scanner by itself.
@@ -415,7 +413,7 @@ async function engineRun(engine) {
 // The ticket's door QR read as the door reads it: its 10-second step.
 const { PNG } = createRequire(import.meta.url)('pngjs');
 const jsQR = createRequire(import.meta.url)('jsqr');
-async function qrStep(page) {
+async function qrStep(page, more = 2) { // read again if it was changing as the picture was taken, as a camera would
   const shot = await page.locator('#tk-qr-img').screenshot();
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, shot);
   const png = PNG.sync.read(shot);
@@ -423,6 +421,7 @@ async function qrStep(page) {
   const w = png.width + 2 * m, h = png.height + 2 * m, px = new Uint8ClampedArray(w * h * 4).fill(255);
   for (let y = 0; y < png.height; y++) px.set(png.data.subarray(y * png.width * 4, (y + 1) * png.width * 4), ((y + m) * w + m) * 4);
   const link = jsQR(px, w, h)?.data;
+  if (!link && more) { await page.waitForTimeout(400); return qrStep(page, more - 1); }
   if (!link) throw new Error('no QR read');
   return readProof(proofIn(new URLSearchParams(new URL(link).hash.slice(1)))).step;
 }

@@ -30,6 +30,16 @@ export function scanAnswer({ signed, otherNight = null, early = false, was = nul
 // a fresh QR: a friend's screenshot of it is Already in.
 export const againNow = ({ result, fresh, at, now }) => result === 'already' && fresh && now - Date.parse(at) < AGAIN_MS;
 
+// The door opened and closed (dr01). presses: { id, kind: 'open' | 'shut', at (ISO), who }, in whatever order they reached the
+// server. In the order they were pressed, the same press again left out: two people closing it at once is one line with the
+// first one's name. In the very same millisecond the door ends open: a closed one keeps somebody with a ticket outside.
+export function doorLines(presses) {
+  const inOrder = [...presses].sort((a, b) => (a.at === b.at ? (a.kind === b.kind ? (a.id < b.id ? -1 : 1) : a.kind === 'open' ? 1 : -1) : a.at < b.at ? -1 : 1));
+  return inOrder.filter((p, i) => p.kind !== inOrder[i - 1]?.kind);
+}
+// 'open', 'shut', or '' where nobody has pressed. at: as it was at that moment; let in as the door was being closed is before it.
+export const doorIs = (lines, at = null) => lines.filter((l) => at === null || l.at < at || (l.at === at && l.kind === 'open')).at(-1)?.kind || '';
+
 // Places left in the room: venue tickets only. No capacity set: no limit.
 export const isFull = (capacity, taken) => !!capacity && taken >= capacity;
 

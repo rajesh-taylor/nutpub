@@ -2,7 +2,7 @@
    ticket page's brown, Ready on navy, both inside a thin edge in the picture's own colour (--edge, client/door.js; cream
    without one). The answers are one solid colour each, by what the door helper does next, the same at every gig: green let
    them in, cream look again, rust no.
-   Bebas for the big words, Plex for the rest; amber only on Start scanning tickets. Laid out for a 412 × 915 phone. */
+   Bebas for the big words, Plex for the rest; amber only on the next press. Laid out for a 412 × 915 phone. */
 body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf { --no: #d65230; position: fixed; inset: 0; display: flex; flex-direction: column;
   background: var(--deep); color: var(--cream); font: 17px/1.4 var(--body); text-align: center; overflow: hidden; isolation: isolate;
@@ -16,6 +16,8 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf .btn-amber:active { filter: brightness(.88); transform: translateY(1px); }
 .dkf .btn-amber:disabled { opacity: .6; }
 .dkf .btn-quiet { width: 100%; height: 56px; border: 1px solid rgb(239 227 200 / .35); border-radius: 12px; background: none; color: var(--cream); font: 600 17px/1 var(--body); cursor: pointer; }
+.dkf .btn-plain { display: block; width: 100%; min-height: 44px; margin-top: 4px; border: 0; background: none; color: var(--smoke); font: 600 16px/1 var(--body); cursor: pointer; }
+.dkf .btn-plain:active { color: var(--cream); } .dkf .btn-plain:disabled { opacity: .5; }
 .dkf .btn-quiet:active { background: rgb(239 227 200 / .1); }
 .dkf .said { min-height: 1.3em; margin: 10px 0 0; font: 600 16px/1.3 var(--body); color: var(--cream); }
 /* The show's state: a dot and the words, a sign rather than a button. */
@@ -29,15 +31,24 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 
 /* Screen 1: the artist, the date and times, the show's state, one button (Start scanning tickets). */
 .dkf.tk { background: #1c1611; text-align: left; }
-.dkf.tk .hero { position: relative; flex: 0 1 min(470px, 48svh); min-height: 90px; overflow: hidden; background: #000; }
+.dkf.tk .hero { position: relative; flex: 0 1 min(540px, 59svh); min-height: 90px; overflow: hidden; background: none; } /* the ticket for sale's own picture and fade (ticket.css), the name standing in its foot (dr01) */
 .dkf.tk .hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dkf.tk .hero:not(:has(img[src])) { background: none; } /* or01b: no picture yet, no black box */
 .dkf.tk .hero i { position: absolute; inset: 0; background: linear-gradient(rgb(28 22 17 / 0) 55%, rgb(28 22 17 / .55) 78%, #1c1611), radial-gradient(90% 40% at 0% 100%, rgb(28 22 17 / .8), rgb(28 22 17 / 0) 70%); }
-.dkf.tk .main { position: relative; margin: 44px 0 0; padding: 0 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; flex: 1 0 auto; } /* a short phone: the photo gives way, never the button */
+.dkf.tk .main { position: relative; margin: -96px 0 0; padding: 0 26px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; flex: 1 0 auto; } /* a short phone: the photo gives way, never the button */
 .dkf.tk .name { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .dkf.tk .name .chip { margin-top: -4px; }
-.dkf.tk h1 { font-size: 100px; letter-spacing: .06em; line-height: .85; overflow-wrap: anywhere; }
-.dkf.tk h1.long { font-size: 72px; }
+.dkf.tk h1 { font-size: 84px; letter-spacing: .06em; line-height: .85; overflow-wrap: anywhere; }
+.dkf.tk h1.long { font-size: 68px; }
+.dkf.tk h1.longer { font-size: 52px; line-height: .92; }
+.dkf.tk h1.longest { font-size: 38px; line-height: .95; }
+/* dr01, drawn in ap02b: the doors' time first, how many are taken, a ring for each place. */
+.dkf.tk .facts { font: 400 34px/1 var(--poster); letter-spacing: .05em; }
+.dkf.tk .taken { display: flex; align-items: baseline; gap: 12px; margin-top: 22px; font: 400 92px/.8 var(--poster); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.dkf.tk .taken small { font: 400 22px/1 var(--body); letter-spacing: 0; }
+.dkf.tk .seats { display: grid; grid-template-columns: repeat(20, 1fr); gap: 6px; width: 100%; margin-top: 8px; }
+.dkf.tk .seats i { aspect-ratio: 1; border-radius: 50%; border: 1.5px solid rgb(239 227 200 / .22); }
+.dkf.tk .seats .due { border-color: var(--cream); }
 .dkf.tk .small { color: var(--cream); font-size: 17px; line-height: 1.35; }
 /* The show's state, on the left under the date, away from the button: a dial (a dot in a ring) and the words. The ring spreads slowly while the doors are
    open or the stage is live, and stays still before and after. Less bright and smaller than the button: a sign, not a press. */
@@ -49,24 +60,38 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf.tk .st.doors i::after, .dkf.tk .st.live i::after { animation: dkf-dial 2.8s ease-out infinite; }
 @keyframes dkf-dial { from { transform: scale(.75); opacity: .75; } 70%, to { transform: scale(1.25); opacity: 0; } }
 .dkf.tk .bottom { align-self: stretch; margin-top: auto; text-align: center; padding-top: 18px; }
+.dkf.tk .btn-amber { height: 76px; font-size: 22px; }
 .dkf.tk .shut { font: 600 20px/1.3 var(--body); margin: 8px 0 18px; }
 
 /* The last screen (rh01b): the scanning is finished on this phone. No picture and no amber, so it's never taken for Screen 1. */
 .dkf.done { background: #1c1611; }
 .dkf.done .main { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: calc(24px + env(safe-area-inset-top)) 24px 0; font-size: 19px; }
 .dkf.done .gig { font: 400 24px/1.1 var(--poster); letter-spacing: .08em; color: var(--smoke); overflow-wrap: anywhere; }
-.dkf.done h1 { margin-top: 14px; font-size: 60px; letter-spacing: .05em; }
+.dkf.done h1 { margin-top: 14px; font-size: 64px; letter-spacing: .05em; }
 .dkf.done .n { margin: 34px 0 38px; font: 600 21px/1.2 var(--body); color: var(--smoke); }
 .dkf.done .n b { display: block; font: 400 168px/.86 var(--poster); letter-spacing: .02em; color: var(--cream); font-variant-numeric: tabular-nums; }
+.dkf.done .n[hidden] { display: none; } .dkf.done .thanks:empty { display: none; }
 .dkf.done .thanks { font-weight: 600; font-size: 21px; margin-bottom: 6px; }
-.dkf.done .bottom { padding: 18px 20px 0; }
+.dkf.done .bottom { padding: 18px 26px 0; }
 @media (max-height: 640px) { .dkf.done .n { margin: 18px 0 20px; } .dkf.done .n b { font-size: 120px; } .dkf.done h1 { font-size: 50px; } }
 
 /* A logo (tp09): whole, on its own ground, and no fade over it. */
-.dkf .hero:has(.logo), .dkf .strip:has(.logo) { background: var(--ground, #2a2119); }
-.dkf .hero img.logo { box-sizing: border-box; object-fit: contain; padding: 22px 0; } .dkf .strip img.logo { box-sizing: border-box; object-fit: contain; padding: 14px 0; }
+/* On Screen 1 a square in the top right corner (Rajesh, 27 Dec); a wide one across the page. */
+.dkf .strip:has(.logo) { background: var(--ground, #2a2119); }
+.dkf.tk .hero:has(.logo) { --sq: min(58vw, 34svh); display: flex; justify-content: flex-end; flex: 0 1 calc(var(--sq) + 27px + env(safe-area-inset-top)); min-height: 100px; padding: calc(27px + env(safe-area-inset-top)) 27px 0; box-sizing: border-box; background: none; }
+.dkf.tk .hero img.logo { width: auto; height: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 14px; background: var(--ground, #2a2119); }
+.dkf.tk .hero.across:has(.logo) { flex-basis: min(calc(50vw + 27px), 40svh); justify-content: center; }
+.dkf.tk .hero.across img.logo { width: 100%; aspect-ratio: auto; }
+.dkf .strip img.logo { box-sizing: border-box; object-fit: contain; padding: 14px 0; }
 .dkf :is(.hero, .strip) img.logo + i { display: none; }
-.dkf.tk .hero:has(.logo) + .main { margin-top: 24px; }
+.dkf.tk .hero:has(.logo) + .main { margin-top: 30px; }
+.dkf.tk .hero:has(.logo) + .main h1:not(.longer, .longest) { font-size: 60px; line-height: .95; }
+.dkf.tk .hero:not(:has(img[src])) { flex-basis: 96px; } .dkf.tk .hero:not(:has(img[src])) i { display: none; } /* no picture: no fade, and the name near the top */
+@media (min-height: 820px) {
+  .dkf.tk .hero:has(.logo) { --sq: min(62vw, 34svh); }
+  .dkf.tk .hero:has(.logo) + .main h1:not(.long, .longer, .longest) { font-size: 68px; }
+  .dkf.tk .hero:has(.logo) + .main .taken { font-size: 108px; }
+}
 
 /* Ready: the gig line on top, the camera, the count. */
 .dkf .top { position: relative; z-index: 3; padding: calc(14px + env(safe-area-inset-top)) 16px 0; text-align: left; }
@@ -75,7 +100,11 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 .dkf .top b { text-align: center; font: 400 32px/1 var(--poster); letter-spacing: .06em; padding-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* A long name: two lines. */
 .dkf .top b.two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 21px; line-height: 1.05; white-space: normal; }
+/* What this phone told whoever runs the night, and that they're on it (dr01): cream, over the camera. */
+.dkf .told { flex: none; margin: 10px 16px; padding: 11px 14px; border-radius: 10px; background: #efe3c8; color: #1c1611; font: 600 16px/1.25 var(--body); text-align: left; overflow-wrap: anywhere; }
+.dkf .told[hidden] { display: none; }
 .dkf .menu { justify-self: end; width: 48px; height: 44px; margin-right: -8px; border: 0; background: none; color: var(--cream); font: 400 28px/1 var(--body); padding: 0; cursor: pointer; }
+.dkf .top b.three { -webkit-line-clamp: 3; font-size: 16px; }
 .dkf .top .r2 { display: flex; align-items: center; justify-content: space-between; min-height: 34px; margin: 8px 0 12px; }
 .dkf .top .st { gap: 12px; font-size: 21px; }
 .dkf .top .st i { width: 15px; height: 15px; }
@@ -99,7 +128,24 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 
 /* Part B. Out and In side by side, the ticket button beside them; Full in ember. */
 .dkf .cnt .full b, .dkf .cnt .full small { color: var(--no); }
-.dkf .tools { display: flex; gap: 10px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
+.dkf .tools { display: flex; gap: 10px; padding: 12px 16px; }
+.dkf .tools.last { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+/* Close door entry (dr01), and what it asks: in the place of the two rows and exactly as tall, so nothing above moves and Not yet
+   is where the press was. */
+.dkf .shut-row { padding: 0 16px calc(22px + env(safe-area-inset-bottom)); }
+.dkf .shut-row[hidden] { display: none; }
+.dkf .shut-row button { height: 62px; font-size: 18px; }
+.dkf .ask { box-sizing: border-box; height: calc(192px + env(safe-area-inset-bottom)); padding: 4px 16px calc(22px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; }
+.dkf .ask p { font: 600 18px/1.2 var(--body); padding-bottom: 4px; }
+.dkf .ask button { flex: none; font-size: 18px; }
+.dkf .ask .btn-amber { height: 54px; }
+.dkf .ask .btn-quiet { height: 62px; }
+/* The doors open (dr01): the screen parts down the middle, once a night, on to the scanner. */
+.leaf { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; animation: .75s cubic-bezier(.5, 0, .3, 1) .06s both; }
+.leaf.l { clip-path: inset(0 50% 0 0); transform-origin: 0 50%; animation-name: leaf-l; }
+.leaf.r { clip-path: inset(0 0 0 50%); transform-origin: 100% 50%; animation-name: leaf-r; }
+@keyframes leaf-l { to { transform: perspective(1100px) rotateY(-98deg); } }
+@keyframes leaf-r { to { transform: perspective(1100px) rotateY(98deg); } }
 .dkf .tools > * { flex: 1; min-width: 0; height: 84px; }
 .dkf .pair { display: flex; overflow: hidden; border: 1px solid rgb(239 227 200 / .35); border-radius: 12px; }
 .dkf .pair button { flex: 1; border: 0; background: none; color: var(--cream); font: 400 34px/1 var(--poster); letter-spacing: .05em; padding: 3px 0 0; cursor: pointer; touch-action: manipulation; }
@@ -143,8 +189,10 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
 
 /* The menu, a sheet from the bottom. */
 .dkf .dim { position: absolute; inset: 0; z-index: 4; background: rgb(5 9 20 / .6); }
-.dkf .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); background: var(--raised); border-radius: 18px 18px 0 0; box-shadow: 0 -20px 60px rgb(0 0 0 / .6); text-align: left; }
+.dkf .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); max-height: calc(100% - 24px); box-sizing: border-box; overflow-y: auto; background: var(--raised); border-radius: 18px 18px 0 0; box-shadow: 0 -20px 60px rgb(0 0 0 / .6); text-align: left; }
 .dkf .sheet button { display: block; width: 100%; padding: 17px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--cream); font: 600 18px/1.2 var(--body); text-align: left; cursor: pointer; }
+.dkf .sheet .to { padding: 16px 4px 6px; font: 400 30px/1 var(--poster); letter-spacing: .05em; overflow-wrap: anywhere; }
+.dkf .sheet button.say3 { font-size: 21px; padding: 19px 4px; }
 .dkf .sheet button:last-child { border: 0; color: var(--smoke); font-weight: 400; }
 .dkf .sheet small { display: block; margin-top: 4px; font: 400 14px/1.3 var(--body); color: var(--smoke); }
 .dkf .sheet-row, .dkf .sheet-say { padding: 17px 4px; border-bottom: 1px solid var(--line); font: 600 18px/1.2 var(--body); }
@@ -161,6 +209,21 @@ body.dp { margin: 0; background: #1c1611; overscroll-behavior: none; }
   .dkf .aim button { margin-top: 6px; min-height: 44px; }
   .dkf .frame:has(~ .aim button) { top: 30%; width: min(230px, 50cqh); height: min(230px, 50cqh); }
 }
+@media (max-height: 700px) {
+  .dkf.tk h1 { font-size: 68px; } .dkf.tk h1.long { font-size: 56px; } .dkf.tk h1.longer { font-size: 42px; } .dkf.tk h1.longest { font-size: 30px; }
+  .dkf.tk .hero:has(.logo) + .main { margin-top: 18px; } .dkf.tk .hero:has(.logo) + .main h1:not(.longer, .longest) { font-size: 48px; }
+  .dkf.tk .facts { font-size: 28px; } .dkf.tk .taken { margin-top: 12px; font-size: 72px; } .dkf.tk .seats { display: none; }
+  .dkf.tk .btn-amber { height: 64px; }
+}
 @media (max-height: 640px) {
   .dkf .ring { width: 120px; height: 120px; border-width: 9px; font-size: 60px; }
 }
+/* A short phone: the presses under the camera a little lower, so the camera keeps its room. .ask as tall as the two rows. */
+@media (max-height: 700px) {
+  .dkf .cnt { padding-top: 14px; } .dkf .cnt b { font-size: 56px; }
+  .dkf .tools { padding: 8px 16px 10px; } .dkf .tools > * { height: 70px; }
+  .dkf .shut-row { padding-bottom: calc(18px + env(safe-area-inset-bottom)); } .dkf .shut-row button, .dkf .ask .btn-quiet { height: 54px; }
+  .dkf .ask { height: calc(160px + env(safe-area-inset-bottom)); padding: 2px 16px calc(18px + env(safe-area-inset-bottom)); gap: 6px; }
+  .dkf .ask p { font-size: 16px; padding: 0; } .dkf .ask .btn-amber { height: 48px; }
+}
+@container (max-height: 260px) { .dkf .cam .aim:has(button) { bottom: 14px; } .dkf .cam .frame:has(+ .aim button) { display: none; } } /* the camera still to be allowed: its button, and no frame behind the words */

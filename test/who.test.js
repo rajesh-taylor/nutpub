@@ -26,7 +26,7 @@ const TABLE = {
   mod: `
     GET mod/me · DELETE mod/me · POST mod/pin · DELETE mod/messages/<id> · POST mod/slow · GET mod/chat · DELETE mod/quiet/<id> · POST mod/quiet`, // this gig’s moderators
   door: `
-    POST door/scan · POST door/out · POST door/back · POST door/late · POST door/message · GET door/count`, // a door phone, the artist and their producer
+    POST door/scan · POST door/out · POST door/back · POST door/doors · POST door/late · POST door/message · GET door/count`, // a door phone, the artist and their producer
   bar: `
     GET bar/count · POST bar/scan · POST bar/pour`, // the bar’s page, the artist and their producer
   crew: `

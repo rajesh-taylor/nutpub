@@ -78,7 +78,7 @@ export function doorGuards(crew) { // crew: the artist or their producer (sessio
     const held = HEX64.test(k) ? await doorSession(k, c.late || {}) : null;
     if (held && !held.asleep) { c.helper = held; return null; }
     if (/^[0-9a-f]{32}$/.test(k) && (await practiceStage()) && (await sha(k)) === (await kv.get('doorKey'))) return null;
-    if (!(await crew(c))) return null;
+    if (!(await crew(c))) { c.own = true; return null; } // the artist's own browser, or their producer's
     return json({ error: 'locked', ...(held?.asleep ? { asleep: true } : {}), detail: k ? 'The door phone is locked: open it with your passkey.' : 'This phone isn’t a door phone yet: ask the artist for an invite.' }, 403);
   };
   const barman = holder('bar');

@@ -11,6 +11,7 @@ import { dateField, timeField, typed } from './myticket/when.js';
 import { putPicture, mainPhoto, TYPES, FACE } from './myticket/picture.js';
 import { doorScreens, doorSays } from './myticket/door.js';
 import { plansScreens, offNow } from './myticket/plans.js';
+import { newId } from './newid.js';
 
 const $ = (id) => document.getElementById(id);
 const PHONE = matchMedia('(max-width: 760px)');
@@ -238,15 +239,16 @@ const SCREENS = {
     const d = door.state(), doorFirst = eve && !d.any, moved = info.called?.state === 'moved';
     const [now, look] = doorSays(d, night ? 'Now' : eve ? 'Today' : dayBefore(S.date));
     // The door on the artist's own phone, and this is it: straight to scanning. Otherwise Show Time, where the night is run.
-    const here = d.me && !typed();
-    const [amber, quiet] = night ? [link('Open the doors', 'next', here ? '/door.html' : '/show'), btn('Copy ticket link', 'second', copy)]
+    // Pressed once, wherever it's pressed: the door phone presses it there, a laptop here, and both are the same doors (dr01).
+    const here = d.me && !typed(), to = here ? '/door.html' : '/show';
+    const [amber, quiet] = night ? [sold.doors?.is ? link(here ? 'Scan tickets' : 'Show Time', 'next', to, { onclick: here ? pressedHere : null }) : btn('Open the doors', 'next', (e) => openDoors(e.currentTarget, to)), btn('Copy ticket link', 'second', copy)]
       : doorFirst ? [btn('Set up a door phone', 'next', door.open), btn('Copy ticket link', 'second', copy)]
         : [btn('Copy ticket link', 'next', copy), link('Make a poster', 'second', `${info.path}/poster`)];
     return ['done', [top ? p('count', top) : null, h1(head), say ? p('say', say) : null, el('div', { className: 'nav flat stack' }, amber, quiet),
       p('url', address().replace(/^https?:\/\//, '')),
       moved ? p('hint', `Was ${dayShort(info.called.was)}. The ticket page says so.`) : null,
       doorFirst ? null : el('div', {}, p('lab', 'Before the night'), el('ul', { className: 'jobs' }, el('li', {}, el('button', { type: 'button', id: 'door-job', onclick: door.open }, el('span', { textContent: 'Set up a door phone' }), el('small', { className: look, textContent: now }))))),
-      el('div', { className: 'links' }, moved ? btn('Share the news', '', plans.news) : null, night && here ? link('Show Time', '', '/show') : null, btn('Plans changed?', '', plans.open))]];
+      el('div', { className: 'links' }, moved ? btn('Share the news', '', plans.news) : null, night && (here || !sold.doors?.is) ? link('Show Time', '', '/show') : null, btn('Plans changed?', '', plans.open))]];
   },
   // The night's over: how many came, and the next one. End night never pressed: it may have moved, so its tickets can still go with it.
   after: () => {
@@ -351,6 +353,12 @@ async function openNow() {
     if (e.problems) { tip(e.problems.includes('date.past') ? 'That date has gone.' : e.message); ask1(e.problems.includes('artist') ? 'name' : 'when', true); } else tip(e.status ? e.message : 'No signal. Press again.');
   }
 }
+const pressedHere = () => { try { sessionStorage.setItem('nutpub-open-doors', String(Date.now())); } catch {} }; // the door phone's page goes straight on (door.js)
+async function openDoors(b, to) {
+  b.disabled = true;
+  if (to === '/door.html') { pressedHere(); location.href = to; return; }
+  try { await ask('POST', '/api/door/doors', { to: 'open', id: newId() }); location.href = to; } catch (e) { b.disabled = false; tip(e.status ? e.message : 'No signal. Press again.'); }
+}
 async function copy() {
   try { await navigator.clipboard.writeText(address()); tip('Ticket link copied'); } catch { getSelection().selectAllChildren($('ask').querySelector('.url')); tip('Copy it from here.'); }
 }
@@ -380,7 +388,7 @@ let width = innerWidth;
 addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; drawFan(); drawPaper(); } });
 
 // ---- How many are taken, and who's on the door, while it's open and looked at. The day moves on by itself too.
-const asSeen = () => JSON.stringify([taken, today(), doorSays(door.state(), ''), !!sold.over]);
+const asSeen = () => JSON.stringify([taken, today(), doorSays(door.state(), ''), !!sold.over, sold.doors?.is]);
 setInterval(async () => {
   if (document.hidden || draft || view !== 'sale') return;
   const was = taken;

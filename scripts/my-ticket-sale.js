@@ -161,7 +161,7 @@ export async function sale({ engine, joiner, launch, SITE, ADMIN, ok, look, ask,
     await ask(s, 'PUT', '/api/admin/crew/me', { on: false });
     await go(p, s, '1 taken'); ok('and with nobody: Set up a door phone', (await p.locator('#ask .next').textContent()) === 'Set up a door phone' && !(await p.locator('#door-job').count()), await p.locator('#ask .next').textContent()); await look(p, 'eve-nobody');
     await day('today'); await look(p, 'today');
-    ok('today: Open the doors', /^Tonight/.test(await p.locator('.count').textContent()) && (await button(p, 'Open the doors').getAttribute('href')) === '/show' && (await p.locator('#door-job small').textContent()) === 'Now', await p.locator('.count').textContent());
+    ok('today: Open the doors', /^Tonight/.test(await p.locator('.count').textContent()) && (await p.locator('#ask .next').textContent()) === 'Open the doors' && (await button(p, 'Show Time').getAttribute('href')) === '/show' && (await p.locator('#door-job small').textContent()) === 'Now', await p.locator('.count').textContent());
     ok('nothing on a free night says Demo', !/demo/i.test(await p.locator('body').innerText()));
 
     // Its date gone, and End night never pressed: the tickets can still go with it. (The site's answer is the check's own here:
@@ -210,7 +210,7 @@ export async function sale({ engine, joiner, launch, SITE, ADMIN, ok, look, ask,
     await tap('Done'); await settle(p, '1 taken'); await tap('Plans changed?'); await settle(p, 'Plans changed?'); await look(p, 'phone-plans');
     await tap('Postpone it'); await settle(p, 'Postpone it?'); await look(p, 'phone-postpone'); await p.locator('#ask .next').tap(); await settle(p, 'Postponed'); await look(p, 'phone-postponed');
     await tap('Set a new date'); await settle(p, 'When and where?'); await p.locator('[data-k="date"]').fill(ukDay(0)); await p.locator('#go').tap(); await settle(p, '1 taken'); await look(p, 'phone-today');
-    ok('today, on the door’s own phone: straight to scanning', (await button(p, 'Open the doors').getAttribute('href')) === '/door.html' && (await button(p, 'Show Time').getAttribute('href')) === '/show');
+    ok('today, on the door’s own phone: Open the doors (scripts/door-open.js presses it)', (await p.locator('#ask .next').textContent()) === 'Open the doors' && (await button(p, 'Show Time').getAttribute('href')) === '/show');
     await ask(s, 'POST', '/api/admin/stage', { stage: 'closed' }); await go(p, s); await look(p, 'phone-after');
     await tap('Plan the next one'); await settle(p, 'When and where?'); await p.locator('[data-k="date"]').fill(`${YEAR}-04-08`); await look(p, 'phone-next-when'); await p.locator('#go').tap(); await settle(p, 'That’s your ticket'); await look(p, 'phone-next-made');
     ok('the next one, held', (await saved(s)).draft === true);

@@ -342,6 +342,7 @@ export async function saveShow(input, { keep = false, here = false } = {}) {
   // A meetup ticked: comments start off (Rajesh 21 Dec); the organiser may turn them on after.
   if (input.meetup === true && !was.show.meetup) input = { ...input, comments: false };
   let { show, problems } = clean(input);
+  let fresh = false; // the last gig was cleared for this one
   // A new date on a gig that hasn't happened is a postponement: its tickets stand. Its date gone with tickets sold and
   // End night never pressed, only the artist knows (called off on the night, or done and forgotten): Plan gig asks, and
   // nothing is saved until they say (happened: 'yes' clears it for the next gig, 'no' moves it, tickets and all).
@@ -353,7 +354,7 @@ export async function saveShow(input, { keep = false, here = false } = {}) {
     if (past && (sold || off) && !closed) throw new Error('That date has passed.');
     // Between midnight and 6am the gig isn't over (gigOver), but its date has gone: still ask, never move its tickets by itself.
     if (!past && ((await gigOver(was)) || (!off && was.problems.includes('date.past')))) {
-      if (closed || !sold || input.happened === 'yes') await clearGig();
+      if (closed || !sold || input.happened === 'yes') { await clearGig(); fresh = true; }
       else if (input.happened === 'no') { await moveGig(); await movedFrom(was); }
       else throw Object.assign(new Error('Not saved yet: did the last gig happen? Change the date on Plan gig to say.'), { extra: { happened: { was: was.show.date, sold } } });
     } else if (!past && (off || sold)) {
@@ -373,7 +374,7 @@ export async function saveShow(input, { keep = false, here = false } = {}) {
     show.artist = before.artist;
     show.page = before.page;
   }
-  await neverDearer(was.show, show);
+  if (!fresh) await neverDearer(was.show, show); // from midnight to 6am the last gig still counts as on: the next one's prices are its own (dr01)
   // Taking the room away, or changing free to paid: only if still nobody has a ticket as it's written. Somebody took one
   // since we looked: asked again from the start, and now it's fixed. (The other way round: tickets.js, door/free.)
   const flips = show.ticket.free !== was.show.ticket.free, shuts = was.show.ticket.on && !show.ticket.on;

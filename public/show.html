@@ -74,11 +74,23 @@
     .big { flex: 0 1 340px; min-height: 52px; border: 1px solid var(--line); border-radius: 8px; background: none; font: 600 22px/1 var(--body); letter-spacing: 0; color: rgb(239 227 200 / .5); cursor: pointer; }
     .big:not(:disabled) { background: var(--amber); border-color: var(--amber); color: var(--deep); }
     .big:disabled { cursor: default; }
+    .doors-next .big:not(:disabled) { background: none; border-color: rgb(239 227 200 / .4); color: var(--cream); } /* Open the doors comes first (dr01) */
     .big.now:disabled { border-color: rgb(226 96 63 / .6); color: var(--live); }
     .big.done:disabled { border-color: rgb(239 227 200 / .4); color: var(--cream); }
     /* An example gig: the stream is a status light, not a button (it plays from a recording). */
     .big.on-air:disabled { border-color: rgb(226 96 63 / .6); color: var(--live); }
     .times { margin: -2px 0 12px; font-size: 16px; line-height: 1.45; color: var(--smoke); }
+    /* The doors (dr01): who opened or closed them, and the press. With no phone on the door, a code for one. */
+    .doors-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 52px; padding: 8px 14px; margin: 0 0 12px; border: 1px solid rgb(239 227 200 / .14); border-radius: 6px; background: rgb(11 20 38 / .6); }
+    .doors-row[data-is="shut"] { border-color: var(--cream); }
+    .doors-row[hidden], .door-code[hidden] { display: none; }
+    .doors-row b { font: 600 18px/1.3 var(--body); color: var(--cream); overflow-wrap: anywhere; min-width: 0; }
+    .doors-row .why { font-size: 15px; color: var(--cream); }
+    .doors-row .btn { margin-left: auto; }
+    .door-code { display: flex; align-items: center; gap: 20px; padding: 16px; margin: 0 0 12px; border: 1px solid var(--cream); border-radius: 6px; background: var(--raised); }
+    .door-code img { width: 148px; height: 148px; flex: none; padding: 8px; border-radius: 6px; background: #fff; box-sizing: border-box; }
+    .door-code b { font: 600 18px/1.3 var(--body); color: var(--cream); }
+    .door-code p { margin: 6px 0 0; font-size: 16px; line-height: 1.4; }
     .times b { color: var(--cream); font-weight: 600; }
     /* Session 55d: the gig on Nostr, one quiet line under the steps; the ember dot only while it's listed live. */
     .signal .nostr-line { display: flex; flex-basis: 100%; align-items: center; gap: 10px; margin: 2px 0 0; font-size: 14px; color: var(--smoke); } /* in the stream's box, under its words */
@@ -180,6 +192,8 @@
       <p class="unpaid-note" id="unpaid-note" hidden>Pay for the free stream on <a href="/setup">1 · Plan gig</a> first: it can't open until it's paid.</p>
       <p class="unpaid-note" id="stage-said" role="alert" hidden></p>
       <p class="times" id="times" role="status" hidden></p>
+      <div class="doors-row" id="doors-row" role="status" hidden></div>
+      <div class="door-code" id="door-code" hidden></div>
       <div class="signal" id="signal">
         <div class="preview-box" id="preview-box" hidden><video id="preview" muted playsinline controls></video></div>
         <div>
