@@ -4,6 +4,7 @@
 // Opening Show Time also looks for a newer Nostr mute list (the artist's own browser only: a producer's has no say).
 import { refreshMuteList } from './mute.js';
 import { giver, pick } from './gifts.js';
+import { hostIs } from './badges.js';
 
 const $ = (id) => document.getElementById(id);
 let key = null;
@@ -24,6 +25,7 @@ let purse = null; // the artist's wallet, opened only for these (asides.js)
 const asides = () => (purse ||= import('./asides.js').then((m) => m.asides({ key, set: (g) => gv.set(g), progress: (p) => gv.progress(p), say: (t) => gv.say(t) })).catch((e) => { purse = null; throw e; }));
 const gv = giver({ artist: role !== 'producer', eye: look.colours?.eye, gbp: () => rate?.gbp, asides, leave: (n) => api('POST', '/api/admin/gifts/leave', { n }) });
 document.documentElement.style.setProperty('--gig', look.colours?.eye || '#a52f1d');
+hostIs(look.show);
 $('gv-here').append(gv.box);
 if (role !== 'producer') { let left = null; try { left = localStorage.getItem('nutpub-asides'); } catch {} if (left) asides().then((a) => a.goOn()).catch(() => {}); } // the page was closed half way
 

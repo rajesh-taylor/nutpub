@@ -38,6 +38,7 @@ body.gifted:not(.watch) #say-send { border: 1px solid rgb(239 227 200 / .45); ba
 /* Whose tip it was, and the artist's own mark, in the chat lists of Show Time and the Mod page. */
 .gv-on { font-size: 14px; color: var(--smoke); }
 .plec { position: relative; display: inline-grid; place-items: center; flex: none; width: 22px; height: 24px; vertical-align: middle; } .plec .pk { position: absolute; inset: 0; width: 100%; height: 100%; } .plec .mic-i { position: relative; width: 12px; height: 12px; margin-top: -4px; }
+.host-mic .plec .pk { display: none; } .host-mic .plec .mic-i { width: 20px; height: 20px; margin: 0; } .host-mic .full .plec.by .mic-i { width: 16px; height: 16px; } /* a meetup's host: the mic alone */
 
 @container (max-width: 640px) { .gv-left { padding: 18px; } .gv-card .ad-code { width: 220px; height: 220px; } .gv-card .ad-under { width: 204px; } .gv-card .ad-sign { display: none; } .gv-card .ad-under { justify-content: center; } .gv-card .ad-num { font-size: 60px; } }
 @container (max-width: 470px) {

@@ -22,6 +22,7 @@ import { countdown } from './viewer/countdown.js';
 import { tippedIs, countIs, noteOut } from './viewer/watch.js';
 import { forgetHere } from './demo.js';
 import { replayLines, replayStart } from './viewer/replay.js';
+import { hostIs } from './badges.js';
 
 // ---- Settings, words and formats (viewer/base.js)
 
@@ -64,6 +65,7 @@ if (TRY) { SHOW_INFO.cardTips = null; await fetch('/api/try/show', { method: 'PO
 const { mint, show, photo: showPhoto, photos: showPhotos = {}, shelf: showShelf = [], roles: photoRoles = {}, pictures, colours = null, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null } = SHOW_INFO;
 const health = { mint };
 document.title = `${show.artist || show.title || 'The show'} · The NutPub`;
+hostIs(show); // a meetup's host has a mic by their name, not a plectrum
 $('billing').textContent = show.title;
 const free = show.stream.mode === 'free';
 const online = show.stream.mode === 'ticket';
@@ -523,7 +525,7 @@ async function tick() {
     location.reload();
     return;
   }
-  if (shownAt && now.show) { Object.assign(show, now.show); words(); }
+  if (shownAt && now.show) { Object.assign(show, now.show); hostIs(show); words(); }
   shownAt = now.updated;
   tickEvery = TRY ? 1.5 : now.every || 2;
   const next = takeStage(now);

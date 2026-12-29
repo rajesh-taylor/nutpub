@@ -7,6 +7,7 @@
 // Nothing here signs or encrypts anything new.
 import { signIn, connect, connected, signer, extension, signOut } from './nostr.js';
 import { giver, pick } from './gifts.js';
+import { hostIs } from './badges.js';
 
 const $ = (id) => document.getElementById(id);
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -72,7 +73,7 @@ function gifts(s) {
   gv ||= (() => { const g = giver({ eye: getComputedStyle(document.documentElement).getPropertyValue('--gig').trim(), leave: (n) => api('POST', '/api/mod/gifts/leave', { n }) }); $('gv-here').append(g.box); return g; })();
   gv.set(s.gifts);
 }
-fetch('/api/show').then((r) => r.json()).then((r) => { if (r.colours?.eye) { document.documentElement.style.setProperty('--gig', r.colours.eye); gv?.box.style.setProperty('--gig', r.colours.eye); } }).catch(() => {});
+fetch('/api/show').then((r) => r.json()).then((r) => { hostIs(r.show); if (r.colours?.eye) { document.documentElement.style.setProperty('--gig', r.colours.eye); gv?.box.style.setProperty('--gig', r.colours.eye); } }).catch(() => {});
 function start(s) {
   me = s.me;
   gig = s.gig;
