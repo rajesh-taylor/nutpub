@@ -6,6 +6,7 @@
 // pass, signed in with their npub (X-Pass). Signed out, the two ways in: Nostr Sign In (the chat's own) or the passkey.
 // Nothing here signs or encrypts anything new.
 import { signIn, connect, connected, signer, extension, signOut } from './nostr.js';
+import { giver, pick } from './gifts.js';
 
 const $ = (id) => document.getElementById(id);
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -65,13 +66,20 @@ async function knownPass() {
 let me = null;
 let gig = null;
 let drawn = '';
+let gv = null; // tips for the chat (as01c): the main mod's, and only once some are set aside
+function gifts(s) {
+  if (!s.gifts) return gv?.set({ aside: 0, left: 0, of: 0, on: '' });
+  gv ||= (() => { const g = giver({ eye: getComputedStyle(document.documentElement).getPropertyValue('--gig').trim(), leave: (n) => api('POST', '/api/mod/gifts/leave', { n }) }); $('gv-here').append(g.box); return g; })();
+  gv.set(s.gifts);
+}
+fetch('/api/show').then((r) => r.json()).then((r) => { if (r.colours?.eye) { document.documentElement.style.setProperty('--gig', r.colours.eye); gv?.box.style.setProperty('--gig', r.colours.eye); } }).catch(() => {});
 function start(s) {
   me = s.me;
   gig = s.gig;
   if (me.via === 'nostr') put(NOSTR_MOD, '1');
   $('page').hidden = false;
   $('head-right').hidden = false;
-  $('who').textContent = `${me.icon} ${me.name}`.trim(); // the page says Mod already (Rajesh 23 Nov)
+  $('who').textContent = me.name; // the page says Mod already (Rajesh 23 Nov)
   $('who').classList.toggle('nostr', me.via === 'nostr');
   $('sign-out').hidden = !['passkey', 'nostr'].includes(me.via); // a link stays the mod's own
   $('to-gig').href = `${gig.path}${as === 'home' ? '?as=home' : ''}`;
@@ -108,6 +116,7 @@ function draw(s) {
   $('slow-btn').textContent = `Slow mode · ${s.slow ? 'on' : 'off'}${s.busy ? ' · busy' : ''}`;
   $('slow-btn').setAttribute('aria-pressed', !!s.slow);
   pin(s.pin);
+  gifts(s);
   $('say-form').hidden = !s.comments;
   const now = JSON.stringify([s.lines, s.quiet]);
   if (now === drawn) return;
@@ -124,9 +133,11 @@ function draw(s) {
 const byCardTag = (p) => `£${p % 100 ? (p / 100).toFixed(2) : p / 100}`; // a card tip's pounds (session 62b; Rajesh 3 Dec: no "by card")
 function line(m) {
   const li = el('li', m.sats || m.pence ? 'tipped' : '');
-  li.append(el('span', m.nostr ? 'from nostr' : 'from', m.who), ' ');
-  if (m.mod) li.append(...(m.icon ? [m.icon, ' '] : []), el('span', 'mod-tag', 'Mod'), ' ');
+  const theirs = m.mod && m.who === gig.artist; // the artist's own line: their plectrum, no Mod tag
+  li.append(...(theirs ? [pick(), ' '] : []), el('span', m.nostr ? 'from nostr' : 'from', m.who), ' ');
+  if (m.mod && !theirs) li.append(el('span', 'mod-tag', 'Mod'), ' ');
   if (m.sats) li.append(el('b', 'amt', m.sats.toLocaleString('en-GB')), ' ');
+  if (m.gift && m.sats) li.append(el('span', 'gv-on', `on ${m.gift}`), ' ');
   if (m.pence) li.append(el('b', 'amt by-card', byCardTag(m.pence)), ' ');
   const words = el('span', 'words');
   words.append(...(m.mod ? withLinks(m.text) : [m.text]));

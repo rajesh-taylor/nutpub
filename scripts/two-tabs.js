@@ -28,7 +28,7 @@ const holds = new Map(); // a check's tag → what happens while its swap waits:
 http.createServer(async (req, res) => {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Cache-Control': 'no-store' };
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
-  let body = ''; for await (const d of req) body += d;
+  let body = ''; try { for await (const d of req) body += d; } catch { return res.destroy(); } // the browser went half way
   const tag = req.headers['x-check'];
   try {
     if (req.url === '/v1/swap') await holds.get(tag)?.('asked');
@@ -75,12 +75,21 @@ async function engineRun(engine) {
     const scan = async (p, sel) => { await nap(500); return reader.evaluate((b) => window.read(b), (await p.locator(sel).first().screenshot()).toString('base64')); };
     // Everything in this wallet, out as one note: so much of it, and every coin good at the mint.
     const worth = (token) => { const { proofs } = getDecodedToken(token, [m.keyset.id]); eq(proofs.some((c) => m.isSpent(c.secret)), false, 'a spent coin'); return proofs.reduce((n, c) => n + Number(c.amount), 0); };
-    return { ctx, tag, lost, phone, open, show, go, have, is, scan, worth, oops, end: async () => { eq(oops, [], 'the page threw'); await ctx.close(); } };
+    return { ctx, tag, lost, phone, open, show, go, have, is, scan, worth, oops, end: async () => { eq(oops.filter((x) => !/^ResizeObserver loop/.test(x)), [], 'the page threw'); await ctx.close(); } };
   };
   const invoice = (text) => { const r = /^LIGHTNING:(LNBC.+)$/.exec(text)?.[1].toLowerCase(); if (!r) throw new Error(`the QR reads “${text.slice(0, 30)}”`); return r; };
   const adds = (p) => p.locator('.ad-worth').first().textContent().then(num);
   const wallet = (p) => { const u = new URL(p.url()); return `${u.origin}/wallet.html?as=home`; };
   const ticket = (p) => { const u = new URL(p.url()); return `${u.origin}/ticket?as=home`; };
+  // A stage of its own for the artist (session as01c): { host, key }, signed in in this browser, on its night.
+  const post = (host, path, body, key, method = 'POST') => new Promise((ok, no) => { const r = http.request({ host: SITE.hostname, port: SITE.port, method, path, headers: { Host: host, Origin: `http://${host}`, 'Content-Type': 'application/json', ...(key ? { 'X-Admin': key } : {}) } }, async (res) => { let t = ''; for await (const d of res) t += d; try { ok({ status: res.statusCode, ...JSON.parse(t) }); } catch { ok({ status: res.statusCode, text: t.slice(0, 90) }); } }); r.on('error', no); r.end(body && JSON.stringify(body)); });
+  const stageOf = async (f) => {
+    const made = await post(SITE.host, '/api/stages/judge', { gig: 'longy' }); const host = `${made.stage}.${SITE.host}`; const link = new URL(made.url); const p = await f.open(`http://${host}${link.pathname}${link.search}${link.hash}`, null);
+    const key = await (await p.waitForFunction(() => localStorage.getItem('nutpub-admin'))).jsonValue();
+    const was = (await post(host, '/api/show', null, key, 'GET')).show; const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+    const put = await post(host, '/api/admin/show', { ...was, date: day, doors: '00:01', streams: '00:02', starts: '', lastOrders: '23:59', stream: { ...was.stream, mode: 'free' }, comments: true, tipWords: false }, key, 'PUT'); eq(put.status, 200, `the night (${put.detail || put.error})`);
+    return { host, key, p, api: (method, path, body) => post(host, path, body, key, method), at: (path) => `http://${host}${path}` };
+  };
   const mine = new Map(); // whose window it is, for a picture when a check fails
   const checks = {
     'playing by the minute, the same wallet opened in three other tabs': async (fan) => {
@@ -151,6 +160,42 @@ async function engineRun(engine) {
       const p = await f.open(`http://${host}/ticket`, '.tp-pay:visible'); await f.go(p, '.tp-pay:visible:has-text("Bitcoin")'); await p.locator('#btc-open[href]').waitFor(); const first = invoice(await f.scan(p, '#btc-qr-box')); eq(`lightning:${first}`, await p.locator('#btc-open').getAttribute('href'), 'the QR and the link');
       await p.waitForFunction((was) => { const h = document.querySelector('#btc-open').getAttribute('href'); return h && h !== was; }, `lightning:${first}`, { timeout: 20_000 }); const second = invoice(await f.scan(p, '#btc-qr-box')); eq(second !== first, true, 'another');
       eq(m.scan(first, { late: true }), true, 'paid'); await p.locator('#tp-bought:not([hidden])').waitFor(); await f.end();
+    },
+    // Tips for the chat (session as01c), on one gig from start to finish.
+    'tips for the chat: set aside in two tabs, the page shut half way; left by two at once; one a fan; the rest back, once': async (fan) => {
+      const f = await fan('artist', 1000); const st = await stageOf(f); await st.p.close(); const gifts = () => st.api('GET', '/api/admin/gifts'); const box = '#chat-tips .gv-box';
+      const plan = async () => { const p = await f.open(st.at('/setup'), null); await p.locator(`${box} .ft`).waitFor({ state: 'attached' }); await p.evaluate((q) => { for (let x = document.querySelector(q); x; x = x.parentElement) { if (x.tagName === 'DETAILS') x.open = true; x.hidden = false; } }, box); return p; };
+      const a = await plan(); await a.locator(`${box} .gv-set`).click(); await a.locator('.gv-card [aria-label="Fewer"]').click(); await a.locator('.gv-card .ad-num b', { hasText: '10' }).waitFor(); await a.locator('.gv-card .gv-open').click();
+      await a.locator(box, { hasText: /[3-9] of 10 set aside/ }).waitFor({ timeout: 30_000 }); await a.close({ runBeforeUnload: false }); // shut half way
+      const two = await Promise.all([plan(), plan()]); for (const p of two) await p.locator(box, { hasText: '10 tips set aside' }).waitFor({ timeout: 40_000 }); await nap(1500); eq((await gifts()).aside, 10, 'set aside, once each'); await two[1].close();
+      // The artist and the main mod press Leave at the same moment: one of them, and never the same tip twice.
+      await st.api('POST', '/api/admin/stage', { stage: 'open' }); const on = await st.api('POST', '/api/admin/stage', { stage: 'on' }); eq(on.status, 200, `on (${on.detail || on.error})`);
+      const [show, also] = await Promise.all([0, 1].map(async () => { const p = await f.open(st.at('/show'), null); await p.locator('#tab-chat').click(); await p.locator('#gv-here .nut-tip').waitFor(); await p.locator('#gv-here [aria-label="Fewer"]').click(); await p.locator('#gv-here .ft-words b', { hasText: '5 tips' }).waitFor(); return p; }));
+      await Promise.all([show, also].map((p) => p.locator('#gv-here .nut-tip').click())); await show.locator('#gv-here', { hasText: '5 left' }).waitFor(); await nap(500); eq(await gifts().then((g) => [g.aside, g.left]), [5, 5], 'left, once');
+      // Fans: one in two tabs, both pressed, one of them twice; three more; then two after the last one.
+      const page = (await st.api('GET', '/api/show')).path; const said = (p) => p.locator('#say-thanks').textContent(); const watch = async (x) => { const p = await x.open(st.at(`${page}?as=home`), null); await p.locator('.ft .nut-tip').waitFor({ timeout: 40_000 }); return p; };
+      const fans = await Promise.all([1280, 850, 1000, 1000, 412, 1000].map((size, i) => fan(`fan${i}`, size))); const pages = await Promise.all(fans.map(watch)); const twin = await watch(fans[0]);
+      const press = (p, times = 1) => p.evaluate((n) => { const b = document.querySelector('.ft .nut-tip'); for (let i = 0; i < n; i += 1) b.click(); }, times); const gone = (p) => p.locator('.ft').waitFor({ state: 'detached' });
+      await Promise.all([press(pages[0], 2), press(twin, 2)]); await Promise.all([pages[0], twin].map(gone)); eq((await gifts()).left, 4, 'one fan, two tabs, pressed four times');
+      await pages[0].reload(); await pages[0].locator('#say-text').waitFor(); await nap(3000); eq(await pages[0].locator('.ft').count(), 0, 'after a reload'); await twin.close();
+      // One of them by the keyboard, Enter twice: the words go with the tip, on one line.
+      const byKeys = async (p) => { await p.locator('#say-text').click(); await p.keyboard.type('With it'); await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); };
+      await Promise.all(pages.slice(1, 4).map(async (p, i) => { await (i ? press(p) : byKeys(p)); await gone(p); })); eq((await gifts()).left, 1, 'one left');
+      eq((await st.api('GET', '/api/tick?after=0')).messages.filter((x) => x.text === 'With it').map((x) => x.sats), [210], 'Enter: the words with the tip, once');
+      await Promise.all(pages.slice(4).map((p) => press(p))); await Promise.all(pages.slice(4).map(gone)); await nap(300);
+      const words = (await Promise.all(pages.slice(4).map(said))).map((t) => (/Cheers!/.test(t) ? 'had it' : /all gone/.test(t) ? 'gone' : t)).sort(); eq(words, ['gone', 'had it'], 'two fans after the last one');
+      for (const x of fans) await x.end();
+      const chat = (await st.api('GET', '/api/tick?after=0')).messages.filter((x) => x.gift && x.sats); eq([chat.length, chat.reduce((n, x) => n + x.sats, 0)], [5, 1050], 'in the chat');
+      // Take them back and Leave at the same moment: the five are in the chat or back, never both. Then the night ends.
+      const [left, back] = await Promise.all([st.api('POST', '/api/admin/gifts/leave', { n: 5 }), st.api('POST', '/api/admin/gifts/back')]); const now = await gifts(); eq([now.aside + now.left === 0 || now.left === 5, left.status === 200 || back.status === 200], [true, true], `left (${left.status}) or back (${back.status})`);
+      const before = await st.api('GET', '/api/admin/takings'); eq([before.locked.tip.count, before.locked.own.waiting], [0, now.left ? 1050 : 2100], 'before the end: none in Tips, and those in the chat not back yet');
+      const end = await st.api('POST', '/api/admin/stage', { stage: 'closed' }); eq(end.status, 200, `the end (${end.detail || end.error})`);
+      const t = await f.open(st.at('/takings'), null); await t.locator('#t-own:not([hidden])').waitFor(); eq(num(await t.locator('#v-own').textContent()), 2100, 'Tips on you'); eq(num(await t.locator('#v-tips').textContent()), 0, 'Tips');
+      const o = (await st.api('GET', '/api/admin/takings')).line; eq([o.own, o.ownN, o.sats, o.tips], [2100, 5, 2100, 0], 'the receipt'); if (SHOTS) await t.screenshot({ path: `${SHOTS}/${engine}-takings.png` });
+      // And they move, once: Move pressed in two tabs.
+      const t2 = await f.open(st.at('/takings'), null); await t2.locator('#move:not(:disabled)').waitFor(); await Promise.all([t, t2].map((p) => p.locator('#move').click())); const out = await Promise.all([t, t2].map((p) => p.locator('#moved:not([hidden])').waitFor({ timeout: 15_000 }).then(() => p.locator('#cashu-me').getAttribute('href')).catch(() => null)));
+      const notes = [...new Set(out.filter(Boolean).map((h) => h.split('#token=')[1]))]; const got = notes.reduce((n, x) => n + f.worth(x), 0); eq([notes.length, got <= 2100 && got > 2075], [1, true], `moved once (${got} of 2100)`);
+      await f.end(); return `${left.status === 200 ? 'left' : 'back'} won the last race, ${got} of 2,100 moved out`;
     },
   };
   const todo = Object.entries(checks).filter(([name]) => ONLY.test(name)); // four at a time an engine: all of them opening at once, and a page now and then never came

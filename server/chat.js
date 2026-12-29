@@ -19,6 +19,7 @@ import { modOf, modSeen, slowMode, slowBusy, pinned } from './mods.js';
 import { tidyWords } from './wordlist.js';
 import { currentShow, stageNow, opensAt } from './shows.js';
 import { liveNow } from './live.js';
+import { giftsNow } from './gifts.js';
 
 export const MIN_TIP = 21; // mints keep a fee reserve when paying out over Lightning: a 1-sat tip could never leave
 export const MUTE_KIND = 10000;
@@ -90,17 +91,17 @@ export function mountChat(route, admin, crew) {
   const guest = (pass) => `guest ${String(pass || '').slice(0, 4)}`;
   // Show Time's chat strip: the newest 8 lines shown to fans, who's quiet tonight, and how many people chatting tonight
   // are on the artist's Nostr mute list. Never a phone's pass: Quiet goes by the line's id, Undo by its own id.
-  const state = async () => {
-    const [lines, q, m, here, show] = await Promise.all([
-      all('SELECT id, pass, sats, pence, text, mod, mod_icon, nostr FROM messages WHERE deleted = 0 ORDER BY id DESC LIMIT 8'),
-      quietList(), muteList(), all('SELECT pubkey FROM nostr'), currentShow(),
+  const state = async (c) => {
+    const [lines, q, m, here, show, gifts] = await Promise.all([
+      all('SELECT id, pass, sats, pence, text, mod, nostr, gift FROM messages WHERE deleted = 0 ORDER BY id DESC LIMIT 8'),
+      quietList(), muteList(), all('SELECT pubkey FROM nostr'), currentShow(), giftsNow(c),
     ]);
     const people = new Set(m?.people || []);
     const words = show.show.comments !== false;
     return {
-      lines: lines.map((r) => ({ id: r.id, who: r.mod || r.nostr || guest(r.pass), sats: r.sats, ...(r.pence ? { pence: r.pence } : {}), text: words ? r.text : '',
-        ...(r.mod ? { mod: true, icon: r.mod_icon || '' } : {}), ...(r.nostr ? { nostr: true } : {}) })),
-      quiet: q.map(({ id, who }) => ({ id, who })),
+      lines: lines.map((r) => ({ id: r.id, who: r.mod || r.nostr || guest(r.pass), sats: r.sats, ...(r.pence ? { pence: r.pence } : {}), text: words || (r.gift && !r.sats) ? r.text : '',
+        ...(r.gift ? { gift: r.gift } : {}), ...(r.mod ? { mod: true } : {}), ...(r.nostr ? { nostr: true } : {}) })),
+      gifts, quiet: q.map(({ id, who }) => ({ id, who })),
       muted: new Set(here.map((r) => r.pubkey).filter((p) => people.has(p))).size,
     };
   };
@@ -122,7 +123,7 @@ export function mountChat(route, admin, crew) {
   const modState = async (c) => {
     const m = await modOf(c);
     const [lines, q, cs, slow, busy, pin, cued] = await Promise.all([
-      all('SELECT id, pass, sats, pence, text, mod, mod_icon, nostr FROM messages WHERE deleted = 0 ORDER BY id DESC LIMIT 40'),
+      all('SELECT id, pass, sats, pence, text, mod, nostr, gift FROM messages WHERE deleted = 0 ORDER BY id DESC LIMIT 40'),
       quietList(), currentShow(), slowMode(), slowBusy(), pinned(), kv.get('cuedIds', []),
     ]);
     const { show } = cs;
@@ -130,9 +131,9 @@ export function mountChat(route, admin, crew) {
     const scripted = new Set(cued);
     const [stage, live] = await Promise.all([stageNow(show), liveNow(show.page)]);
     return {
-      me: { name: m.name, icon: m.icon || '', main: !!m.main, via: m.via },
-      lines: lines.reverse().filter((r) => words || r.sats > 0 || r.pence > 0).map((r) => ({ id: r.id, who: r.mod || r.nostr || guest(r.pass), sats: r.sats, ...(r.pence ? { pence: r.pence } : {}), text: words ? r.text : '',
-        ...(r.mod ? { mod: true, icon: r.mod_icon || '' } : {}), ...(r.nostr ? { nostr: true } : {}), ...(scripted.has(r.id) || !r.pass ? { cue: true } : {}) })),
+      me: { name: m.name, main: !!m.main, via: m.via }, ...(m.main ? { gifts: await giftsNow(c) } : {}), // the main mod can leave them (gifts.js)
+      lines: lines.reverse().filter((r) => words || r.sats > 0 || r.pence > 0 || r.gift).map((r) => ({ id: r.id, who: r.mod || r.nostr || guest(r.pass), sats: r.sats, ...(r.pence ? { pence: r.pence } : {}), text: words || (r.gift && !r.sats) ? r.text : '',
+        ...(r.gift ? { gift: r.gift } : {}), ...(r.mod ? { mod: true } : {}), ...(r.nostr ? { nostr: true } : {}), ...(scripted.has(r.id) || !r.pass ? { cue: true } : {}) })),
       quiet: q.map(({ id, who }) => ({ id, who })),
       slow, busy, pin: words ? pin : '', comments: words, tipWords: words && !!show.tipWords,
       gig: { artist: show.artist || '', venue: show.venue || '', date: show.date || '', path: cs.path, stage, live: !!live, opensAt: opensAt(show) },
@@ -145,12 +146,12 @@ export function mountChat(route, admin, crew) {
     await applyHidden();
     return json(await modState(c));
   });
-  route('GET', '/api/admin/chat', crew, async () => json(await state()));
-  route('POST', '/api/admin/quiet', crew, quiet, async () => json(await state()));
+  route('GET', '/api/admin/chat', crew, async (c) => json(await state(c)));
+  route('POST', '/api/admin/quiet', crew, quiet, async (c) => json(await state(c)));
   route('DELETE', /^\/api\/admin\/quiet\/(?<id>[0-9a-f]{12})$/, crew, async (c) => {
     await kv.set('quiet', (await quietList()).filter((x) => x.id !== c.params.id));
     await applyHidden();
-    return json(await state());
+    return json(await state(c));
   });
   // A mod's 🔇 on the gig page, or Quiet on the Mod page: the same Quiet. Undo: Show Time's, or the Mod page's (above).
   route('POST', '/api/mod/quiet', asMod, quiet, async (c) => json({ ok: true, ...(await modState(c)) }));

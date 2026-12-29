@@ -6,6 +6,7 @@ import { PRICING, UPFRONT, FEE_PERCENT } from './config.js';
 import { getRate } from './rate.js';
 import { endReplay } from './replay.js';
 import { endPasses } from './crew.js';
+import { giftsBack, giftsWait } from './gifts.js';
 import { settlePlaces } from './places.js';
 import { demoGig } from './onsale.js';
 import { dearer, pricesOf } from './rules.js';
@@ -261,9 +262,10 @@ export async function dropOldKeys(at) { // the nightly clean-up (closing.js)
 export async function clearGig() {
   await settlePlaces({ all: true }); // a ticket paid for and never heard of is this gig's (places.js)
   const { called } = await currentShow();
+  await giftsBack(); // tips for the chat nobody took: the artist's again, on this gig's line (as01c)
   await keepGigLine((await kv.get('endedAt')) || undefined);
   await keepOldKey();
-  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM places WHERE coins IS NULL'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM nutzaps'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom', 'called', 'pricesOn', 'making')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'seats:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1'), ...endPasses()]);
+  await batch([sql('DELETE FROM tickets'), sql('DELETE FROM gift_takers'), sql('DELETE FROM places WHERE coins IS NULL'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM nutzaps'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom', 'called', 'pricesOn', 'making')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'seats:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1'), ...endPasses()]);
   const at = now();
   if (calledOff({ called }) === 'cancelled' && called.was >= ukDate()) await kv.set('called', { state: 'next', was: called.was, line: '', at }); // whoever had a ticket still reads that the night is off
   await kv.set('nightStart', at); // Takings counts this gig from here
@@ -276,7 +278,7 @@ export async function clearGig() {
 // for a night that didn't happen (doorFrom, server/door-late.js).
 async function moveGig() {
   await kv.set('doorFrom', now());
-  await batch([sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql("DELETE FROM kv WHERE key LIKE 'seats:%'"), sql("DELETE FROM kv WHERE key IN ('endedAt', 'drinkSaid')"), ...endPasses()]); // the drink is announced again, on the night
+  await batch([giftsWait(), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql("DELETE FROM kv WHERE key LIKE 'seats:%'"), sql("DELETE FROM kv WHERE key IN ('endedAt', 'drinkSaid')"), ...endPasses()]); // the drink is announced again, on the night
   await kv.set('stage', 'doors');
   await kv.set('stageAt', now());
 }

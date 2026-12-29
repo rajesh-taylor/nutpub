@@ -9,11 +9,6 @@ const MOD_KEYS = 'nutpub-mod-keys';
 const modKeys = () => { try { return JSON.parse(localStorage.getItem(MOD_KEYS) || '{}'); } catch { return {}; } };
 const keepModKey = (id, k) => { const all = modKeys(); if (k) all[id] = k; else delete all[id]; try { localStorage.setItem(MOD_KEYS, JSON.stringify(all)); } catch {} };
 const modLink = (k) => `${site}${show?.page ? `/${show.page}` : ''}?as=home#mod=${k}`;
-const iconPicker = (icons, value) => {
-  const sel = document.createElement('select');
-  sel.append(...icons.map((i) => Object.assign(document.createElement('option'), { value: i, textContent: i, selected: i === value })));
-  return sel;
-};
 let pinShown = null;
 // Invites (producers' and, since 55b, mods'): the server keeps their SHA-256; this browser keeps each link so it can be
 // copied again until it's used.
@@ -27,15 +22,12 @@ const untilDay = (ms) => new Date(ms).toLocaleDateString('en-GB', { weekday: 'sh
 let crewOn = false;
 const modInviteLink = (code) => `${location.origin}${show?.page ? `/${show.page}` : ''}?as=home#invite=${code}`; // this gig's own address, as the artist sees it
 async function drawMods() {
-  const [{ mods: list, icons, pin, max = 3 }, crew] = await Promise.all([api('GET', '/api/admin/mods'), api('GET', '/api/admin/crew').catch(() => null)]);
+  const [{ mods: list, pin, max = 3 }, crew] = await Promise.all([api('GET', '/api/admin/mods'), api('GET', '/api/admin/crew').catch(() => null)]);
   crewOn = !!crew;
   const waiting = (crew?.crew || []).filter((m) => m.role === 'mod' && !m.joined);
   const keys = modKeys();
   const links = crewLinks();
   if (pinShown === null || document.activeElement !== $('pin-text')) { $('pin-text').value = pin; pinShown = pin; }
-  if (!$('mod-icon').options.length) $('mod-icon').replaceWith(Object.assign(iconPicker(icons, icons[0]), { id: 'mod-icon' }));
-  const used = [...list, ...waiting].map((m) => m.icon);
-  if (!$('mod-name').value) $('mod-icon').value = icons.find((i) => !used.includes(i)) || icons[0]; // a new icon for each new mod
   const el = (tag, props) => Object.assign(document.createElement(tag), props);
   const drop = (text, sure, path, done, after = () => {}) => { // sure: the sheet's { title, text, yes, no }
     const b = el('button', { type: 'button', className: 'btn quiet', textContent: text });
@@ -50,9 +42,6 @@ async function drawMods() {
   };
   const rows = list.map((m) => {
     const row = el('div', { className: 'mod-row' });
-    const icon = iconPicker(icons, m.icon);
-    icon.setAttribute('aria-label', `${m.name}'s icon`);
-    icon.onchange = async () => { await api('POST', `/api/admin/mods/${m.id}`, { icon: icon.value }); status(`${m.name}'s icon changed.`, 'ok'); };
     const main = el('label', { className: 'mod-main', title: 'The main mod can also change the pinned message' });
     const radio = el('input', { type: 'radio', name: 'mod-main', checked: !!m.main });
     radio.onchange = async () => { await api('POST', `/api/admin/mods/${m.id}`, { main: true }); status(`${m.name} is the main mod.`, 'ok'); drawMods(); };
@@ -61,7 +50,7 @@ async function drawMods() {
     const name = el('b', { textContent: m.name });
     // By invite: how they sign in, and Remove (their crew row: their passkey or npub stops opening the gig).
     if (m.via === 'passkey' || m.via === 'nostr') {
-      row.append(icon, name, el('span', { className: 'said', textContent: m.via === 'nostr' ? '✓ Signs in with Nostr' : '✓ Signs in with a passkey' }), main, el('span'),
+      row.append(name, el('span', { className: 'said', textContent: m.via === 'nostr' ? '✓ Signs in with Nostr' : '✓ Signs in with a passkey' }), main, el('span'),
         drop('Remove', { title: `Remove ${m.name}?`, text: 'They’re signed out at once and can’t moderate this gig again without a new invite.', yes: 'Remove', no: 'Keep them' }, `/api/admin/crew/${m.crew}`, `${m.name} is removed.`));
       return row;
     }
@@ -72,7 +61,7 @@ async function drawMods() {
     const copyBtn = el('button', { type: 'button', className: 'btn quiet', textContent: 'Copy', disabled: !keys[m.id] });
     copyBtn.onclick = async () => { try { await navigator.clipboard.writeText(link.value); copied(copyBtn); status(`${m.name}'s link copied. Send it to them privately.`, 'ok'); } catch { link.select(); } };
     const cancel = drop('Cancel', { title: `Cancel ${m.name}’s link?`, text: 'It stops working at once.', yes: 'Cancel the link', no: 'Keep it' }, `/api/admin/mods/${m.id}`, `${m.name}'s link is cancelled.`, () => keepModKey(m.id, null));
-    row.append(icon, name, link, main, copyBtn, cancel);
+    row.append(name, link, main, copyBtn, cancel);
     return row;
   });
   // Invites still waiting: the link (kept in this browser until it's used), Copy, Share…, Cancel.
@@ -86,7 +75,7 @@ async function drawMods() {
     const share = el('button', { type: 'button', className: 'btn quiet', textContent: 'Share…', hidden: !link || !navigator.share });
     share.onclick = () => navigator.share({ title: 'The NutPub', text: show?.artist ? `Moderate ${show.artist}’s chat on the NutPub` : 'Moderate my chat on the NutPub', url: link }).catch(() => {});
     const cancel = drop('Cancel', { title: `Cancel ${m.name}’s invite?`, text: 'The link stops working at once.', yes: 'Cancel the invite', no: 'Keep it' }, `/api/admin/crew/${m.id}`, `${m.name}'s invite is cancelled.`, () => keepCrewLink(m.id, null));
-    row.append(el('span', { className: 'mod-icon-now', textContent: m.icon || '', title: `${m.name}'s icon` }), el('b', { textContent: m.name }), what, share, copyBtn, cancel);
+    row.append(el('b', { textContent: m.name }), what, share, copyBtn, cancel);
     rows.push(row);
   }
   $('mod-rows').replaceChildren(...rows);
@@ -277,12 +266,12 @@ export function crewStart2() {
     if (!name) return $('mod-name').focus();
     try {
       if (crewOn) { // an artist's stage (session 55b): an invite that opens the gig page, once, for 7 days
-        const m = await api('POST', '/api/admin/crew', { role: 'mod', name, icon: $('mod-icon').value });
+        const m = await api('POST', '/api/admin/crew', { role: 'mod', name });
         keepCrewLink(m.id, modInviteLink(m.code));
         $('mod-name').value = '';
         status(`${m.name}'s invite is ready: copy it and send it however you like. It works once, until ${untilDay(m.until)}. Whoever opens it first becomes your moderator.`, 'ok');
       } else {
-        const m = await api('POST', '/api/admin/mods', { name, icon: $('mod-icon').value });
+        const m = await api('POST', '/api/admin/mods', { name });
         keepModKey(m.id, m.key);
         $('mod-name').value = '';
         status(`${m.name}'s link is ready: copy it and send it to them privately.`, 'ok');

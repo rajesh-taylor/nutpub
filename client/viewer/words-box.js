@@ -13,7 +13,8 @@ export function tidy(v, pence) {
   return whole.replace(/^0+(?=\d)/, '') + (rest.length ? `.${rest.join('').slice(0, 2)}` : '');
 }
 
-export function wordsBox({ form, text, count, amount, word, send, feed }) {
+// withIt: Enter's words go with a tip left for the chat, while there's one to press (viewer/gift.js); Send still sends them alone.
+export function wordsBox({ form, text, count, amount, word, send, feed, withIt = () => false }) {
   const max = text.maxLength;
   // ---- The words.
   const grow = () => {
@@ -29,7 +30,7 @@ export function wordsBox({ form, text, count, amount, word, send, feed }) {
     count.classList.toggle('near', n > max - 20);
     grow();
   };
-  const enter = (e) => { e.preventDefault(); if (!send.disabled) send.click(); };
+  const enter = (e) => { e.preventDefault(); if (!withIt() && !send.disabled) send.click(); };
   text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) enter(e); });
   text.addEventListener('beforeinput', (e) => { if (/^insert(LineBreak|Paragraph)$/.test(e.inputType)) enter(e); }); // a phone's keyboard
   text.addEventListener('input', words);

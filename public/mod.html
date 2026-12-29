@@ -7,6 +7,7 @@
   <meta name="robots" content="noindex">
   <title>Mod · The NutPub</title>
   <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/gifts.css">
   <style>
     /* The Mod page (session 55e): a gig's moderators, on a laptop. The player on the left (the gig page itself, picture
        only), the chat and the mod's tools on the right. Not a widget: it needs a mod's sign-in. */
@@ -115,6 +116,7 @@
       <p class="under" id="under"></p>
       <p class="under" id="player-say" role="status" hidden></p>
       <p class="under" id="under-free" hidden>Fans comment with a tip. Yours are free.</p>
+      <div id="gv-here"></div><!-- as01c: the main mod leaves tips for the chat (client/gifts.js) -->
       <button type="button" class="tools-fold" id="tools-fold" aria-expanded="false" aria-controls="tools-col"><span>Tools: pin, slow mode, say something</span><span aria-hidden="true">+</span></button>
       <div class="tools-col shut" id="tools-col">
         <div class="pin-row" id="pin-row" hidden>

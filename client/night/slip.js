@@ -28,6 +28,7 @@ export function slipLines(g, { folded = false, test = true } = {}) {
     if (g.home) out.push(['Watching online', n(g.home)]);
     if (g.replay) out.push(['Replays', n(g.replay)]);
     if (g.tips) out.push([g.tipsN ? `${n(g.tipsN)} × tip` : 'Tips', n(g.tips)]);
+    if (g.own) out.push(['Your own tips, back again', n(g.own)]); // the artist's tips for the chat (as01c)
     if (g.drinksAll || g.poured) out.push(['Free first drink', g.drinksAll ? `${n(g.poured || 0)} of ${n(g.drinksAll)} poured` : `${n(g.poured)} poured`, '', true]);
     if (g.drinks) out.push([g.drinksN ? `${n(g.drinksN)} × unpoured drink` : 'Unpoured drinks', n(g.drinks)]);
     out.push(RULE);
@@ -35,7 +36,7 @@ export function slipLines(g, { folded = false, test = true } = {}) {
   out.push(['YOURS', sats(g.sats), 'tot']);
   // The NutPub's fee on every receipt, folded too (Rajesh 15 Nov: after Finish gig it was missing).
   const pct = g.feePercent ?? 10;
-  out.push([`The NutPub's ${pct}%`, `(${n(Math.round(((g.sats || 0) * pct) / 100))})`], ...(g.demo ? [] : [p('not taken on the test mint', 'small')]));
+  out.push([`The NutPub's ${pct}%`, `(${n(Math.round((((g.sats || 0) - (g.own || 0)) * pct) / 100))})`], ...(g.demo ? [] : [p('not taken on the test mint', 'small')]));
   // Card tips (session 62b): pounds, through the artist's own Stripe; the fee there is Stripe's application fee.
   const c = g.card;
   if (c?.count || c?.tickets) {
@@ -58,6 +59,8 @@ export function slipLines(g, { folded = false, test = true } = {}) {
     out.push(['Free stream, paid before the gig', `(${n(g.upfront)})`]);
     if (!folded) out.push(p('from your own wallet, to the NutPub', 'small'));
   }
+  // Tips for the chat: the artist's own money out, as it's in YOURS coming back, so the two come to nothing but the mint's charge.
+  if (g.own) out.push(['Set aside for the chat, by you', `(${n(g.own)})`], ...(g.ownFee ? [['Mint transaction fee', `(${n(g.ownFee)})`]] : []));
   out.push(RULE);
   const m = g.moved;
   if (m?.amount) {

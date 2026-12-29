@@ -12,7 +12,7 @@
 import { one, all, run, sql, batch, kv, stageDb } from './db.js';
 import { json, body, randomHex, now } from './http.js';
 import { currentShow, gigNight } from './shows.js';
-import { MAX_MODS, iconOf, addInvitedMod, modCount, oneMain } from './mods.js';
+import { MAX_MODS, addInvitedMod, modCount, oneMain } from './mods.js';
 
 export const MAX_PRODUCERS = 2;
 export const MAX_DOOR = 4; // door helpers (wn14a): each opens the door phone with a passkey of their own (door-phones.js)
@@ -39,15 +39,15 @@ export const producerOf = (c) => (c.producer ??= (async () => {
 // Before the sheet: what the invite is for, or null (used, run out or cancelled).
 export async function inviteInfo(code, at = Date.now()) {
   if (!HEX32.test(String(code))) return null;
-  const r = await one('SELECT role, name, icon, until FROM crew WHERE invite = ? AND until >= ?', await sha(code), at);
+  const r = await one('SELECT role, name, until FROM crew WHERE invite = ? AND until >= ?', await sha(code), at);
   if (!r) return null;
   const { show } = await currentShow();
-  return { role: r.role, name: r.name, ...(r.role === 'mod' ? { icon: r.icon || '' } : {}), artist: show.artist || stageDb()?.who || '', until: r.until };
+  return { role: r.role, name: r.name, artist: show.artist || stageDb()?.who || '', until: r.until };
 }
 // A mod's row in the chat's list (mods.js), once they've said yes either way.
 async function seatMod(r) {
   if (r?.role !== 'mod') return r;
-  const mod = await addInvitedMod(r.name, r.icon);
+  const mod = await addInvitedMod(r.name);
   await run('UPDATE crew SET mod = ? WHERE id = ?', mod, r.id);
   return r;
 }
@@ -56,14 +56,14 @@ async function seatMod(r) {
 export async function joinCrew(code, who, at = Date.now()) {
   if (!HEX32.test(String(code)) || !who) return null;
   if (await one('SELECT 1 AS x FROM crew WHERE who = ?', who)) return { already: true };
-  return seatMod(await one('UPDATE crew SET invite = NULL, until = NULL, who = ? WHERE invite = ? AND until >= ? RETURNING id, role, name, icon', who, await sha(code), at));
+  return seatMod(await one('UPDATE crew SET invite = NULL, until = NULL, who = ? WHERE invite = ? AND until >= ? RETURNING id, role, name', who, await sha(code), at));
 }
 // A mod's invite, said yes to on the gig page with Nostr Sign In (nostr.js): spent once and tied to their npub (the
 // public key, hex), which from then on is their mod sign-in. Null if it's gone; { already } if that npub is a mod here.
 export async function joinWithNostr(code, pubkey, at = Date.now()) {
   if (!stageDb()?.id || !HEX32.test(String(code)) || !HEX64.test(String(pubkey))) return null;
   if (await one("SELECT 1 AS x FROM crew WHERE role = 'mod' AND npub = ?", pubkey)) return { already: true };
-  return seatMod(await one("UPDATE crew SET invite = NULL, until = NULL, npub = ? WHERE invite = ? AND until >= ? AND role = 'mod' RETURNING id, role, name, icon", pubkey, await sha(code), at));
+  return seatMod(await one("UPDATE crew SET invite = NULL, until = NULL, npub = ? WHERE invite = ? AND until >= ? AND role = 'mod' RETURNING id, role, name", pubkey, await sha(code), at));
 }
 // A one-time sign-in code for this person on this gig, or null if they're no longer crew here (removed).
 export async function crewCode(who, at = Date.now()) {
@@ -100,11 +100,11 @@ export function mountCrew(route, admin) {
   // joined: they've said yes; via (mods): 'passkey' or 'nostr'.
   // ranOut: invites nobody opened in their 7 days; the next invite clears them. me: the door phone is the artist's own (handoff.js).
   route('GET', '/api/admin/crew', onStage, admin, async () => {
-    const rows = await all('SELECT id, role, name, icon, until, who, npub, tonight, (who IS NOT NULL OR npub IS NOT NULL) AS joined FROM crew WHERE tonight IS NULL OR tonight > ? ORDER BY id', Date.now());
+    const rows = await all('SELECT id, role, name, until, who, npub, tonight, (who IS NOT NULL OR npub IS NOT NULL) AS joined FROM crew WHERE tonight IS NULL OR tonight > ? ORDER BY id', Date.now());
     const good = (r) => r.joined || r.until >= Date.now();
     return json({
     crew: rows.filter(good).map((r) => ({ id: r.id, role: r.role, name: r.name, until: r.joined ? null : r.until, joined: !!r.joined, ...(r.tonight ? { tonight: r.tonight } : {}),
-        ...(r.role === 'mod' ? { icon: r.icon || '', ...(r.joined ? { via: r.who ? 'passkey' : 'nostr' } : {}) } : {}) })),
+        ...(r.role === 'mod' && r.joined ? { via: r.who ? 'passkey' : 'nostr' } : {}) })),
     max: { producer: MAX_PRODUCERS, mod: MAX_MODS, door: MAX_DOOR },
     gigDay: !!gigNight((await currentShow()).show), // a Door pass for tonight can be made
     ranOut: rows.filter((r) => !good(r) && !r.tonight).map((r) => ({ id: r.id, role: r.role, name: r.name })),
@@ -112,7 +112,7 @@ export function mountCrew(route, admin) {
     });
   });
   route('PUT', '/api/admin/crew/me', onStage, admin, async (c) => json({ me: await kv.set('doorMine', (await body(c))?.on === true) }));
-  // Invite a producer, or a moderator (with an icon): the code leaves the server this once. The page makes the link:
+  // Invite a producer, or a moderator: the code leaves the server this once. The page makes the link:
   // thenutpub.com/crew#i=<stage>.<code> for a producer, the gig page itself (…/longy?as=home#invite=<code>) for a mod.
   route('POST', '/api/admin/crew', onStage, admin, async (c) => {
     const b = await body(c);
@@ -125,11 +125,10 @@ export function mountCrew(route, admin) {
     if (role === 'producer' && (await one("SELECT COUNT(*) AS n FROM crew WHERE role = 'producer'")).n >= MAX_PRODUCERS) return json({ error: 'too_many', detail: `${MAX_PRODUCERS} producers at most.` }, 409);
     if (role === 'mod' && (await modCount(at)) >= MAX_MODS) return json({ error: 'too_many', detail: `${MAX_MODS} moderators at most.` }, 409);
     if (role === 'door' && (await doorFull(at))) return json({ error: 'too_many', detail: `${MAX_DOOR} door helpers at most.` }, 409);
-    const icon = role === 'mod' ? iconOf(b?.icon) : null;
     const code = randomHex(16);
     const until = at + INVITE_MS;
-    const id = (await run('INSERT INTO crew (role, name, icon, invite, until, created) VALUES (?, ?, ?, ?, ?, ?)', role, name, icon, await sha(code), until, now())).meta.last_row_id;
-    return json({ id: Number(id), role, name, ...(icon ? { icon } : {}), stage: stageDb().id, code, until });
+    const id = (await run('INSERT INTO crew (role, name, invite, until, created) VALUES (?, ?, ?, ?, ?)', role, name, await sha(code), until, now())).meta.last_row_id;
+    return json({ id: Number(id), role, name, stage: stageDb().id, code, until });
   });
   // Door pass for tonight (wn14e): for a door helper whose phone has no passkeys. A one-time code, shown as a QR in Cellar,
   // opens the door on the phone that scans it first (door-phones.js, /api/door/pass) and nothing else, until 6am. Only on the

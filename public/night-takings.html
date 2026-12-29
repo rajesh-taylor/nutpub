@@ -37,6 +37,7 @@
     .box h2 { margin: 0; font: 400 28px/1 var(--poster); letter-spacing: .1em; color: var(--cream); }
     .box-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .tiles:has(#t-own:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* four: two and two, each name whole */
     .tile { border: 1px solid rgb(239 227 200 / .12); border-radius: 6px; padding: 12px 14px; background: var(--deep); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .tile .t { font: 600 13px/1.2 var(--body); letter-spacing: .02em; color: var(--smoke); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tile .v { font: 400 34px/1 var(--poster); letter-spacing: .05em; color: var(--cream); font-variant-numeric: tabular-nums; }
@@ -253,6 +254,7 @@
           <div class="tile"><span class="t">Tickets</span><span class="v" id="v-tickets">0</span><span class="s" id="s-tickets"></span></div>
           <div class="tile"><span class="t">Tips</span><span class="v" id="v-tips">0</span><span class="s" id="s-tips"></span></div>
           <div class="tile"><span class="t">Watching from home</span><span class="v" id="v-home">0</span><span class="s" id="s-home"></span></div>
+          <div class="tile" id="t-own" hidden><span class="t">Tips on you</span><span class="v" id="v-own">0</span><span class="s">Your own, back again</span></div>
           <div class="tile" id="t-replay" hidden><span class="t">Replays</span><span class="v" id="v-replay">0</span><span class="s" id="s-replay"></span></div>
           <div class="tile" id="t-drinks" hidden><span class="t">Bar collab</span><span class="v" id="v-drinks">0</span><span class="s" id="s-drinks"></span></div>
         </div>

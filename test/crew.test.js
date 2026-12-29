@@ -270,7 +270,7 @@ import { schnorr } from '@noble/curves/secp256k1.js';
 import { hexToBytes } from '@noble/curves/utils.js';
 import { eventId, AUTH_KIND } from '../server/nostr.js';
 
-const modInvite = (name = 'Kat', icon = '🎤') => call('POST', '/api/admin/crew', { role: 'mod', name, icon });
+const modInvite = (name = 'Kat') => call('POST', '/api/admin/crew', { role: 'mod', name });
 // A fan's browser on the gig's address: its own pass, and whatever headers it sends.
 async function fan(method, path, data, headers = {}) {
   const req = new Request(`https://${STAGE}.thenutpub.com${path}`, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: data ? JSON.stringify(data) : undefined });
@@ -298,12 +298,12 @@ async function passkeyMod(name = 'Kat') {
   return { inv, p, yes, ...out };
 }
 
-test('a mod’s invite: an icon, three mods at most (invites waiting count), checked on the gig page without spending it', async () => {
+test('a mod’s invite: no emoji any more (as01c), three mods at most (invites waiting count), checked on the gig page without spending it', async () => {
   const inv = await modInvite();
   assert.equal(inv.status, 200);
-  assert.equal(inv.icon, '🎤');
+  assert.equal(inv.icon, undefined);
   const info = await fan('POST', '/api/mod/invite', { code: inv.code });
-  assert.deepEqual([info.role, info.name, info.icon], ['mod', 'Kat', '🎤']);
+  assert.deepEqual([info.role, info.name, info.icon], ['mod', 'Kat', undefined]);
   assert.equal((await fan('POST', '/api/mod/invite', { code: inv.code })).status, 200); // still good: nothing spent
   assert.equal((await fan('POST', '/api/mod/invite', { code: '0'.repeat(32) })).status, 403);
   const prod = await invite('Jo');
@@ -319,7 +319,7 @@ test('yes with a passkey: a mod key of its own, the mod’s tools, never the art
   assert.equal(role, 'mod');
   assert.match(key, /^[0-9a-f]{32}$/);
   const me = await fan('GET', '/api/mod/me', null, { 'X-Mod': key });
-  assert.deepEqual([me.status, me.name, me.icon, me.main], [200, 'Kat', '🎤', true]);
+  assert.deepEqual([me.status, me.name, me.icon, me.main], [200, 'Kat', undefined, true]);
   const row = await withStage(stage, () => one('SELECT key_hash FROM mods WHERE name = ?', 'Kat'));
   assert.match(row.key_hash, /^crew:/); // never a SHA-256, so no link matches it
   assert.equal(await withStage(stage, () => one('SELECT COUNT(*) AS n FROM crew_keys WHERE hash = ?', key).then((r) => r.n)), 0); // the hash only
@@ -328,7 +328,7 @@ test('yes with a passkey: a mod key of its own, the mod’s tools, never the art
   assert.equal(said.status, 200, JSON.stringify(said));
   const tick = await fan('GET', '/api/tick?mod=1', null, { 'X-Pass': pass, 'X-Mod': key });
   assert.equal(tick.mod, true);
-  assert.deepEqual(tick.messages.map((m) => [m.who, m.mod, m.icon]), [['Kat', true, '🎤']]);
+  assert.deepEqual(tick.messages.map((m) => [m.who, m.mod, m.icon]), [['Kat', true, undefined]]);
   assert.equal((await call('GET', '/api/admin/sold', null, key)).status, 403); // a mod key opens none of the artist's pages
   const { mods } = await call('GET', '/api/admin/mods');
   assert.deepEqual(mods.map((m) => [m.name, m.via]), [['Kat', 'passkey']]);
@@ -350,7 +350,7 @@ test('yes with Nostr Sign In on the gig page: the invite tied to the npub, which
   const n = await note();
   const yes = await fan('POST', '/api/nostr', { auth: n, invite: inv.code }, { 'X-Pass': pass });
   assert.equal(yes.status, 200, JSON.stringify(yes));
-  assert.deepEqual(yes.mod, { name: 'Kat', icon: '🎤', main: true });
+  assert.deepEqual(yes.mod, { name: 'Kat', main: true });
   assert.equal((await fan('POST', '/api/nostr', { auth: n }, { 'X-Pass': pass })).status, 400); // a note works once
   assert.equal((await fan('POST', '/api/nostr', { auth: await note(hexToBytes('22'.repeat(32))), invite: inv.code }, { 'X-Pass': await newPass() })).status, 403); // spent
   assert.equal((await withStage(stage, () => one('SELECT npub FROM crew WHERE id = ?', inv.id))).npub, NPK);
@@ -428,7 +428,7 @@ test('the Mod page: a mod’s chat with Quiet and Undo, slow mode and the pin; a
   await fan('POST', '/api/message', { text: 'Setlist at frankie.shop' }, { 'X-Pass': mine, ...pk });
   const s = await fan('GET', '/api/mod/chat', null, pk);
   assert.equal(s.status, 200, JSON.stringify(s));
-  assert.deepEqual([s.me.name, s.me.icon, s.me.main, s.me.via], ['Kat', '🎤', true, 'passkey']);
+  assert.deepEqual([s.me.name, s.me.icon, s.me.main, s.me.via], ['Kat', undefined, true, 'passkey']);
   assert.deepEqual(s.lines.map((l) => [l.who.startsWith('guest ') ? 'guest' : l.who, !!l.mod, l.text]), [['guest', false, 'sound’s great'], ['Kat', true, 'Setlist at frankie.shop']]);
   assert.ok(s.lines.every((l) => !('pass' in l))); // never a phone's pass
   assert.equal(s.gig.path, '/gig');

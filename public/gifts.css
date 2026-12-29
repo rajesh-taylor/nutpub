@@ -1,0 +1,50 @@
+/* Tips for the chat (as01c). The fan's bar over the comment box (client/viewer/gift.js) and the one that sets them aside and leaves them, on
+   Plan gig, Show Time and the Mod page (client/gifts.js): both the ticket's paper. Amber is the fan's Tip; the artist's press is ink. And
+   the artist's plectrum by their name. */
+:is(.ft, .gv-box) { --ink: #1c1611; --paper: #f2e5ca; } .gv-box { --soft: #d5ccb9; display: grid; gap: 8px; min-width: 0; container-type: inline-size; } .gv-box[hidden] { display: none; }
+.gv-box button { cursor: pointer; } .gv-box button:disabled { cursor: default; }
+.ft { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; min-height: 68px; border-radius: 16px; background: var(--paper); color: var(--ink); overflow: hidden; }
+.ft.going { grid-template-columns: auto minmax(0, 1fr); }
+.ft-words { align-self: center; padding: 10px 10px 9px 16px; } .ft-words b { display: block; font: 400 29px/.95 var(--poster); letter-spacing: .035em; white-space: nowrap; color: inherit; } .ft-words small { display: block; margin-top: 3px; font: 500 14.5px/1.2 var(--body); color: rgb(28 22 17 / .82); overflow-wrap: anywhere; }
+.nut-tip { display: flex; align-items: center; gap: 7px; padding: 0 21px 0 15px; border: 0; border-radius: 0; background: var(--amber); color: var(--ink); font: 400 31px/1 var(--poster); letter-spacing: .05em; text-transform: uppercase; cursor: pointer; } .nut-tip:hover { background: #e4a44c; } .nut-tip:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; } .nut-tip .nut { transition: transform .2s; } .nut-tip:hover .nut { transform: rotate(-14deg); } .nut-tip:disabled .nut { visibility: hidden; }
+.toss { position: fixed; z-index: 60; pointer-events: none; filter: drop-shadow(0 3px 6px rgb(0 0 0 / .5)); }
+.gifted :is(.taps, #nutzaps) { display: none !important; } form.say > .ft { flex: 1 1 100%; min-width: 0; }
+/* The older gig page in full screen: one line, over the strip and clear of the film's controls. */
+body.one.full .strip .say { position: relative; } body.one.full .strip .ft { position: absolute; right: 0; bottom: calc(100% + 68px); display: flex; min-height: 0; height: 42px; max-width: 100%; border-radius: 14px; } body.one.full .strip .ft-words { display: flex; align-items: baseline; gap: 9px; min-width: 0; padding: 2px 14px 0; } body.one.full .strip .ft-words b { font-size: 25px; } body.one.full .strip .ft-words small { overflow: hidden; margin: 0; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; } body.one.full .strip .nut-tip { padding: 0 15px 0 10px; font-size: 25px; } body.one.full.gifted .chat { bottom: calc(var(--strip) + 136px); }
+@media (min-width: 900px) { .gifted #tip { display: none !important; } } /* the older gig page: a tab of its own on a phone */
+body.gifted:not(.watch) #say-send { border: 1px solid rgb(239 227 200 / .45); background: none; color: var(--cream); } /* one amber at a time: the Tip */
+.nut { display: block; width: 27px; height: 27px; } .nut svg { display: block; width: 100%; height: 100%; }
+.gv-step { display: flex; align-items: center; gap: 8px; padding-right: 12px; } .gv-step button { width: 44px; height: 44px; padding: 0 0 2px; border: 1px solid rgb(28 22 17 / .45); border-radius: 50%; background: none; color: var(--ink); font: 400 24px/1 var(--body); } .gv-step button:disabled { opacity: .28; }
+.gv .nut-tip { background: var(--ink); color: var(--paper); } .gv .nut-tip .nut { color: var(--amber); } .gv .nut-tip:hover { background: #33291f; } .gv .nut-tip:focus-visible { outline: 2px solid var(--amber); outline-offset: -4px; } .gv .nut-tip:disabled { opacity: .6; } .gv .nut-tip:disabled .nut { visibility: visible; }
+.gv-nuts { display: flex; flex-wrap: wrap; align-content: center; justify-content: flex-end; gap: 4px 1px; padding: 8px 14px 8px 0; } .gv-nuts .nut { width: 23px; height: 23px; transition: opacity .5s, transform .5s; } .gv-nuts .gone { opacity: .16; transform: scale(.8); }
+.gv-set { align-self: center; min-height: 46px; margin-right: 11px; padding: 0 17px; border: 0; border-radius: 11px; background: var(--ink); color: var(--paper); font: 600 16px/1 var(--body); } .gv-set:hover { background: #33291f; }
+.gv-under, .gv-why { margin: 0; font-size: 15px; line-height: 1.4; color: var(--soft); } .gv-why { color: var(--cream); } .gv-why:empty { display: none; }
+.gv-box .linkish { margin: 0; padding: 0; min-height: 0; font-size: 15px; color: var(--cream); }
+
+.gv-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; border: 1px solid rgb(242 229 202 / .16); border-radius: 16px; background: rgb(12 19 34); color: var(--paper); overflow: hidden; }
+.gv-left { display: grid; align-content: center; justify-items: start; gap: 14px; padding: 20px 26px; min-width: 0; } .gv-left h3 { margin: 0; font: 400 27px/1 var(--poster); letter-spacing: .045em; color: inherit; } .gv-left > p { margin: 0; font-size: 15.5px; line-height: 1.4; color: var(--soft); } .gv-left > p.gv-why { color: var(--cream); }
+.gv-card .ad-read { display: grid; gap: 6px; width: 100%; min-width: 0; } .gv-card .ad-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.gv-card .ad-num { display: flex; align-items: baseline; gap: .13em; font: 400 74px/.86 var(--poster); letter-spacing: .01em; white-space: nowrap; } .gv-card .ad-num b { font-weight: 400; font-variant-numeric: tabular-nums; color: inherit; } .gv-card .ad-num i { font-size: .46em; font-style: normal; letter-spacing: .05em; }
+.gv-card .ad-worth { font-size: 16px; font-variant-numeric: tabular-nums; color: var(--soft); } .gv-card .ad-worth small { display: block; margin-top: 2px; font-size: 14px; }
+.gv-card .ad-step { display: flex; flex: none; gap: 10px; } .gv-card .ad-step button { width: 44px; height: 44px; padding: 0 0 2px; border: 1px solid rgb(242 229 202 / .5); border-radius: 50%; background: rgb(242 229 202 / .06); color: var(--paper); font: 400 25px/1 var(--body); } .gv-card .ad-step button:disabled { opacity: .35; }
+.gv-card .ad-paper { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6px 12px 14px; background: var(--paper); color: var(--ink); text-decoration: none; }
+.gv-card .ad-code { display: block; width: 270px; height: 270px; line-height: 0; transition: opacity .16s, transform .3s; } .gv-card .ad-code svg { display: block; width: 100%; height: 100%; } .gv-card .turning .ad-code { opacity: .14; transform: scale(.985); }
+.gv-card .ad-under { display: flex; justify-content: space-between; gap: 14px; width: 252px; margin-top: -4px; font: 400 15px/1 var(--poster); letter-spacing: .05em; white-space: nowrap; text-transform: uppercase; } .gv-card .ad-sign { color: rgb(28 22 17 / .7); } .gv-card .ad-sign i { font-style: normal; color: #c8691a; }
+.gv-open { display: none; } .gv-open.test, .have .gv-open { display: inline-block; } .have .ad-paper { visibility: hidden; }
+.gv-ways { display: flex; gap: 22px; width: 100%; } .gv-paste { box-sizing: border-box; width: 100%; height: 44px; margin: 0; padding: 0 12px; border: 1px solid rgb(242 229 202 / .4); border-radius: 8px; background: none; color: var(--paper); font: 400 16px/1 var(--body); }
+
+#chat-tips { margin: 26px 0 22px; } #chat-tips .gv-box { max-width: 760px; }
+#gv-here { margin: 14px 0 16px; } .chat-col #gv-here { margin: 0; } #gv-here:empty, #gv-here:has(.gv-box[hidden]) { display: none; }
+/* Whose tip it was, and the artist's own mark, in the chat lists of Show Time and the Mod page. */
+.gv-on { font-size: 14px; color: var(--smoke); }
+.plec { position: relative; display: inline-grid; place-items: center; flex: none; width: 22px; height: 24px; vertical-align: middle; } .plec .pk { position: absolute; inset: 0; width: 100%; height: 100%; } .plec .mic-i { position: relative; width: 12px; height: 12px; margin-top: -4px; }
+
+@container (max-width: 640px) { .gv-left { padding: 18px; } .gv-card .ad-code { width: 220px; height: 220px; } .gv-card .ad-under { width: 204px; } .gv-card .ad-sign { display: none; } .gv-card .ad-under { justify-content: center; } .gv-card .ad-num { font-size: 60px; } }
+@container (max-width: 470px) {
+  .ft.gv { grid-template-rows: auto auto; } .ft.gv .ft-words { display: contents; } .ft.gv .ft-words b { align-self: center; padding: 9px 0 0 15px; } .ft.gv .ft-words small { grid-column: 1 / 3; grid-row: 2; margin: 0; padding: 3px 8px 10px 15px; }
+  .gv-step { padding: 9px 10px 0 0; gap: 6px; } .gv-step button { width: 40px; height: 40px; } .gv .nut-tip, .gv-set { grid-column: 3; grid-row: 1 / 3; } .gv .nut-tip { padding: 0 15px 0 10px; font-size: 27px; }
+  .gv-nuts { padding: 9px 12px 0 8px; gap: 2px 0; } .gv-nuts .nut { width: 19px; height: 19px; }
+  .gv-card { grid-template-columns: 1fr; } .gv-left { justify-items: stretch; padding: 16px; } .gv-left .linkish { justify-self: start; } .gv-card .ad-paper { display: none; } .gv-open, .gv-open.test, .have .gv-open { display: block; text-align: center; text-decoration: none; }
+}
+@container (max-width: 345px) { .ft.gv .ft-words b { padding-left: 12px; font-size: 25px; } .ft.gv .ft-words small { padding-left: 12px; } .gv-step { gap: 4px; padding-right: 7px; } .gv .nut-tip { padding: 0 11px 0 7px; font-size: 24px; } }
+@media (prefers-reduced-motion: reduce) { .gv-nuts .nut, .gv-card .ad-code { transition: none; } }

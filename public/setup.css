@@ -249,8 +249,8 @@ dialog.wsheet .err:empty { display: none; }
 .board .ln { max-width: 520px; margin-top: 4px; }
 .board .key-row { display: flex; gap: 8px; margin-top: 6px; }
 .board .mod-rows { display: grid; gap: 10px; margin: 0 0 14px; }
-.board .mod-row { display: grid; grid-template-columns: auto minmax(80px, auto) minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; }
-.board .mod-row select, .board .mod-add select { margin: 0; width: auto; font-size: 20px; padding: 4px 6px; }
+.board .mod-row { display: grid; grid-template-columns: minmax(80px, auto) minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; }
+.board .mod-add select { margin: 0; width: auto; font-size: 20px; padding: 4px 6px; }
 .board .mod-main { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 14px; color: var(--smoke); white-space: nowrap; }
 .board .mod-main input { margin: 0; }
 .board .mod-row b { font: 600 16px/1.2 var(--body); letter-spacing: 0; color: var(--cream); }
@@ -268,7 +268,6 @@ dialog.wsheet .err:empty { display: none; }
 /* Session 55b: a mod by invite says how they sign in; an invite still waiting shows its icon (picked when invited). */
 .board .mod-row .said { font-size: 15px; color: var(--cream); }
 .board .mod-row .said.wait { color: var(--smoke); }
-.board .mod-row .mod-icon-now { font-size: 20px; padding: 0 9px; }
 /* Producers (session 55): a name, then the invite's link (Copy, Share…) or ✓ once they've said yes. */
 .board .crew-row { display: grid; grid-template-columns: minmax(80px, auto) minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; }
 .board .crew-row b { font: 600 16px/1.2 var(--body); color: var(--cream); }
@@ -290,7 +289,7 @@ dialog.wsheet .err:empty { display: none; }
 .board .mod-add .real-sats input { width: auto; margin: 0; }
 .board .mod-add .real-sats span { color: var(--smoke); font-size: 13px; }
 .board .mod-add select, .board .mod-add .btn { height: 44px; } /* the same height as the Name box beside it */
-@media (max-width: 600px) { .board .mod-row { grid-template-columns: auto 1fr auto auto; } .board .mod-row input[readonly], .board .mod-row .said { grid-column: 1 / -1; grid-row: 2; } .board .mod-row .mod-main { grid-column: 1 / -1; grid-row: 3; } }
+@media (max-width: 600px) { .board .mod-row { grid-template-columns: 1fr auto auto; } .board .mod-row input[readonly], .board .mod-row .said { grid-column: 1 / -1; grid-row: 2; } .board .mod-row .mod-main { grid-column: 1 / -1; grid-row: 3; } }
 .board .key-row input { margin-top: 0; flex: 1; }
 .board .key-row .btn { font-size: 15px; padding: 8px 12px; }
 .board .mini { margin-top: 18px; padding-bottom: 18px; text-align: center; }

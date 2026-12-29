@@ -9,6 +9,7 @@
   <title>Plan gig · The NutPub</title>
   <link rel="stylesheet" href="/app.css">
   <link rel="stylesheet" href="/setup.css">
+  <link rel="stylesheet" href="/gifts.css">
 </head>
 <body class="board">
   <!-- Cellar (session 46): /cellar is this page too, showing only what an artist sets once (data-room="cellar");
@@ -409,6 +410,7 @@
               <label class="field">Emoji<select data-path="nutzaps.2.emoji" class="nz-emoji"></select></label>
               <label class="field">Sats<input type="number" min="21" step="1" inputmode="numeric" data-path="nutzaps.2.sats" placeholder="2100"></label>
             </div>
+            <div id="chat-tips"></div><!-- as01c: tips for the chat (client/gifts.js), saved on their own, not with the form -->
             </div>
             <label class="field pin-field">Pinned message <span class="optional">· over the chat; links work here</span><input id="pin-text" maxlength="140" placeholder="e.g. Merch at longy.com · next gig Fri 12 Dec" autocomplete="off"></label>
             <div class="nostr-pair"><label class="choice room-switch"><b>List it live on Nostr</b><input type="checkbox" role="switch" data-path="nostrLive" aria-label="List it live on Nostr"></label>
@@ -451,7 +453,7 @@
             <!-- Session 55b: Invite a moderator: a link that works once, for 7 days, opening the gig page; they say yes with
                  Nostr there, or a mod passkey on thenutpub.com. Links made before keep working until cancelled. -->
             <div class="mod-rows" id="mod-rows"></div>
-            <div class="mod-add"><select id="mod-icon" aria-label="The new moderator's icon"></select><label class="field">Name<input id="mod-name" maxlength="24" placeholder="e.g. Kat" autocomplete="off"></label><button type="button" class="btn quiet" id="mod-make">Invite a moderator</button></div><p class="switch-note" id="mod-full" hidden>Three moderators, the most a gig has. Cancel or remove one to invite someone else.</p>
+            <div class="mod-add"><label class="field">Name<input id="mod-name" maxlength="24" placeholder="e.g. Kat" autocomplete="off"></label><button type="button" class="btn quiet" id="mod-make">Invite a moderator</button></div><p class="switch-note" id="mod-full" hidden>Three moderators, the most a gig has. Cancel or remove one to invite someone else.</p>
             <!-- Session 55c: the artist's own words to keep out, and their Nostr mute list (NIP-51), on top of the
                  NutPub's own list of slurs. Saved on their own, not with the form. -->
             <details class="more keep-out"><summary>Words to keep out</summary>

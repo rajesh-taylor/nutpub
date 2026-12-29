@@ -58,8 +58,9 @@ export function payments({ name, wallet, pass = () => '', headers = () => ({}), 
   const cross = (e) => { try { store.removeItem(at(name) + e.id); } catch {} };
   const list = () => kept(name, store);
   const get = (url, opts) => ask(url, { ...opts, ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(TRY_MS) } : {}) });
-  const whose = (e) => ({ ...(e.pass ? { 'X-Pass': e.pass } : {}), ...headers() });
+  const whose = (e) => ({ ...(e.pass ? { 'X-Pass': e.pass } : {}), ...(e.what === 'aside' && e.fee ? { 'X-Mint-Fee': String(e.fee) } : {}), ...headers() }); // the mint's charge, for the artist's own receipt (as01c)
   const forPlay = (e) => e.what === 'minute' || e.what === 'piece';
+  const artists = (e) => e.what === 'upfront' || e.what === 'aside'; // the artist's own, sent only with their key: never by itself, never as a late tip
 
   // ---- A ticket's place at the NutPub (server/places.js).
   const place = (e, coins, not) => get('/api/door/ticket/place', { method: 'POST', headers: { ...whose(e), 'Content-Type': 'application/json' }, body: JSON.stringify({ coins, not }) });
@@ -152,11 +153,11 @@ export function payments({ name, wallet, pass = () => '', headers = () => ({}), 
     if (res.ok) {
       if (res.headers.get('X-Paid')) { cross(e); res.paidWith = e.token; res.fee = e.fee || 0; return res; }
       // Let in without it. A minute's waits for the next minute; anything else came through before, or is the artist's.
-      if (!forPlay(e) && e.what !== 'upfront') await giveLate(e);
+      if (!forPlay(e) && !artists(e)) await giveLate(e);
       return res;
     }
     const why = (await res.clone().json().catch(() => ({}))).error;
-    if (why === 'reused') { cross(e); return e.what === 'tip' ? tipIn(e) : AGAIN; }
+    if (why === 'reused') { cross(e); return e.what === 'tip' || e.what === 'aside' ? tipIn(e) : AGAIN; } // one set aside: that was it, not another
     if (e.what === 'tip') {
       if (e.zap) { const it = plain(e); write(it); const out = await land(it); if (out?.ok) out.plain = true; return out; } // a Nutzap that didn't pass
       if (why === 'not_welcome' && e.extra?.['X-Message']) { const it = { ...e, extra: {} }; write(it); return land(it); } // its words aren't: it goes without
@@ -235,8 +236,8 @@ export function payments({ name, wallet, pass = () => '', headers = () => ({}), 
           if (seen.gone) { await never(seen); continue; }
           let x = null;
           const e = await lock(() => { x = read(seen.id); return x && !x.gone ? made(x) : null; });
-          if (!e && x && !x.gone && !forPlay(x) && x.what !== 'upfront') unpaid(x);
-          if (!e || e.what === 'upfront' || (forPlay(e) && live())) continue; // a minute waits for Play
+          if (!e && x && !x.gone && !forPlay(x) && !artists(x)) unpaid(x);
+          if (!e || artists(e) || (forPlay(e) && live())) continue; // a minute waits for Play
           if (forPlay(e) || (e.what === 'tip' && now() - e.at > TIP_MS)) { if ((await giveLate(e)) === false && old) cross(e); continue; }
           const it = e.zap && !e.event ? plain(e) : e;
           const res = await land(it);

@@ -100,9 +100,10 @@ async function refresh() {
   $('gig-line').textContent = [name, shortDay(show.date), (show.venue || '').split(',')[0].trim()].filter(Boolean).join(' · ');
 
   const zaps = takings.nutzaps?.count || 0;
-  const came = all('ticket') + all('tip') + all('piece') + all('replay');
+  const came = all('ticket') + all('tip') + all('piece') + all('replay') + all('own');
   sums = {
-    tickets: all('ticket'), ticketsN: count('ticket'), tips: all('tip'), tipsN: count('tip'), zaps, home: all('piece'), replay: all('replay'), replayN: count('replay'), replayOn: takings.replay,
+    tickets: all('ticket'), ticketsN: count('ticket'), tips: all('tip'), tipsN: count('tip'), zaps, own: all('own'), // own: the artist's tips for the chat, taken or back (as01c)
+    home: all('piece'), replay: all('replay'), replayN: count('replay'), replayOn: takings.replay,
     line: takings.line, // the receipt (kp01)
     test: !!takings.testMoney,
     bar: takings.bar || null, came, // a Bar collab: { poured, sold }
@@ -145,6 +146,9 @@ function paint() {
   $('s-tips').textContent = `${n(s.tipsN)} tip${s.tipsN === 1 ? '' : 's'}${s.zaps ? ` · ${n(s.zaps)} Nutzap${s.zaps === 1 ? '' : 's'}` : ''}`;
   $('v-home').textContent = fig(s.home);
   $('s-home').textContent = s.stream === 'ticket' ? 'Watch online' : s.stream === 'free' ? 'Free to watch' : 'Pay as you watch';
+  // Tips for the chat, paid for by the artist: money they had already, so never in Tips (as01c).
+  $('t-own').hidden = !s.own;
+  $('v-own').textContent = fig(s.own);
   // Replays (session 34): their own tile, once the gig has a replay or replay sats came in.
   $('t-replay').hidden = !s.replay && !s.replayOn;
   $('v-replay').textContent = fig(s.replay);
@@ -179,7 +183,7 @@ function paint() {
   $('move-row').hidden = done;
   $('done-counts').hidden = !allMoved;
   $('done-counts').textContent = [s.ticketsN && `${n(s.ticketsN)} ticket${s.ticketsN === 1 ? '' : 's'}`, s.tipsN && `${n(s.tipsN)} tip${s.tipsN === 1 ? '' : 's'}`,
-    s.home && 'watching from home', s.replay && 'replays'].filter(Boolean).join(' · ');
+    s.home && 'watching from home', s.replay && 'replays', s.own && 'your own tips'].filter(Boolean).join(' · ');
   const last = lastMoved();
   $('done-moved').hidden = !allMoved;
   $('done-moved').textContent = last?.amount ? `${last.to ? 'Sent' : 'Moved'} ${n(last.amount)} sats${last.to ? ` to ${last.to}` : ''}${last.fee ? ` · ${last.to ? 'Lightning’s fee' : 'mint transaction fee'} ${n(last.fee)}` : ''}` : 'Moved to your own wallet.';

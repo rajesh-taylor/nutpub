@@ -113,7 +113,7 @@ export async function nostrStart() {
     const artist = info?.artist || show.artist || 'the artist';
     $('mod-invite').hidden = false;
     if (info) {
-      $('mi-chip').textContent = `Invited by ${artist} · ${[info.icon, info.name].filter(Boolean).join(' ')}`;
+      $('mi-chip').textContent = `Invited by ${artist} · ${info.name}`;
       $('mi-head').textContent = `Moderate ${artist}’s chat`;
       $('mi-passkey').href = `${FRONT}/crew#i=${STAGE_ID}.${INVITE}`;
       $('mi-nostr').onclick = (e) => nostrGo(e.currentTarget);

@@ -20,6 +20,7 @@ import { shotOf, isFree } from '../client/ticketview.js';
 import { mountLive, useStream } from './live.js';
 import { mountReplay } from './replay.js';
 import { mountUpfront } from './upfront.js';
+import { mountGifts } from './gifts.js';
 import { mountRate } from './rate.js';
 import { mountMods } from './mods.js';
 import { mountChat } from './chat.js';
@@ -226,6 +227,7 @@ mountPhoto(route, admin, () => PHOTOS, () => IMAGES, async () => (await current(
 mountLive(route, admin, pass, crew);
 mountReplay(route, pass);
 mountUpfront(route, admin, crew);
+mountGifts(route, admin, crew, pass); // tips for the chat: set aside, left, taken (as01c)
 mountRate(route);
 mountMods(route, admin, crew);
 mountChat(route, admin, crew); // a safer chat: Quiet, the artist's words, their Nostr mute list (session 55c)

@@ -3,6 +3,7 @@
 // shows them, nobody else's); its tips still reach the artist. Undo lets the last one back. A producer gets it too.
 // Opening Show Time also looks for a newer Nostr mute list (the artist's own browser only: a producer's has no say).
 import { refreshMuteList } from './mute.js';
+import { giver, pick } from './gifts.js';
 
 const $ = (id) => document.getElementById(id);
 let key = null;
@@ -13,9 +14,25 @@ const el = (tag, className, text) => Object.assign(document.createElement(tag), 
 const say = (text) => { $('chat-say').textContent = text; };
 const SAY = 'Quiet takes the line off and keeps that phone’s words off your chat tonight. Its tips still reach you.';
 
+// Tips for the chat (as01c), over the lines: the artist sets some aside and leaves them; a producer leaves them.
+const [role, look, rate] = await Promise.all([
+  api('GET', '/api/admin/setlist').then((r) => r.role).catch(() => 'producer'),
+  fetch('/api/show').then((r) => r.json()).catch(() => ({})),
+  fetch('/api/rate').then((r) => r.json()).catch(() => null),
+]);
+let purse = null; // the artist's wallet, opened only for these (asides.js)
+const asides = () => (purse ||= import('./asides.js').then((m) => m.asides({ key, set: (g) => gv.set(g), progress: (p) => gv.progress(p), say: (t) => gv.say(t) })).catch((e) => { purse = null; throw e; }));
+const gv = giver({ artist: role !== 'producer', eye: look.colours?.eye, gbp: () => rate?.gbp, asides, leave: (n) => api('POST', '/api/admin/gifts/leave', { n }) });
+document.documentElement.style.setProperty('--gig', look.colours?.eye || '#a52f1d');
+$('gv-here').append(gv.box);
+if (role !== 'producer') { let left = null; try { left = localStorage.getItem('nutpub-asides'); } catch {} if (left) asides().then((a) => a.goOn()).catch(() => {}); } // the page was closed half way
+
 let drawn = '';
+let artist = '';
 function draw(s) {
   $('chat-strip').hidden = false;
+  gv.set(s.gifts);
+  artist = s.gifts?.on || '';
   const now = JSON.stringify(s);
   if (now === drawn) return;
   drawn = now;
@@ -32,9 +49,11 @@ function draw(s) {
 const byCardTag = (p) => `£${p % 100 ? (p / 100).toFixed(2) : p / 100}`; // a card tip's pounds (session 62b; Rajesh 3 Dec: no "by card")
 function line(m) {
   const li = el('li', m.sats || m.pence ? 'tipped' : '');
-  li.append(el('span', m.nostr ? 'from nostr' : 'from', m.who), ' ');
-  if (m.mod) li.append(`${m.icon || ''} `.trimStart(), el('span', 'mod-tag', 'Mod'), ' ');
+  const theirs = m.mod && m.who === artist; // the artist's own line: their plectrum, no Mod tag
+  li.append(...(theirs ? [pick(), ' '] : []), el('span', m.nostr ? 'from nostr' : 'from', m.who), ' ');
+  if (m.mod && !theirs) li.append(el('span', 'mod-tag', 'Mod'), ' ');
   if (m.sats) li.append(el('b', 'amt', m.sats.toLocaleString('en-GB')), ' ');
+  if (m.gift && m.sats) li.append(el('span', 'gv-on', `on ${m.gift}`), ' ');
   if (m.pence) li.append(el('b', 'amt by-card', byCardTag(m.pence)), ' ');
   const words = el('span', 'words', m.text);
   li.append(words);

@@ -14,16 +14,17 @@ import { closeReplay } from './replay.js';
 import { cardMoney } from './stripe.js';
 import { midnightAfter } from './rules.js';
 import { settlePlaces } from './places.js';
+import { giftsBackIfOver } from './gifts.js';
 import { doorPresses } from './door-open.js';
 
 export const KEEP_DAYS = 7; // after a gig that happened
 export const KEEP_LONG = 30; // after a cancelled one, or one nobody said happened: its date gone, tickets out, End night never pressed and nobody let in (board room, 20 Dec)
 // Every table that points at a pass: a pass still named in one of them stays.
-const PASS_TABLES = ['paid', 'live_paid', 'replay_free', 'replay_bought', 'replay_pieces', 'watchers', 'tips', 'tickets', 'card_tickets', 'blinded', 'places', 'drinks', 'messages', 'nostr', 'passkeys'];
+const PASS_TABLES = ['paid', 'live_paid', 'replay_free', 'replay_bought', 'replay_pieces', 'watchers', 'tips', 'tickets', 'card_tickets', 'blinded', 'places', 'drinks', 'messages', 'nostr', 'passkeys', 'gift_takers'];
 const DAY = 86_400_000;
 
 // The night's records, all at once (the gig ended 7 days ago).
-const NIGHT = ['tickets', 'card_tickets', 'card_tips', 'blinded', 'door_in', 'door_words', 'door_log', 'pours', 'passkeys', 'nostr', 'nutzaps', 'drinks', 'live_paid', 'watchers', 'paid', 'tips', 'messages'];
+const NIGHT = ['tickets', 'card_tickets', 'card_tips', 'blinded', 'door_in', 'door_words', 'door_log', 'pours', 'passkeys', 'nostr', 'nutzaps', 'drinks', 'live_paid', 'watchers', 'paid', 'tips', 'messages', 'gift_takers'];
 
 // The gig's line as it stands: the date, the venue and the totals, nothing about anyone. Takings draws its receipt from
 // this while the gig is on (takings.js), and keepGigLine keeps the same one, so a receipt never changes after Finish gig
@@ -38,22 +39,26 @@ export async function gigLine(show, c) {
     (SELECT COUNT(*) FROM door_in) AS inside,
     (SELECT COALESCE(SUM(sats), 0) FROM tickets WHERE kind = 'room') AS roomSats,
     (SELECT COALESCE(SUM(sats), 0) FROM locked WHERE kind = 'ticket' AND at >= ?1) AS ticketSats,
-    (SELECT COALESCE(SUM(sats), 0) FROM locked WHERE kind = 'tip' AND at >= ?1) AS tips,
-    (SELECT COUNT(*) FROM locked WHERE kind = 'tip' AND at >= ?1) AS tipsN,
+    (SELECT COALESCE(SUM(sats), 0) FROM locked WHERE kind = 'tip' AND gift IS NOT 'artist' AND at >= ?1) AS tips,
+    (SELECT COUNT(*) FROM locked WHERE kind = 'tip' AND gift IS NOT 'artist' AND at >= ?1) AS tipsN,
+    (SELECT COALESCE(SUM(sats), 0) FROM locked WHERE kind IN ('tip', 'back') AND gift = 'artist' AND at >= ?1) AS own,
+    (SELECT COALESCE(SUM(fee), 0) FROM locked WHERE kind IN ('tip', 'back') AND gift = 'artist' AND at >= ?1) AS ownFee,
+    (SELECT COUNT(*) FROM locked WHERE kind = 'tip' AND gift = 'artist' AND at >= ?1) AS ownN,
     (SELECT COALESCE(SUM(sats), 0) FROM locked WHERE kind = 'piece' AND at >= ?1) AS homeSats,
     (SELECT COALESCE(SUM(sats), 0) FROM locked WHERE kind = 'replay' AND at >= ?1) AS replaySats,
     (SELECT COALESCE(SUM(sats), 0) FROM locked WHERE kind = 'drink' AND collected_by = 'artist' AND at >= ?1) AS drinks,
     (SELECT COUNT(*) FROM locked WHERE kind = 'drink' AND collected_by = 'artist' AND at >= ?1) AS drinksN,
     (SELECT COALESCE(SUM(sats), 0) FROM moves WHERE gig = ?2) AS moved, (SELECT COALESCE(SUM(fee), 0) FROM moves WHERE gig = ?2) AS movedFee,
     (SELECT COUNT(*) FROM pours) AS poured`, start, gig); // a Bar collab's drinks poured (session 85c)
-  const sats = t.ticketSats + t.tips + t.homeSats + t.replaySats + t.drinks; // the artist's: drinks poured are the bar's
+  const sats = t.ticketSats + t.tips + t.homeSats + t.replaySats + t.drinks + t.own; // the artist's: drinks poured are the bar's
   // Card tips (session 62b), Stripe's own figures; Stripe away: the tips without its fee.
   const card = c?.count || c?.tickets ? { count: c.count, pence: c.pence, nutpub: c.nutpub, stripeFee: c.stripeFee, net: c.net,
     tipPence: c.tipPence, ...(c.tickets ? { tickets: c.tickets, ticketPence: c.ticketPence } : {}), // tickets by card: session 80
     ...(c.refunds ? { refunds: c.refunds, refundPence: c.refundPence, ticketsBack: c.ticketsBack } : {}), // refunds in Stripe: session 81
   } : null;
   return { start, gig, ...(demoGig(show) ? { demo: true } : {}), date: show.date, page: show.page, artist: show.artist, venue: (show.venue || '').split(',')[0].trim(),
-    tickets: { room: t.room, home: t.home, roomCard: t.roomCard, homeCard: t.homeCard, inside: t.inside, sats: t.ticketSats, roomSats: t.roomSats, ...(show.ticket.free ? { free: true } : {}) }, tips: t.tips, tipsN: t.tipsN, home: t.homeSats, replay: t.replaySats,
+    tickets: { room: t.room, home: t.home, roomCard: t.roomCard, homeCard: t.homeCard, inside: t.inside, sats: t.ticketSats, roomSats: t.roomSats, ...(show.ticket.free ? { free: true } : {}) }, tips: t.tips, tipsN: t.tipsN, ...(t.own ? { own: t.own, ownN: t.ownN, ownFee: t.ownFee } : {}), // own: the artist's tips for the chat, taken or not, back again (as01c)
+    home: t.homeSats, replay: t.replaySats,
     drinks: t.drinks, drinksN: t.drinksN, poured: t.poured, ...(show.drink?.mode === 'artist' ? { drinksAll: t.room } : {}), sats, feePercent: FEE_PERCENT, ...(card ? { card } : {}),
     upfront: (await kv.get('freePaid', null))?.sats || 0, // a free stream, paid before the gig (session 35)
     moved: t.moved ? { amount: t.moved, fee: t.movedFee } : await kv.get('moved', null) };
@@ -94,7 +99,7 @@ export async function keepGigLine(ended = new Date().toISOString()) {
   const { show, called } = await currentShow();
   if (calledOff({ called }) === 'cancelled') return null; // it didn't happen
   const line = await gigLine(show, await cardMoney().catch(() => null));
-  if (!line.sats && !line.tickets.room && !line.tickets.home && !line.card) return null; // nothing happened: no line
+  if (line.sats === (line.own || 0) && !line.ownN && !line.tickets.room && !line.tickets.home && !line.card) return null; // nothing happened: no line
   // Stream's minutes for budgeting: how long this gig's recordings run (Stream bills storage by the minute).
   const recorded = await recordings().then((vs) => vs.filter((v) => !start || v.created >= start)
     .reduce((m, v) => m + Math.max(0, v.duration || 0) / 60, 0)).catch(() => null);
@@ -125,6 +130,7 @@ export async function closeNights(at = Date.now()) {
   await dropOldKeys(at);
   await batch([...tidyDoor(at), sql('DELETE FROM places WHERE coins IS NULL AND until < ?', at)]); // the door phones' sessions (wn14e); places nobody paid for (fx04)
   await settlePlaces(); // and those whose phone went quiet while it paid
+  await giftsBackIfOver(); // tips for the chat nobody took (as01c)
   // Postponed (plans.js): its tickets are kept, up to 90 days; then it cancels itself, and the 30 days start here.
   if (await cancelItself((await currentShow()).called, at)) done.push('cancelled itself');
   const settled = await currentShow();

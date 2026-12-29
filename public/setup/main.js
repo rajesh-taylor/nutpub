@@ -7,6 +7,7 @@ import { drawMods, drawCrew, keepOut, crewStart1, crewStart2 } from './crew.js';
 import { drawArtists, artistsStart } from './artists.js';
 import { drawPlans, plansStart, plansSay } from './plans.js';
 import { timesSay, timesStart } from './times.js';
+import { drawTips } from './tips.js';
 
 const LANGS = { en: 'English', de: 'Deutsch', es: 'Español*', fr: 'Français*', pt: 'Português*' };
 const PROBLEMS = {
@@ -502,6 +503,7 @@ try {
   setInterval(goalPreview, 5000);
   $('phone-in-row').hidden = false;
   drawMods().catch(() => {});
+  if (document.body.dataset.room === 'night' && !producer) drawTips(first.colours?.eye).catch(() => {}); // tips for the chat (as01c)
   // Cellar (session 46): the artist's key, made here the first time, and its 12 words (client/cellar.js).
   if (document.body.dataset.room === 'cellar' && !producer) drawCrew().catch(() => {}); // stages only: Longy's own has no crew (404)
   if (document.body.dataset.room === 'cellar' && !producer) keepOut().catch(() => {});

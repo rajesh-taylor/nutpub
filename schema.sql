@@ -23,8 +23,13 @@ CREATE TABLE IF NOT EXISTS locked (
   price_at     TEXT,              -- when that price was read (up to 30 minutes before, or older); a day alone: filled in later, that day's price
   place        TEXT,              -- 'room' | 'home': where it was for
   gift         TEXT,              -- whose gift a tip was: 'artist' | 'nutpub'; empty: the fan's own (as01c)
-  gig          TEXT               -- the gig key's id (tickets.js gigKey): Watch again sells for a week while the next gig sells too
+  gig          TEXT,              -- the gig key's id (tickets.js gigKey): Watch again sells for a week while the next gig sells too
+  -- Session as01c, tips for the chat (server/gifts.js): kind is 'aside', then 'left', then 'tip' or 'back'.
+  fee          INTEGER,           -- what the mint charged the artist to set it aside, in sats
+  round        TEXT               -- which time it was left in the chat
 );
+-- Who has had one, each time some are left: one a fan a time. Deleted with the night's records.
+CREATE TABLE IF NOT EXISTS gift_takers (round TEXT NOT NULL, pass TEXT NOT NULL, locked INTEGER NOT NULL UNIQUE, at TEXT NOT NULL, PRIMARY KEY (round, pass)) WITHOUT ROWID;
 -- Session kp01: each time the artist's sats landed in a wallet of their own, as it happens (server/takings.js): never where they went.
 CREATE TABLE IF NOT EXISTS moves (id TEXT PRIMARY KEY, at TEXT NOT NULL, sats INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, gig TEXT) WITHOUT ROWID;
 -- Session ms01a: sats on their way to the artist's own wallet (server/moving.js): one row at most, one move at a time. Never the
@@ -98,6 +103,7 @@ CREATE TABLE IF NOT EXISTS messages (
   mod_icon TEXT,                   -- their icon then. Added 10 Nov: ALTER TABLE messages ADD COLUMN mod_icon TEXT;
   nostr TEXT,                      -- a guest's Nostr name then, if signed in. Added 12 Nov: nostr-migration.sql
   pence INTEGER NOT NULL DEFAULT 0 -- a card tip's pounds, in pence (session 62b). Added 25 Nov by db.js addColumns, on first use
+  , gift TEXT                      -- a gifted tip, or the line that says some were left: whose name they're on (as01c, addColumns)
 );
 -- Nostr sign-in for the chat (server/nostr.js): the phone's pass, its Nostr public key and profile name, for the night.
 CREATE TABLE IF NOT EXISTS nostr (pass TEXT PRIMARY KEY, pubkey TEXT NOT NULL, name TEXT, at TEXT NOT NULL);
@@ -113,6 +119,9 @@ CREATE INDEX IF NOT EXISTS messages_pass ON messages (pass, id);
 CREATE INDEX IF NOT EXISTS locked_open ON locked (collected_at, id);
 -- The stretch goal's sum, read every tick: only tips, so paying every 10 s neither slows it nor writes to it.
 CREATE INDEX IF NOT EXISTS locked_tips ON locked (at) WHERE kind = 'tip';
+-- Tips for the chat, asked for every tick (as01c): only those set aside or left.
+CREATE INDEX IF NOT EXISTS locked_aside ON locked (id) WHERE kind = 'aside';
+CREATE INDEX IF NOT EXISTS locked_left ON locked (id) WHERE kind = 'left';
 -- Deleted messages, also read every tick: only those rows, not the whole chat.
 CREATE INDEX IF NOT EXISTS messages_gone ON messages (id) WHERE deleted = 1;
 -- Passkeys for tickets (server/passkey.js): the public key and which ticket's pass it opens; nothing about the person.

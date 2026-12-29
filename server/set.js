@@ -14,6 +14,7 @@ import { modOf, hasLink } from './mods.js';
 import { nostrOf, handle } from './nostr.js';
 import { nutzapInfo, checkNutzap, tokenProofs, nutzapSql, WHY } from './nutzap.js';
 import { MIN_TIP } from './chat.js';
+import { tipFrom } from './gifts.js';
 import { noBadWords, caught, extraWords, NOT_WELCOME } from './wordlist.js';
 import { json, body, randomHex, now } from './http.js';
 import { replayGig, replayPlaying, replayPieceOk, replayPieceSeen, replayPieceNext, replayPieceKeep } from './replay.js';
@@ -121,8 +122,6 @@ export function mountSet(route) {
   });
 
   // A tip and its line in the chat, highlighted, with or without words: kept with the payment, or none of it (fx04).
-  // Room or home (kp01): as their ticket says; with none, home, unless the gig isn't streamed.
-  const tipFrom = async (c) => (await one('SELECT kind FROM tickets WHERE pass = ?', c.pass))?.kind || ((await showOf(c)).stream.mode === 'off' ? 'room' : 'home');
   const TIP = { lockTo: artistKey, kind: 'tip', place: tipFrom, grant: async (c, sats) => [sql('INSERT INTO tips (pass, sats, at) VALUES (?, ?, ?)', c.pass, sats, now()), await messageSql(c.pass, tipMessage(c), sats, await modOf(c))] };
   const thanks = async (c) => json({ tipped: c.paid, total: await tipped(c.pass) });
 

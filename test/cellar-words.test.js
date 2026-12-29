@@ -67,6 +67,6 @@ test('the private line shows whenever there’s a stream key, the phone’s fold
 });
 
 test('every part of the cards the scripts fill is still on the page, once', () => {
-  for (const id of ['make-stream', 'larix', 'larix-qr', 'larix-link', 'live-server', 'live-key', 'show-key', 'copy-server', 'copy-key', 'artist-rows', 'artist-name', 'artist-hold', 'artist-real', 'artist-real-row', 'artist-real-mint', 'artist-make', 'artist-full', 'crew-rows', 'crew-name', 'crew-make', 'crew-full', 'mod-rows', 'mod-icon', 'mod-name', 'mod-make', 'mod-full', 'chat-words', 'chat-words-save', 'chat-words-say', 'mute-off', 'mute-on', 'mute-npub', 'mute-use', 'mute-what', 'mute-refresh', 'mute-stop', 'mute-say', 'stripe-line', 'refund-days', 'refunds-note']) assert.equal(html.split(`id="${id}"`).length, 2, id);
+  for (const id of ['make-stream', 'larix', 'larix-qr', 'larix-link', 'live-server', 'live-key', 'show-key', 'copy-server', 'copy-key', 'artist-rows', 'artist-name', 'artist-hold', 'artist-real', 'artist-real-row', 'artist-real-mint', 'artist-make', 'artist-full', 'crew-rows', 'crew-name', 'crew-make', 'crew-full', 'mod-rows', 'mod-name', 'mod-make', 'mod-full', 'chat-words', 'chat-words-save', 'chat-words-say', 'mute-off', 'mute-on', 'mute-npub', 'mute-use', 'mute-what', 'mute-refresh', 'mute-stop', 'mute-say', 'stripe-line', 'refund-days', 'refunds-note']) assert.equal(html.split(`id="${id}"`).length, 2, id);
   for (const p of ['live.server', 'live.key', 'live.playback']) assert.equal(html.split(`data-path="${p}"`).length, 2, p);
 });

@@ -41,8 +41,8 @@ const GIGS = {
     },
     // Rajesh 14 Nov: a pinned message per gig, Aaron of Essex as Longy's mod, and his question 5 s into the clip.
     pin: 'Longy’s album: https://fountain.fm/album/NDsFdfoGddTW1qx8Mfds', // Rajesh 19 Nov: his album's link only
-    mods: [{ name: 'Aaron of Essex', icon: '🎤' }],
-    cues: [{ after: 5, mod: { name: 'Aaron of Essex', icon: '🎤' }, text: 'Where\u2019s everyone watching from tonight?' },
+    mods: [{ name: 'Aaron of Essex' }],
+    cues: [{ after: 5, mod: { name: 'Aaron of Essex' }, text: 'Where\u2019s everyone watching from tonight?' },
       // The answers, one at a time over the next ten seconds, each from a different guest (Rajesh 14 Nov).
       { after: 8, text: 'London 🇬🇧' }, { after: 10.5, text: 'Texas 🇺🇸' }, { after: 13, text: 'Berlin 🇩🇪' }, // flags (Rajesh 19 Nov)
       // Rajesh 18 Nov: a big Nutzap from a Nostr name, a nod to who made it all possible.
@@ -220,7 +220,7 @@ GIGS.ficklepickle = { photos: { tall1: '/img/pickle-tall.jpg', wide1: '/img/long
   // The crowd (dg01e3): its tips fill the glasses, unlike every other gig's scripted ones. to: tips whatever is missing up to
   // that many sats, or only says its words when a visitor's tip has got there already. £15 in the first 20 seconds, then it
   // waits for the visitor; with no tip by 45 seconds it meets the first goal itself; £35 by 70, and the last one ends it.
-  cues: [{ after: 2, mod: { name: 'Aaron of Essex', icon: '' }, text: 'Where’s everyone watching from?' },
+  cues: [{ after: 2, mod: { name: 'Aaron of Essex' }, text: 'Where’s everyone watching from?' },
     { after: 5, text: 'Evening from Leigh-on-Sea 🌊' },
     { after: 8, text: 'First one’s on me', sats: 13000 },
     { after: 11, text: 'Lisbon 🇵🇹', sats: 210, nostr: 'satsback_sara', nutzap: true },
@@ -271,7 +271,7 @@ GIGS.byminute = { photos: { wide1: '/img/frankie-wide.jpg' },
   // The crowd: £14 in the first 45 seconds, then it waits for the visitor and the minutes; with no tip by three minutes it goes on
   // by itself, and the pint runs over before the song ends.
   cues: [{ after: 3, text: 'Evening from Leigh-on-Sea 🌊' },
-    { after: 9, mod: { name: 'Aaron of Essex', icon: '' }, text: 'Where’s everyone watching from?' },
+    { after: 9, mod: { name: 'Aaron of Essex' }, text: 'Where’s everyone watching from?' },
     { after: 13, text: 'Southend in the house 🎡', sats: 5200 },
     { after: 17, text: 'Here we go' },
     { after: 20, text: 'The Devils Train! 🚂', sats: 210, nostr: 'essex_ecash', nutzap: true },

@@ -1,4 +1,5 @@
-// Moderators: a private link each, made and cancelled by the artist on Plan gig, each with an icon the artist picks.
+// Moderators: a private link each, made and cancelled by the artist on Plan gig. In the chat every one has the whistle; the emoji the
+// artist used to pick for each has gone (as01c; the `icon` columns stay, unread).
 // One of them is the main mod (the first made, unless the artist picks another), who may also change the pinned
 // message over the chat. The link opens the gig page with a
 // key of its own (#mod=<key>), and that key does only this: see the stream before the start time, never pay for it,
@@ -9,27 +10,25 @@
 // role 'mod', crew.js), and the link opens the gig page itself. Saying yes there with Nostr Sign In ties the invite to
 // their npub (crew.npub); saying yes with a passkey on thenutpub.com/crew gives each of their browsers a key of its own
 // (crew_keys, 16 bytes, its SHA-256 kept), sent as X-Mod like a link's key. Either way they get a row here (key_hash
-// 'crew:…', never a SHA-256, so no link can match it), so the chat, the icon and the main mod work as before. Links made
+// 'crew:…', never a SHA-256, so no link can match it), so the chat and the main mod work as before. Links made
 // before 55b keep working until the artist cancels them.
 import { one, all, run, sql, batch, kv, stageDb } from './db.js';
 import { json, body, randomHex, now } from './http.js';
 
 export const MAX_MODS = 3; // one main mod and two helpers (Rajesh 21 Nov); invites still waiting count too
-export const ICONS = ['🎸', '🎤', '🥁', '🎹', '🎷', '🎺', '🎻', '🎧', '🎶', '🥜', '₿'];
-export const iconOf = (v, fallback = ICONS[0]) => (ICONS.includes(v) ? v : fallback);
 const utf8 = new TextEncoder();
 const hash = async (key) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(key)))]
   .map((b) => b.toString(16).padStart(2, '0')).join('');
 
 const onStage = () => !!stageDb()?.id; // the crew tables live on artists' stages only, not Longy's own (D1)
-const BY_CREW = "SELECT m.id, m.name, m.icon, m.main FROM crew c JOIN mods m ON m.id = c.mod WHERE c.role = 'mod'";
+const BY_CREW = "SELECT m.id, m.name, m.main FROM crew c JOIN mods m ON m.id = c.mod WHERE c.role = 'mod'";
 // The mod behind this request, or null. Read once per request. X-Mod: a link's key, or a passkey mod's browser key.
 // No key: a Nostr mod, whose pass (X-Pass) signed in with the npub their invite was tied to (nostr.js).
 export const modOf = (c) => (c.mod ??= (async () => {
   const key = c.req.headers.get('X-Mod') || '';
   if (/^[0-9a-f]{32}$/.test(key)) {
     const h = await hash(key);
-    const link = await one('SELECT id, name, icon, main FROM mods WHERE key_hash = ?', h);
+    const link = await one('SELECT id, name, main FROM mods WHERE key_hash = ?', h);
     if (link) return { ...link, via: 'link' };
     const m = onStage() ? await one(`${BY_CREW} AND c.id = (SELECT crew FROM crew_keys WHERE hash = ?)`, h) : null;
     if (m) return { ...m, via: 'passkey', keyHash: h };
@@ -46,9 +45,9 @@ export async function modSeen(at = Date.now()) { if (at - (await kv.get('modSeen
 export const modOnline = async (at = Date.now()) => at - (await kv.get('modSeen', 0)) < MOD_ON_MS;
 // A Nostr mod's row, by their public key (hex), or null.
 export const modByPubkey = async (pubkey) => (onStage() && pubkey ? one(`${BY_CREW} AND c.npub = ?`, pubkey) : null);
-// A mod by invite says yes (crew.js): their row in the chat's list, the next icon if theirs is taken.
-export async function addInvitedMod(name, icon) {
-  const id = Number((await run('INSERT INTO mods (name, key_hash, created, icon) VALUES (?, ?, ?, ?)', name, `crew:${randomHex(16)}`, now(), iconOf(icon))).meta.last_row_id);
+// A mod by invite says yes (crew.js): their row in the chat's list.
+export async function addInvitedMod(name) {
+  const id = Number((await run('INSERT INTO mods (name, key_hash, created) VALUES (?, ?, ?)', name, `crew:${randomHex(16)}`, now())).meta.last_row_id);
   await oneMain();
   return id;
 }
@@ -98,7 +97,7 @@ export async function oneMain() {
 // link. Their key_hash is 'seed:…', never a SHA-256, so no link can ever match one; the artist may delete them.
 export async function seedMods(list = []) {
   await run("DELETE FROM mods WHERE key_hash LIKE 'seed:%'");
-  for (const m of list) await run('INSERT INTO mods (name, key_hash, created, icon) VALUES (?, ?, ?, ?)', m.name, `seed:${randomHex(16)}`, now(), iconOf(m.icon));
+  for (const m of list) await run('INSERT INTO mods (name, key_hash, created) VALUES (?, ?, ?)', m.name, `seed:${randomHex(16)}`, now());
   await oneMain();
 }
 
@@ -109,12 +108,12 @@ export function mountMods(route, admin, crew = admin) { // crew: the artist or t
   // via: how each one signs in: 'seed' (an example gig's, scripted), 'link' (made before 55b), 'passkey' or 'nostr'
   // (by invite; crew: their crew row's id, for Remove).
   route('GET', '/api/admin/mods', crew, async () => {
-    const mods = await all("SELECT id, name, icon, main, created, key_hash LIKE 'seed:%' AS seed, key_hash LIKE 'crew:%' AS invited FROM mods ORDER BY id");
+    const mods = await all("SELECT id, name, main, created, key_hash LIKE 'seed:%' AS seed, key_hash LIKE 'crew:%' AS invited FROM mods ORDER BY id");
     const by = onStage() ? new Map((await all("SELECT id, mod, who, npub FROM crew WHERE role = 'mod' AND mod IS NOT NULL")).map((r) => [r.mod, r])) : new Map();
     return json({ mods: mods.map(({ invited, ...m }) => {
       const r = by.get(m.id);
       return { ...m, via: m.seed ? 'seed' : r ? (r.who ? 'passkey' : 'nostr') : invited ? 'gone' : 'link', ...(r ? { crew: r.id } : {}) };
-    }), icons: ICONS, pin: await pinned(), max: MAX_MODS });
+    }), pin: await pinned(), max: MAX_MODS });
   });
   route('PUT', '/api/admin/pin', crew, async (c) => json({ pin: await setPin((await body(c))?.text) }));
   route('POST', '/api/admin/mods', admin, async (c) => {
@@ -123,7 +122,7 @@ export function mountMods(route, admin, crew = admin) { // crew: the artist or t
     if (!name) return json({ error: 'no_name', detail: 'Give the moderator a name.' }, 400);
     if ((await modCount()) >= MAX_MODS) return json({ error: 'too_many', detail: `${MAX_MODS} moderators at most.` }, 409);
     const key = randomHex(16);
-    const id = (await run('INSERT INTO mods (name, key_hash, created, icon) VALUES (?, ?, ?, ?)', name, await hash(key), now(), iconOf(b?.icon))).meta.last_row_id;
+    const id = (await run('INSERT INTO mods (name, key_hash, created) VALUES (?, ?, ?)', name, await hash(key), now())).meta.last_row_id;
     await oneMain();
     return json({ id: Number(id), name, key }); // the key leaves the server this once
   });
@@ -136,18 +135,17 @@ export function mountMods(route, admin, crew = admin) { // crew: the artist or t
     await oneMain();
     return json({ ok: true });
   });
-  // A mod's icon, or making them the main mod.
+  // Making a mod the main one.
   route('POST', /^\/api\/admin\/mods\/(?<id>\d+)$/, admin, async (c) => {
     const b = await body(c);
     const id = Number(c.params.id);
-    if (b?.icon) await run('UPDATE mods SET icon = ? WHERE id = ?', iconOf(b.icon), id);
     if (b?.main === true) await batch([sql('UPDATE mods SET main = 0'), sql('UPDATE mods SET main = 1 WHERE id = ?', id)]);
     await oneMain();
     return json({ ok: true });
   });
 
   // ---- The mod, on the gig page.
-  route('GET', '/api/mod/me', mod, async (c) => { const m = await modOf(c); await modSeen(); return json({ name: m.name, icon: m.icon, main: !!m.main, slow: await slowMode(), busy: await slowBusy(), via: m.via, ...(m.nostr ? { nostr: true } : {}) }); });
+  route('GET', '/api/mod/me', mod, async (c) => { const m = await modOf(c); await modSeen(); return json({ name: m.name, main: !!m.main, slow: await slowMode(), busy: await slowBusy(), via: m.via, ...(m.nostr ? { nostr: true } : {}) }); });
   // Sign out (a passkey mod, session 55b: a shared phone at the venue): this browser's key stops working. "I'm a mod"
   // signs them in again. A link's key isn't touched: the link is still theirs.
   route('DELETE', '/api/mod/me', mod, async (c) => {

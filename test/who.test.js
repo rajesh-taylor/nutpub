@@ -22,9 +22,11 @@ const TABLE = {
   fan: `
     GET pass/me · GET set/audio/<n> · GET set/video/<n> · GET tip · GET tip/<sats> · POST nutzap/<sats> · GET door/ticket · POST door/ticket/place · POST door/free · GET door/me ·
     POST message · GET live/token · GET replay/buy · GET replay/token · POST passkey · GET nostr · POST nostr · DELETE nostr · POST card-tip ·
-    POST card-ticket · POST card-ticket/check · POST card-ticket/demo · POST card-tip/demo`, // a phone with a pass
+    POST card-ticket · POST card-ticket/check · POST card-ticket/demo · POST card-tip/demo · POST gift`, // a phone with a pass
   mod: `
-    GET mod/me · DELETE mod/me · POST mod/pin · DELETE mod/messages/<id> · POST mod/slow · GET mod/chat · DELETE mod/quiet/<id> · POST mod/quiet`, // this gig’s moderators
+    GET mod/me · DELETE mod/me · DELETE mod/messages/<id> · POST mod/slow · GET mod/chat · DELETE mod/quiet/<id> · POST mod/quiet`, // this gig’s moderators
+  mainMod: `
+    POST mod/pin · POST mod/gifts/leave`, // the one main mod
   door: `
     POST door/scan · POST door/out · POST door/back · POST door/doors · POST door/late · POST door/message · GET door/count`, // a door phone, the artist and their producer
   bar: `
@@ -34,7 +36,7 @@ const TABLE = {
     GET admin/door-link · POST admin/door-link · POST admin/bar-link · GET admin/door · POST admin/door/seen · POST admin/door/let-in · POST admin/stage ·
     GET admin/sold · POST admin/bar/pour-word · POST admin/bar/say · GET admin/bar · DELETE admin/messages/<id> · GET admin/live/preview · POST admin/live
     · GET admin/live/larix · GET admin/free-stream · GET admin/mods · PUT admin/pin · GET admin/chat · POST admin/quiet · DELETE admin/quiet/<id> ·
-    GET admin/nutzap-info`, // the artist and their producer
+    GET admin/nutzap-info · GET admin/gifts · POST admin/gifts/leave`, // the artist and their producer
   artist: `
     PUT admin/ticket · POST admin/open · POST admin/next-ticket · POST admin/next-gig · POST admin/setlist/again · POST admin/handoff · PUT admin/artist-key · GET admin/locked · POST admin/locked/collected · POST admin/moves ·
     GET admin/takings · POST admin/lightning/invoice · GET admin/gigs · POST admin/gigs/delete · PUT admin/picture/<name> · DELETE admin/picture/<name> ·
@@ -44,7 +46,7 @@ const TABLE = {
     PUT admin/nutzap-info · GET admin/nostr-live · PUT admin/nostr-live · PUT admin/recover-key · GET admin/recover-key · GET admin/plans ·
     POST admin/postpone · POST admin/cancel · POST admin/undo-postpone · POST admin/undo-cancel · GET admin/takings-seal · PUT admin/takings-seal ·
     GET admin/crew · POST admin/crew · PUT admin/crew/me · POST admin/crew/pass · DELETE admin/crew/<id> · GET admin/stripe · POST admin/stripe/connect ·
-    POST admin/stripe/demo · GET admin/refunds · POST admin/refunds`, // the artist alone
+    POST admin/stripe/demo · GET admin/refunds · POST admin/refunds · GET admin/gifts/pay · POST admin/gifts/back`, // the artist alone
   longy: `
     GET admin/artists · POST admin/artists · DELETE admin/artists/<id>`, // Longy’s own setup key, on thenutpub.com only: who may have a stage
   stage: `
@@ -53,7 +55,7 @@ const TABLE = {
     POST door/pass`, // nobody, whoever they are, without a door pass’s own code
 };
 const ALL = Object.keys(PEOPLE);
-const MAY = { everyone: ALL, front: ALL, longy: ALL, code: [], stage: ['artist'], fan: ['fan', 'mod', 'mainMod', 'nostrMod', 'otherArtist'], mod: ['mod', 'mainMod', 'nostrMod'], // another stage's artist is a fan here
+const MAY = { everyone: ALL, front: ALL, longy: ALL, code: [], stage: ['artist'], fan: ['fan', 'mod', 'mainMod', 'nostrMod', 'otherArtist'], mod: ['mod', 'mainMod', 'nostrMod'], mainMod: ['mainMod'], // another stage's artist is a fan here
   door: ['helper', 'producer', 'artist'], bar: ['bar', 'producer', 'artist'], crew: ['producer', 'artist'], artist: ['artist'] };
 // On thenutpub.com the setup key is Longy's own, and there's no crew: no producer, and one moderator's link (the first).
 const AT_FRONT = { ...MAY, longy: ['longy'], stage: [], mod: ['mainMod'], door: ['helper', 'longy'], bar: ['bar', 'longy'], crew: ['longy'], artist: ['longy'] };
@@ -68,7 +70,7 @@ const tryOne = (r, name) => {
   assert.ok(typeof r.path === 'string' ? r.path === out : r.path.test(out), `${name}: ${out} isn’t that address`);
   return out;
 };
-const REFUSED = (r) => r.status === 401 || (r.status === 403 && ['forbidden', 'not_mod', 'locked', 'not_door', 'not_bar', 'pass', 'no_pass'].includes(r.error));
+const REFUSED = (r) => r.status === 401 || (r.status === 403 && ['forbidden', 'not_mod', 'not_main', 'locked', 'not_door', 'not_bar', 'pass', 'no_pass'].includes(r.error));
 
 const PLACES = {
   'a gig': {},

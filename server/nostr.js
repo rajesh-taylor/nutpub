@@ -75,7 +75,7 @@ export async function spendNote(id, at = Math.floor(Date.now() / 1000)) {
 // What the page is told about this Nostr key: its name, and whether it's one of this gig's moderators.
 const meOf = async (pubkey, name) => {
   const mod = await modByPubkey(pubkey);
-  return { name: name || shortNpub(pubkey), npub: npub(pubkey), ...(mod ? { mod: { name: mod.name, icon: mod.icon, main: !!mod.main } } : {}) };
+  return { name: name || shortNpub(pubkey), npub: npub(pubkey), ...(mod ? { mod: { name: mod.name, main: !!mod.main } } : {}) };
 };
 const INVITE_GONE = { error: 'invite', detail: 'This invite has been used or has run out: ask the artist for a new one.' };
 

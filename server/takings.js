@@ -13,6 +13,7 @@ import { mintTest } from './mint.js';
 import { isFree } from '../client/ticketview.js';
 import { gigLine } from './closing.js';
 import { gigNow } from './gate.js';
+import { giftsBackIfOver } from './gifts.js';
 import { invoiceFor } from './payout.js';
 
 export const artistKey = () => kv.get('artistKey');
@@ -31,7 +32,8 @@ export function mountTakings(route, admin) { // the artist's alone: a show produ
 
   // Payments not collected yet. `here`: locked to the current key (the rest wait for the browser with the old one).
   route('GET', '/api/admin/locked', admin, async (c) => {
-    const list = await all("SELECT id, token, sats, kind, pubkey, at FROM locked WHERE collected_at IS NULL AND kind != 'upfront' ORDER BY id"); // upfront: the NutPub's, not the artist's
+    await giftsBackIfOver(); // tips for the chat nobody took (as01c)
+    const list = await all("SELECT id, token, sats, kind, pubkey, at FROM locked WHERE collected_at IS NULL AND kind NOT IN ('upfront', 'aside', 'left') ORDER BY id"); // upfront: the NutPub's, not the artist's. aside, left: tips for the chat, until they're taken or back
     const key = await artistKey();
     // Drinks are locked to the bar's key; after last orders the artist's key may take those still waiting (refund path).
     return json({ pubkey: key, lastOrdersAt: lastOrdersAt(await showOf(c)), waiting: list,
@@ -72,9 +74,10 @@ export function mountTakings(route, admin) { // the artist's alone: a show produ
 
   // The night's takings by kind, since the last New night.
   route('GET', '/api/admin/takings', admin, async (c) => {
+    await giftsBackIfOver();
     const kinds = Object.fromEntries(['piece', 'tip', 'ticket', 'drink', 'replay'].map((k) => [k, { waiting: 0, collected: 0, count: 0 }]));
-    const rows = await all(`SELECT kind, collected_at IS NOT NULL AS collected, COALESCE(SUM(sats), 0) AS sats, COUNT(*) AS n
-                            FROM locked WHERE at >= ? AND kind != 'upfront' GROUP BY kind, collected`, await kv.get('nightStart', ''));
+    const rows = await all(`SELECT CASE WHEN gift = 'artist' THEN 'own' ELSE kind END AS kind, collected_at IS NOT NULL AS collected, COALESCE(SUM(sats), 0) AS sats, COUNT(*) AS n
+                            FROM locked WHERE at >= ? AND kind NOT IN ('upfront', 'aside', 'left') GROUP BY 1, 2`, await kv.get('nightStart', ''));
     for (const r of rows) {
       const k = (kinds[r.kind] ??= { waiting: 0, collected: 0, count: 0 });
       k[r.collected ? 'collected' : 'waiting'] += r.sats;

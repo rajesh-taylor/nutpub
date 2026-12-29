@@ -16,6 +16,8 @@ import { cheerFor } from './goalstep.js';
 import { line, cheerLine } from './lines.js';
 import { feedBox, comments, glint } from './watch.js';
 import { tipRowStart, note } from './tiprow.js';
+import { giftIs, gifted, wordsWithIt } from './gift.js';
+import { pick } from '../badges.js';
 
 let feed; // set in chatStart1()
 let sayBox = null; // the comment and its tip (words-box.js), set in chatStart1()
@@ -96,7 +98,7 @@ function modBar(slow, busy = false) {
   $('mod-bar').hidden = !MOD;
   $('im-mod').hidden = !!MOD || !STAGE_ID || (top !== self && !TRY) || show.comments === false; // fans: "I'm a mod" (session 55b); a demo's show is always in a frame
   if (!MOD) return;
-  $('mod-who').replaceChildren(`${MOD.icon || ''} ${MOD.name} `.trimStart(), Object.assign(document.createElement('span'), { className: 'mod-tag', textContent: 'Mod' })); // session 56: the chat's own Mod tag
+  $('mod-who').replaceChildren(`${MOD.name} `, Object.assign(document.createElement('span'), { className: 'mod-tag', textContent: 'Mod' })); // session 56: the chat's own Mod tag
   $('pin-btn').hidden = !MOD.main;
   $('mod-out').hidden = MOD.via !== 'passkey'; // a Nostr mod signs out of Nostr; a link stays the mod's own
   $('mod-page').hidden = false; // the Mod page (session 55e): the chat and the player, a page of its own
@@ -124,7 +126,7 @@ function tipWords(on) {
   textHint();
 }
 // Full screen has no room for the note over the chat: there the box itself says a comment needs a tip.
-function textHint(full = body.classList.contains('full')) { $('say-text').placeholder = TIP_ONLY && full ? 'Your comment, with a tip' : 'Your comment'; }
+function textHint(full = body.classList.contains('full')) { $('say-text').placeholder = gifted() ? 'Say something with it' : TIP_ONLY && full ? 'Your comment, with a tip' : 'Your comment'; }
 const TIP_FIRST = 'Add a tip to send it: 21 sats or more.';
 // Session 58 (Rajesh 23 Nov): gig 3's phone on Show Time holds its chat still until the fan's hello with a tip has gone:
 // nothing new comes in while they read and type. Held lines aren't lost: the next tick after asks from the same place.
@@ -151,6 +153,7 @@ function watchChat(r) {
   tipWords(r.tipOnly);
   pin(r.pin);
   goal(r.tipped, r.goals, r.thanks);
+  giftIs(r.gift);
 }
 function chat(r) {
   if (WATCH) return watchChat(r);
@@ -164,10 +167,8 @@ function chat(r) {
     who.className = m.nostr ? 'from nostr' : 'from';
     who.textContent = m.who;
     li.append(who, ' ');
-    if (m.mod) { // the name first, then the artist's icon for them and the Mod tag
-      if (m.icon) li.append(Object.assign(document.createElement('span'), { className: `mod-icon${m.icon === '₿' ? ' btc' : ''}`, textContent: m.icon }), ' ');
-      li.append(Object.assign(document.createElement('span'), { className: 'mod-tag', textContent: 'Mod' }), ' ');
-    }
+    if (m.mod && m.who === show.artist) li.prepend(pick(), ' '); // the artist's own line: their plectrum
+    else if (m.mod) li.append(Object.assign(document.createElement('span'), { className: 'mod-tag', textContent: 'Mod' }), ' '); // the name first, then the Mod tag
     if (m.nutzap) li.append(Object.assign(document.createElement('span'), { className: 'nutzap-tag', textContent: 'Nutzap', title: 'A tip with their Nostr name, in public' }), ' ');
     if (m.sats) { // the name first, then what they tipped, in gold
       li.className = 'tipped';
@@ -176,6 +177,7 @@ function chat(r) {
       amt.dataset.sats = m.sats;
       amt.textContent = inFiat() ? fiat(m.sats) : m.sats.toLocaleString('en-GB');
       li.append(amt, ' ');
+      if (m.gift) li.append(Object.assign(document.createElement('span'), { className: 'gv-on', textContent: `on ${m.gift}` }), ' '); // one left for the chat (as01c)
     } else if (m.pence) { // a card tip (session 62b): its pounds, never turned into sats
       li.className = 'tipped';
       li.append(Object.assign(document.createElement('b'), { className: 'by-card', textContent: `£${m.pence % 100 ? (m.pence / 100).toFixed(2) : m.pence / 100}` }), ' ');
@@ -212,6 +214,7 @@ function chat(r) {
   // Session 58 (Rajesh 23 Nov): while a fan types, the chat holds still (new lines wait below); it catches up once they've sent.
   if (!document.activeElement?.closest?.('#say') || feedCatchUp) { feed.scrollTop = feed.scrollHeight; feedCatchUp = false; }
   goal(r.tipped, r.goals, r.thanks);
+  giftIs(r.gift);
 }
 let vv; // set in chatStart1()
 function tipAboveKeyboard() {
@@ -240,7 +243,7 @@ function sent() {
 export function chatStart1() {
   // ---- The live chat. Every message is set as text, never as HTML.
   feed = $('feed');
-  sayBox = wordsBox({ form: $('say'), text: $('say-text'), count: $('say-count'), amount: $('say-sats'), word: $('say-word'), send: $('say-send'), feed: WATCH ? feedBox : feed });
+  sayBox = wordsBox({ form: $('say'), text: $('say-text'), count: $('say-count'), amount: $('say-sats'), word: $('say-word'), send: $('say-send'), feed: WATCH ? feedBox : feed, withIt: wordsWithIt });
   WIDE_CARD = matchMedia('(min-width: 900px)');
   $('pin-btn').onclick = async () => {
     const text = await ask({ title: 'Pin a message', text: 'It sits over the chat for everyone. 140 characters; links work. Empty it to take it down.', field: { value: pinNow || '', maxLength: 140, label: 'The pinned message' }, yes: 'Pin it', no: 'Cancel' });

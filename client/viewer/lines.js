@@ -1,9 +1,10 @@
 // A comment on the new show page (dg01e3): a face, the name with the tip at its right, the words under it. Every word is set as
 // text, never as HTML. No Nostr profile pictures: they'd load from strangers' servers, which would then see every fan's address.
-import { TRY, show, showPhoto } from '../viewer.js';
+import { TRY, show } from '../viewer.js';
 import { inFiat, fiat } from './money.js';
 import { CUP, WHISTLE, colourOf, glass, level } from './pints.js';
 import { DEMO_WORDS as W } from '../demo.js';
+import { pick } from '../badges.js';
 
 const el = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
 export const NUTZAPS = () => (show.nutzaps || [{ sats: 21, emoji: '⚡' }, { sats: 210, emoji: '⚡' }, { sats: 2100, emoji: '⚡' }]).filter((z) => z.sats >= 21).slice(0, 3);
@@ -17,20 +18,23 @@ export function line(m, words) {
   const mine = !!(TRY && m.mine && !m.nostr);
   const who = mine ? W.you : m.who;
   const face = el('b', 'fc');
-  if (m.mod && m.who === show.artist && showPhoto) { face.className = 'fc pic'; face.style.backgroundImage = `url("${showPhoto}")`; }
+  const artist = m.mod && m.who === show.artist;
+  if (artist) { face.className = 'fc ar'; face.append(pick()); } // a mic on a plectrum, in the gig's colour (as01c)
   else if (m.mod) { face.className = 'fc mm'; face.innerHTML = WHISTLE; }
   else if (m.nostr) { face.className = 'fc nn'; face.textContent = [...m.who][0].toUpperCase(); }
   else { face.innerHTML = CUP; face.style.background = colourOf(m.who); }
   const top = el('span', `n1${m.mod ? ' m' : m.nostr ? ' n' : ''}`);
   top.append(el('span', 'from', who));
-  if (m.mod && m.who !== show.artist) top.lastChild.append(' ', el('i', 'md', 'Mod')); // the blue chip, as on the Mod page
+  if (artist) top.firstChild.prepend(pick('by')); // full screen has no faces: beside the name there
+  if (m.mod && !artist) top.lastChild.append(' ', el('i', 'md', 'Mod')); // the blue chip, as on the Mod page
   if (m.sats) {
     const amt = el('em', 'tp');
-    const emoji = NUTZAPS().find((z) => z.sats === m.sats)?.emoji; // the artist's own picture for that amount
+    const emoji = !m.gift && NUTZAPS().find((z) => z.sats === m.sats)?.emoji; // the artist's own picture for that amount
     if (emoji) amt.append(el('u', '', emoji), ' ');
     const n = el('b', 'amt', tipWords(m.sats));
     n.dataset.sats = m.sats; // the switch turns it over (money.js)
     amt.append(n);
+    if (m.gift) amt.append(el('span', 'gv-on', ` on ${m.gift}`)); // one left for the chat
     top.append(amt);
   } else if (m.pence) top.append(el('em', 'tp c', cardWords(m.pence)));
   if (m.sats >= BIG.sats) li.classList.add('big');

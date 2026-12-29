@@ -234,7 +234,7 @@ export function mountStripe(route, admin, pass) {
       } });
       const mod = await modOf(c);
       await kv.set(`cardSaid:${pi.id}`, { pass: c.pass, text: show?.comments === false ? '' : await cardText(c),
-        mod: mod ? { name: mod.name, icon: mod.icon || null } : null, at: now() }); // at: cleared 7 days on if never checked (closing.js)
+        mod: mod ? { name: mod.name } : null, at: now() }); // at: cleared 7 days on if never checked (closing.js)
       return json({ secret: pi.client_secret });
     } catch (e) { return json({ error: e.message }, 502); }
   });
