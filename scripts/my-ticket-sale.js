@@ -57,7 +57,9 @@ export async function sale({ engine, joiner, launch, SITE, ADMIN, ok, look, ask,
     const link = engine === 'chromium' ? await p.evaluate(() => navigator.clipboard.readText()) : `${s.origin}${path}`;
     ok(`${by}: the link copied is the gig’s own`, link === `${s.origin}/pudding-lane-bakers`, link);
     const fan = await open(s, PHONE, { passkey: false, signedIn: false }); // a fan's on a phone: a laptop shows them a code to scan
+    await fan.addInitScript(() => { window.setInterval = ((real) => (f, ms, ...a) => (ms === 1000 ? 0 : real(f, ms, ...a)))(window.setInterval); }); // the page's one-second clock, stopped: the code comes with the ticket
     await fan.goto(link); const get = fan.locator('#get-free'); await get.waitFor(); await get.tap(); await get.waitFor({ state: 'hidden' });
+    ok(`${by}: the code’s there with the ticket`, await fan.waitForFunction(() => document.getElementById('tk-qr-img').naturalWidth > 0, null, { timeout: 5000 }).then(() => true, () => false));
     let room; for (let i = 0; i < 20 && !room; i += 1) { ({ room } = await ask(s, 'GET', '/api/admin/sold')); if (!room) await fan.waitForTimeout(200); }
     ok(`${by}: a ticket in a fan’s hand`, room === 1, room);
     ok(`${by}: fewer presses than Plan gig’s ${WAS.presses}, and far fewer boxes than its ${WAS.boxes}`, n.presses <= WAS.presses && n.boxes <= WAS.boxes / 4, n);
@@ -69,9 +71,13 @@ export async function sale({ engine, joiner, launch, SITE, ADMIN, ok, look, ask,
   // ---- On a laptop, by hand.
   async function laptop() {
     const { s, p } = await first('keyboard');
-    const day = async (text) => { await p.locator('[data-go="when"]').click(); await p.locator('[data-k="date"]').click(); await type(p, text); await p.keyboard.press('Tab'); await p.locator('#go').click(); await p.locator('#go').waitFor({ state: 'detached' }); await p.waitForTimeout(250); };
+    const day = async (text) => { await p.frameLocator('#tkt iframe:not(.wait)').locator('[data-go="when"]').first().click(); await p.locator('[data-k="date"]').click(); await type(p, text); await p.keyboard.press('Tab'); await p.locator('#go').click(); await p.locator('#go').waitFor({ state: 'detached' }); await p.waitForTimeout(250); };
     await go(p, s, '1 ticket taken'); await look(p, 'sale');
-    ok('on sale: days to go, the address, a poster', /days to go/.test(await p.locator('.count').textContent()) && (await p.locator('.url').textContent()).endsWith('/pudding-lane-bakers') && (await ask(s, 'GET', await button(p, 'Make a poster').getAttribute('href'))).code === 200);
+    ok('on sale: days to go, a poster, and no address to read', /days to go/.test(await p.locator('.count').textContent()) && !(await p.locator('.url').count()) && !/localhost/.test(await p.locator('#ask').innerText()) && (await ask(s, 'GET', await button(p, 'Make a poster').getAttribute('href'))).code === 200);
+    await p.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new Error('no')) } }); });
+    await button(p, 'Copy ticket link').click(); await p.locator('.url').waitFor();
+    ok('a browser that won’t copy: the address, picked out to copy by hand', (await p.evaluate(() => getSelection().toString().trim())) === `${s.origin}/pudding-lane-bakers` && /Copy it from here/.test(await p.locator('#tip').textContent()), await p.evaluate(() => getSelection().toString())); await look(p, 'sale-by-hand');
+    await go(p, s, '1 ticket taken');
     ok('due the day before', /Wed 10 Mar|10 Mar/.test(await p.locator('#door-job small').textContent()), await p.locator('#door-job small').textContent());
 
     // Who's on the door? Me: a code for the phone, once.

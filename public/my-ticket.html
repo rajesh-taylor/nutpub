@@ -6,10 +6,25 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1c1611">
   <title>Your ticket · The NutPub</title>
+  <script>
+    // What the page starts from is asked for at once, not once its script has come (client/myticket.js takes it from here). Signing
+    // in (?in#h=, server/stages.js): one question, and the key comes back with it all. The code is spent once, and off the address bar.
+    try {
+      const code = new URLSearchParams(location.hash.slice(1)).get('h'), key = localStorage.getItem('nutpub-admin');
+      const answer = async (r) => ({ ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }), first = window.first = {};
+      const keep = (path, it) => { first[path] = it; it.catch(() => {}); };
+      if (code && new URLSearchParams(location.search).has('in')) {
+        history.replaceState(null, '', location.pathname);
+        window.tried = code; window.signing = fetch('/api/handoff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, first: true }), signal: AbortSignal.timeout(12000) })
+          .then((r) => (r.ok ? r.json() : null)).then((r) => { try { if (r) localStorage.setItem('nutpub-admin', r.key); } catch {} for (const [path, it] of Object.entries(r?.first || {})) keep(path, Promise.resolve(it)); return r; }).catch(() => null);
+      } else if (key && !code) for (const path of ['/api/show', '/api/admin/sold', '/api/admin/crew']) keep(path, fetch(path, { headers: { 'X-Admin': key }, signal: AbortSignal.timeout(12000) }).then(answer));
+    } catch {}
+  </script>
   <link rel="preload" href="/fonts/BebasNeue-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="preload" href="/fonts/IBMPlexSans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/paper.css">
   <link rel="stylesheet" href="/my-ticket.css">
+  <!-- Nothing is painted till it has run: no empty page before the words. -->
+  <script type="module" src="/js/myticket.js" blocking="render"></script>
 </head>
 <!-- Your ticket (or01b; drawn in ap01): where an artist's invite opens. The ticket, five questions, then Get my link.
      client/myticket.js fills it; server/myticket.js keeps it, and gives no ticket until it's opened. -->
@@ -17,14 +32,12 @@
   <header class="top"><a class="mark" id="mark" href="/">THE NUTPU<i>₿</i></a><a class="set" id="set" href="/cellar" hidden>Settings</a></header>
   <main class="desk" id="desk">
     <section class="ask" id="ask" aria-label="What’s next"></section>
-    <section class="show" aria-label="Your ticket">
-      <div class="pt-pile" id="pile"><div class="pt-deck" id="deck"></div></div>
-      <div class="fan" id="fan" hidden></div>
-      <button type="button" class="plain see" id="see" hidden></button>
+    <section class="show" id="show" aria-label="Your ticket">
+      <p class="cap" id="cap" hidden></p>
+      <div class="tkt" id="tkt"><iframe class="wait first" src="/ticket?mine" tabindex="-1" aria-hidden="true"></iframe></div>
     </section>
   </main>
   <p class="tip" id="tip" role="status" hidden></p>
   <noscript><p class="tip">This page needs JavaScript.</p></noscript>
-  <script type="module" src="/js/myticket.js"></script>
 </body>
 </html>

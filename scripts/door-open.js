@@ -91,7 +91,7 @@ async function run(engine, joiner) {
     await f.setFiles(picture);
     await p.locator('#go:not([disabled])').click();
     await p.locator('#open').click();
-    await p.locator('#ask .url').waitFor();
+    await p.locator('#desk[data-seen]').waitFor();
     s.fans = [];
     for (let i = 0; i < taken; i++) {
       const { pass } = await ask(s, 'POST', '/api/pass', {}, {});

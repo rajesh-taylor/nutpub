@@ -24,8 +24,12 @@ const totals = (list) => ({ sats: list.reduce((s, p) => s + p.sats, 0), count: l
 export function mountTakings(route, admin) { // the artist's alone: a show producer sees no takings, not even the totals (Rajesh 22 Nov, session 55)
   // The takings page sends the public key it made. The private key never leaves that browser.
   route('PUT', '/api/admin/artist-key', admin, async (c) => {
-    const pubkey = String((await body(c))?.pubkey || '').toLowerCase();
+    const b = await body(c);
+    const pubkey = String(b?.pubkey || '').toLowerCase();
     if (!COMPRESSED.test(pubkey)) return json({ error: 'bad_key', detail: 'a 33-byte compressed public key, in hex' }, 400);
+    // first: made by itself on a page that found none (client/artist-key.js). Two browsers at once: the first one's stays, and both
+    // are told, so the 12 words kept are always the ones for the key that payments are locked to.
+    if (b.first === true) { await run('INSERT OR IGNORE INTO kv (key, value) VALUES (?, ?)', 'artistKey', JSON.stringify(pubkey)); const now = await artistKey(); if (now) return json({ pubkey: now }); }
     await kv.set('artistKey', pubkey);
     return json({ pubkey });
   });

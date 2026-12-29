@@ -85,7 +85,7 @@ async function walk(browser, engine, demo, size, stage) {
   const ctx = await visitor(browser, size, gig, stage);
   const p = await ctx.newPage();
   p.setDefaultTimeout(20000);
-  p.on('pageerror', (e) => bad(`throws: ${e.message}`));
+  p.on('pageerror', (e) => { if (!/^ResizeObserver loop/.test(e.message)) bad(`throws: ${e.message}`); }); // Safari's own note, as in pages.js
   p.on('request', (r) => { if (sent(r)) bad(`what they wrote was sent: ${r.method()} ${r.url().slice(0, 80)}`); if ((r.postData() || '').length > 20_000) bad(`something big was sent: ${r.method()} ${r.url().slice(0, 80)}`); });
   const shot = async (name) => { if (SHOTS) { await p.waitForTimeout(700); await p.screenshot({ path: `${SHOTS}/${demo}-${size}-${engine}-${name}.png` }); } };
   const looks = async (name) => {
@@ -335,7 +335,7 @@ async function minute(browser, engine, size, stage) {
   const ctx = await visitor(browser, size, 'byminute', stage);
   await ctx.route('https://wallet.cashu.me/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'Cashu.me' }));
   const p = await ctx.newPage(); p.setDefaultTimeout(20000);
-  p.on('pageerror', (e) => need(false, `throws: ${e.message}`));
+  p.on('pageerror', (e) => { if (!/^ResizeObserver loop/.test(e.message)) need(false, `throws: ${e.message}`); });
   p.on('request', (r) => { if (sent(r)) need(false, `what they wrote was sent: ${r.method()} ${r.url().slice(0, 80)}`); });
   const go = (sel) => (phone ? p.locator(sel).tap() : p.locator(sel).click());
   const looks = async (name) => {

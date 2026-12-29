@@ -207,7 +207,7 @@ async function gigsOf(c, artist) {
     const crew = role !== 'artist';
     const w = await stageStub(c.env, id).welcome(crew ? artist : null).catch(() => undefined);
     if (crew && w === null) { await run('DELETE FROM key_stages WHERE key = ? AND stage = ?', artist, id); continue; }
-    if (w?.code || w?.crew) stages.push({ stage: id, gig: w.gig, artist: w.artist, venue: w.venue, state: w.state, role, url: w.crew ? stageLink(c, id, w.crew, 'c', role === 'door' ? '/door.html' : '/') : stageLink(c, id, w.code) });
+    if (w?.code || w?.crew) stages.push({ stage: id, gig: w.gig, artist: w.artist, venue: w.venue, state: w.state, role, url: w.crew ? stageLink(c, id, w.crew, 'c', role === 'door' ? '/door.html' : '/') : stageLink(c, id, w.code, 'h', w.path) });
   }
   return stages;
 }

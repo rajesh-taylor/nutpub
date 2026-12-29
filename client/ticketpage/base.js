@@ -51,6 +51,8 @@ const [info, firstStage] = first?.info ? [first.info, first.stage || {}] : await
   ask('/api/show').then((r) => r.json()),
   ask('/api/stage').then((r) => r.json()).catch(() => ({})),
 ]);
+// up01b: the organiser's own ticket in Your ticket's phone (/my-ticket): this page with what they've typed on it, saved or not.
+const LOOK = PREVIEW && !info.demo && new URLSearchParams(location.search).has('mine') ? await import('./look.js').then((l) => l.hear(info), () => new Promise(() => {})) : null; // didn't come: this one draws nothing, and Your ticket asks for another
 const { show, cardTips: stripeInfo = null, cardTickets: cardInfo = null, refunds = null, walletCards = {}, path = '/' } = info;
 // A moderator's link (#mod=… or #invite=…): the player page, where mods work (?live always opens it).
 if (/(^|[#&])(mod|invite)=/.test(location.hash)) { location.replace(`${path}?live${location.hash}`); await new Promise(() => {}); }
@@ -60,6 +62,7 @@ if (/(^|[#&])(mod|invite)=/.test(location.hash)) { location.replace(`${path}?liv
 // the demo's own night (?own), shown first. Opened again from the demo's own address (#new): gone. SAVED (dg01d): the frame that shows the ticket itself, as it's kept.
 const YOURS = info.demo ? await import('./yours.js').then((y) => { if (PREVIEW) return new URLSearchParams(location.search).has('own') ? null : y.putOn(info); if (new URLSearchParams(location.hash.slice(1)).has('new')) y.forget(); return y.yoursHere(); }).catch(() => null) : null;
 const SAVED = PREVIEW && !!info.demo && new URLSearchParams(location.search).has('saved');
+const HELD = SAVED || (!!LOOK && (LOOK.v !== 'before' || LOOK.full)); // a frame that shows the ticket itself, not what the link opens
 if (PREVIEW && info.demo) body.classList.add('tp-framed');
 // The ticket this page is for just now: in the room, or watching online. let, all of them: a gig that sells both has the two on
 // one page (dg01e2), and a press on either makes the page that ticket's (pickKind, below) with no reload.
@@ -70,7 +73,7 @@ let KEEP = keepOf(kind);
 let { pence, sats } = priceOf(show, kind);
 // A free ticket (wn15): one press, and not a word about money on the page. over: the night has been.
 const FREE = kind === 'room' && isFree(show);
-let over = nightIsOver(show, firstStage.stage, ukTime());
+let over = !LOOK && nightIsOver(show, firstStage.stage, ukTime());
 const setOver = (is) => { over = is; }; // a press and the watch on the stage set it too
 // dg01a: a demo a stranger finishes alone (/try/bakers): the ticket shows on whatever they hold, then ticketpage/try.js.
 const DEMO = !!info.demo && !PREVIEW;
@@ -110,7 +113,7 @@ if (linkHere) {
 if (DEMO && linked.has('new')) { forgetDemo(); history.replaceState(null, '', location.pathname + location.search); }
 // Everything a visitor did on a demo: both tickets, and that they've watched (try.js).
 function forgetDemo() { forgetHere(); dropMe(); }
-let pass = PREVIEW && !SAVED ? null : passHere(KEEP); // cut short or changed on the phone: as if there were none
+let pass = LOOK || (PREVIEW && !SAVED) ? null : passHere(KEEP); // cut short or changed on the phone: as if there were none
 const dropPass = () => { pass = null; try { localStorage.removeItem(`nutpub-pass${KEEP}`); } catch {} };
 const setPass = (p) => { pass = p; };
 // A pass only once the fan presses Pay: looking at the page makes nothing.
@@ -126,6 +129,7 @@ async function ensurePass() {
 // The Fan's ticket phone when they bought Watch online themselves (dg01e2): a room ticket to look at, that no door would take.
 const looksLike = async () => ({ ticket: true, ticketKind: 'room', passkey: true, code: 'demo', inside: [], mine: await standIn(), night: {} });
 async function myDoor() {
+  if (LOOK) return (await import('./look.js')).lookDoor(LOOK); // never this browser's own ticket, which a door would take
   if (SAVED && !pass) return looksLike();
   if (!pass) return { soldOut: !!first?.soldOut };
   // A room ticket opens with no signal (wn14e): this browser's last answer about it, until the site gives a new one.
@@ -163,4 +167,4 @@ async function pickKind(k) {
   door = await myDoor();
 }
 
-export { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, MINUTE, SHOW_AT, YOURS, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor, pickKind, forgetDemo };
+export { $, body, PREVIEW, SAVED, HELD, LOOK, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, MINUTE, SHOW_AT, YOURS, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor, pickKind, forgetDemo };

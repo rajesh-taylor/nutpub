@@ -8,10 +8,10 @@
 import { clock, UK, priceOf, pounds, satsText, homeLine, viewOf, waysOf, FREE_WORDS, nightIsOver, ukTime, calledNotice } from './ticketview.js';
 import { passkeysWork } from './passkey.js';
 import { DEMO_WORDS } from './demo.js';
-import { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, onPhone, wait, ukNow, first, info, show, path, kind, pence, sats, FREE, DEMO, MINUTE, over, setOver, BOTH, called, OFF, cardOk, payable, skew, setSkew, linked, door } from './ticketpage/base.js';
+import { $, body, PREVIEW, HELD, LOOK, PHONE, SIDEWAYS, onPhone, wait, ukNow, first, info, show, path, kind, pence, sats, FREE, DEMO, MINUTE, over, setOver, BOTH, called, OFF, cardOk, payable, skew, setSkew, linked, door } from './ticketpage/base.js';
 import { priceText, gigStart, flagStart } from './ticketpage/gig.js';
 import { drawFree, getFree, freeStart } from './ticketpage/free.js';
-import { bought, keepTicket, boughtStart, receivedStart } from './ticketpage/bought.js';
+import { bought, doorQr, keepTicket, boughtStart, receivedStart } from './ticketpage/bought.js';
 import { resumeCard, cardStart } from './ticketpage/card.js';
 import { bitcoinStart, resumeBitcoin } from './ticketpage/bitcoin.js';
 import { drawCards, cardsStart } from './ticketpage/cards.js';
@@ -98,7 +98,7 @@ function drawNotice(ticket) {
 let roomOut = !!first?.soldOut;
 function render() {
   const { draft, anyNumber } = info; // or01b: not opened on Your ticket yet; no number of places
-  let v = viewOf({ show, door, kind, cardOk, payable, preview: PREVIEW && !SAVED, over, called, draft, anyNumber });
+  let v = viewOf({ show, door, kind, cardOk, payable, preview: PREVIEW && !HELD, over, called, draft, anyNumber });
   if (kind === 'room') roomOut = !!door.soldOut && !PREVIEW;
   // Two tickets, and only one of them can be had: the two still show, the room's with Sold out on it (tp07; dg01e2).
   if (BOTH && ['soldout', 'notyet'].includes(v) && viewOf({ show, kind: 'home', cardOk, payable, over, called, draft }) === 'buy') v = 'buy';
@@ -106,7 +106,7 @@ function render() {
   // Called off (Rajesh 22 Dec): one card for everyone, the news left, the night right; a ticket is only a line in it.
   if (OFF) { $('tp-notice').append(document.querySelector('.tp-facts')); $('nt-kind').hidden = v !== 'bought'; $('nt-kind').textContent = info.asDemo ? DEMO_WORDS[kind === 'room' ? 'kind' : 'kindHome'] : kind === 'room' ? 'Your ticket · the room' : 'Your ticket · watch online'; setTimeout(keepTicket, 0); return setView('called'); }
   setTimeout(keepTicket, 0);
-  if (v === 'bought') { bought(); return setView('bought'); }
+  if (v === 'bought') { bought(); setView('bought'); return doorQr(); } // the code with the ticket, not at the next second
   const ways = waysOf({ show, kind, cardOk, payable, door });
   $('pay-btc').hidden = !ways.bitcoin || v !== 'buy';
   $('pay-card').hidden = !ways.card || v !== 'buy';
@@ -195,4 +195,5 @@ async function watchStage() {
 if (!PREVIEW) watchStage();
 
 export { view, setView, render };
+if (LOOK) import('./ticketpage/look.js').then((l) => l.dress(LOOK)); // up01b: in Your ticket's phone
 if (DEMO && MINUTE) import('./ticketpage/try.js').then((t) => t.drawTry()).catch(() => {}); // dg01f: no ticket, so the last screens straight away

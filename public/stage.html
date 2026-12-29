@@ -6,6 +6,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#050914">
   <title>Your stage · The NutPub</title>
+  <script>
+    // An artist's own stage (server/app.js says own), signed in or arriving with a code: only passing through. Where to is asked at
+    // once, before this page's looks have come, and it goes there on the answer. Until then it's plain and brown, as Your ticket is.
+    // Not theirs after all, or something to do here first: what it found is handed to the page below, as it was. The code is spent once.
+    window.found = null;
+    try {
+      let key = localStorage.getItem('nutpub-admin'); const code = /^#h=([^&]+)/.exec(location.hash)?.[1], crew = /^#c=/.test(location.hash);
+      if (document.documentElement.classList.contains('own') && (key || code || crew)) {
+        document.documentElement.classList.add('quiet'); document.querySelector('meta[name="theme-color"]').content = '#1c1611';
+        const ask = (path, more) => fetch(path, more).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        if (!crew) window.found = (async () => {
+          let r = null;
+          if (code) {
+            history.replaceState(null, '', location.pathname); // the code is spent either way: off the address bar
+            r = await ask('/api/handoff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+            if (r?.key) { key = r.key; try { localStorage.setItem('nutpub-admin', key); } catch {} }
+          }
+          if (!r?.to) r = key ? await ask('/api/admin/setlist', { headers: { 'X-Admin': key } }) : null;
+          if (r?.to && (r.keyed || r.to === '/my-ticket')) { location.replace(r.to); await new Promise(() => {}); }
+          return { key, r };
+        })();
+      }
+    } catch {}
+  </script>
   <link rel="stylesheet" href="/app.css">
   <style>
     /* Welcome 3 ("Gig Page Phone Options"): the setlist taped to the stage, the stage's home page. */
@@ -55,6 +79,11 @@
     .under { margin: 12px 0 0; font-size: 17px; color: var(--cream); }
     .under a { color: #e8a845; }
     .stage h1.wait { font-size: 30px; color: var(--smoke); }
+    /* Passing through to Your ticket: its own brown, and a word only when the line is slow. */
+    .quiet body.stage { background: radial-gradient(ellipse 62% 58% at 50% 66%, #4a3826 0, #33271b 38%, #1c1611 78%) #1c1611; min-height: 100dvh; }
+    .quiet .stage > *, .quiet main > * { visibility: hidden; }
+    .quiet .stage h1.wait { color: #f2e5ca; animation: slow 0s 1.5s forwards; }
+    @keyframes slow { to { visibility: visible; } }
     .how { margin: 8px 0 0; font-size: 14px; line-height: 1.4; color: var(--smoke); }
     .out { margin: auto 0; }
     /* As home's foot: three links, no dots to strand; on a phone Support and Privacy together underneath (tp09). */
@@ -159,9 +188,13 @@
     const front = `${location.protocol}//${location.host.split('.').slice(1).join('.')}`; // thenutpub.com
     document.getElementById('back').href = `${front}/#back`;
     for (const a of document.querySelectorAll('.to-cards')) a.href = `${front}/demo`;
-    const code = new URLSearchParams(location.hash.slice(1)).get('h');
+    const quiet = document.documentElement.classList.contains('quiet');
+    if (quiet) document.getElementById('wait').textContent = 'One moment…';
+    const found = window.found && await window.found; // an invited artist's own stage: asked already, in the head
+    const code = found ? null : new URLSearchParams(location.hash.slice(1)).get('h');
     let key = null;
     try { key = localStorage.getItem('nutpub-admin'); } catch {}
+    if (found) key = found.key;
     if (code) {
       history.replaceState(null, '', location.pathname); // the code is spent either way: off the address bar
       const r = await fetch('/api/handoff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
@@ -184,10 +217,11 @@
       }
       if (c?.role === 'producer' && was?.role !== 'artist') { try { localStorage.setItem('nutpub-admin', c.key); } catch {} location.replace('/show'); await new Promise(() => {}); }
     }
-    const r = key && (await fetch('/api/admin/setlist', { headers: { 'X-Admin': key } }).then((x) => (x.ok ? x.json() : null)).catch(() => null));
+    const r = found ? found.r : key && (await fetch('/api/admin/setlist', { headers: { 'X-Admin': key } }).then((x) => (x.ok ? x.json() : null)).catch(() => null));
     if (r?.role === 'producer') { location.replace('/show'); await new Promise(() => {}); } // a producer's way in is Show Time
     document.getElementById(r ? 'mine' : 'theirs').hidden = false;
-    if (!r?.setlist?.only) document.getElementById('wait').hidden = true; // a judge's stage keeps it until Plan gig opens
+    if (!r) { document.documentElement.classList.remove('quiet'); document.querySelector('meta[name="theme-color"]').content = '#050914'; }
+    if (!r?.setlist?.only && !(quiet && r)) document.getElementById('wait').hidden = true; // a judge's stage keeps it until Plan gig opens
     // Another browser (a fan, or a judge's second phone, Rajesh 21 Nov): the way to the gig, where Find my ticket is.
     // A judge's stage: its key is in the browser that made it, so no way in as the artist; the three gigs instead.
     if (!r) {
@@ -262,15 +296,13 @@
     }
     // The setlist: each gig ticks off at Finish gig; the one on now is in red, and the buttons open it.
     const list = r?.setlist;
-    // An invited artist's own stage (session 70): no setlist, no example gigs. Your ticket (or01b), the first time too; Show
-    // Time once the show's on, Takings once a priced night's over. A priced night: Your ticket sends it on to Plan gig.
+    // An invited artist's own stage (session 70): no setlist, no example gigs. The head has gone on already, unless their key has to
+    // be made first (a priced night whose key never was). Where to: server/app.js landsOn.
     if (r && !list) {
       document.getElementById('mine').hidden = true;
-      document.getElementById('wait').textContent = 'Opening your stage…';
+      if (!quiet) document.getElementById('wait').textContent = 'Opening your stage…';
       await import('/js/artist-key.js').then((m) => m.artistKeyHere(key)).catch(() => {});
-      const [st, night] = await Promise.all(['/api/stage', '/api/show'].map((u) => fetch(u).then((x) => x.json()).catch(() => null)));
-      const free = night?.show?.ticket?.on && night.show.ticket.free && night.show.stream?.mode === 'off'; // over: how many came, and the next one
-      location.replace(st?.stage === 'closed' && !free ? '/takings' : st?.stage === 'on' ? '/show' : '/my-ticket');
+      location.replace(r.to || '/my-ticket');
       await new Promise(() => {});
     }
     // One gig (a card on /judge, 14 Nov): no setlist, no Repeat gig; what to do, the two buttons, the way back.

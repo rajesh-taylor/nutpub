@@ -7,29 +7,42 @@ import { el } from './paper.js';
 import { clock, dayBefore, dayShort, isFree, EXPECT_MAX } from './ticketview.js';
 import { ORDER, OK, FIELDS, stateOf, nextOf, priced, doorsLate, daysTo, today } from './myticket/steps.js';
 import { nightOf, isEvent } from './myticket/night.js';
-import { drawTicket } from './myticket/ticket.js';
+import { guestOf, capOf } from './myticket/guest.js';
+import { glass } from './myticket/glass.js';
 import { dateField, timeField, typed } from './myticket/when.js';
 import { putPicture, mainPhoto, TYPES, FACE } from './myticket/picture.js';
 import { doorScreens, doorSays } from './myticket/door.js';
 import { plansScreens, offNow } from './myticket/plans.js';
 import { newId } from './newid.js';
+import { styled } from './styled.js';
 
 const $ = (id) => document.getElementById(id);
 const PHONE = matchMedia('(max-width: 760px)');
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let key = '';
 try { key = localStorage.getItem('nutpub-admin') || ''; } catch {}
+const first = window.first || {}; // asked for in the page's head already: each answer's used once
 const ask = async (method, path, data, more = {}) => {
-  const r = await fetch(path, { method, headers: { 'X-Admin': key, ...(data ? { 'Content-Type': 'application/json' } : {}) }, body: data ? JSON.stringify(data) : undefined, signal: more.keepalive ? undefined : AbortSignal.timeout(12_000), ...more });
-  const out = await r.json().catch(() => ({}));
+  const got = method === 'GET' && first[path]; delete first[path];
+  const r = got ? await got : await fetch(path, { method, headers: { 'X-Admin': key, ...(data ? { 'Content-Type': 'application/json' } : {}) }, body: data ? JSON.stringify(data) : undefined, signal: more.keepalive ? undefined : AbortSignal.timeout(12_000), ...more });
+  const out = got ? r.data : await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error([out.detail, out.error].find((t) => / /.test(t || '')) || 'That didn’t work. Try again.'), { status: r.status, ...out });
   return out;
 };
+
+// ---- The ticket: the guest's own page, in a phone (myticket/glass.js). Made first, so its page is on the way with the rest.
+const onTicket = glass($('tkt'), (go) => { if (['made', 'sale'].includes(view) && Q[go]) ask1(go, true); }, $('tkt').querySelector('iframe'));
+
+const BEBAS = '400 40px "Bebas Neue"'; const styles = styled(), letters = styles.then(() => document.fonts.load(BEBAS)).catch(() => {});
 
 // ---- What's here already. Only the artist, and only a night this page can make: a priced one from Plan gig is Plan gig's.
 let tipping;
 const tip = (text, stay = false) => { clearTimeout(tipping); $('tip').textContent = text; $('tip').hidden = !text; if (text && !stay) tipping = setTimeout(() => { $('tip').hidden = true; }, 2400); };
 const leave = async (to) => { location.replace(to); await new Promise(() => {}); };
+// Signing in: the page's head has traded the code already. It didn't work: the stage's own page says so, or lets them in as before.
+const signing = window.signing && await window.signing;
+if (window.signing && !signing) await leave(`/#h=${window.tried}`);
+if (signing) key = signing.key;
 // A phone signed in by the code on the laptop (Who's on the door?): the code is spent, and never stays in the address.
 const code = new URLSearchParams(location.hash.slice(1)).get('h');
 if (code) {
@@ -52,8 +65,12 @@ for (let tries = 0; ; tries++) {
 }
 tip('');
 if (info.role !== 'artist' || info.judge) await leave(info.role ? '/setup' : '/');
-if (info.updated && !info.making && !isFree(info.show)) await leave('/setup');
-await Promise.race([document.fonts.load('400 40px "Bebas Neue"').catch(() => {}), wait(1500)]);
+// The key every payment is locked to (artist-key.js): made here the first time, once the page is up, and never waited for except
+// by a price. In the browser they plan in, not on the door phone.
+let keying;
+const keyMade = () => (info.artistKey || code ? null : (keying ??= import('./artist-key.js').then((m) => m.artistKeyHere(key)).then((k) => { if (k) info.artistKey = k; }).catch(() => {}).finally(() => { keying = null; })));
+if (info.updated && !info.making && !isFree(info.show)) { await keyMade(); await leave('/setup'); }
+await styles; if (!document.fonts.check(BEBAS)) await Promise.race([letters, wait(1500)]);
 
 let S = stateOf(info);
 // A free night from Plan gig is out already, called off or its date gone too (server/myticket.js).
@@ -160,7 +177,7 @@ const Q = {
     h: () => 'How much is a ticket?',
     ask: () => [S.kind === 'room' ? el('div', { className: 'opts' }, opt('free', true, 'Free'), opt('free', false, 'I’ll set a price', { off: fixed() })) : null,
       S.free && S.kind === 'room' ? p('hint', fixed() ? 'Tickets are out, so it stays free.' : 'Free tickets cost you nothing.') : null,
-      priced(S) ? p('hint', `${info.freeOnly ? 'Demo for now. ' : ''}What you’ve typed goes with you.${draft ? '' : ' Your free tickets close.'}`) : null],
+    ], // a price: the button says it all (his, 29 Dec: nothing a first-timer has to work out)
   },
   pic: {
     h: () => 'Got a picture?',
@@ -186,7 +203,7 @@ function face(name) {
     const c = (v) => Math.round(Math.min(100, Math.max(0, v)) * 10) / 10;
     info.show = { ...info.show, poster: { ...info.show.poster, [kx]: c(x), [ky]: c(y) } };
     pending.poster = { ...pending.poster, [kx]: c(x), [ky]: c(y) };
-    ringAt(); drawPaper();
+    ringAt(); drawTicket(160);
     if (draft) { clearTimeout(timer); timer = setTimeout(() => save().catch(() => {}), 700); }
   };
   const ringAt = () => Object.assign(b.querySelector('i').style, { left: `${at().x}%`, top: `${at().y}%` });
@@ -214,24 +231,25 @@ file.onchange = async () => {
     if (FACE[got.name]) { const [x, y] = FACE[got.name]; info.show = { ...info.show, poster: { ...info.show.poster, [x]: 50, [y]: 24 } }; pending.poster = { ...pending.poster, [x]: 50, [y]: 24 }; await save().catch(() => {}); }
   } catch (e) { wrong = e.message; }
   busy = ''; sending = '';
-  if (view === 'q' && part === 'pic') draw('.next'); else drawPaper();
+  if (view === 'q' && part === 'pic') draw('.next'); else drawTicket();
 };
 
 // ---- The screens
 const canGo = () => OK[part](S) && !busy;
+const addPicture = () => (Object.values(info.pictures || {}).some(Boolean) ? null : btn('Add a picture', '', () => ask1('pic', true))); // a guest's page with none has no empty box to press
 // Open already, and pressed by mistake: everything as it was, nothing saved.
 const undo = () => { pending = {}; fresh(); home(); };
 const SCREENS = {
-  start: () => ['home', [h1('Make your first ticket'), btn('Start', 'next', () => { editing = false; ask1('who'); })]],
+  start: () => ['start done', [h1('Make your first ticket'), el('div', { className: 'nav flat' }, btn('Start', 'next', () => { editing = false; ask1('who'); }))]],
   q: () => {
     const q = Q[part];
     const onward = part === 'price' && priced(S);
-    const go = onward ? btn('Sell tickets or stream it', 'next', toPlanGig) : btn(editing ? 'Done' : 'Next', 'next', done, { disabled: !canGo() });
+    const go = onward ? btn('Set the price', 'next', toPlanGig) : btn(editing ? 'Done' : 'Next', 'next', done, { disabled: !canGo() });
     go.id = 'go';
     return ['', [editing ? null : p('count', `${ORDER.indexOf(part) + 1} of 5`), h1(q.h()), ...q.ask(), editing && q.folds ? q.folds() : null,
       nav(go, !editing ? btn('Back', 'plain', back) : !draft ? btn('Back', 'plain', undo) : onward ? btn('Back', 'plain', () => ask1('who', true)) : null, part === 'pic' && !editing && !S.pic ? btn('Later', 'plain', done) : null)]];
   },
-  made: () => ['done', [h1('That’s your ticket'), el('div', { className: 'nav flat' }, btn('Get my link', 'next', openNow, { id: 'open' })), p('hint', 'Press any part of the ticket to change it.')]],
+  made: () => ['done', [h1('That’s your ticket'), el('div', { className: 'nav flat' }, btn('Get my link', 'next', openNow, { id: 'open' })), p('hint', 'Press any part of the ticket to change it.'), addPicture() ? el('div', { className: 'links' }, addPicture()) : null]],
   // What it says and which button is amber: myticket/night.js. The doors are pressed once, wherever it's pressed: the door
   // phone presses it there, a laptop here, and both are the same doors (dr01). The door on the artist's own phone, and this is
   // it: straight to scanning. Otherwise Show Time, where the night is run.
@@ -244,16 +262,15 @@ const SCREENS = {
       open: (cls) => btn('Open the doors', cls, (e) => openDoors(e.currentTarget, to)), scan: (cls) => link('Scan tickets', cls, to, { onclick: pressedHere }), show: (cls) => link('Show Time', cls, to),
     };
     return ['done', [n.top ? p('count', n.top) : null, h1(n.head), n.say ? p('say', n.say) : null, el('div', { className: 'nav flat stack' }, press[n.amber]('next'), press[n.second]('second')),
-      p('url', address().replace(/^https?:\/\//, '')),
       moved ? p('hint', `Was ${dayShort(info.called.was)}. The ticket page says so.`) : null,
       n.amber === 'door' ? null : el('div', {}, p('lab', n.lab), el('ul', { className: 'jobs' }, el('li', {}, el('button', { type: 'button', id: 'door-job', onclick: door.open }, el('span', { textContent: night && d.any ? 'Door phone' : 'Set up a door phone' }), el('small', { className: look, textContent: now }))))),
-      el('div', { className: 'links' }, moved ? btn('Share the news', '', plans.news) : null, night && n.amber !== 'show' ? link('Show Time', '', '/show') : null, btn('Plans changed?', '', plans.open))]];
+      el('div', { className: 'links' }, moved ? btn('Share the news', '', plans.news) : null, night && n.amber !== 'show' ? link('Show Time', '', '/show') : null, addPicture(), btn('Plans changed?', '', plans.open))]];
   },
   // The night's over: how many came, and the next one. End night never pressed: it may have moved, so its tickets can still go with it.
   after: () => {
     const go = btn('Plan the next one', 'next', () => planNext(go));
     const n = nightOf({ S, taken, came: sold.came, door: door.state(), over: true });
-    return ['done', [p('count', dayShort(info.show.date)), h1(n.head), n.say ? p('say', n.say) : null,
+    return ['done after', [p('count', dayShort(info.show.date)), h1(n.head), n.say ? p('say', n.say) : null,
       el('div', { className: 'nav flat' }, go), p('hint', 'The same ticket, with a new date.'),
       el('div', { className: 'links' }, link(isEvent(S) ? 'The numbers' : 'The night’s numbers', '', '/takings'), !sold.closed && taken ? btn('It moved? Keep the tickets', '', () => newDate({ happened: 'no' })) : null)]];
   },
@@ -277,7 +294,46 @@ const address = () => `${location.origin}${info.path}`;
 const P = { ask, el, h1, p, btn, link, nav, pick, fold, folds, tip, save, address, again, count, newDate, saidSo, planNext, info: () => info, taken: () => taken, view: () => view, show: (v) => show(v), draw: (f) => draw(f), home: () => home(), undo: () => undo(), event: () => isEvent(S) };
 const door = doorScreens(P); const plans = plansScreens(P);
 Object.assign(SCREENS, door.screens, plans.screens);
-const drawPaper = () => drawTicket($('deck'), S, { pictures: info.pictures, poster: info.show.poster }, { live: ['made', 'sale'].includes(view) });
+
+// ---- The ticket, drawn. What's on it and when: myticket/guest.js.
+const EDGE = 16; // the phone's own, both sides; its shape is the demos' end screens' (412 by 850)
+let drawing;
+function drawTicket(after = 0) { clearTimeout(drawing); drawing = setTimeout(putTicket, after); }
+function putTicket() {
+  const cap = capOf({ view, S });
+  $('cap').textContent = cap; $('cap').hidden = !cap;
+  if (!$('show').offsetParent) return; // a phone with a job of its own on it
+  const night = guestOf({ S, info, view, draft, taken, came: sold.came });
+  const small = PHONE.matches, peek = small && view === 'q' ? part : '', card = night.v === 'torn', edge = small || card ? 0 : EDGE;
+  const room = innerHeight - $('desk').offsetTop - 32 - (cap ? 34 : 0), space = $('show').clientWidth;
+  const w = small ? space : Math.max(200, Math.min(360, room * (412 / 850), space - 8));
+  const k = (w - edge) / 412;
+  const t = $('tkt'), whole = Math.round((w * 850 / 412 - edge) / k), glassy = peek === 'pic' ? 300 : peek === 'price' && S.kind === 'both' ? 240 : 210; // two tickets, two prices: both in sight
+  const sized = (wide, high) => { t.style.width = `${wide + edge}px`; t.style.height = `${high + edge}px`; };
+  if (!card && (peek || !small)) { t.className = 'tkt phone'; sized(small ? space : 412 * k, peek ? glassy : whole * k); } // before the ticket's drawn, so nothing moves under a finger when it comes
+  const place = (f, at) => {
+    const through = (edge) => (at.lines || []).filter(([top, end]) => top + .5 < edge && end - .5 > edge);
+    let scale = k; let h = small ? Math.min(850, at.end) : whole; let y = 0;
+    if (card) { h = at.card; scale = small ? k : Math.min(.78, room / h, (space - 8) / 412); }
+    let tall = h * scale;
+    if (peek) { // on a phone, while it's asked about: a window on that part
+      tall = glassy;
+      const r = at.where[peek] || { top: 0, height: 0, end: 0 }, high = tall / scale;
+      // From the name down if what's asked is whole in it, or from what's asked: nothing cut through the middle at the top.
+      const from = [at.where.name, r].map((x) => x && x.top - 14).find((top) => top != null && r.end + 8 <= top + high) ?? r.top - 14;
+      if (peek !== 'pic') y = Math.max(0, Math.min(h - high, peek === 'name' ? r.top + r.height / 2 - high / 2 : from));
+      if (peek !== 'pic') for (let l; (l = through(y).map(([, end]) => end)).length && Math.max(...l) <= r.top + 6;) y = Math.max(...l) + 1; // nor a line above it
+    }
+    // A line the window would cut in half is covered, whole: the window keeps its height, so nothing under it moves.
+    const foot = y + tall / scale; let cut = foot;
+    if (peek) for (let l; (l = through(cut).map(([top]) => top).filter((top) => top > y + 24)).length;) cut = Math.min(...l) - 1;
+    t.style.setProperty('--foot', `${Math.max(0, foot - cut) * scale}px`);
+    t.className = `tkt ${card ? 'card' : 'phone'}`;
+    sized(small && !card ? space : 412 * scale, tall);
+    Object.assign(f.style, { top: `${-y * scale}px`, height: `${card ? h : small ? 850 : whole}px`, transform: `scale(${scale})` }); // as tall as it was measured at: a picture's size goes by it
+  };
+  onTicket.show({ night, w: 412, h: small || card ? 850 : whole, title: cap ? `Your ticket: ${cap.toLowerCase()}` : 'Your ticket', place });
+}
 function draw(focus = '') {
   const [cls, kids] = SCREENS[view]();
   const at = $('ask').contains(document.activeElement) ? document.activeElement.textContent : ''; // drawn again under a finger: it stays where it was
@@ -285,14 +341,16 @@ function draw(focus = '') {
   $('ask').replaceChildren(...kids.filter(Boolean));
   $('set').hidden = view === 'start';
   if (view === 'sale') $('desk').dataset.seen = asSeen();
-  typing();
-  drawFan();
+  document.body.classList.toggle('green', view === 'after');
+  clearTimeout(drawing); putTicket();
+  said();
   const to = focus ? $('ask').querySelector(focus) : at ? [...$('ask').querySelectorAll('a, button, summary')].find((x) => x.textContent === at) : null;
   to?.focus({ preventScroll: true });
 }
-// While something's typed: the ticket, whether Next can be pressed, and what a fold says it holds. Never the box itself.
-function typing() {
-  drawPaper();
+// While something's typed: the ticket (once the typing stops for a moment), whether Next can be pressed, and what a fold says
+// it holds. Never the box itself.
+function typing() { drawTicket(160); said(); }
+function said() {
   if (view !== 'q') return;
   if (!(part === 'price' && priced(S))) $('go').disabled = !canGo();
   if ($('gone')) { const why = S.date && S.date < today() ? 'That date has gone.' : doorsLate(S) ? 'Doors come before the start.' : ''; $('gone').textContent = why; $('gone').hidden = !why; }
@@ -300,7 +358,7 @@ function typing() {
 }
 // To a screen: at its top, with the place to type picked (a phone's own calendar isn't opened by itself).
 function show(v, at = '') {
-  view = v; part = at; open = ''; wrong = ''; fanOpen = false;
+  view = v; part = at; open = ''; wrong = '';
   draw();
   scrollTo(0, 0);
   const first = at === 'name' || (at === 'when' && typed()) ? $('ask').querySelector('input') : $('ask').querySelector('[data-first]');
@@ -338,7 +396,7 @@ async function toPlanGig() {
   if (!S.said.includes('price')) S.said.push('price');
   Object.assign(pending, FIELDS.kind(S), S.kind === 'room' ? { free: false } : {});
   $('go').disabled = true;
-  try { await save(); location.href = '/setup'; } catch { $('go').disabled = false; }
+  try { await save(); await keyMade(); location.href = '/setup'; } catch { $('go').disabled = false; }
 }
 async function openNow() {
   $('open').disabled = true;
@@ -360,32 +418,19 @@ async function openDoors(b, to) {
   try { await ask('POST', '/api/door/doors', { to: 'open', id: newId() }); location.href = to; } catch (e) { b.disabled = false; tip(e.status ? e.message : 'No signal. Press again.'); }
 }
 async function copy() {
-  try { await navigator.clipboard.writeText(address()); tip('Ticket link copied'); } catch { getSelection().selectAllChildren($('ask').querySelector('.url')); tip('Copy it from here.'); }
+  try { await navigator.clipboard.writeText(address()); return tip('Ticket link copied'); } catch {}
+  const at = $('ask').querySelector('.url') || p('url', address()); // only when this browser won't copy: something to copy by hand
+  $('ask').querySelector('.stack').after(at);
+  getSelection().selectAllChildren(at);
+  tip('Copy it from here.');
 }
 
-// ---- The fan's page itself, on a phone: the live one in a frame, where nothing can be pressed (ticketpage/base.js PREVIEW).
-let fanOpen = false;
-function drawFan() {
-  const can = ['made', 'sale'].includes(view);
-  if (!can) fanOpen = false;
-  $('see').hidden = !can;
-  $('see').textContent = fanOpen ? 'Back to the ticket' : PHONE.matches ? 'See the whole page' : 'See it on a phone';
-  $('pile').hidden = fanOpen && !PHONE.matches;
-  $('fan').hidden = !fanOpen;
-  $('fan').style.setProperty('--k', Math.max(.5, Math.min(.68, (innerHeight - 240) / 915)));
-  if (!fanOpen) $('fan').replaceChildren();
-  else if (!$('fan').firstChild) $('fan').append(el('iframe', { src: '/ticket', title: 'Your ticket page, as it looks on a phone' }));
-}
-$('see').onclick = () => { fanOpen = !fanOpen; drawFan(); if (!fanOpen) drawPaper(); };
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && fanOpen) { fanOpen = false; drawFan(); drawPaper(); $('see').focus(); }
   if (e.key === 'Enter' && !e.isComposing && view === 'q' && e.target.tagName === 'INPUT' && $('ask').contains(e.target)) { e.preventDefault(); e.target.blur(); if (!$('go').disabled) $('go').click(); else e.target.focus(); }
 });
-const press = (e) => { const g = e.target.closest('[data-go]'); if (g && ['made', 'sale'].includes(view)) ask1(g.dataset.go, true); };
-$('deck').addEventListener('click', press);
-$('deck').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(e); } });
-let width = innerWidth;
-addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; drawFan(); drawPaper(); } });
+// A phone's own bars fold away as it's scrolled: only its width counts there.
+let was = [innerWidth, innerHeight];
+addEventListener('resize', () => { const now = [innerWidth, innerHeight]; if (now[0] === was[0] && (PHONE.matches || now[1] === was[1])) return; was = now; drawTicket(120); });
 
 // ---- How many are taken, and who's on the door, while it's open and looked at. The day moves on by itself too.
 const asSeen = () => JSON.stringify([taken, today(), doorSays(door.state(), ''), !!sold.over, sold.doors?.is]);
@@ -400,3 +445,5 @@ setInterval(async () => {
 $('mark').href = location.host.includes('.') && !/^[\d.:]+$/.test(location.host) ? `${location.protocol}//${location.host.split('.').slice(1).join('.')}/` : '/';
 if (draft) door.load(); else { await door.load(); plans.ready(); }
 if (code && !draft) { if (!door.state().me) await ask('PUT', '/api/admin/crew/me', { on: true }).then(door.load).catch(() => {}); door.ready(); } else home();
+performance.mark('words');
+setTimeout(keyMade, 1200);

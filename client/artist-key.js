@@ -9,8 +9,8 @@ async function keyHere(adminKey, have, wallet, route) {
   const health = await fetch('/api/health').then((r) => r.json());
   const w = await openWallet(health.mint.url, wallet);
   const { publicKeyHex } = await w.coco.keyring.generateKeyPair();
-  const r = await fetch(route, { method: 'PUT', headers: { 'X-Admin': adminKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ pubkey: publicKeyHex }) });
-  return r.ok ? publicKeyHex : null;
+  const r = await fetch(route, { method: 'PUT', headers: { 'X-Admin': adminKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ pubkey: publicKeyHex, first: true }) });
+  return r.ok && (await r.json()).pubkey === publicKeyHex ? publicKeyHex : null; // another browser's got there first: theirs is the key
 }
 
 // The 12 words' code, for a page that also loads this file (the stage's home, session 74): one copy of recover.js per

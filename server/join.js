@@ -16,6 +16,7 @@ import { one, all, run, sql, batch, stageDb } from './db.js';
 import { json, body, now } from './http.js';
 import { checkCreate, challengeOk, spend, site } from './passkey.js';
 import { ADDRESS, reservedWord } from './reserved.js';
+import { TICKET_IN } from './landing.js';
 import { stageStub, stageLink, newLink, linkStage, checkArtist, usedKey, nameOf, fail, old, newAddCode } from './stages.js';
 import { REAL_MINT_URL } from './config.js';
 
@@ -143,6 +144,6 @@ export function mountJoin(route, admin) {
     const signIn = await stageStub(c.env, address).setup(address, null, true, inv.name, inv.mint || '');
     await linkStage(c.env, key, address);
     console.log(`artist joined by invite ${inv.id}: ${address}`);
-    return json({ stage: address, url: stageLink(c, address, signIn), name: key.name, link: await newLink(key.id) });
+    return json({ stage: address, url: stageLink(c, address, signIn, 'h', TICKET_IN), name: key.name, link: await newLink(key.id) });
   });
 }

@@ -1,5 +1,5 @@
-/* Your ticket (or01b), as drawn in ap01 and fp01: the dark table, one question at a time, and the paper ticket beside it
-   (paper.css). Amber is the next press, one at a time. */
+/* Your ticket (or01b; upright in up01b), as drawn in ap01 and up01: the dark table, one question at a time, and beside it the
+   guest's own page in a phone. Amber is the next press, one at a time. */
 @font-face { font-family: "Bebas Neue"; src: url(/fonts/BebasNeue-Regular.ttf) format("truetype"); font-display: swap; }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 100 700; font-display: swap; src: url(/fonts/IBMPlexSans-var-latin.woff2) format("woff2"); }
 :root { --cream: #f2e5ca; --smoke: #b8b0a1; --line: rgb(242 229 202 / .28); --hair: rgb(242 229 202 / .18); --bebas: "Bebas Neue", "Arial Narrow", sans-serif; --plex: "IBM Plex Sans", -apple-system, sans-serif; }
@@ -16,7 +16,7 @@ button, input { font-family: var(--plex); }
 .set { min-height: 44px; display: flex; align-items: center; color: var(--cream); font-size: 16px; text-decoration: none; }
 .set:hover { text-decoration: underline; text-underline-offset: 4px; }
 
-.desk { flex: 1; width: 100%; max-width: 1160px; margin: 0 auto; padding: 24px 20px 40px; display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr); gap: 72px; align-items: center; }
+.desk { flex: 1; width: 100%; max-width: 1160px; margin: 0 auto; padding: 12px 20px 20px; display: grid; grid-template-columns: minmax(0, 500px) minmax(0, 1fr); gap: 72px; align-items: center; }
 .ask { min-height: 400px; display: flex; flex-direction: column; justify-content: center; gap: 20px; }
 .ask h1 { overflow-wrap: anywhere; margin: 0; font: 400 60px/.95 var(--bebas); letter-spacing: .02em; text-wrap: balance; }
 .ask h1:focus { outline: 0; } /* moved to for a screen reader, never pressed */
@@ -85,49 +85,30 @@ button, input { font-family: var(--plex); }
 .qr { width: 148px; height: 148px; padding: 6px; border-radius: 10px; background: #efe3c8; display: block; }
 .more summary { overflow-wrap: anywhere; } .more summary small { flex: none; max-width: 60%; }
 
-/* ---- The ticket: paper.css's, with a picture of any shape on its right, and each part pressable once it's whole. */
-.show .pt-name { white-space: normal; overflow-wrap: anywhere; line-height: .9; }
-.show .pt-w > .words { flex: 1; } .show .pt-w { gap: 14px; }
-.show .pt-bits { display: block; } .show .pt-bits [data-go] { display: block; }
-.show .pt-bits :is(.pt-day, .pt-time, .pt-place) { overflow: hidden; text-overflow: ellipsis; }
-.show .pt-place { display: block; } .show .pt-big { display: inline-block; margin-top: 2px; }
-.show .faint, .show .blank { color: rgb(26 20 8 / .36); } .show .gig :is(.faint, .blank) { color: rgb(242 229 202 / .5); }
-.show .pt-art { flex: none; object-fit: contain; border-radius: 6px; filter: none; } .show svg.pt-art { border-radius: 0; }
-.show .gig .pt-b { background: #0d0c0b; }
-.show .gig .pt-b::before { content: ""; position: absolute; inset: 0 0 0 40%; background: linear-gradient(90deg, #0d0c0b, rgb(13 12 11 / .45) 26%, transparent 52%), var(--photo) var(--face, 50% 24%)/cover no-repeat; }
-.show .gig .words { max-width: 58%; } .show .gig .spot { position: absolute; right: -24px; top: -20px; bottom: -20px; width: 40%; }
-.show .gig .pt-name { line-height: .87; }
-.prices { display: flex; gap: 18px; margin-top: 4px; } .prices span { font: 400 36px/.95 var(--bebas); } .prices small { display: block; font: 400 14px/1.2 var(--plex); }
-.show .pt { cursor: default; }
-.live [data-go] { cursor: pointer; border-radius: 6px; outline: 1.5px dashed transparent; outline-offset: 4px; }
-.live .pt-bits [data-go] { width: fit-content; max-width: 100%; }
-.live [data-go]:is(:hover, :focus-visible) { outline-color: currentColor; }
-.live .spot { outline-offset: -8px; }
-.see { display: block; margin: 26px auto 0; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+/* ---- The ticket: the guest's page in a phone, the shape and edge of the demos' end screens (try.css .try-phone). Its size is
+   client/myticket.js's: as big as the window has room for. After the night, the torn ticket alone. */
+.show { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.cap { margin: 0; font-size: 15px; color: var(--smoke); }
+.tkt { position: relative; flex: none; max-width: 100%; }
+.tkt iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; color-scheme: dark; } .tkt iframe.wait { opacity: 0; pointer-events: none; }
+.tkt.phone { border: 8px solid #0b0d12; border-radius: 36px; overflow: hidden; background: #1c1611; box-shadow: 0 0 0 1.5px rgb(242 229 202 / .28), 0 34px 60px rgb(0 0 0 / .55); }
+.tkt.phone::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--foot, 0px); background: #1c1611; pointer-events: none; }
+.tkt.card { filter: drop-shadow(0 18px 28px rgb(0 0 0 / .5)); }
+.start .tkt { opacity: .9; }
+body.green { background: radial-gradient(ellipse 62% 58% at 50% 66%, #1f3a2c 0, #15261d 38%, #0e1713 78%) #0e1713; } /* after: bottle green, as every after */
 
-/* The fan's page itself, in a phone 412 × 915. */
-.fan { --k: .61; box-sizing: content-box; width: calc(412px * var(--k)); height: calc(915px * var(--k)); margin: 0 auto; border: 8px solid #0b0806; border-radius: 38px; overflow: hidden; background: #1c1611; box-shadow: 0 0 0 1px rgb(242 229 202 / .22), 0 24px 50px rgb(0 0 0 / .55); }
-.fan iframe { display: block; width: 412px; height: 915px; border: 0; background: #1c1611; transform: scale(var(--k)); transform-origin: 0 0; }
-
-/* The start: the question over a blank ticket, both in the middle. */
-.home { grid-template-columns: 1fr; justify-items: center; align-content: center; gap: 56px; }
-.home .ask { align-items: center; text-align: center; min-height: 0; gap: 34px; } .home .show { width: min(560px, 100%); }
 .tip { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 31; margin: 0; padding: 10px 18px; border-radius: 10px; background: var(--cream); color: #1a1408; font-weight: 600; font-size: 15px; box-shadow: 0 8px 24px rgb(0 0 0 / .5); max-width: calc(100vw - 32px); }
 .tip.up { bottom: 90px; }
 
-@media (min-width: 761px) and (max-width: 1000px) { .row.date > :first-child { flex: 1.45; } .desk { gap: 36px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .home { grid-template-columns: 1fr; } .ask h1 { font-size: 48px; } .show .pt-art { width: 96px; height: 96px; } }
+@media (min-width: 761px) and (max-width: 1000px) { .row.date > :first-child { flex: 1.45; } .desk { gap: 36px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ask h1 { font-size: 48px; } }
 @media (max-width: 760px) {
   .top { padding: 18px 20px 0; } .mark { font-size: 30px; }
-  .desk { grid-template-columns: 1fr; gap: 30px; padding: 16px 20px max(24px, env(safe-area-inset-bottom)); align-items: start; align-content: start; }
-  .show { order: 0; } .ask { order: 1; min-height: 0; gap: 16px; justify-content: flex-start; } .ask h1 { font-size: 44px; }
-  .home .show { order: 2; } .solo .show { display: none; } .solo { align-items: start; } .withqr { grid-template-columns: 1fr; } .withqr :is(.qr, .second) { justify-self: center; }
+  .desk { grid-template-columns: 1fr; gap: 18px; padding: 8px 20px max(24px, env(safe-area-inset-bottom)); align-items: start; align-content: start; }
+  .show { order: 0; gap: 8px; } .done .show { order: 2; } .ask { order: 1; min-height: 0; gap: 16px; justify-content: flex-start; } .ask h1 { font-size: 44px; }
+  .solo .show { display: none; } .solo { align-items: start; } .withqr { grid-template-columns: 1fr; } .withqr :is(.qr, .second) { justify-self: center; }
   .say { font-size: 18px; } .opt { min-height: 58px; padding: 9px 16px; font-size: 17px; }
   .nav { margin-top: 6px; } .next { flex: 1; } .nav .plain { order: -1; }
   .stack { flex-direction: column; align-items: stretch; gap: 8px; } .stack :is(.next, .second) { flex: none; width: 100%; }
-  .see { margin: 14px auto 0; }
-  .show .gig .spot { right: -16px; top: -14px; bottom: -14px; }
-  .fan { position: fixed; inset: 0; z-index: 20; width: auto; height: auto; border: 0; border-radius: 0; box-shadow: none; padding-bottom: 80px; }
-  .fan iframe { width: 100%; height: 100%; transform: none; }
-  .fan:not([hidden]) ~ .see { position: fixed; z-index: 21; left: 20px; right: 20px; bottom: 14px; margin: 0; min-height: 52px; background: #1c1611; border: 1px solid rgb(242 229 202 / .4); border-radius: 12px; text-decoration: none; }
+  .tkt.phone { border: 0; border-radius: 16px; box-shadow: 0 0 0 1px rgb(242 229 202 / .22), 0 14px 30px rgb(0 0 0 / .4); }
 }
 @media (max-width: 400px) { .set { font-size: 15px; } .row.place > :first-child { flex: 2; } }

@@ -7,7 +7,7 @@ import { stepAt, STEP } from '../../server/totp.js';
 import { frameSay, frameRun } from '../qframe.js';
 import { dropMe } from '../kept-ticket.js';
 import { keepPage, dropPage, freshen, wasKept } from '../keep-page.js';
-import { $, body, PREVIEW, SAVED, PHONE, SIDEWAYS, offline, ukNow, info, show, walletCards, path, AS, kind, FREE, DEMO, called, OFF, place, skew, myDoor, door, setDoor } from './base.js';
+import { $, body, PREVIEW, HELD, PHONE, SIDEWAYS, offline, ukNow, info, show, walletCards, path, AS, kind, FREE, DEMO, called, OFF, place, skew, myDoor, door, setDoor } from './base.js';
 import { DEMO_WORDS } from '../demo.js';
 import { COLOURS, SHOT, nightDay, mapInto } from './gig.js';
 import { view, render } from '../ticketpage.js';
@@ -76,7 +76,7 @@ function bought() {
   // The phone's own wallet: Apple on an iPhone, Google on Android, both on a laptop. The card is the reminder (no QR:
   // a card's QR can't change); the way in stays this page's QR. Only for a venue ticket with the door check on.
   const local = /(^|\.)localhost$/.test(location.hostname);
-  const wallets = room && show.door?.on && door.code && !done ? walletsFor(SAVED ? 'iPhone' : navigator.userAgent) : [];
+  const wallets = room && show.door?.on && door.code && !done ? walletsFor(HELD ? 'iPhone' : navigator.userAgent) : [];
   $('wallet-apple').hidden = !(wallets.includes('apple') && (walletCards.apple || local));
   $('wallet-google').hidden = !(wallets.includes('google') && (walletCards.google || local));
   // A phone shows only its own wallet: plain words then. Android has two ways, so each says which.
@@ -194,4 +194,4 @@ export function receivedStart() {
 }
 const ticketWords = (amount, later = false) => (later ? W.laterTicket(amount, kind, false) : kind === 'home' ? W.online(amount) : W.venue(amount, false, show.artist));
 
-export { bought, keepTicket, landed, ticketWords };
+export { bought, doorQr, keepTicket, landed, ticketWords };

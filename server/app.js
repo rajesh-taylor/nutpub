@@ -28,6 +28,7 @@ import { mountWallet } from './wallet.js';
 import { mountGoogleWallet } from './gwallet.js';
 import { mountPasskeys } from './passkey.js';
 import { mountHandoff } from './handoff.js';
+import { landsOn, FIRST } from './landing.js';
 import { mountNostr } from './nostr.js';
 import { mountNutzaps, nutzapInfo } from './nutzap.js';
 import { mountNostrLive, practiceGig } from './nostrlive.js';
@@ -53,15 +54,24 @@ const redirect = (to) => (c) => Response.redirect(new URL(to, c.url), 301);
 // it at once. No strip across the top since fr01: whatever is a Demo says so itself, beside its price.
 // No other site can show a page inside its own (a press there could be a trick); Show Time, Plan gig and the Mod page show ours.
 const OURS = { 'Content-Security-Policy': "frame-ancestors 'self'", 'X-Frame-Options': 'SAMEORIGIN' };
+// Every piece of script a page starts from, named in its head (scripts/needs.js): asked for at once, not one after another.
+let NEEDS;
+const needs = () => (NEEDS ??= ASSETS.fetch(new URL('https://site/js/needs.json')).then((r) => (r.ok ? r.json() : {})).catch(() => { NEEDS = null; return {}; }));
+const preload = (list = []) => list.map((f) => `<link rel="modulepreload" href="/js/${f}">`).join('');
 const page = (file) => async (c) => {
   const res = await ASSETS.fetch(new URL(`/${file}`, c.url));
   if (!res.ok) return null;
   let html = await res.text();
   html = html.replace(/(["'])(\/(?:[a-z-]+\.css|(?:js\/)?[a-z-]+\.js))\1/g, `$1$2?v=${VERSION}$1`);
+  const all = await needs();
+  const pieces = new Set([...html.matchAll(/<script type="module"[^>]* src="\/js\/([a-z-]+\.js)\?/g), ...html.matchAll(/\bimport [^;'"]+ from '\/js\/([a-z-]+\.js)\?/g)].flatMap((m) => all[m[1]] || []));
+  if (file === 'ticket.html' && c.url.searchParams.has('mine')) for (const f of all.look || []) pieces.add(f); // in Your ticket's phone (up01b)
+  if (pieces.size) html = html.replace('</head>', () => `${preload([...pieces])}\n</head>`);
   html = html.replace(/<head[^>]*>/, (m) => m + speedTag(c.url)); // session 73: localhost only, with ?speed
   const demo = file === 'index.html' && !!(await tryNow()); // a demo's show (dg01e2)
   // The new show page (dg01e3), on a demo only until sp01: the same page with its own styles, and client/viewer/watch.js lays it out.
   if (demo) html = html.replace('/app.css?', '/watch.css?').replace('<body class="viewer"', '<body class="viewer watch"');
+  if (file === 'stage.html' && stageDb().kept) html = html.replace('<html lang="en">', '<html lang="en" class="own">'); // an artist's own stage: straight on, nothing navy on the way
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...OURS } });
 };
 route('GET', '/pocket.html', redirect('/wallet.html')); // its name before 6 Oct
@@ -205,9 +215,16 @@ route('GET', '/api/admin/setlist', crew, attempt(async (c) => {
   const passkey = stageDb()?.id ? await kv.get('artist-passkey', null) : undefined;
   // role: which of the artist's pages this browser sees (session 55); crew: the producer's name, for their chip.
   const role = await roleOf(c);
-  return { setlist: list, path, fan: ['longy', 'frankie'].includes(list?.at) ? `${path}?as=home` : path, closes: closesAt(stageDb()?.made), passkey: role === 'artist' ? passkey : undefined, role, ...(role === 'producer' ? { crew: (await producerOf(c)).name } : {}) };
+  return { setlist: list, path, fan: ['longy', 'frankie'].includes(list?.at) ? `${path}?as=home` : path, closes: closesAt(stageDb()?.made), passkey: role === 'artist' ? passkey : undefined, role, ...(role === 'artist' && !list ? await landsOn((await current(c)).show) : {}), ...(role === 'producer' ? { crew: (await producerOf(c)).name } : {}) };
 }));
-mountHandoff(route, admin); // Sign in on your phone: a one-time QR on Plan gig
+mountHandoff(route, admin, async (c, key, first) => {
+  if (!stageDb().kept) return {};
+  const at = await landsOn((await current(c)).show);
+  if (!first || at.to !== '/my-ticket') return at;
+  // Your ticket itself is asking: what it starts from comes with the key, in the one answer.
+  const ask = (path) => serve(new Request(new URL(path, c.url), { headers: { 'X-Admin': key } }), c.env).then(async (r) => [path, { ok: r.ok, status: r.status, data: await r.json() }]).catch(() => null);
+  return { ...at, first: Object.fromEntries((await Promise.all(FIRST.map(ask))).filter(Boolean)) };
+}); // Sign in on your phone: a one-time QR on Plan gig
 route('GET', '/api/admin/templates', crew, attempt(() => listTemplates()));
 // A producer's template keeps the artist's splits in it, so the artist loading it later loses nothing.
 route('POST', '/api/admin/templates', crew, attempt(async (c) => {
@@ -274,13 +291,16 @@ async function ticketPage(c) {
   const first = JSON.stringify({ info, stage, soldOut: full }).replace(/</g, '\\u003c');
   // The page's picture (tp09): a phone's or a laptop's, whichever this screen shows (client/ticketpage.js).
   const attr = (u) => String(u).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-  const [onPhone, onLaptop] = ['phone', 'laptop'].map((w) => attr(shotOf(info.show, info, w).url));
+  const mine = c.url.searchParams.has('mine'); // in Your ticket's phone (up01b): no picture yet is none, never the demo's
+  const [onPhone, onLaptop] = ['phone', 'laptop'].map((w) => attr(shotOf(info.show, mine ? { ...info, bare: true } : info, w).url));
   const head = !onPhone ? '' : onPhone === onLaptop ? `<link rel="preload" as="image" href="${onPhone}" fetchpriority="high">`
     : `<link rel="preload" as="image" href="${onPhone}" media="(max-width: 760px)" fetchpriority="high">\n<link rel="preload" as="image" href="${onLaptop}" media="(min-width: 761px)" fetchpriority="high">`;
   // A demo's last screen (dg01c): its paper tickets. No other gig's page asks for them.
+  const small = mine && onPhone ? `\n<link rel="preload" as="image" href="${attr(shotOf(info.show, { ...info, bare: true }, 'phone').small)}">` : ''; // the ticket's own, asked for with the page
   const paper = info.demo ? ['paper', 'try'].map((f) => `\n<link rel="stylesheet" href="/${f}.css?v=${VERSION}">`).join('') : '';
+  const look = mine ? `\n<link rel="stylesheet" href="/look.css?v=${VERSION}">` : '';
   let html = await res.text();
-  html = html.replace('</head>', () => `${head}${paper}\n</head>`).replace('<script type="module"', () => `<script type="application/json" id="tp-first">${first}</script>\n  <script type="module"`); // as functions: a $ in the artist's words is only a $
+  html = html.replace('</head>', () => `${head}${small}${paper}${look}\n</head>`).replace('<script type="module"', () => `<script type="application/json" id="tp-first">${first}</script>\n  <script type="module"`); // as functions: a $ in the artist's words is only a $
   return new Response(html, { headers: res.headers });
 }
 

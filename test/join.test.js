@@ -104,7 +104,7 @@ test('an invite works once: the artist picks an address, makes a passkey and get
   const out = await join(inv.code, 'sam-sings', p);
   assert.equal(out.status, 200);
   assert.equal(out.stage, 'sam-sings');
-  assert.equal(out.url, `https://sam-sings.thenutpub.com/#h=${'c'.repeat(32)}`);
+  assert.equal(out.url, `https://sam-sings.thenutpub.com/my-ticket?in#h=${'c'.repeat(32)}`); // straight onto Your ticket
   assert.match(out.link, /^[0-9a-f]{32}$/);
   assert.deepEqual(made, [['sam-sings', 'sam-sings', null, true, 'Sam', '']]); // kept: no example gigs; the test mint
   assert.equal(kind('sam-sings'), 'artist');

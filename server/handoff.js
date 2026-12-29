@@ -27,10 +27,12 @@ export async function takeHandoff(code, at = Date.now()) {
   return adminKey();
 }
 
-export function mountHandoff(route, admin) {
+// landsOn: where this stage goes next (app.js), said with the key so the page needn't ask again. first: and what that page starts from.
+export function mountHandoff(route, admin, landsOn = async () => ({})) {
   route('POST', '/api/admin/handoff', admin, async (c) => json({ code: await makeHandoff(Date.now(), { door: (await body(c))?.door === true }), ms: HANDOFF_MS }));
   route('POST', '/api/handoff', async (c) => {
-    const key = await takeHandoff((await body(c))?.code);
-    return key ? json({ key }) : json({ error: 'handoff', detail: 'That code has been used or has run out: make a new one on Plan gig.' }, 403);
+    const { code, first } = (await body(c)) || {};
+    const key = await takeHandoff(code);
+    return key ? json({ key, ...(await landsOn(c, key, first === true)) }) : json({ error: 'handoff', detail: 'That code has been used or has run out: make a new one on Plan gig.' }, 403);
   });
 }

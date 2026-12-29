@@ -10,6 +10,7 @@ import { serve } from './app.js';
 import { useStream, stopPractice, closeStream } from './live.js';
 import { dropPhotos } from './photo.js';
 import { makeHandoff } from './handoff.js';
+import { landsOn, TICKET_IN } from './landing.js';
 import { closeNights } from './closing.js';
 import { setlist } from './setlist.js';
 import { seedRate } from './rate.js';
@@ -103,7 +104,7 @@ export class Stage extends DurableObject {
       const now = await stageNow(show);
       const state = list?.only && list.done?.includes(list.at) ? 'done' : now === 'closed' ? 'over' : now === 'on' ? 'on' : 'soon';
       return { gig: list?.only ? list.at : null, artist: show.artist || '', venue: String(show.venue || '').split(',')[0].trim(), state,
-        ...(crew ? { crew: crew.code, role: crew.role } : { code: await makeHandoff() }) };
+        ...(crew ? { crew: crew.code, role: crew.role } : { code: await makeHandoff(), ...(db.kept && !list && (await landsOn(show)).to === '/my-ticket' ? { path: TICKET_IN } : {}) }) };
     });
   }
   // An invite from Cellar (session 55), from thenutpub.com/crew: what it's for, then, with the invitee's passkey, spent.

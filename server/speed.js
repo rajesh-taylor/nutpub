@@ -61,6 +61,7 @@ const TAG = `<script>(() => {
       page: S.page, w: innerWidth, ua: navigator.userAgent, type: nav.type, ttfb: ms(nav.responseStart), html: kb(nav.encodedBodySize || 0),
       fcp: S.paint['first-contentful-paint'] ?? null, lcp: S.lcp ?? null, dcl: ms(nav.domContentLoadedEventEnd), load: ms(nav.loadEventEnd),
       press: S.press ?? null, pressOn: S.pressOn || null, wallet: S.wallet,
+      marks: Object.fromEntries(performance.getEntriesByType('mark').map((m) => [m.name, ms(m.startTime)])),
       bytes: Object.fromEntries(Object.entries(g).map(([k, t]) => [k, t.n + ' ' + kb(t.wire) + ' wire ' + kb(t.body) + ' body ' + kb(t.raw) + ' raw' + (t.cached ? ' ' + t.cached + ' cached' : '')])),
       api: Object.fromEntries(Object.entries(api).map(([p, a]) => [p, a.n + 'x avg ' + ms(a.sum / a.n) + ' max ' + ms(a.max)])), big,
     };
@@ -73,6 +74,7 @@ const TAG = `<script>(() => {
     box.textContent = 'paint ' + out.fcp + ' ms · press ' + (out.press ?? out.dcl) + ' ms' + (S.wallet.length ? ' · wallet ' + S.wallet.join(' ') : '') + '\\n' + Object.entries(out.bytes).map(([k, v]) => k + ' ' + v.split(' wire')[0].replace(/^\\d+ /, (n) => n + 'x ')).join(' · ');
   }
   addEventListener('load', () => setTimeout(send, 15000));
+  addEventListener('pagehide', () => { if (!S.sent) send(); }); // left before then
 })();</script>`;
 
 export const speedTag = (url) => (local(url) ? TAG : '');
@@ -85,6 +87,6 @@ export async function speedLog(c) {
   try { s = JSON.parse(await c.req.text()); } catch { return new Response(null, { status: 400 }); }
   const bytes = Object.entries(s.bytes || {}).map(([k, v]) => `${k}=${v}`).join(' | ');
   const api = Object.entries(s.api || {}).map(([k, v]) => `${k} ${v}`).join(' | ');
-  console.log(`SPEED ${browser(s.ua)} w${s.w} ${s.page} ${s.type} ttfb=${s.ttfb} fcp=${s.fcp} lcp=${s.lcp} dcl=${s.dcl} load=${s.load} press=${s.press}(${s.pressOn}) wallet=${(s.wallet || []).join(',') || '-'} html=${s.html}\n  bytes: ${bytes}\n  api: ${api || '-'}\n  big: ${(s.big || []).join(' ')}`);
+  console.log(`SPEED ${browser(s.ua)} w${s.w} ${s.page} ${s.type} ttfb=${s.ttfb} fcp=${s.fcp} lcp=${s.lcp} dcl=${s.dcl} load=${s.load} press=${s.press}(${s.pressOn}) wallet=${(s.wallet || []).join(',') || '-'}${Object.entries(s.marks || {}).map(([k, v]) => ` ${k}=${v}`).join('')} html=${s.html}\n  bytes: ${bytes}\n  api: ${api || '-'}\n  big: ${(s.big || []).join(' ')}`);
   return new Response(null, { status: 204 });
 }

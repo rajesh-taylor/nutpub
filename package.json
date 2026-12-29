@@ -13,7 +13,8 @@
     "media": "rm -rf public/set-media && cp -R media/set public/set-media && if [ -d media/sets ]; then cp -R media/sets public/set-media/sets; fi",
     "setup": "node scripts/setup.js",
     "check": "node scripts/check.js",
-    "pages": "node scripts/pages.js && node scripts/typing.js && node scripts/my-ticket.js && node scripts/door-open.js && node scripts/one-scan.js && node scripts/links.js && node scripts/try.js",
+    "pages": "node scripts/pages.js && node scripts/typing.js && node scripts/my-ticket.js && node scripts/my-ticket-frame.js && node scripts/door-open.js && node scripts/one-scan.js && node scripts/links.js && node scripts/try.js",
+    "loads": "node scripts/loads.js",
     "no-signal": "node scripts/no-signal.js",
     "moving": "node scripts/moving.js",
     "two-tabs": "node scripts/two-tabs.js",
@@ -22,7 +23,7 @@
     "live-check": "node scripts/live-check.js",
     "test": "node --test test/*.test.js",
     "cut-set": "sh scripts/cut-set.sh",
-    "build": "rm -rf public/js && esbuild client/wallet-page.js client/viewer.js client/bar.js client/night.js client/barstrip.js client/money.js client/showtime.js client/door.js client/qr.js client/screen.js client/front-door.js client/artist-key.js client/upfront.js client/cellar.js client/recover.js client/chatstrip.js client/mute.js client/mod.js client/ask.js client/gifts.js client/asides.js client/refund-line.js client/ticketpage.js client/myticket.js client/practice.js client/poster.js client/ticketview.js client/colour.js --bundle --format=esm --target=es2022 --minify --sourcemap=external --splitting --chunk-names=chunks/[name]-[hash] --outdir=public/js"
+    "build": "rm -rf public/js && esbuild client/wallet-page.js client/viewer.js client/bar.js client/night.js client/barstrip.js client/money.js client/showtime.js client/door.js client/qr.js client/screen.js client/front-door.js client/artist-key.js client/upfront.js client/cellar.js client/recover.js client/chatstrip.js client/mute.js client/mod.js client/ask.js client/gifts.js client/asides.js client/refund-line.js client/ticketpage.js client/myticket.js client/practice.js client/poster.js client/ticketview.js client/colour.js --bundle --format=esm --target=es2022 --minify --sourcemap=external --splitting --chunk-names=chunks/[name]-[hash] --metafile=public/js/made.json --outdir=public/js && node scripts/needs.js"
   },
   "dependencies": {
     "@cashu/cashu-ts": "5.0.0-rc.4",
