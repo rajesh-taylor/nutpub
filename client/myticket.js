@@ -240,7 +240,8 @@ const addPicture = () => (Object.values(info.pictures || {}).some(Boolean) ? nul
 // Open already, and pressed by mistake: everything as it was, nothing saved.
 const undo = () => { pending = {}; fresh(); home(); };
 const SCREENS = {
-  start: () => ['start done', [h1('Make your first ticket'), el('div', { className: 'nav flat' }, btn('Start', 'next', () => { editing = false; ask1('who'); }))]],
+  start: () => ['start done', [h1('Make your first ticket'), el('div', { className: 'nav flat' }, btn('Start', 'next', () => { editing = false; ask1('who'); })),
+    p('hint', 'Ticketing for free gigs and free meetups is live. Priced tickets, live streaming, tips in demo only.')]], // his words (tu01)
   q: () => {
     const q = Q[part];
     const onward = part === 'price' && priced(S);

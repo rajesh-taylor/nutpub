@@ -132,8 +132,11 @@ async function run(engine, joiner) {
     await go(p);
     ok('it starts with one press', (await h1(p)) === 'Make your first ticket' && (await p.locator('#ask button').count()) === 1);
     ok('the invite’s name is on the ticket', /pudding lane bakers/i.test((await fits(p)).text));
+    const says = 'Ticketing for free gigs and free meetups is live. Priced tickets, live streaming, tips in demo only.';
+    ok('what’s live and what’s a demo is said under Start', await p.locator('#ask').evaluate((e, x) => { const at = [...e.querySelectorAll('p')].find((y) => y.textContent === x); return !!at && at.getBoundingClientRect().top >= e.querySelector('.next').getBoundingClientRect().bottom; }, says), says);
     await look(p, 'start');
     await press('.next');
+    ok('and gone once Start is pressed', !/free gigs and free meetups/.test(await p.locator('body').innerText()));
     ok('Next waits for an answer', await p.locator('#go').isDisabled());
     await press('[data-pick="kind:room"]'); await look(p, 'who'); await press('#go');
     ok('the name is there, and picked to type in', (await p.evaluate(() => document.activeElement.value)) === 'Pudding Lane Bakers');
