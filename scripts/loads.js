@@ -25,6 +25,7 @@ export const PAGES = [
   { name: 'Home', at: 'front', path: '/', limit: [500, 700, 400, 450] },
   { name: 'Join', at: 'front', path: '/join', limit: [500, 700, 400, 450] },
   { name: 'Support', at: 'front', path: '/support', limit: [500, 700, 400, 450] },
+  { name: 'Free meetups', at: 'front', path: '/meetups', there: '.four figure:last-child img', limit: [500, 1000, 400, 450, 150, 60] },
   { name: 'Signing in', at: 'soon', path: 'code', there: '#tkt iframe:not(.wait)', limit: [800, 1400, 500, 700, 150, 60] },
   { name: 'The stage’s own address', at: 'soon', path: '/', key: true, there: '#tkt iframe:not(.wait)', limit: [900, 1500, 500, 700, 400, 400] },
   { name: 'Your ticket', at: 'soon', path: '/my-ticket', key: true, there: '#tkt iframe:not(.wait)', limit: [600, 1200, 350, 500, 150, 60] },

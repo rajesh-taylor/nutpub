@@ -187,16 +187,33 @@ GIGS.bakers = { photos: { logo: '/logos/pudding-lane-bakers.png' },
     description: 'Bring a loaf. Take home somebody else’s.', streams: '19:00', lastOrders: '21:30',
     ticket: { on: true, free: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
   } };
-// dg01b, Late Night Ravens (fp01): a paid event with a logo and no photo, room only, from 11pm to 3am. £15 or 39,000 sats:
-// the sats are its own (Plan gig's lock), as the homepage says that very number. A made-up group in a made-up place.
+// Late Night Ravens (fp01; £15 until fm01, 29 Dec): a free meetup with a logo and no photo, the room only, from 11pm to 3am. A
+// made-up group in a made-up place. The Free meetups page shows it with the Bakers.
 GIGS.ravens = { photos: { logo: '/logos/late-night-ravens.png' },
   colours: { edge: '#435adb', eye: '#2642d9', ground: '#262a40' },
   day: 6,
   show: {
-    artist: 'Late Night Ravens', page: 'late-night-ravens', support: 'Ceremony of the Keys', venue: 'The Last Perch, Tower Hill', town: 'London', capacity: 120,
+    artist: 'Late Night Ravens', page: 'late-night-ravens', meetup: true, venue: 'The Last Perch, Tower Hill', town: 'London', capacity: 60,
     streams: '23:00', lastOrders: '03:00',
-    ticket: { on: true, price: 39000, fiat: 15, locked: true }, door: { on: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
+    ticket: { on: true, free: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null },
   } };
+// Two spares (Rajesh, 29 Dec), linked from nowhere: for a demo day or a pitch, by their own addresses. One ticket each, for the
+// room, nothing online: there's no film of the black shirt night. His to swap: the photos (their colours, and where his face is,
+// go with them) and the place. All of it is here.
+const BLACK_SHIRT = { photos: { tall1: '/img/longy-room-face.jpg', wide1: '/img/longy-room-wide.jpg' }, colours: { edge: '#4f43db', eye: '#3526d9' } };
+const BLACK_SHIRT_FACE = { x: 59, y: 24, tx: 50, ty: 24 };
+const PICKLE = { venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG', capacity: 120 };
+const ROOM_ONLY = { door: { on: true }, stream: { mode: 'off', perMinute: null, freeMinutes: null } };
+// /try/room: a plain paid night, £50 or 130,000 sats (£50, not £15: "I need to get people to price themselves properly").
+GIGS.room = { ...BLACK_SHIRT, day: 6, show: {
+  artist: 'Longy', page: 'longy', ...PICKLE, streams: '20:00', lastOrders: '23:00',
+  ticket: { on: true, price: 130000, fiat: 50, locked: true }, ...ROOM_ONLY, poster: BLACK_SHIRT_FACE,
+} };
+// /try/vip: a conference's after party. The conference pays for the places, and whoever has its VIP pass gets a ticket.
+GIGS.vip = { ...BLACK_SHIRT, day: 5, show: {
+  artist: 'Longy', page: 'longy', ...PICKLE, streams: '22:00', lastOrders: '01:00', description: 'The VIP after party. £50, included with your VIP pass.',
+  ticket: { on: true, free: true }, ...ROOM_ONLY, poster: BLACK_SHIRT_FACE,
+} };
 // dg01b, Longy at The Fickle Pickle (fp01): £60 or 156,000 sats, with the photos of 24 Dec. `longy` is gig 1's name above, so
 // its address is /try/ficklepickle. dg01e2: Watch online too, £10 or 26,000 sats (a pound is 2,600 sats on every demo): the 90
 // seconds of his own set that gig 1 plays, and a chat that comes in as it goes.
@@ -296,11 +313,11 @@ GIGS.byminute = { photos: { wide1: '/img/frankie-wide.jpg' },
     { after: 270, text: 'Best seat in the house, my sofa' },
     { after: 296, text: 'One more after this?' },
     { after: 318, text: '👏👏👏' }] };
-export const ONLY = ['longy', 'frankie', 'pickle', 'buy', 'door', 'bakers', 'ravens', 'ficklepickle', 'peggysues', 'byminute']; // a stage holding just one gig (stages.js)
+export const ONLY = ['longy', 'frankie', 'pickle', 'buy', 'door', 'bakers', 'ravens', 'ficklepickle', 'peggysues', 'byminute', 'room', 'vip']; // a stage holding just one gig (stages.js)
 // The demos that open on a page for a fan or the door: no artist's side, no sign-in code, no Judges' list.
-export const FAN_DEMOS = { buy: '/ticket', door: '/practice', bakers: '/ticket', ravens: '/ticket', ficklepickle: '/ticket', peggysues: '/ticket', byminute: '/frankie-peroni?live&as=home' };
+export const FAN_DEMOS = { buy: '/ticket', door: '/practice', bakers: '/ticket', ravens: '/ticket', ficklepickle: '/ticket', peggysues: '/ticket', room: '/ticket', vip: '/ticket', byminute: '/frankie-peroni?live&as=home' };
 // Those a stranger finishes alone (dg01a), opened at /try/<name>: which one this stage is, or null. Never an artist's own stage.
-export const TRY = ['bakers', 'ravens', 'ficklepickle', 'peggysues', 'byminute'];
+export const TRY = ['bakers', 'ravens', 'ficklepickle', 'peggysues', 'byminute', 'room', 'vip'];
 export const TRY_AT = { frankie: 'byminute' }; // an address that isn't its gig's own name (public/try.html has the same)
 export const tryAt = (name) => TRY_AT[name] || (TRY.includes(name) && !Object.values(TRY_AT).includes(name) ? name : null);
 export async function tryNow() {

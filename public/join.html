@@ -59,6 +59,7 @@
     .join .been { display: grid; gap: 10px; justify-items: center; }
     .join .been p { margin: 0; font-size: 16px; color: var(--smoke); }
     .join .been .link { font-size: 16px; }
+    .join .back > :is(.say, .code, .line, .btn, .dots, .tear), .join .back .been span { display: none; } .join .back .been #back-go { width: 100%; }
     .join .your-gigs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
     .join .your-gigs li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
     .join .your-gigs li:last-child { border-bottom: 0; }
@@ -76,7 +77,7 @@
     <!-- No code yet: what this is, the code box, three dots; Sign in for anyone who's been before. -->
     <section class="card" id="ask" hidden>
       <div class="pass-band"><b>The NutPub</b><i>Artist</i></div>
-      <h1>Your NutPub stage</h1>
+      <h1 id="ask-head">Your NutPub stage</h1>
       <p class="say">Your invite came with a code.</p>
       <div class="box code"><input id="code" maxlength="11" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="K7QXM-3PAT2" aria-label="Invite code" aria-describedby="code-said"></div>
       <p class="line" id="code-said" role="status"></p>
@@ -84,9 +85,10 @@
       <p class="dots" role="img" aria-label="Step 1 of 3"><i class="on"></i><i></i><i></i></p>
       <hr class="tear">
       <div class="been">
-        <p>Been here before? <button type="button" class="link" id="back-go">Sign in</button></p>
+        <p><span>Been here before? </span><button type="button" class="link" id="back-go">Sign in</button></p>
         <div id="back-list"></div>
         <p class="said" id="back-said" role="status" hidden></p>
+        <button type="button" class="link" id="to-code" hidden>Got an invite?</button>
       </div>
     </section>
 
@@ -130,8 +132,21 @@
       warm(); // a challenge ahead, so the sheet opens straight from the tap (Safari wants it right after a tap)
       const fromLink = tidyInvite(new URLSearchParams(location.hash.slice(1)).get('i') || '');
       if (inviteOk(fromLink)) await open(fromLink, true);
+      else if (location.hash === '#back') showBack();
       else showAsk();
     }
+
+    // ---- From Sign in on a menu (fm01): signing in alone, and a way to the code box.
+    function showBack() {
+      $('ask').hidden = false;
+      $('ask').classList.add('back');
+      $('ask-head').textContent = 'Sign in';
+      $('back-go').className = 'btn primary';
+      $('back-go').textContent = 'Sign in with your passkey';
+      $('to-code').hidden = false;
+      $('back-go').focus({ focusVisible: false });
+    }
+    $('to-code').onclick = () => { history.replaceState(null, '', location.pathname); location.reload(); };
 
     // ---- No code yet: the box, and Sign in.
     function showAsk(text) {

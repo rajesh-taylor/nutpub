@@ -12,3 +12,7 @@
 # The pub sign's images (scripts/sign.js): a changed sign gets a new version in its names.
 /sign/*
   Cache-Control: public, max-age=31536000, immutable
+
+# The Free meetups page's pictures (scripts/meetup-pictures.js): new ones get a new version in their names.
+/meetups/*
+  Cache-Control: public, max-age=31536000, immutable

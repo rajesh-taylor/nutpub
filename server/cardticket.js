@@ -46,7 +46,7 @@ export async function cardTicketsInfo(show) {
   return room || home ? { room, home } : null;
 }
 
-// dg01b: a demo's own card. Pay by Card on a demo a stranger finishes alone (/try/ravens) pays in one press: Stripe's own
+// dg01b: a demo's own card. Pay by Card on a demo a stranger finishes alone (/try/room) pays in one press: Stripe's own
 // test card, by its name (docs.stripe.com/testing: pm_card_visa, never a number), confirmed as the payment is made. All
 // three or nothing: that demo's own stage (never an artist's), a test key, and the NutPub's demo account.
 // fr01: and on an invited stage held to free tickets (onsale.js), always the demo account there, never its artist's.

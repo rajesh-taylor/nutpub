@@ -36,8 +36,12 @@ const DEMOS = {
   ficklepickle: { get: '.tc[data-kind="room"] [data-way="card"]', artist: 'Longy', yours: 'That’s your night.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: 'lent', two: true, home: '' },
   online: { gig: 'ficklepickle', watch: true, get: '.tc[data-kind="home"] [data-way="card"]', artist: 'Longy', yours: 'That’s your night.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: 'img/frankie-tall.jpg', two: true, home: '6' },
   frankie: { gig: 'byminute', minute: true }, // no ticket: a walk of its own, below
-  ravens: { get: '#pay-card', artist: 'Late Night Ravens', yours: 'That’s your night.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: '' },
+  // fm01: the Ravens are a free meetup, as the Bakers are; Longy's two spares, one paid by card and one a VIP pass's.
+  ravens: { get: '#get-free', artist: 'Late Night Ravens', yours: 'That’s your meetup.', door: /COME IN\s+GOOD TO SEE YOU!/i, pic: '', page: /FREE/i, never: /£|sats|card|bitcoin|refund|support act/i },
+  room: { get: '#pay-card', artist: 'Longy', yours: 'That’s your night.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: 'logos/pudding-lane-bakers.png', page: /£50[\s\S]*130,000 sats/, never: /watch online|£15|39,000/i },
+  vip: { get: '#get-free', artist: 'Longy', yours: 'That’s your night.', door: /COME IN\s+ENJOY THE NIGHT!/i, pic: '', page: /The VIP after party\. £50, included with your VIP pass\./, never: /sats|pay by card|bitcoin|refund|watch online/i },
 };
+const MEETUP = /\b(gig|artist|stage|tonight|stream)/i; // words a meetup never says, on any screen of its demo
 const SIDE = 'That’s the fan’s side. Here’s the organiser’s.';
 const NAME = 'Mabel’s Thursday Jazz'; const PLACE = 'The Quince Rooms, Ludlow';
 const SAID = /mabel|quince|ludlow|sofa/i;
@@ -89,6 +93,7 @@ async function walk(browser, engine, demo, size, stage) {
   p.on('request', (r) => { if (sent(r)) bad(`what they wrote was sent: ${r.method()} ${r.url().slice(0, 80)}`); if ((r.postData() || '').length > 20_000) bad(`something big was sent: ${r.method()} ${r.url().slice(0, 80)}`); });
   const shot = async (name) => { if (SHOTS) { await p.waitForTimeout(700); await p.screenshot({ path: `${SHOTS}/${demo}-${size}-${engine}-${name}.png` }); } };
   const looks = async (name) => {
+    if (DEMOS[demo].yours === 'That’s your meetup.') { const said = MEETUP.exec(await p.locator('body').innerText()); need(!said, `${name}: a meetup says “${said?.[0]}”`); }
     const m = await p.evaluate(() => {
       const shown = (e) => e.offsetWidth > 0 && getComputedStyle(e).visibility !== 'hidden';
       return { over: document.documentElement.scrollWidth - document.documentElement.clientWidth, tall: document.documentElement.scrollHeight - innerHeight, amber: [...document.querySelectorAll('.tp-go')].filter(shown).length };
@@ -135,6 +140,8 @@ async function walk(browser, engine, demo, size, stage) {
   const through = async (name) => {
     await p.locator(DEMOS[demo].get).waitFor();
     await looks(`${name}-page`);
+    const offers = await p.locator('body').innerText();
+    if (D.page) need(D.page.test(offers) && !D.never.test(offers), `${name}: the page says ${D.never.exec(offers)?.[0] || offers.slice(0, 200)}`);
     await tap(DEMOS[demo].get);
     await p.locator('.try-before .tp-go').waitFor({ timeout: 45000 });
     await looks(`${name}-ticket`);

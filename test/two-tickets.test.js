@@ -51,7 +51,7 @@ test('Longy’s demo sells both: £60 or 156,000 sats, £10 or 26,000 sats, the 
   assert.equal(bothKinds(show), true);
   assert.deepEqual(['room', 'home'].map((x) => { const { pence, sats } = priceOf(show, x); return [pounds(pence), satsText(sats), sats / (pence / 100)]; }), [['£60', '156,000 sats', 2600], ['£10', '26,000 sats', 2600]]);
   assert.deepEqual([show.ticket.locked, show.online.locked, show.set], [true, true, 'longy-2']); // never today's rate; his own 90 seconds
-  for (const other of ['bakers', 'ravens', 'peggysues']) assert.equal(GIGS_FOR_TEST[other].show.stream.mode, 'off', other); // the room only
+  for (const other of ['bakers', 'ravens', 'peggysues', 'room', 'vip']) assert.equal(GIGS_FOR_TEST[other].show.stream.mode, 'off', other); // the room only
 });
 
 test('each ticket opens its own thing: the room’s the door and the show, Watch online’s the show and never the door', async () => {
@@ -131,7 +131,7 @@ test('their two prices, worked out in the browser: both, the room alone, or neit
     assert.deepEqual([room.stream.mode, room.ticket.fiat, room.ticket.price, bothKinds(room)], ['off', 25, 65000, false]);
     const free = on('ficklepickle', '', '');
     assert.deepEqual([free.stream.mode, free.ticket.free, free.ticket.price], ['off', true, null]);
-    for (const demo of ['ravens', 'bakers', 'peggysues']) { const s = on(demo, '25', '6'); assert.deepEqual([s.ticket.free, s.stream.mode], [true, 'off'], demo); } // only Longy's has prices to write
+    for (const demo of ['ravens', 'bakers', 'peggysues', 'room', 'vip']) { const s = on(demo, '25', '6'); assert.deepEqual([s.ticket.free, s.stream.mode], [true, 'off'], demo); } // only Longy's has prices to write
   } finally { delete globalThis.sessionStorage; delete globalThis.document; }
 });
 

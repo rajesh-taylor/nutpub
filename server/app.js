@@ -95,6 +95,7 @@ route('GET', '/menu', page('menu.html')); // Pub Menu: off every menu since sess
 route('GET', '/kitchen', page('kitchen.html')); // The Kitchen (session 43): what the NutPub does, a tick chip each, from the Pub Menu
 route('GET', '/privacy', page('privacy.html')); // session 85b: from every ticket page's footer; its words come later
 route('GET', '/support', page('support.html'));
+route('GET', '/meetups', (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : page('meetups.html')(c))); // Free meetups (fm01)
 route('GET', '/agents', page('agents.html')); // The Pub Board (session 43 as The Regulars): AI agents, the 402 today and MCP on refueler.io
 route('GET', '/board', page('agents.html')); // the Pub Board (Rajesh 24 Nov, session 60)
 route('GET', '/noticeboard', page('agents.html')); // its name from session 45 to 59; kept, like /agents, for old links

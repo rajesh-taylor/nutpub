@@ -49,9 +49,13 @@ const PAGES = [
   { file: 'privacy.html', at: 'site', path: '/privacy', phone: true }, // session 85b: the ticket page's footer
   { file: 'support.html', at: 'site', path: '/support', phone: true },
   { file: 'join.html', at: 'site', path: '/join', phone: true },
+  { file: 'join.html', at: 'site', path: '/join#back', phone: true, as: 'Sign in, from a menu' }, // fm01
+  { file: 'meetups.html', at: 'site', path: '/meetups', phone: true }, // fm01: Free meetups; what its buttons do is scripts/meetups.js
   { file: 'try.html', at: 'site', path: '/try/bakers', phone: true }, // dg01a: opens this profile's own demo, on to its ticket page
-  { file: 'try.html', at: 'site', path: '/try/ravens', phone: true }, // dg01b: the paid ones
-  { file: 'try.html', at: 'site', path: '/try/ficklepickle', phone: true },
+  { file: 'try.html', at: 'site', path: '/try/ravens', phone: true },
+  { file: 'try.html', at: 'site', path: '/try/room', phone: true }, // fm01: Longy's £50 night
+  { file: 'try.html', at: 'site', path: '/try/vip', phone: true }, // and the after party
+  { file: 'try.html', at: 'site', path: '/try/ficklepickle', phone: true }, // dg01b
   { file: 'try.html', at: 'site', path: '/try/frankie', phone: true }, // dg01f: straight to its show page
   { file: 'crew.html', at: 'site', path: '/crew' },
   { file: 'menu.html', at: 'site', path: '/menu' },
