@@ -3,7 +3,7 @@ import { openWallet, walletStep } from '../wallet.js';
 import { payments } from '../paying.js';
 import { TRY, door, health, show, pass, modH, opened, nightOver, replay, setReplay, setDoor, render, words, meter, tipped } from '../viewer.js';
 import { WATCH, $, T, KEEP, AS, TOP_UP, say, sats } from './base.js';
-import { walletIs } from './watch.js';
+import { walletIs, chargeIs } from './watch.js';
 import { DEMO_WALLET } from '../demo.js';
 import { received, close, W, HEAD } from './received.js';
 import { myDoor } from './ticket.js';
@@ -16,7 +16,10 @@ let realWallet = null;
 let walletReady = null; // set in walletStart()
 const wallet = {
   balance: () => walletReady.then((w) => w.balance()),
-  topup: (n) => walletReady.then((w) => w.topup(n)),
+  topup: (n, how) => walletReady.then((w) => w.topup(n, how)),
+  paste: (text) => walletReady.then((w) => w.paste(text)),
+  charge: () => walletReady.then((w) => w.charge()),
+  most: () => walletReady.then((w) => w.most()),
   topupDone: (id) => walletReady.then((w) => w.topupDone(id)),
   on: (event, fn) => { walletReady.then((w) => w.on(event, fn)); },
   get lastFee() { return realWallet?.lastFee || 0; },
@@ -29,7 +32,7 @@ const wallet = {
 };
 const balance = async () => {
   const have = await wallet.balance();
-  if (WATCH) return walletIs(have);
+  if (WATCH) return walletIs(have, false, await wallet.most());
   const n = have.toLocaleString('en-GB');
   $('balance').classList.remove('opening');
   $('balance').textContent = inFiat() ? fiat(have) : n;
@@ -110,6 +113,7 @@ export function walletStart() {
   setTimeout(() => { if (!realWallet && !walletFailed) walletTrouble(`Wallet stuck: ${walletStep.now}. Try reloading.`); }, 20_000);
   balance().catch(() => {});
   wallet.on('proofs:saved', balance);
+  if (WATCH) wallet.charge().then(chargeIs).catch(() => {});
   // (Called once the stage is known, below: after the night, an emptied wallet stays empty. Rajesh 18 Nov: it refilled
   // to 150,000 when the fan came back from Cashu.me.)
   if (!show.wallet.on) { $('wallet-link').removeAttribute('href'); $('wallet-page').hidden = true; } // balance only

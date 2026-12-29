@@ -16,6 +16,7 @@
     "pages": "node scripts/pages.js && node scripts/typing.js && node scripts/my-ticket.js && node scripts/door-open.js && node scripts/one-scan.js && node scripts/links.js && node scripts/try.js",
     "no-signal": "node scripts/no-signal.js",
     "moving": "node scripts/moving.js",
+    "two-tabs": "node scripts/two-tabs.js",
     "today": "node scripts/today.js",
     "agent": "node scripts/agent.js",
     "live-check": "node scripts/live-check.js",

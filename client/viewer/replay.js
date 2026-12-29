@@ -41,7 +41,7 @@ function replayStrip() {
   $('fan-line-k').textContent = 'Judges · replay';
   $('fan-line-story').textContent = 'The night’s over, but the replay runs for 7 days.';
   $('fan-line-story').hidden = !!replay.bought;
-  $('fan-line-text').textContent = replay.bought ? 'Now press Move my sats: the rest is yours, take it home to Cashu.me, then close that tab. Then back to Show Time.'
+  $('fan-line-text').textContent = replay.bought ? 'Now press Move sats out: the rest is yours. Send it to Cashu.me, then close that tab. Then back to Show Time.'
     : `Press play to watch it: ${replayPrice()}, paid once. It starts at once, so it can’t be cancelled.`;
   return true;
 }

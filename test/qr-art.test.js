@@ -43,6 +43,14 @@ test('a scanner reads it: plain, with the peanut, in the picture’s colour, bri
   }
 });
 
+test('an invoice, as long as a real mint’s, is read with the peanut in it: Add sats and Pay in Bitcoin (as01b)', () => {
+  const letters = 'QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L'; let seed = 7; const next = () => letters[(seed = (seed * 1103515245 + 12345) % 2147483648) % 32];
+  for (const long of [190, 258, 330]) for (const eye of [undefined, '#ad1f7d']) for (const tint of [undefined, (v) => 120 + v * .53, (v) => v * .3]) {
+    const text = `LIGHTNING:LNBC99U1P${Array.from({ length: long }, next).join('')}`;
+    assert.equal(readBack(qrArt(text, { eye, peanut: true, quiet: 2 }), { tint }), text, `${long} ${eye} ${tint}`);
+  }
+});
+
 test('the peanut takes about 2% of the code, far inside what level M mends', () => {
   const count = (svg) => svg.match(/M[\d.]+ [\d.]+H/g).length;
   const [all, holed] = [count(qrArt(DOOR)), count(qrArt(DOOR, { peanut: true }))];

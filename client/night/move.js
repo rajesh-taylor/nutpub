@@ -33,7 +33,7 @@ async function collectAllHere(say) {
 // ---- The code: kept in this browser (it's the money once it has left the wallet) until the mint says another wallet
 // took it. The page asks every few seconds while it's open, then says so and lets it go: nothing to press.
 const KEPT = 'nutpub-sent-artist-token';
-const MOVED = 'nutpub-moved-artist'; // the last code that landed: "Moved 121,937 sats · the mint kept 43"
+const MOVED = 'nutpub-moved-artist'; // the last code that landed: "Moved 121,937 sats · mint transaction fee 43"
 function lastMoved() { try { return JSON.parse(localStorage.getItem(MOVED) || 'null'); } catch { return null; } }
 // Each move that landed, told to the NutPub as it happens (kp01): how much and the fee, never where to. Written down here
 // first and kept until it has been heard, so no signal loses one. Its id is made from the move itself: one move, seen by two

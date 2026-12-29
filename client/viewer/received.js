@@ -33,7 +33,7 @@ const W = {
   safe: 'Your payment is safe, and gets checked when you’re back.',
   none: 'Nothing was paid. Press again when you’re back.',
   dearer: (amount) => `The price is now ${amount}. Press again.`,
-  fee: (n) => `The mint took ${satsWords(n)} as its fee.`,
+  fee: (n) => `Mint transaction fee: ${satsWords(n)}`,
 };
 
 let timer = 0;

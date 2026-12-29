@@ -116,6 +116,7 @@ async function walk(browser, engine, demo, size, stage) {
     if (phone) {
       await go('.seg [data-m="sats"]'); need(/21[\s\S]*210[\s\S]*2,100/.test(await f.locator('.taps').innerText()), `${name}: ₿ doesn’t have the artist’s own three`);
       await go('.taps button >> nth=0'); await f.locator('#say-thanks .linkish').waitFor(); await go('#say-thanks .linkish');
+      await f.locator('.on-film', { hasText: 'Add sats to tip' }).waitFor(); await looks(`${name}-add`); await go('.on-film .btn.primary');
       await f.locator('#say-thanks', { hasText: 'added' }).waitFor(); await go('.taps button >> nth=0');
       await f.locator('.received').waitFor(); await looks(`${name}-full`);
     } else { await go('.f-back'); need(!(await has('tipping')), `${name}: ‹ doesn’t go back to the comment`); }
@@ -324,7 +325,8 @@ async function walk(browser, engine, demo, size, stage) {
   await ctx.close();
 }
 
-// Frankie by the minute (dg01f): no ticket. Test sats in, the count and the balance always 50,000 between them, the limit changed and
+// Frankie by the minute (dg01f): no ticket. Add sats over the picture (as01b), the mint's charge in its sum, and the show plays by itself; the
+// count and the balance are always what went in between them, the limit changed and
 // kept to, the film alone with its one line, then Stop, the sats handed to Cashu.me (which is never really opened) and, on a phone,
 // taken there by another wallet; and his three phones, then the visitor's own at their price.
 async function minute(browser, engine, size, stage) {
@@ -343,18 +345,21 @@ async function minute(browser, engine, size, stage) {
   };
   // What the card says: the balance and what's been spent.
   const card = () => p.evaluate(() => { const n = (t) => Number((/[\d,]+/.exec(t) || ['0'])[0].replace(/,/g, '')); return { left: n(document.querySelector('.w-big').textContent), spent: n(document.querySelector('.w-count b').textContent), line: parseFloat((/([\d.]+)%/.exec(document.querySelector('.c-line i').style.width) || [0, 0])[1]), film: document.querySelector('.f-count').textContent, word: document.querySelector('.w-stopped').innerText.replace(/\s+/g, ' ').toLowerCase() }; });
+  let put = 0;
   const spent = (n) => p.waitForFunction((x) => Number(/\d+/.exec(document.querySelector('.w-count b').textContent)[0]) >= x, n, { timeout: 40000 });
-  const sums = async (when) => { const c = await card(); need(c.left + c.spent === 50_000, `${when}: ${c.spent} spent and ${c.left} left`); return c; };
+  const sums = async (when) => { const c = await card(); need(c.left + c.spent === put, `${when}: ${c.spent} spent and ${c.left} left of ${put}`); return c; };
   const limit = async (n) => { await go('.c-change'); await p.keyboard.type(String(n)); await p.keyboard.press('Enter'); need(new RegExp(`Stops by itself at ${n}\\b`).test(await p.locator('.w-count').innerText()), `the limit isn’t ${n}`); };
   try {
     await opens(p, new URL('/try/frankie', SITE).href, 'body.ready.watch');
     need(!phone || await p.evaluate(() => document.body.dataset.tab) === 'wallet', 'a phone doesn’t open on the wallet');
-    await go('#big-play'); await p.locator('.w-stopped', { hasText: 'Add test sats' }).waitFor({ timeout: 10000 }); // at once, before the wallet has opened too
-    need(/60 sats a minute[\s\S]*Stops by itself at 500[\s\S]*Add test sats first/.test(await p.locator('.w-purse').innerText()), 'the card doesn’t say what it costs');
+    await go('#big-play'); await p.locator('.on-film', { hasText: '60 sats a minute' }).waitFor({ timeout: 10000 });
+    put = Number((/([\d,]+) sats(?! a minute)/.exec(await p.locator(phone ? '.on-film .btn.primary' : '.ad-worth').innerText()) || ['', '0'])[1].replace(/,/g, ''));
+    need(put >= 660 && put % 66 === 0, `${put} sats isn’t whole minutes with the mint’s charge in them`);
+    need(/60 sats a minute[\s\S]*Stops by itself at 500[\s\S]*Add sats first, then press Play/.test(await p.locator('.w-purse').innerText()), 'the card doesn’t say what it costs');
     need(!(await p.evaluate(() => document.body.classList.contains('playing'))), 'it plays with nothing in the wallet');
     await looks('open');
-    await go('.w-btns .btn.primary'); await p.waitForFunction(() => document.querySelector('.w-big').textContent === '50,000', null, { timeout: 45000 });
-    await limit(30); await go('#big-play'); await spent(1); await sums('playing');
+    await go('.on-film .btn.primary'); await p.locator('body.playing').waitFor({ timeout: 45000 }); await spent(1); await sums('playing');
+    if (phone) await go('#tabs [data-tab="wallet"]'); await limit(30);
     await go('#full'); await p.locator('.w-over').waitFor(); await go('.f-talk'); await p.waitForTimeout(600);
     need(await p.locator('.f-count').evaluate((e) => /^\d+ sats so far$/.test(e.textContent) && getComputedStyle(e).visibility === 'visible' && e.offsetWidth > 0), 'the film alone hides what it costs');
     await looks('film'); await p.locator('body.stopped').waitFor({ timeout: 45000 });
@@ -363,6 +368,7 @@ async function minute(browser, engine, size, stage) {
     await limit(100); await go('#big-play'); await spent(c.spent + 1); await go('#play');
     await p.waitForFunction(() => /nothing more is charged/i.test(document.querySelector('.w-stopped').innerText)); c = await sums('stopped');
     await p.waitForTimeout(1500); need((await sums('later')).spent === c.spent, 'charged after Stop'); await looks('stopped');
+    if (size === 'window') { await p.waitForTimeout(11_000); need(await p.locator('.w-btns .btn:has-text("Give to")').isVisible().catch(() => false), 'it left with sats still in the wallet (Rajesh, 29 Dec)'); }
     const [theirs] = await Promise.all([ctx.waitForEvent('page'), go('.w-btns .btn.primary')]);
     await p.locator('.w-out').waitFor(); const note = (await p.locator('.w-out a').getAttribute('href')).split('#token=')[1];
     await theirs.waitForURL(/^https:\/\/wallet\.cashu\.me\/#token=cashu/); await theirs.close(); await looks('out');

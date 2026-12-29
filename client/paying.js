@@ -35,11 +35,13 @@ export function kept(name, store = globalThis.localStorage) {
   return out.sort((a, b) => a.at - b.at);
 }
 
-// One payment at a time in this browser, in every tab.
+// One payment at a time in this browser, in every tab. what: 'paying', or 'wallet' (wallet.js: the coins themselves). A payment
+// takes the wallet inside it, never the other way round, so the two can't wait for each other.
 const chains = {};
-export function oneAtATime(name) {
-  if (globalThis.navigator?.locks?.request) return (fn) => navigator.locks.request(`${name}-paying`, fn);
-  return (fn) => { const run = (chains[name] || Promise.resolve()).then(fn); chains[name] = run.catch(() => {}); return run; };
+export function oneAtATime(name, what = 'paying') {
+  const key = `${name}-${what}`;
+  if (globalThis.navigator?.locks?.request) return (fn) => navigator.locks.request(key, fn);
+  return (fn) => { const run = (chains[key] || Promise.resolve()).then(fn); chains[key] = run.catch(() => {}); return run; };
 }
 
 // name: the wallet's (wallet.js). wallet(): it, opened if need be. pass(): this phone's. headers(): sent with every payment

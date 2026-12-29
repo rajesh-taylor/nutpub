@@ -111,7 +111,7 @@ export async function judgeLine(r, page) {
     start: 'Show time. Nobody pays until they press play.',
     fan: 'You’re a fan at home. The video comes in 10-second pieces.',
     end: 'You paid for the minutes you watched, straight to Frankie’s key.',
-    home: 'What the fan didn’t spend is the fan’s: it goes home to their own wallet.',
+    home: 'What the fan didn’t spend is the fan’s. It goes to their own wallet.',
     takings: 'He’s able to earn income in 3 ways: venue tickets, per minute streaming and tips.', // Rajesh 20 Nov: shorter; the NUT-heavy line opens gig 3
     paid: 'Paid out: from Frankie’s browser to his own wallet, nobody in between.',
     receipt: 'Frankie keeps the night’s receipt. Finish gig folds it and stamps it PAID OUT.',
@@ -294,7 +294,7 @@ export async function judgeLine(r, page) {
       if (page === 'show') {
         if (closed && fanHome()) document.getElementById('head-fan')?.remove(); // nothing left on the fan's page
         if (closed) return fanHome() ? say(5, 'Click 3 · Your takings, at the top.')
-          : say(5, 'Back on the fan’s page: press Move my sats, move them to Cashu.me, then close that tab.', '', '', { story: TOLD.home });
+          : say(5, 'Back on the fan’s page: press Move sats out, send them to Cashu.me, then close that tab.', '', '', { story: TOLD.home });
         if (!on) return say(2, 'Press Start show, the yellow button below.', '', '', { story: TOLD.start });
         if (!fanDone()) return say(3, 'Press Fan’s page ↗, top right, and follow the strip there. Then come back here.', '', '', { story: TOLD.fan });
         return say(4, 'The fan’s list is all ticked: press End night, the yellow button below.', '', '', { story: TOLD.end });

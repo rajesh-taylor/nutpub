@@ -4,8 +4,11 @@ import { W } from '../viewer/received.js';
 import { payments, NOTHING } from '../paying.js';
 import { blindFor } from '../ticket.js';
 import { DEMO_PAY } from '../demo.js';
-import { $, say, wait, healthP, info, show, DEMO, kind, KEEP, sats, cardOk, payable, pass, ensurePass, myDoor, door, setDoor, setOver, pickKind } from './base.js';
+import { $, say, healthP, info, show, DEMO, kind, KEEP, sats, cardOk, payable, pass, ensurePass, myDoor, door, setDoor, setOver, pickKind } from './base.js';
 import { passHere } from '../two-tickets.js';
+import { qrArtSrc } from '../qr-art.js';
+import { invoices } from '../topping.js';
+import { COLOURS } from './gig.js';
 import { landed, ticketWords } from './bought.js';
 import { view, setView, render } from '../ticketpage.js';
 
@@ -91,22 +94,34 @@ export function bitcoinStart() {
       const need = price + (await reserve());
       const have = waits ? need : await wallet.landTopups().then(() => wallet.balance());
       if (have < need) {
-        const { id, request } = await wallet.topup(need - have, { again: true });
-        if (mine !== paying) return;
         // One amount, said whole (Rajesh, session 85b): the price, and the few sats the mint may take on top.
         const extra = need - have - price;
         if (!DEMO && !info.asDemo) $('btc-line').textContent = btcLine(need - have);
         $('btc-fee').textContent = feeLine(price, extra);
-        $('btc-open').href = `lightning:${request}`;
-        const { qrSvg } = await import('../qr.js');
-        $('btc-qr').src = `data:image/svg+xml,${encodeURIComponent(await qrSvg(request.toUpperCase()))}`;
-        $('btc-copy').onclick = async () => { try { await navigator.clipboard.writeText(request); $('btc-copy').textContent = 'Copied ✓'; } catch {} };
-        $('btc-copy').textContent = 'Copy';
-        btcMaking(false);
-        $('btc-wait-text').textContent = DEMO ? DEMO_PAY.paying : 'Waiting for your payment…';
-        // Paid from the fan's own wallet: asked every 2 seconds while this screen is open (the mint keeps the invoice,
-        // and this browser's wallet mints it even after a reload).
-        while (mine === paying && view === 'btc' && !(await wallet.topupDone(id))) await wait(2000);
+        // Paid from the fan's own wallet, and asked about while this screen is open (this browser's wallet lands it even after a
+        // reload). Another comes a minute before this one runs out, without a word (topping.js): whichever is paid is the ticket.
+        if (!(await new Promise((ok, no) => {
+          let seen = false;
+          const put = ({ request }) => {
+            seen = true;
+            $('btc-open').href = `lightning:${request}`;
+            $('btc-qr').src = qrArtSrc(`LIGHTNING:${request.toUpperCase()}`, { eye: COLOURS.eye, peanut: true, quiet: 2 });
+            $('btc-copy').onclick = async () => { try { await navigator.clipboard.writeText(request); $('btc-copy').textContent = 'Copied ✓'; } catch {} };
+            $('btc-copy').textContent = 'Copy';
+            btcMaking(false);
+            $('btc-wait-text').textContent = DEMO ? DEMO_PAY.paying : 'Waiting for your payment…';
+          };
+          const end = (paid) => { keep.close(); clearInterval(left); document.removeEventListener('visibilitychange', keep.poke); ok(paid); };
+          const keep = invoices({ wallet, away: () => false, landed: () => end(true), show: (x, e) => {
+            if (mine !== paying || view !== 'btc') return;
+            if (x) put(x);
+            else if (!seen) { end(false); no(e || new Error('timed out')); } // the first never came: said, with Try again
+            else { $('btc-open').removeAttribute('href'); btcMaking(true); $('btc-wait-text').textContent = 'No signal. Trying again…'; }
+          } });
+          const left = setInterval(() => { if (mine !== paying || view !== 'btc') end(false); }, 500);
+          document.addEventListener('visibilitychange', keep.poke); // back from the wallet's own app: asked at once
+          keep.ask(need - have);
+        }))) return;
         if (mine !== paying || view !== 'btc') return;
       }
       await payFromWallet();

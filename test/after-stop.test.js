@@ -49,9 +49,14 @@ describe('after Stop', () => {
   const way = (more) => { let gone = 0; const w = wayOn({ go: () => { gone += 1; }, ...more }); return { ...w, gone: () => gone }; };
   const wait = (ms) => mock.timers.tick(ms);
 
-  test('nothing pressed: the last page by itself, once, ten seconds after Stop, sats or no sats', () => {
+  test('nothing pressed: the last page by itself, once, ten seconds after Stop, with no sats left', () => {
     const w = way(); wait(WAIT * 3); assert.equal(w.gone(), 0, 'still playing');
     w.stopped(); wait(WAIT - 1); assert.equal(w.gone(), 0); wait(1); assert.equal(w.gone(), 1); wait(WAIT * 5); assert.equal(w.gone(), 1);
+  });
+  test('sats still in the wallet: it waits, however long, and goes on once they’re given or moved', () => {
+    let sats = 1968; const w = way({ busy: () => sats > 0 }); w.stopped(); wait(WAIT * 30); assert.equal(w.gone(), 0, 'left with sats still there');
+    sats = 0; w.moved(); wait(WAIT); assert.equal(w.gone(), 1);
+    assert.match(page('client/viewer/watch.js'), /export const noteOut = [^\n]*\(over && !!spare\)/);
   });
   test('Play calls the ten seconds off, and pressing things while it plays doesn’t start them', () => {
     const w = way(); w.stopped(); wait(WAIT - 500); w.playing(); w.pressed(); wait(WAIT * 9); assert.equal(w.gone(), 0);

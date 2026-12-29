@@ -182,7 +182,7 @@ function paint() {
     s.home && 'watching from home', s.replay && 'replays'].filter(Boolean).join(' · ');
   const last = lastMoved();
   $('done-moved').hidden = !allMoved;
-  $('done-moved').textContent = last?.amount ? `${last.to ? 'Sent' : 'Moved'} ${n(last.amount)} sats${last.to ? ` to ${last.to}` : ''}${last.fee ? ` · ${last.to ? 'Lightning’s fee' : 'the mint kept'} ${n(last.fee)}` : ''}` : 'Moved to your own wallet.';
+  $('done-moved').textContent = last?.amount ? `${last.to ? 'Sent' : 'Moved'} ${n(last.amount)} sats${last.to ? ` to ${last.to}` : ''}${last.fee ? ` · ${last.to ? 'Lightning’s fee' : 'mint transaction fee'} ${n(last.fee)}` : ''}` : 'Moved to your own wallet.';
   $('finish').hidden = !done;
   $('finish-go').hidden = !s.over;
   $('finish-note').textContent = s.over ? (onSetlist?.only ? (onSetlist.at === 'pickle' ? 'Then read the Pub Board.' : 'Then back to the three gigs.') : onSetlist ? 'It ticks off your setlist, and the next gig opens.' : 'Plan gig opens for the next one, same settings.') : 'Finish gig comes once the night’s over: End night on Show Time.';

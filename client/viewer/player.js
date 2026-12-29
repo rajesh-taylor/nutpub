@@ -10,10 +10,10 @@ import { TODO, todo, todoDraw, todoMark } from './judge-box.js';
 import { ownForm } from './tips.js';
 import { textHint } from './chat.js';
 import { el } from './nostr-sign-in.js';
-import { stopIs, limitIs, noSats, walletIs } from './watch.js';
+import { stopIs, limitIs, noSats, walletIs, canPay } from './watch.js';
 import { fullIs, busyFull } from './full.js';
 import { till } from './till.js';
-import { LIMIT } from './count.js';
+import { limitOf } from '../topping.js';
 
 let agreed = false;   // said yes to paying: tapped Keep watching, or pressed Play once the free part was over
 // The mint's fee on live minutes: it leaves the wallet too, so it counts towards the limit. Only this browser knows it.
@@ -91,6 +91,8 @@ const setBudget = (n) => { $('budget').value = n; $('budget').oninput(); limitIs
 const counted = () => byMinute && pays();
 const buying = () => counted() && owed.busy(); // the balance waits, so it never falls before the count says why (watch.js)
 const room = () => budget() - spentHere - liveFees;
+// Nobody has said where it should stop: once the mint's charge is known, there's room for it (watch.js).
+export const limitWith = (charge) => { try { if (!localStorage.getItem(`nutpub-budget${KEEP}`)) $('budget').value = limitOf(show.stream.perMinute, charge); } catch {} };
 const feeKept = () => { try { localStorage.setItem(`nutpub-fees${KEEP}`, liveFees); } catch {} };
 // No signal: the line under the picture says what it means for the video and the sats (Rajesh, 25 Dec). It stays until Play.
 const isCut = (e) => e.code === 'waiting' || e.code === 'nothing';
@@ -100,7 +102,7 @@ let SCREEN; // set in playerStart3()
 async function renew(mine, first, rp = false) {
   if (!rp && pays() && !agreed && freeUntil && freeLeft() <= 0) { freeOver(); return null; } // nobody starts paying without saying so
   if (!rp && pays() && agreed && liveSpent + liveFees + show.stream.perMinute > budget()) { stop(T.budget(liveSpent + liveFees)); return null; }
-  const res = await owed.pay(() => paidFetch({ what: rp ? 'replay' : 'minute', url: rp ? '/api/replay/token' : `/api/live/token${first ? '?start=1' : ''}`, most: rp ? 0 : minutePrice, extra: rp ? {} : { 'X-Screen': SCREEN, ...(pays() && !agreed ? { 'X-Free-Only': '1' } : {}) } }), async (paid) => {
+  const res = await owed.pay(() => paidFetch({ what: rp ? 'replay' : 'minute', url: rp ? '/api/replay/token' : `/api/live/token${first ? '?start=1' : ''}`, most: rp ? 0 : minutePrice, extra: rp ? {} : { 'X-Screen': SCREEN, ...(pays() && !agreed ? { 'X-Free-Only': '1' } : {}) }, ...(!rp && pays() ? { room: () => budget() - liveSpent - liveFees } : {}) }), async (paid) => {
     liveFees += wallet.lastFee;
     feeKept();
     if (mine !== run && !rp) { const { spent } = await paid.clone().json().catch(() => ({})); if (spent != null) { addSpent(spent - liveSpent); liveSpent = spent; meter(); balance(); } } // stopped while it was on its way: counted all the same
@@ -178,8 +180,9 @@ async function playLive(rp = false) {
         v.play().then(() => v.classList.add('on')).catch(() => say(T.tapVideo));
       }
     } catch (e) {
-      if (/insufficient|not enough|balance/i.test(e.message)) { stop(T.empty); break; }
+      if (/insufficient|not enough|balance/i.test(e.message)) { if (counted()) stop('', false, 'empty'); else stop(T.empty); break; }
       if (e.code === 'dearer') { stop(e.message); break; }
+      if (e.code === 'limit') { stop(T.budget(liveSpent + liveFees)); break; } // the mint's charge would have gone over it
       if (mine === run && isCut(e)) { cut = true; say(`No signal.${paying() ? ' Nothing more is charged.' : ''}`, false, Infinity); } // the token has 20 s of slack, so try again soon
       else if (mine === run) say(T.retrying);
     }
@@ -235,13 +238,14 @@ async function play() {
         addSpent(piecePrice);
         if (counted()) { liveFees += paid.fee; feeKept(); }
         if (!counted()) { meter(); return void balance(); }
-        const have = await wallet.balance();
-        meter(); walletIs(have, true); // both at once
+        const have = await wallet.balance(); const most = await wallet.most();
+        meter(); walletIs(have, true, most); // both at once
       });
     } catch (e) {
       if (counted()) balance().catch(() => {}); // whatever became of it, the card says what's left
       if (mine !== run) break; // stopped already
       if (e.code === 'limit') { if (await raised(mine, startAt)) continue; break; }
+      if (counted() && /insufficient|not enough|balance/i.test(e.message)) { if (await refilled(mine, startAt)) continue; break; }
       if (isCut(e)) stop(cutLine(pays()), true); else stop(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
       break;
     }
@@ -270,6 +274,25 @@ async function raised(mine, startAt) {
     await new Promise((r) => setTimeout(r, 50));
   }
   return playing && mine === run;
+}
+// Out of sats (as01b): the same, and Add sats comes over the picture. Sats that land before the end of what's bought: no gap either.
+async function refilled(mine, startAt) {
+  while (playing && mine === run && !canPay()) {
+    if (startAt - ctx.currentTime < 0.05) { stop('', false, 'empty'); return false; }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return playing && mine === run;
+}
+// After Add sats, by itself, but only where the browser lets the sound start without a press (an iPhone back from its wallet app may
+// not): true if it's on, or Play is the next press (watch.js).
+export async function goOn() {
+  if (playing) return true;
+  const ac = unlockAudio();
+  for (let i = 0; i < 16 && ac.state !== 'running'; i += 1) await new Promise((r) => setTimeout(r, 50));
+  if (ac.state !== 'running') return false;
+  play();
+  for (let i = 0; i < 15 && !playing; i += 1) await new Promise((r) => setTimeout(r, 20)); // Stop pressed after that is an answer too: nothing asks for Play again
+  return playing;
 }
 // An example gig's chat line (Aaron of Essex 5 s into Longy's clip, a guest on Frankie's): due in this piece, asked
 // for at its second. The server posts each once, for everyone (setlist.js cue()).
@@ -320,7 +343,7 @@ function level() {
 }
 const owed = till(); // ten seconds, or a minute, being paid for now
 let heard = []; // the pieces put on the clock in this run, and when each starts
-function stop(why, stays = false, ended = false) { // stays: the line is there until Play. ended: it came to its own end, or to the fan's 'limit'
+function stop(why, stays = false, ended = false) { // stays: the line is there until Play. ended: it came to its own end, to the fan's 'limit', or their sats are 'empty'
   run += 1;
   const wasLive = document.body.classList.contains('live-video');
   // Play goes on from the ten seconds they were hearing, not from the next to be bought: a ticket covers them, or they're paid for (server/set.js).
@@ -343,7 +366,7 @@ function stop(why, stays = false, ended = false) { // stays: the line is there u
   const at = run;
   const still = pays() && !why && owed.busy();
   const now = (text, how) => { say(WATCH && !why ? '' : text, false, stays || how === 'stopping' ? Infinity : 0); if (WATCH) stopIs(why === T.noSound ? null : how, !pays()); };
-  now(still ? T.stopping : line, still ? 'stopping' : ended === 'limit' ? 'limit' : ended || why ? 'end' : 'stopped');
+  now(still ? T.stopping : line, still ? 'stopping' : ended === 'limit' || ended === 'empty' ? ended : ended || why ? 'end' : 'stopped');
   if (still) owed.clear().then(() => { if (at === run) now(line, 'stopped'); });
   if (why && why !== T.noSound) TRY?.cut();
   else if (!why) TRY?.stopped();
@@ -423,7 +446,7 @@ export function playerStart2() {
 export function playerStart3() {
   liveSpent = liveSpentSoFar;
   try { $('budget').value = localStorage.getItem(`nutpub-budget${KEEP}`) || ''; } catch {}
-  $('budget').value ||= Math.max(LIMIT, (show.stream.perMinute || 0) * 6);
+  $('budget').value ||= limitOf(show.stream.perMinute);
   $('budget').oninput = () => { try { localStorage.setItem(`nutpub-budget${KEEP}`, $('budget').value); } catch {} };
   SCREEN = Math.random().toString(36).slice(2); // this page, this time: a ticket opens one screen at a time
   $('keep-watching').onclick = () => {
@@ -475,7 +498,8 @@ export function playerStart3() {
   let pressed = '';
   $('player').addEventListener('pointerdown', (e) => { pressed = e.pointerType; }, { passive: true });
   $('player').addEventListener('click', (e) => {
-    const onPicture = !e.target.closest('button, a, input, label, form, .bar, .free-over, .countdown, .f-foot, .feed-hold, .w-purse, .received');
+    // The way the press came, not where it is now: a button that has changed its own words is already off the page, and counted as the picture (as01b: Add test sats stopped the show).
+    const onPicture = !e.composedPath().some((x) => x.matches?.('button, a, input, label, form, .bar, .free-over, .countdown, .f-foot, .feed-hold, .w-purse, .received, .on-film'));
     const by = pressed || e.pointerType; // what went down on the picture: Safari can call a finger's click a mouse's, and a tap would stop the show
     const mouse = by ? by === 'mouse' : matchMedia('(pointer: fine)').matches;
     if (onPicture && mouse && starting) return;

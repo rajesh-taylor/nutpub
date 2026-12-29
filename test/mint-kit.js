@@ -2,8 +2,9 @@
 // away. Nothing leaves the laptop. Used by paid-once.test.js and paying.test.js, over stage-kit.js.
 // Since ms01a it swaps, quotes a payment to a Bitcoin address, pays it now, later or never, and gives change (m.set, below), so
 // moving.test.js can make an hour pass, or have a mint do what testnut never shows.
+// Since as01b it takes Lightning: an invoice asked for, paid by somebody (m.scan), and its coins made once (NUT-04).
 import { secp256k1 } from '@noble/curves/secp256k1.js';
-import { getEncodedToken, blindMessage, createBlindSignature, createDLEQProof, unblindSignature, getPubKeyFromPrivKey, hashToCurve } from '@cashu/cashu-ts';
+import { getEncodedToken, blindMessage, createBlindSignature, createDLEQProof, unblindSignature, getPubKeyFromPrivKey, hashToCurve, deriveKeysetId } from '@cashu/cashu-ts';
 
 export const MINT = 'https://mint.test';
 export const KEYSET = '00ad268c4d1f5826';
@@ -13,21 +14,27 @@ const PRIVS = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [String(2 
 const KEYS = Object.fromEntries(Object.entries(PRIVS).map(([a, k]) => [a, hex(getPubKeyFromPrivKey(k))]));
 export const artist = hex(secp256k1.getPublicKey(secp256k1.utils.randomSecretKey(), true));
 
-export function mint({ quick = false, clock = Date.now } = {}) {
+// An invoice's shape, its time in it as a real one has (client/topping.js lifeOf): nobody could pay it.
+const ABC = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+const five = (n, len) => Array.from({ length: len }, (_, i) => ABC[Math.floor(n / 32 ** (len - 1 - i)) % 32]).join('');
+const bolt11 = (sats, at, id) => { const name = [...id].map((c) => five(c.charCodeAt(0), 2)).join(''); return `lnbc${sats * 10}n1${five(Math.floor(at / 1000), 7)}p${five(name.length, 2)}${name}${'q'.repeat(110)}`; };
+// named: its keys under the name they really make, or the fan's wallet (Coco) won't take them (sats-in.test.js).
+export function mint({ quick = false, clock = Date.now, named = false } = {}) {
+  const ID = named ? deriveKeysetId(KEYS, { versionByte: 0 }) : KEYSET;
   const { sign1, isOurs, y } = quick ? QUICK : REAL;
   const signed = new Map(); // B_ → what the mint gave for it
   const spent = new Set();
-  const m = { slow: 0, away: false, asked: {}, quotes: new Map(), paid: [], taken: 0, given: 0,
+  const m = { slow: 0, away: false, asked: {}, quotes: new Map(), paid: [], taken: 0, given: 0, invoices: new Map(), got: 0, issued: 0, hold: null,
     // What this mint is like. fee(sats): its reserve; keeps: how much of it it really uses. ppk: thousandths of a sat a coin.
     // pays: 'now' | 'soon' (at the next question) | 'held' (until m.mine()) | 'no' (refused). change: 'give' | 'late' (20 s after) | 'none'.
     // again: what the same request gets a second time: 'same' or 'no'. strict: a number that ran out isn't paid (testnut pays it).
     // most: coins in one request (testnut: 1,000, code 11014).
-    set: { min: 1, max: 500_000, ppk: 0, fee: (n) => Math.ceil(n / 50), keeps: 1, life: 120_000, pays: 'soon', change: 'give', again: 'same', strict: false, most: 1000, onchain: true, forget: false } };
+    set: { min: 1, max: 500_000, ppk: 0, fee: (n) => Math.ceil(n / 50), keeps: 1, life: 120_000, pays: 'soon', change: 'give', again: 'same', strict: false, most: 1000, onchain: true, forget: false, invoice: 600_000 } };
   // The coins a phone is about to have made for n sats: { amount, id, secret, r, B_ }.
   m.coins = (n, key = artist) => Array.from({ length: 20 }, (_, i) => 2 ** i).filter((a) => n & a).map((amount) => {
     const secret = JSON.stringify(['P2PK', { nonce: hex(crypto.getRandomValues(new Uint8Array(32))), data: key, tags: [['sigflag', 'SIG_INPUTS']] }]);
     const { B_, r } = blindMessage(text.encode(secret));
-    return { amount, id: KEYSET, secret, r: r.toString(16).padStart(64, '0'), B_: B_.toHex(true) };
+    return { amount, id: ID, secret, r: r.toString(16).padStart(64, '0'), B_: B_.toHex(true) };
   });
   // The mint makes them (the phone's swap).
   m.sign = (coins) => { for (const c of coins) {
@@ -46,6 +53,7 @@ export function mint({ quick = false, clock = Date.now } = {}) {
   const no = (code, detail) => Response.json({ code, detail }, { status: 400 });
   const feeOf = (n) => Math.ceil(n * m.set.ppk / 1000), total = (list) => list.reduce((n, x) => n + x.amount, 0);
   const sizes = Object.keys(PRIVS).map(Number).sort((a, b) => b - a);
+  m.keyset = { id: ID, unit: 'sat', keys: KEYS };
   m.split = (n) => { const out = []; for (const s of sizes) while (n >= s) { out.push(s); n -= s; } return out; };
   const signTo = (B_, amount, id) => { const s = sign1(B_, amount, id); signed.set(B_, s); return s; };
   m.give = signTo; // a coin of anybody's, as if it had been paid for
@@ -59,6 +67,22 @@ export function mint({ quick = false, clock = Date.now } = {}) {
       if (total(outputs) + feeOf(inputs.length) !== total(inputs)) return no(11005, 'Not balanced');
       for (const c of inputs) spent.add(y(c.secret));
       m.taken += feeOf(inputs.length);
+      return { signatures: outputs.map((o) => signTo(o.B_, o.amount, o.id)) };
+    },
+    invoice({ amount }) {
+      const quote = `i${hex(crypto.getRandomValues(new Uint8Array(12)))}`;
+      const q = { quote, request: bolt11(amount, clock(), quote), amount, unit: 'sat', state: 'UNPAID', expiry: Math.floor((clock() + m.set.invoice) / 1000) };
+      m.invoices.set(quote, q);
+      return { ...q };
+    },
+    issue({ quote, outputs }) {
+      const q = m.invoices.get(quote);
+      if (!q) return no(20000, 'Unknown quote');
+      if (q.state === 'UNPAID') return no(20001, 'Quote not paid');
+      if (q.state === 'ISSUED') return no(20002, 'Tokens already issued');
+      if (outputs.some((o) => signed.has(o.B_) || kept.has(o.B_))) return no(11003, 'Blinded message already signed');
+      if (total(outputs) !== q.amount) return no(11005, 'Not balanced');
+      q.state = 'ISSUED'; m.issued += q.amount;
       return { signatures: outputs.map((o) => signTo(o.B_, o.amount, o.id)) };
     },
     quote({ request, amount }) {
@@ -104,6 +128,9 @@ export function mint({ quick = false, clock = Date.now } = {}) {
   // Bitcoin gets on with what's been held: paid, or failed, its coins as they were.
   m.mine = (how = 'paid') => { for (const q of m.quotes.values()) if (q.state === 'PENDING') { if (how === 'paid') m.settle(q); else { for (const c of q.ins) pending.delete(y(c.secret)); for (const o of q.outs) kept.delete(o.B_); q.state = 'UNPAID'; } } };
 
+  // A fan's wallet pays an invoice: true, or false: it has run out (their wallet won't), or it was paid before.
+  m.scan = (request, { late = false } = {}) => { const q = [...m.invoices.values()].find((x) => x.request === request); if (!q || q.state !== 'UNPAID' || (!late && clock() > q.expiry * 1000)) return false; q.state = 'PAID'; m.got += q.amount; return true; };
+
   m.fetch = async (u, o = {}) => {
     m.changed();
     const url = new URL(u?.url || u);
@@ -112,13 +139,16 @@ export function mint({ quick = false, clock = Date.now } = {}) {
     if (m.slow) await new Promise((ok) => setTimeout(ok, m.slow));
     if (m.away) throw new TypeError('fetch failed');
     const say = (x) => Response.json(x), body = o.body ? JSON.parse(o.body) : null;
-    if (url.pathname === '/v1/keysets') return say({ keysets: [{ id: KEYSET, unit: 'sat', active: true, input_fee_ppk: m.set.ppk }] });
-    if (url.pathname.startsWith('/v1/keys')) return say({ keysets: [{ id: KEYSET, unit: 'sat', keys: KEYS }] });
+    if (url.pathname === '/v1/keysets') return say({ keysets: [{ id: ID, unit: 'sat', active: true, input_fee_ppk: m.set.ppk }] });
+    if (url.pathname.startsWith('/v1/keys')) return say({ keysets: [{ id: ID, unit: 'sat', keys: KEYS }] });
     if (url.pathname === '/v1/checkstate') return say({ states: body.Ys.map((Y) => ({ Y, state: spent.has(Y) ? 'SPENT' : pending.has(Y) ? 'PENDING' : 'UNSPENT' })) });
     if (url.pathname === '/v1/restore') { const have = body.outputs.filter((x) => signed.has(x.B_)); return say({ outputs: have, signatures: have.map((x) => signed.get(x.B_)) }); }
     const answer = (r) => (r instanceof Response ? r : say(r));
-    if (url.pathname === '/v1/info') return say({ nuts: { 4: { methods: [] }, 5: { methods: [{ method: 'bolt11', unit: 'sat', min_amount: 1, max_amount: 500_000 }, ...(m.set.onchain ? [{ method: 'onchain', unit: 'sat', min_amount: m.set.min, max_amount: m.set.max }] : [])], disabled: false } } });
-    if (url.pathname === '/v1/swap') return answer(ask.swap(body));
+    if (url.pathname === '/v1/info') return say({ nuts: { ...(named ? Object.fromEntries([7, 8, 9, 10, 11, 12].map((x) => [x, { supported: true }])) : {}), 4: { methods: [{ method: 'bolt11', unit: 'sat', min_amount: 1, max_amount: 500_000 }], disabled: false }, 5: { methods: [{ method: 'bolt11', unit: 'sat', min_amount: 1, max_amount: 500_000 }, ...(m.set.onchain ? [{ method: 'onchain', unit: 'sat', min_amount: m.set.min, max_amount: m.set.max }] : [])], disabled: false } } });
+    if (url.pathname === '/v1/swap') { const r = ask.swap(body); await m.hold?.('swap'); return answer(r); }
+    if (url.pathname === '/v1/mint/quote/bolt11') return answer(ask.invoice(body));
+    if (url.pathname.startsWith('/v1/mint/quote/bolt11/')) { const q = m.invoices.get(url.pathname.split('/').pop()); return q ? say({ ...q }) : no(20000, 'Unknown quote'); }
+    if (url.pathname === '/v1/mint/bolt11') { const r = ask.issue(body); await m.hold?.('issue'); return answer(r); }
     if (url.pathname === '/v1/melt/quote/onchain') return answer(ask.quote(body));
     if (url.pathname === '/v1/melt/onchain') return answer(ask.melt(body));
     if (url.pathname.startsWith('/v1/melt/quote/onchain/')) {

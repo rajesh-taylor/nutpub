@@ -300,6 +300,10 @@ test('the ticket page’s words after tp03: Cashu or Lightning wallet, one amoun
   // the QR always in the right-hand stub: Pay in Bitcoin and the bought ticket both
   assert.match(html, /class="tp-stub btc-stub">\s*<div class="tp-invoice" id="btc-qr-box">/);
   assert.match(html, /<div class="tk-bottom tp-stub">/);
+  // the invoice's QR is the NutPub's own, as on the show's Add sats, and another comes before it runs out (as01b)
+  const btc = readFileSync('client/ticketpage/bitcoin.js', 'utf8');
+  assert.match(btc, /qrArtSrc\(`LIGHTNING:\$\{request\.toUpperCase\(\)\}`, \{ eye: COLOURS\.eye, peanut: true/);
+  assert.match(btc, /invoices\(\{ wallet,/); assert.doesNotMatch(btc, /qrSvg/);
   // the footer: the project, Support, Privacy (capitals come from the page's style, the words stay plain)
   assert.match(html, /<footer class="tp-foot"><a [^>]+>A Refueler Labs Project<\/a><a href="\/support">Support<\/a><a href="\/privacy">Privacy<\/a><\/footer>/);
   assert.match(readFileSync('public/ticket.css', 'utf8'), /\.tp-foot \{[^}]*letter-spacing: \.18em; text-transform: uppercase;/);

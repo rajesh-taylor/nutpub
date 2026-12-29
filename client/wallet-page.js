@@ -1,4 +1,4 @@
-// The wallet page: this browser's wallet. Balance, Take sats home (all of it as one note for any Cashu wallet) and
+// The wallet page: this browser's wallet. Balance, Move sats out (all of it as one note for any Cashu wallet) and
 // Receive ecash (a note from another wallet, this mint only).
 // Topping up is on the viewer page, where the sats get spent.
 import { getTokenMetadata } from '@cashu/cashu-ts';
@@ -36,7 +36,7 @@ fetch('/api/stage').then((r) => r.json()).then(({ stage }) => {
   $('receive').hidden = $('paste').hidden = true;
   $('back').textContent = '← Back';
 }).catch(() => {});
-// A judge's stage (Rajesh 20 Nov): one way home, Move to Cashu.me; Take sats home (Lightning) stays for real fans.
+// A judge's stage (Rajesh 20 Nov): one way home, Move to Cashu.me; Move sats out (a note to copy) stays for real fans.
 fetch('/api/show').then((r) => r.json()).then(({ judge }) => { if (judge) $('home').hidden = true; }).catch(() => {});
 $('receive').addEventListener('click', () => {
   $('paste').hidden = !$('paste').hidden;
@@ -81,9 +81,9 @@ async function note() {
 }
 $('home').addEventListener('click', async () => {
   try {
-    if (!(await note())) say('Nothing in your wallet to take home.'); else say('');
+    if (!(await note())) say('Nothing in your wallet to move.'); else say('');
   } catch (e) {
-    say(`Couldn’t take them home: ${e.message}`);
+    say(`Couldn’t move them: ${e.message}`);
   }
 });
 // Move to Cashu.me (Rajesh 14 Nov: the fan's wallet page as Takings). The tab opens on the tap (a phone blocks one opened

@@ -42,7 +42,7 @@ export function note(text, ms = 6000, press = null) {
   $('say-thanks').hidden = !text;
   if (text) noteTimer = setTimeout(() => { $('say-thanks').hidden = true; }, ms);
 }
-const short = () => note(have ? 'Not enough in your wallet.' : 'Your wallet is empty.', 12_000, ['Add sats', async () => { const n = await during(addSats()); note(n ? `${n.toLocaleString('en-GB')} sats added.` : 'No signal. Press again.'); }]);
+const short = () => note(have ? 'Not enough in your wallet.' : 'Your wallet is empty.', 12_000, ['Add sats', async () => { note(''); const n = await during(addSats('Add sats to tip')); if (n) note(`${n.toLocaleString('en-GB')} sats added.`); }]);
 const lit = () => $('say-send').classList.toggle('on', !!(typed() || (!tipping() && words()))); // amber once there's something to send
 
 function pick(to, value = '') {

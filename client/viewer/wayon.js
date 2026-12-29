@@ -1,5 +1,5 @@
-// The way on from a demo's show (dg01e4): once it's stopped or over, the demo's own phones open after the sats are moved, or by
-// themselves ten seconds after the last press. It never runs while sats are being added, tipped or moved, and Play calls it off.
+// The way on from a demo's show (dg01e4): once it's stopped or over, the demo's own phones open once the sats are given or moved, or, with
+// none left, by themselves ten seconds after the last press. It never runs while sats are being added, tipped or moved, and Play calls it off.
 export const WAIT = 10_000;
 const READ = 2_500; // "50,000 sats moved to your own wallet." stays long enough to be read
 

@@ -162,7 +162,7 @@ test('₿ or £ is a switch: one side always lit, its own three amounts over it,
   assert.match(js, /pick\(card && !door\.ticketSats \? 'card' : 'sats'\); \/\/ as they paid/);
   assert.match(js, /function pick\(to, value = ''\)/); assert.match(js, /onclick = \(\) => \{ if \(mode !== m\) pick\(m\); \}/); // a side pressed fills nothing in
   assert.match(js, /if \(have < n\) return short\(\);/); assert.match(js, /\['Add sats', async/); // no sats: Add sats, there and then
-  assert.match(page('client/viewer/watch.js'), /'These sats are yours\. Move them to your own wallet before you go\.'/);
+  assert.match(page('client/viewer/watch.js'), /'These sats are yours\. Move them out before you go\.'/);
 });
 
 // ---- The wallet, and the chat's glide.
@@ -200,4 +200,15 @@ test('a real gig’s page is as it was: today’s styles, none of the new page�
   const real = await (await k.raw('GET', '/longy')).text();
   assert.match(real, /\/app\.css\?/); assert.doesNotMatch(real, /watch\.css|class="viewer watch"/);
   assert.ok(TRY.includes('ficklepickle'));
+});
+
+// Rajesh, 27 Dec: never "sats home", never "take". What a fan's own button does is said once, the same on every page.
+test('Move sats out, on every page a fan or a judge reads: the old words are gone', () => {
+  const pages = ['public/wallet.html', 'public/index.html', 'public/judge-line.js', 'client/wallet-page.js', 'client/viewer/replay.js', 'client/viewer/watch.js', 'client/viewer/adding.js'];
+  for (const f of pages) {
+    const said = readFileSync(f, 'utf8').split('\n').map((l) => l.replace(/(^|\s)\/\/ .*$/, '')).join('\n').replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(said, /take (sats|them|it) home|move my sats|sats home|goes home to|to take home/i, f);
+  }
+  assert.match(readFileSync('public/wallet.html', 'utf8'), /id="home" hidden>Move sats out<\/button>/);
+  assert.match(readFileSync('public/index.html', 'utf8'), /id="take-home" hidden>Move sats out<\/a>/);
 });

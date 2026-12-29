@@ -41,7 +41,7 @@ test('each payment says what, how much and to whom, in 15 words or fewer', () =>
   assert.equal(W.laterTicket('£30', 'room'), 'Your £30 venue ticket came through after you left.');
   assert.equal(lines.venueDrinkCard, 'Venue ticket, £35, with a drink on Longy. Both are below.'); // session 83: one price
   assert.equal(lines.refundDrink, '£35 is going back to your card. This ticket and drink no longer work.');
-  assert.equal(W.fee(1), 'The mint took 1 sat as its fee.');
+  assert.equal(W.fee(1), 'Mint transaction fee: 1 sat'); assert.equal(W.fee(2), 'Mint transaction fee: 2 sats'); // Rajesh, 29 Dec: "took" sounded like it stole
   assert.equal(whose('The Pickles'), 'The Pickles’');
   assert.equal(pounds(500), '£5');
   assert.equal(pounds(250), '£2.50');

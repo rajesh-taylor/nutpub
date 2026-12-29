@@ -2,30 +2,40 @@
 // out again. A laptop: the picture, the name, the goal beside the wallet, and the chat down the right. A phone: the picture, the
 // name, then Chat, Goal, Wallet and ••• in tabs. The parts this page doesn't show yet stay on it, hidden, for sp01, which brings
 // it to real gigs: until then the server gives it to a demo only. Looks: public/watch.css, in place of app.css.
-import { TRY, byMinute, demoCard, show } from '../viewer.js';
+import { TRY, byMinute, demoCard, show, health, colours, opensAt, skew, liveOn, tipped } from '../viewer.js';
 import { $, AS, KEEP } from './base.js';
-import { wallet, balance } from './wallet.js';
+import { wallet, balance, paidFetch, refusal, trouble } from './wallet.js';
 import { inFiat, fiat, cash, SYMBOL, unit, rate, turnTo } from './money.js';
 import { venueName } from './ticket.js';
 import { tell } from '../ask.js';
 import { el } from './nostr-sign-in.js';
 import { pounds } from './received.js';
-import { goalStart } from './goal.js';
+import { goalStart, goalPlus } from './goal.js';
 import { glide } from './glide.js';
 import { WHISTLE, PIN } from './pints.js';
 import { walletHas, drawTaps } from './tiprow.js';
 import { fullStart, purseIs, filmSays } from './full.js';
-import { budget, setBudget, buying } from './player.js';
+import { budget, setBudget, buying, playing, goOn, limitWith, leaveFull } from './player.js';
 import { amount, countWords, limitFrom } from './count.js';
 import { moveOut, CASHU_ME } from './moveout.js';
-import { intoView } from './tips.js';
-import { DEMO_WORDS as W, DEMO_WALLET } from '../demo.js';
+import { intoView, MIN_TIP } from './tips.js';
+import { DEMO_WORDS as W } from '../demo.js';
+import { costOf, endsAt, toTheEnd, minutesLeft, lowAt } from '../topping.js';
+import { adder } from './adding.js';
+import { leftover } from './leftover.js';
 
 const NARROW = matchMedia('(max-width: 759px)');
 const plain = (n) => Number(n).toLocaleString('en-GB');
 export let feedBox = null; // what scrolls: the comments (#feed) are inside it
 export let comments = null; // how they come in (glide.js)
 let have = null; // sats in the wallet, once it has opened
+let spare = 0; // what of them can go anywhere: less the mint's charge (client/wallet.js most)
+let charge = 0; // the mint's, on each payment: in every sum of what a minute costs (Rajesh, 28 Dec)
+const minute = () => costOf(show.stream.perMinute, charge, liveOn);
+export const canPay = () => have === null || have >= (liveOn ? minute() : minute() / 6); // the next payment
+let REAL = true; // Move sats out moves them. Longy's demo only shows it: its test sats are nobody's
+let ready = false; // sats just added and the film not on yet: Play is the next press, and nothing else is amber
+let adds; let remains; // Add sats, and what's left after Stop: set in watchStart(), once the page's own facts are here
 const part = {}; // the wallet card's own pieces
 
 // ---- The wallet card: always there, empty too.
@@ -36,13 +46,16 @@ function purse() {
   part.big = el('b', { className: 'w-big' });
   part.small = el('small');
   part.line = el('p', { className: 'w-line', role: 'status' });
-  part.move = b('Move sats out', async () => { if (byMinute) return sendOut(); await during(move()); if (over && !have) TRY?.moved(); });
+  part.move = b('Move sats out', async () => { if (REAL) return sendOut(); await during(move()); if (over && !spare) TRY?.moved(); });
   part.add = b('Add sats', () => during(addSats()));
+  part.give = b(`Give to ${show.artist}`, () => remains.give());
+  part.skip = el('button', { type: 'button', className: 'linkish w-skip', textContent: W.on, hidden: true, onclick: () => TRY.now() }); // neither: the way on, while it waits
+  part.keep = el('button', { type: 'button', className: 'btn giving', hidden: true, onclick: () => remains.keep() }, el('span'));
   part.tipped = el('b');
   part.row = el('p', { className: 'w-row', hidden: !byMinute }, el('span', { textContent: 'Tipped tonight' }), part.tipped);
   part.card = el('section', { className: 'w-card w-purse', ariaLabel: 'Your wallet' },
     el('div', { className: 'w-top' }, el('h2', { textContent: 'Your wallet' }), el('span', { className: 'w-cur', role: 'group', ariaLabel: 'Show amounts in' }, part.sats, part.cash)),
-    el('p', { className: 'w-sum' }, part.big, ' ', part.small), ...(byMinute ? [counts()] : []), part.line, el('div', { className: 'w-btns' }, part.add, part.move), ...(byMinute ? [outNow()] : []), part.row);
+    el('p', { className: 'w-sum' }, part.big, ' ', part.small), ...(byMinute ? [counts()] : []), part.line, el('div', { className: 'w-btns' }, part.add, part.move, part.give, part.keep), ...(REAL ? [outNow()] : []), part.skip, part.row);
   return part.card;
 }
 const during = (job) => (TRY ? TRY.during(job) : job); // a demo's last page waits for it (wayon.js)
@@ -61,42 +74,51 @@ export function unitIs(mode, last) {
   part.cash.setAttribute('aria-label', { gbp: 'Pounds', usd: 'Dollars', eur: 'Euros' }[last]);
   drawWallet();
 }
-export const noSats = async () => { // Play with nothing to pay with: false, or the card says it and is in sight
+// Play with nothing to pay with: false, or Add sats is over the picture, and the film goes on by itself once they've landed.
+export const noSats = async () => {
   if (have === null) await balance().catch(() => {}); // pressed before the wallet had opened
-  if (have !== 0) return have === null;
-  if (NARROW.matches && !document.body.classList.contains('full')) choose('wallet');
-  said(FIRST);
-  word.replaceChildren(el('span', { textContent: 'Add test sats first.' }));
-  purseIs(true, true);
-  if (!document.body.classList.contains('full')) intoView(part.card);
-  part.add.focus({ preventScroll: true });
+  if (canPay()) return false;
+  during(addSats(count.spent ? OUT : rateIs(), true));
   return true;
 };
-export function walletIs(n, now = false) {
+export function walletIs(n, now = false, most = n) {
   if (!now && buying()) return; // ten seconds being paid for: the balance and the count move together (player.js)
   const more = have !== null && n > have;
   have = n;
+  spare = most;
   if (more) { said(''); if (!over) word.replaceChildren(); }
   drawWallet();
   walletHas(n);
 }
+const rateIs = () => `${plain(show.stream.perMinute)} sats a minute`;
+const OUT = 'Your sats ran out';
+const lowNow = () => byMinute && playing && !over && have !== null && lowAt(have, minute());
+const leftIs = () => { const m = minutesLeft(have, minute()); return m < 1 ? 'Under a minute left' : `About ${m} minute${m === 1 ? '' : 's'} left`; };
 function drawWallet() {
   if (!part.big || have === null) return;
   const money = cash(have).replace(/^(\D)0\.00$/, '$10');
   part.big.textContent = inFiat() ? money : plain(have);
   part.small.replaceChildren(inFiat() ? `${plain(have)} sats` : 'sats', ...(!inFiat() && have && money ? [el('span', { className: 'w-about', textContent: ` · about ${money}` })] : []));
-  part.move.hidden = !have;
-  const now = over && !!have; // stopped, or over: the sats go home first, and that's the next press
+  const now = over && !!spare && !ready; // stopped, or over: what's left goes to the artist or home, and that's the next press
+  const giving = remains.state === 'giving' || remains.state === 'going';
   part.card.classList.toggle('now', now);
+  part.add.hidden = now || giving;
+  part.move.hidden = !spare || giving;
+  part.give.hidden = !now || giving || spare < MIN_TIP;
+  part.keep.hidden = !giving;
+  part.skip.hidden = !TRY || !now || giving;
+  part.keep.classList.toggle('going', remains.state === 'going');
   part.move.classList.toggle('primary', now);
-  part.add.classList.toggle('primary', byMinute && !have && !(over && out?.note)); // nothing plays without them
-  if (!part.line.dataset.said) part.line.textContent = now ? YOURS : have ? '' : byMinute ? (out?.note ? '' : FIRST) : demoCard ? 'Tip by card, or add sats to tip in Bitcoin.' : 'Add sats to tip in Bitcoin.';
+  part.add.classList.toggle('primary', byMinute && !spare && !adds.on && !(over && out?.note)); // nothing plays without them
+  if (!part.line.dataset.said) part.line.textContent = now ? YOURS : have ? '' : byMinute ? (out?.note || count.spent ? '' : FIRST) : demoCard ? 'Tip by card, or add sats to tip in Bitcoin.' : 'Add sats to tip in Bitcoin.';
   part.line.hidden = !part.line.textContent;
   $('tab-balance').textContent = have ? (inFiat() ? fiat(have) : plain(have)) : '';
-  if (byMinute) { countIs(); drawOut(); }
+  if (byMinute) countIs();
+  if (REAL) drawOut();
+  adds.draw();
 }
-const FIRST = 'Add test sats first, then press Play.'; // by the minute there's no ticket: the wallet pays as it plays
-const YOURS = 'These sats are yours. Move them to your own wallet before you go.';
+const FIRST = 'Add sats first, then press Play.'; // by the minute there's no ticket: the wallet pays as it plays
+const YOURS = 'These sats are yours. Move them out before you go.';
 const said = (text) => { part.line.dataset.said = text; part.line.textContent = text; drawWallet(); };
 // What this browser has tipped tonight: its sats, and its card's pounds beside them.
 export function tippedIs(sats, pence) {
@@ -131,6 +153,11 @@ export function countIs(spent = count.spent, fees = count.fees) {
   const w = countWords({ perMinute: show.stream.perMinute, spent, fees, limit: budget(), sats: !inFiat(), read: (n) => amount(n, inFiat() ? unit : 'btc', rate?.[unit]) });
   const [sum, ...far] = w.far.split(' ');
   part.rate.textContent = w.rate; part.far.replaceChildren(el('strong', { textContent: sum }), ` ${far.join(' ')}`); part.stops.textContent = w.stops;
+  const low = lowNow();
+  if (low && have <= budget() - spent) part.stops.textContent = leftIs(); // the sats end before the limit does
+  part.stops.classList.toggle('c-low', low); part.change.hidden = low;
+  part.low.hidden = !low || adds.on;
+  part.low.firstElementChild.textContent = low ? leftIs() : '';
   part.meter.style.width = spent ? `max(8px, ${Math.min(100, (spent / budget()) * 100)}%)` : '0';
   filmSays(spent || document.body.classList.contains('playing') ? w.film : '');
 }
@@ -150,12 +177,13 @@ function outNow() {
   part.out = el('div', { className: 'w-out', hidden: true }, el('div', { className: 'w-btns' }, part.again, part.copy), part.on);
   return part.out;
 }
-export const noteOut = () => !!out?.note && !copied; // a demo's last page waits for it (try.js)
+export const noteOut = () => (!!out?.note && !copied) || (over && !!spare); // a demo's last page waits for them (try.js): on their way, or still here to give or move (Rajesh, 29 Dec: it left before he could press either)
 function drawOut() {
   const n = out?.note;
   part.out.hidden = !n;
-  part.move.parentElement.hidden = part.limit.hidden = !!n && !have && over; // nothing left to stop; opened again, Add sats is there
-  if (!part.form.hidden) part.limit.hidden = true;
+  const gone = !!n && !have && over; // nothing left to stop; opened again, Add sats is there
+  part.move.parentElement.hidden = gone;
+  if (part.limit) part.limit.hidden = gone || !part.form.hidden;
   if (!n) return;
   part.again.href = `${CASHU_ME}${n.token}`;
   if (!part.line.dataset.said) { part.line.hidden = false; part.line.textContent = `${plain(n.amount)} sats are on their way. In Cashu.me, say yes to the test mint, then Receive.`; }
@@ -165,7 +193,7 @@ function drawOut() {
     if (!landed) return drawOut();
     copied = false;
     said(`${plain(landed)} sats moved to your own wallet.`);
-    if (over && !have) TRY?.moved();
+    if (over && !spare) TRY?.moved();
   }, 2500);
 }
 async function sendOut() {
@@ -173,7 +201,7 @@ async function sendOut() {
   part.move.disabled = true;
   copied = false; said('');
   try {
-    const n = await during(out.out());
+    const n = await during(remains.move());
     await balance();
     if (n && tab) { tab.opener = null; tab.location.href = `${CASHU_ME}${n.token}`; } else tab?.close();
   } catch { tab?.close(); said('No signal. Press again.'); }
@@ -182,27 +210,56 @@ async function sendOut() {
   if (!document.body.classList.contains('full')) intoView(part.card);
 }
 
-// A demo's: test sats in, and out again. A real gig's come with sp01 (client/wallet-page.js has both).
-let adding = null; // from here and from the comment box (tiprow.js): once at a time
-export const addSats = () => { adding ??= add().finally(() => { adding = null; }); return adding; };
-async function add() {
-  part.add.disabled = true;
-  part.add.textContent = 'Adding…';
-  let added = 0;
-  try {
-    const { id } = await wallet.topup(DEMO_WALLET);
-    for (let i = 0; i < 30 && !added; i += 1) { if (await wallet.topupDone(id)) added = DEMO_WALLET; else await new Promise((r) => setTimeout(r, 1000)); }
-    await balance();
-  } catch { said('No signal. Press again.'); }
-  part.add.disabled = false;
-  part.add.textContent = 'Add sats';
-  return added;
+// ---- Add sats (as01b): the card's own file is adding.js. From here, from the low button, from Play and from the comment box.
+const NOT_PHONE = matchMedia('(min-width: 760px) and (min-height: 541px), (min-width: 760px) and (pointer: fine)');
+const addsStart = (under) => adder({
+  player: $('player'), under, eye: colours?.eye, wallet, minutes: byMinute, test: health.mint.test, mint: health.mint.url,
+  rate: rateIs, cost: minute, fees: () => !!charge, cash: (n) => cash(n),
+  toEnd: () => { const now = Date.now() + skew; return toTheEnd({ now, ends: endsAt({ starts: show.streams, ends: show.lastOrders, opensAt, now, demo: !!TRY }), left: minutesLeft(have || 0, minute()) }); },
+  left: () => (lowNow() ? minutesLeft(have, minute()) : null),
+  phone: () => !NOT_PHONE.matches,
+  inTab: () => { if (document.body.classList.contains('full')) leaveFull(); choose('wallet'); },
+  landed, moved: () => drawWallet(),
+});
+export const addSats = (words = '', hold = false) => adds.open(words, { hold });
+// They're here. The limit moves up with them, or the show would stop with sats still to spend; and if they'd run out, or Play was
+// pressed, the film goes on by itself.
+async function landed(sats, hold) {
+  await balance().catch(() => {});
+  if (byMinute) setBudget(Math.max(budget(), count.spent + (have || 0)));
+  ready = byMinute && !(hold && await goOn()) && !playing;
+  $('big-play').classList.toggle('next', ready);
+  drawWallet();
+  if (NARROW.matches && document.body.dataset.tab === 'wallet' && (playing || !byMinute)) choose('chat');
 }
+
+// ---- What's left after Stop (leftover.js): to the artist, or out, and only ever one of them.
+const remainsStart = () => leftover({
+  most: () => wallet.most(),
+  out: () => (REAL ? out.out() : wallet.takeHome()),
+  give: (n) => during((async () => {
+    try {
+      const res = await paidFetch({ what: 'tip', url: `/api/tip/${n}`, most: n });
+      if (!res.ok) { said(await refusal(res)); return false; }
+      tipped(res); goalPlus(n);
+      await balance().catch(() => {});
+      return true;
+    } catch (e) { trouble(e); await balance().catch(() => {}); return false; }
+  })()),
+  says: (state, n) => {
+    if (state === 'giving') { part.keep.firstElementChild.textContent = `Giving ${plain(n)} to ${show.artist}. Keep them`; said(''); }
+    if (state === 'going') part.keep.firstElementChild.textContent = `Giving ${plain(n)} to ${show.artist}…`;
+    if (state === 'given') said('Cheers!');
+    drawWallet();
+    if (state === 'giving') part.keep.focus({ preventScroll: true });
+    if (state === 'given') TRY?.moved();
+  },
+});
 async function move() {
   part.move.disabled = true;
   part.move.textContent = 'Moving…';
   try {
-    const out = await wallet.takeHome();
+    const out = await remains.move();
     await balance();
     if (out) said(`${plain(out.amount)} sats moved to your own wallet.`);
   } catch { said('No signal. Press again.'); }
@@ -217,15 +274,18 @@ let over = false; let word; let from = ''; // from: the tab that was open, for P
 export function stopIs(how, free = true) {
   over = !!how;
   document.body.classList.toggle('stopped', over);
-  const text = { stopping: 'Stopping…', stopped: 'Stopped', limit: 'Your limit' }[how] || '';
+  ready = false; $('big-play').classList.remove('next');
+  if (!over) remains.keep();
+  const text = { stopping: 'Stopping…', stopped: 'Stopped', limit: 'Your limit', empty: OUT }[how] || '';
   const small = how === 'limit' ? `Stopped before ${plain(budget())} sats. Nothing more is charged.` : over && how !== 'stopping' && !free ? 'Nothing more is charged.' : '';
   word.replaceChildren(...(text ? [el('b', { textContent: text })] : []), ...(small ? [el('span', { textContent: small })] : []));
   if (over && how !== 'stopping' && part.line.dataset.said) said(''); else drawWallet();
-  purseIs(over, !!have);
+  purseIs(over, !!spare);
   const writing = $('say-text').value || $('say-sats').value; // not from under somebody's thumbs
   if (!over && from) { choose(from); from = ''; }
-  if (over && have && NARROW.matches && !writing && !document.body.classList.contains('full') && document.body.dataset.tab !== 'wallet') { from = document.body.dataset.tab; choose('wallet'); }
-  if (over && have && !document.body.classList.contains('full')) requestAnimationFrame(() => intoView(part.card)); // a low window: the next press is in sight
+  if (over && spare && NARROW.matches && !writing && !document.body.classList.contains('full') && document.body.dataset.tab !== 'wallet') { from = document.body.dataset.tab; choose('wallet'); }
+  if (over && spare && !document.body.classList.contains('full')) requestAnimationFrame(() => intoView(part.card)); // a low window: the next press is in sight
+  if (how === 'empty') during(addSats(OUT, true)); // what's next, over the picture
 }
 
 // ---- The tabs, on a phone. Goal keeps the comment box under it, so a tip is one press away.
@@ -262,7 +322,11 @@ export function watchStart() {
   const place = el('p', { className: 'w-place' }, el('span', { textContent: venueName() }), ...(show.town ? [el('span', { className: 'w-town', textContent: `, ${show.town}` })] : []));
   const who = el('div', { className: 'w-who' }, $('artist-line'), place, ...(TRY ? [el('span', { className: 'w-demo', textContent: W.tag })] : []));
   const goal = el('section', { className: 'w-card w-goal', ariaLabel: 'The goal', hidden: true });
+  REAL = byMinute || !TRY;
+  remains = remainsStart();
   const under = el('div', { className: 'w-under' }, goal, purse());
+  adds = addsStart(under);
+  NOT_PHONE.addEventListener('change', () => adds.shut());
   const left = el('div', { className: 'w-left' }, $('player'), who, $('status'), $('tabs'), under);
   const rest = el('div', { className: 'w-rest', hidden: true }, ...main.children); // what this page has no place for yet
   main.replaceChildren(el('div', { className: 'w-lap' }, left, chat), rest, invite);
@@ -290,9 +354,13 @@ export function watchStart() {
   wrap.append($('say'), $('say-thanks'));
   word = el('p', { className: 'w-stopped', role: 'status' });
   $('big-play').after(word);
+  part.low = el('button', { type: 'button', className: 'f-low', hidden: true, onclick: () => during(addSats(NOT_PHONE.matches ? '' : leftIs())) }, el('span'), el('b', { textContent: 'Add sats' }));
+  $('player').append(part.low);
   fullStart();
   if (AS === 'home') document.body.dataset.tab = 'chat';
 }
+// The wallet has opened: what its mint charges on each payment is known, and goes into every sum.
+export const chargeIs = (c) => { charge = c; limitWith(c); drawWallet(); };
 // The sign's ₿ glints once when a Bitcoin tip lands.
 export function glint() {
   const b = document.querySelector('.ov-mark .nb');

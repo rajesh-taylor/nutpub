@@ -12,6 +12,7 @@ const read = (n) => (inFiat() ? pounds(n) : plain(n));
 const of = (a, b, money) => (money ? pounds(b) && `${pounds(a)} of ${pounds(b)}` : `${plain(a)} of ${plain(b)} sats`);
 
 let card = null; let tab = null; // the card, and the phone's Goal tab, set in goalStart()
+let added = 0; let addedAt = 0; // what this fan has just added, beside the sum
 let key = ''; let state = null; let cheering = null; let timer = 0; let last = null;
 const $$ = (s) => card.querySelector(s);
 
@@ -29,6 +30,14 @@ function build(list) {
   tab.querySelector('.gls')?.remove();
   tab.insertAdjacentHTML('afterbegin', glass('mini'));
 }
+
+// This fan's own, for a few seconds: the line alone would hardly show it (as01b).
+export function goalPlus(n) {
+  added = n; clearTimeout(addedAt);
+  addedAt = setTimeout(() => { added = 0; card.querySelector('.g-plus')?.remove(); }, 6000);
+  if (last && card.firstElementChild) plusOn();
+}
+function plusOn() { $$('.g-plus')?.remove(); if (added) $$('.g-sum').append(Object.assign(document.createElement('span'), { className: 'g-plus', textContent: `+${read(added)}` })); }
 
 // Draws it, and gives back the goals met just now that have more to come: each gets its own line in the chat (chat.js).
 export function goalCard(tipped, goals, thanks) {
@@ -63,6 +72,7 @@ export function goalCard(tipped, goals, thanks) {
     $$('.g-end').textContent = read(s.list[1].at);
     $$('.g-foot').hidden = s.last && !!thanks; // the artist's own line takes its place
   }
+  plusOn();
   $$('.g-thanks').textContent = thanks || '';
   $$('.g-thanks').hidden = !(s.last && thanks);
   level(tab.querySelector('.mini'), s.last ? 1 : s.part);
