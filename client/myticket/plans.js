@@ -68,7 +68,7 @@ export function plansScreens(P) {
     },
     next: () => {
       const go = btn('Plan the next one', 'next', () => P.planNext(go));
-      return ['solo', [h1('Plan the next one?'), p('say', 'This page becomes the new night’s. The cancelled one’s tickets go, and you can’t undo that.'), nav(go, btn('Back', 'plain', P.home))]];
+      return ['solo', [h1('Plan the next one?'), p('say', `This page becomes the new ${P.event() ? 'event' : 'night'}’s. The cancelled one’s tickets go, and you can’t undo that.`), nav(go, btn('Back', 'plain', P.home))]];
     },
     // Its date went by with tickets out, and End night was never pressed: only the artist knows.
     happened: () => ['solo', [h1(`Did ${dayShort(old.was)} go ahead?`),

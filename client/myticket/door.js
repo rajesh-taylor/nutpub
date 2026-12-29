@@ -98,7 +98,7 @@ export function doorScreens(P) {
   function head(d) {
     const all = [...(d.me ? ['me'] : []), ...d.on, ...d.asked, ...d.out];
     const one = who === 'me' ? 'me' : who ? all.find((r) => r.id === who.id) || all[0] : all.length === 1 ? all[0] : null;
-    if (one === 'me') return ['Your phone is ready', 'On the night, press Open the doors, then scan.'];
+    if (one === 'me') return ['Your phone is ready', `On the ${P.event() ? 'day' : 'night'}, press Open the doors, then scan.`];
     if (!one) return ['On the door', ''];
     if (d.asked.includes(one)) return [`${one.name} has the link`, 'It works once, for 7 days. It opens the door, and nothing else of yours.'];
     if (d.out.includes(one)) return [`${one.name}’s link ran out`, 'Nobody opened it in 7 days. Send a new one.'];

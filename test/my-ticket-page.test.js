@@ -2,6 +2,7 @@
 // Typed by hand in both engines: scripts/my-ticket.js. Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 const { blank } = await import('../server/shows.js');
 const { nextOf, saidOf, stateOf, priced, doorsLate, daysTo, today, FIELDS, OK, ORDER } = await import('../client/myticket/steps.js');
 const { dayFrom, dayWords } = await import('../client/myticket/when.js');
@@ -58,4 +59,72 @@ test('a date as people type it: words, numbers, a year or none; nonsense is noth
   })) assert.equal(dayFrom(typed, now), want, JSON.stringify(typed));
   assert.equal(dayWords('2027-03-11'), 'Thu 11 Mar 2027');
   for (let d = Date.parse('2026-12-27T12:00Z'); d < Date.parse('2028-03-05T12:00Z'); d += 86_400_000) { const iso = new Date(d).toISOString().slice(0, 10); assert.equal(dayFrom(dayWords(iso), now), iso, 'what the box says reads back as itself'); }
+});
+
+// ---- Once it's out (up01b): the words, and which button is amber
+const { nightOf, ticketsOf } = await import('../client/myticket/night.js');
+const on = (n) => new Date(Date.parse(`${today()}T12:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const gigOn = (n, over = {}) => ({ ...stateOf(night({ date: on(n) })), what: 'gig', cap: '15', doors: '', time: '19:00', ...over });
+const nobody = { any: false }, sam = { any: true };
+
+test('the amber button in each state: the link until the day before or sold out, then a door phone unless somebody has it, then the doors', () => {
+  const amber = (over) => { const n = nightOf({ S: gigOn(9), taken: 0, door: nobody, ...over }); return [n.amber, n.second]; };
+  assert.deepEqual(amber({}), ['copy', 'poster']);
+  assert.deepEqual(amber({ taken: 14 }), ['copy', 'poster']);
+  assert.deepEqual(amber({ taken: 15 }), ['door', 'copy'], 'sold out: the door is what’s left');
+  assert.deepEqual(amber({ taken: 15, door: sam }), ['copy', 'poster']);
+  assert.deepEqual(amber({ S: gigOn(9, { cap: '' }), taken: 500 }), ['copy', 'poster'], 'no number of places: never sold out');
+  assert.deepEqual(amber({ S: gigOn(2) }), ['copy', 'poster']);
+  assert.deepEqual(amber({ S: gigOn(1), taken: 4 }), ['door', 'copy']);
+  assert.deepEqual(amber({ S: gigOn(1), taken: 4, door: sam }), ['copy', 'poster']);
+  assert.deepEqual(amber({ S: gigOn(0), taken: 4 }), ['open', 'copy']);
+  assert.deepEqual(amber({ S: gigOn(0), taken: 15, door: sam }), ['open', 'copy'], 'the doors come before anything else');
+  for (const doors of ['open', 'shut']) assert.deepEqual(amber({ S: gigOn(0), taken: 4, doors }), ['show', 'copy']);
+  assert.deepEqual(amber({ S: gigOn(0), taken: 4, doors: 'open', here: true }), ['scan', 'copy']);
+  assert.deepEqual(amber({ S: gigOn(-1), taken: 4, over: true }), ['next', '']);
+});
+
+test('a number always says of what: tickets taken, never 4 of 15 alone', () => {
+  assert.equal(ticketsOf(4, 15), '4 of 15 tickets taken');
+  assert.equal(ticketsOf(4, 0), '4 tickets taken');
+  assert.equal(ticketsOf(1, 0), '1 ticket taken');
+  const says = (over) => { const n = nightOf({ S: gigOn(9), taken: 0, door: nobody, ...over }); return [n.top, n.head, n.say]; };
+  assert.deepEqual(says({}), ['9 days to go', 'Send your link', 'Nobody has a ticket yet.']);
+  assert.deepEqual(says({ fresh: true }), ['', 'Send your link', 'Nobody has a ticket yet.']);
+  assert.deepEqual(says({ taken: 4 }), ['9 days to go', '4 of 15 tickets taken', '']);
+  assert.deepEqual(says({ taken: 15 }), ['9 days to go', 'Sold out', 'All 15 tickets taken.']);
+  assert.deepEqual(says({ S: gigOn(9, { cap: '1' }), taken: 1 }), ['9 days to go', 'Sold out', '1 ticket taken.']);
+  assert.deepEqual(says({ S: gigOn(1), taken: 4 }), ['Tomorrow', '4 of 15 tickets taken', '']);
+  assert.deepEqual(says({ S: gigOn(1) }), ['Tomorrow', 'Nobody has a ticket yet', ''], 'the link isn’t the next press, so it isn’t what the page asks for');
+  assert.deepEqual(says({ S: gigOn(0), taken: 4 }), ['Tonight, 7pm', '4 of 15 tickets taken', '']);
+  assert.deepEqual(says({ S: gigOn(0, { doors: '18:30' }), taken: 4 }), ['Tonight, doors 6:30pm', '4 of 15 tickets taken', '']);
+  assert.deepEqual(says({ S: gigOn(-1), over: true, taken: 33, came: 31 }).slice(1), ['That’s your night', '31 came, of 33 tickets.']);
+  assert.deepEqual(says({ S: gigOn(-1), over: true, taken: 33 }).slice(1), ['That’s your night', '33 tickets taken.']);
+  assert.deepEqual(says({ S: gigOn(-1), over: true }).slice(1), ['That’s your night', '']);
+  assert.deepEqual(says({ S: gigOn(-1), over: true, taken: 1, came: 1 }).slice(1), ['That’s your night', '1 came, of 1 ticket.']);
+});
+
+test('a meetup never says artist, stage, gig, tonight, night or stream, and nobody’s told the doors are open till they’re pressed', () => {
+  const all = [];
+  for (const n of [9, 1, 0, -1]) for (const taken of [0, 4, 15]) for (const door of [nobody, sam]) for (const doors of ['', 'open']) for (const what of ['event', 'gig']) {
+    const got = nightOf({ S: gigOn(n, { what, time: '00:01' }), taken, door, doors, came: n < 0 ? taken : 0, over: n < 0 });
+    all.push(got);
+    const words = Object.entries(got).filter(([k]) => !['amber', 'second'].includes(k)).map(([, v]) => v).join(' ');
+    if (what === 'event') assert.doesNotMatch(words, /artist|stage|gig|night|stream/i, words);
+    assert.doesNotMatch(words, /doors open/i, words);
+  }
+  assert.equal(all.length, 96);
+  assert.equal(nightOf({ S: gigOn(9, { what: 'event' }), taken: 0, door: nobody }).lab, 'Before the day');
+  assert.equal(nightOf({ S: gigOn(9), taken: 0, door: nobody }).lab, 'Before the night');
+  assert.equal(nightOf({ S: gigOn(0, { what: 'event', time: '14:00' }), taken: 0, door: nobody }).top, 'Today, 2pm');
+  assert.equal(nightOf({ S: gigOn(-1, { what: 'event' }), taken: 0, door: nobody, over: true }).head, 'That’s your event');
+});
+
+test('the five words (up01, his yes 28 Dec), on the pages that say them', () => {
+  const page = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.match(page('client/myticket.js'), /btn\('Get my link', 'next', openNow, \{ id: 'open' \}\)/);
+  assert.match(page('public/join.html'), /✓ Yours\. Or type another\./);
+  assert.match(page('public/crew.html'), /<title>You’re helping · The NutPub<\/title>/, 'what a helper’s link says before it’s pressed');
+  assert.match(page('public/ticket.html'), /id="wallet-note">Keep a reminder\.</);
+  for (const f of ['client/myticket.js', 'public/my-ticket.html', 'client/myticket/door.js', 'client/myticket/plans.js']) assert.doesNotMatch(page(f), /Open for tickets/, f);
 });

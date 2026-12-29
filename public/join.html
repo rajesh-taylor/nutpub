@@ -195,7 +195,7 @@
         if (!out) { line('addr-said', 'No answer: check your connection.', 'no'); ready(false); return; }
         free = out.free ? out.address : null;
         ready(!!free);
-        line('addr-said', out.free ? '✓ Free' : out.detail, out.free ? 'free' : 'no');
+        line('addr-said', out.free ? ($('addr').value === guess ? '✓ Yours. Or type another.' : '✓ Yours.') : out.detail, out.free ? 'free' : 'no');
       };
       $('addr').addEventListener('input', () => {
         const tidy = tidyAddress($('addr').value);

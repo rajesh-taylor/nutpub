@@ -6,6 +6,7 @@
 import { el } from './paper.js';
 import { clock, dayBefore, dayShort, isFree, EXPECT_MAX } from './ticketview.js';
 import { ORDER, OK, FIELDS, stateOf, nextOf, priced, doorsLate, daysTo, today } from './myticket/steps.js';
+import { nightOf, isEvent } from './myticket/night.js';
 import { drawTicket } from './myticket/ticket.js';
 import { dateField, timeField, typed } from './myticket/when.js';
 import { putPicture, mainPhoto, TYPES, FACE } from './myticket/picture.js';
@@ -230,32 +231,31 @@ const SCREENS = {
     return ['', [editing ? null : p('count', `${ORDER.indexOf(part) + 1} of 5`), h1(q.h()), ...q.ask(), editing && q.folds ? q.folds() : null,
       nav(go, !editing ? btn('Back', 'plain', back) : !draft ? btn('Back', 'plain', undo) : onward ? btn('Back', 'plain', () => ask1('who', true)) : null, part === 'pic' && !editing && !S.pic ? btn('Later', 'plain', done) : null)]];
   },
-  made: () => ['done', [h1('That’s your ticket'), el('div', { className: 'nav flat' }, btn('Open for tickets', 'next', openNow, { id: 'open' })), p('hint', 'Press any part of the ticket to change it.')]],
+  made: () => ['done', [h1('That’s your ticket'), el('div', { className: 'nav flat' }, btn('Get my link', 'next', openNow, { id: 'open' })), p('hint', 'Press any part of the ticket to change it.')]],
+  // What it says and which button is amber: myticket/night.js. The doors are pressed once, wherever it's pressed: the door
+  // phone presses it there, a laptop here, and both are the same doors (dr01). The door on the artist's own phone, and this is
+  // it: straight to scanning. Otherwise Show Time, where the night is run.
   sale: () => {
-    const cap = Number(S.cap) || 0, full = cap && taken >= cap, days = daysTo(S.date), night = days <= 0, eve = days === 1;
-    const top = days > 1 ? (justOpened ? '' : `${days} days to go`) : eve ? 'Tomorrow' : `${S.what === 'event' ? 'Today' : 'Tonight'}, ${S.doors ? `doors ${clock(S.doors)}` : clock(S.time)}`;
-    const head = full ? 'Sold out' : taken ? (cap ? `${taken} of ${cap} taken` : `${taken} taken`) : 'Open for tickets';
-    const say = full ? `All ${taken} taken.` : taken ? '' : 'Nobody has one yet. Send them your link.';
-    const d = door.state(), doorFirst = eve && !d.any, moved = info.called?.state === 'moved';
-    const [now, look] = doorSays(d, night ? 'Now' : eve ? 'Today' : dayBefore(S.date));
-    // The door on the artist's own phone, and this is it: straight to scanning. Otherwise Show Time, where the night is run.
-    // Pressed once, wherever it's pressed: the door phone presses it there, a laptop here, and both are the same doors (dr01).
-    const here = d.me && !typed(), to = here ? '/door.html' : '/show';
-    const [amber, quiet] = night ? [sold.doors?.is ? link(here ? 'Scan tickets' : 'Show Time', 'next', to, { onclick: here ? pressedHere : null }) : btn('Open the doors', 'next', (e) => openDoors(e.currentTarget, to)), btn('Copy ticket link', 'second', copy)]
-      : doorFirst ? [btn('Set up a door phone', 'next', door.open), btn('Copy ticket link', 'second', copy)]
-        : [btn('Copy ticket link', 'next', copy), link('Make a poster', 'second', `${info.path}/poster`)];
-    return ['done', [top ? p('count', top) : null, h1(head), say ? p('say', say) : null, el('div', { className: 'nav flat stack' }, amber, quiet),
+    const d = door.state(), here = d.me && !typed(), to = here ? '/door.html' : '/show', days = daysTo(S.date), night = days <= 0, moved = info.called?.state === 'moved';
+    const n = nightOf({ S, taken, door: d, doors: sold.doors?.is, here, fresh: justOpened });
+    const [now, look] = doorSays(d, night ? 'Now' : days === 1 ? 'Today' : dayBefore(S.date));
+    const press = { // each button, amber or not
+      copy: (cls) => btn('Copy ticket link', cls, copy), poster: (cls) => link('Make a poster', cls, `${info.path}/poster`), door: (cls) => btn('Set up a door phone', cls, door.open),
+      open: (cls) => btn('Open the doors', cls, (e) => openDoors(e.currentTarget, to)), scan: (cls) => link('Scan tickets', cls, to, { onclick: pressedHere }), show: (cls) => link('Show Time', cls, to),
+    };
+    return ['done', [n.top ? p('count', n.top) : null, h1(n.head), n.say ? p('say', n.say) : null, el('div', { className: 'nav flat stack' }, press[n.amber]('next'), press[n.second]('second')),
       p('url', address().replace(/^https?:\/\//, '')),
       moved ? p('hint', `Was ${dayShort(info.called.was)}. The ticket page says so.`) : null,
-      doorFirst ? null : el('div', {}, p('lab', 'Before the night'), el('ul', { className: 'jobs' }, el('li', {}, el('button', { type: 'button', id: 'door-job', onclick: door.open }, el('span', { textContent: 'Set up a door phone' }), el('small', { className: look, textContent: now }))))),
-      el('div', { className: 'links' }, moved ? btn('Share the news', '', plans.news) : null, night && (here || !sold.doors?.is) ? link('Show Time', '', '/show') : null, btn('Plans changed?', '', plans.open))]];
+      n.amber === 'door' ? null : el('div', {}, p('lab', n.lab), el('ul', { className: 'jobs' }, el('li', {}, el('button', { type: 'button', id: 'door-job', onclick: door.open }, el('span', { textContent: night && d.any ? 'Door phone' : 'Set up a door phone' }), el('small', { className: look, textContent: now }))))),
+      el('div', { className: 'links' }, moved ? btn('Share the news', '', plans.news) : null, night && n.amber !== 'show' ? link('Show Time', '', '/show') : null, btn('Plans changed?', '', plans.open))]];
   },
   // The night's over: how many came, and the next one. End night never pressed: it may have moved, so its tickets can still go with it.
   after: () => {
     const go = btn('Plan the next one', 'next', () => planNext(go));
-    return ['done', [p('count', dayShort(info.show.date)), h1(sold.came ? `${sold.came} came` : taken ? `${taken} taken` : 'That’s the night over'),
+    const n = nightOf({ S, taken, came: sold.came, door: door.state(), over: true });
+    return ['done', [p('count', dayShort(info.show.date)), h1(n.head), n.say ? p('say', n.say) : null,
       el('div', { className: 'nav flat' }, go), p('hint', 'The same ticket, with a new date.'),
-      el('div', { className: 'links' }, link('The night’s numbers', '', '/takings'), !sold.closed && taken ? btn('It moved? Keep the tickets', '', () => newDate({ happened: 'no' })) : null)]];
+      el('div', { className: 'links' }, link(isEvent(S) ? 'The numbers' : 'The night’s numbers', '', '/takings'), !sold.closed && taken ? btn('It moved? Keep the tickets', '', () => newDate({ happened: 'no' })) : null)]];
   },
 };
 // The question about the date, from Plans changed?, a postponed night or one that moved without saying: the box is empty where
@@ -274,7 +274,7 @@ async function planNext(b) {
   try { await ask('POST', '/api/admin/next-ticket', {}); await again(); home(); } catch (e) { b.disabled = false; tip(e.status ? e.message : 'No signal. Press again.'); }
 }
 const address = () => `${location.origin}${info.path}`;
-const P = { ask, el, h1, p, btn, link, nav, pick, fold, folds, tip, save, address, again, count, newDate, saidSo, planNext, info: () => info, taken: () => taken, view: () => view, show: (v) => show(v), draw: (f) => draw(f), home: () => home(), undo: () => undo() };
+const P = { ask, el, h1, p, btn, link, nav, pick, fold, folds, tip, save, address, again, count, newDate, saidSo, planNext, info: () => info, taken: () => taken, view: () => view, show: (v) => show(v), draw: (f) => draw(f), home: () => home(), undo: () => undo(), event: () => isEvent(S) };
 const door = doorScreens(P); const plans = plansScreens(P);
 Object.assign(SCREENS, door.screens, plans.screens);
 const drawPaper = () => drawTicket($('deck'), S, { pictures: info.pictures, poster: info.show.poster }, { live: ['made', 'sale'].includes(view) });

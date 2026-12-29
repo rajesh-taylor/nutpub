@@ -170,7 +170,7 @@ async function run(engine, joiner) {
     await p.locator('[data-k="name"]').click(); await p.keyboard.press('ControlOrMeta+a'); await type(p, 'Pudding Lane Bakers'); await p.locator('#go').click();
 
     // ---- The one press.
-    await p.locator('#open').waitFor(); await p.waitForTimeout(500); await press('#open'); await p.locator('h1', { hasText: 'Open for tickets' }).waitFor(); await look(p, 'open');
+    await p.locator('#open').waitFor(); await p.waitForTimeout(500); await press('#open'); await p.locator('h1', { hasText: 'Send your link' }).waitFor(); await look(p, 'open');
     at = await saved();
     ok('open: pressed, and its page gives tickets', at.making?.open === true && at.draft === false, at.making);
     ok('its address is its name', at.path === '/pudding-lane-bakers', at.path);
@@ -189,7 +189,7 @@ async function run(engine, joiner) {
     ok('a phone: 8pm unless it’s changed, and no number is no limit', (await val(t, 'time')) === '20:00' && (await val(t, 'cap')) === '');
     await tap('#go'); await tap('[data-pick="free:true"]'); await tap('#go'); await look(t, 'phone-picture'); await t.locator('#ask .plain', { hasText: 'Later' }).tap(); await t.locator('#open').waitFor(); await look(t, 'phone-made');
     await tap('#see'); await t.waitForTimeout(1500); await look(t, 'phone-whole-page'); await tap('#see'); await tap('[data-go="when"]'); await look(t, 'phone-change-when'); await tap('#go');
-    await tap('#open'); await t.locator('h1', { hasText: 'Open for tickets' }).waitFor(); await look(t, 'phone-open');
+    await tap('#open'); await t.locator('h1', { hasText: 'Send your link' }).waitFor(); await look(t, 'phone-open');
     at = await saved(); ok('a phone: open', at.making?.open === true && at.show.capacity == null && at.show.streams === '20:00' && at.show.artist === 'Kat', at.show);
     await t.context().close();
     for (const [name, size] of [['window', WINDOW], ['small', SMALL]]) { const w = await open(size); await go(w); await look(w, `${name}-open`); for (const part of ['who', 'name', 'when', 'pic']) { await w.locator(`[data-go="${part}"]`).click(); await look(w, `${name}-${part}`); if (part === 'name') { await w.locator('[data-k="name"]').click(); await w.keyboard.press('ControlOrMeta+a'); await w.keyboard.insertText('Pudding Lane Bakers Bitcoin Meetup No 12'); await w.waitForTimeout(150); const f = await fits(w); ok(`${name}: a full name fits`, f.over <= 4 && f.tall <= 0, f); await look(w, `${name}-full-name`); } await w.locator('#ask .plain', { hasText: 'Back' }).click(); } await w.context().close(); }

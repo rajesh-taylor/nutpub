@@ -367,14 +367,14 @@ test('the bought ticket’s right column in Rajesh’s order, and its words (tp0
   assert.doesNotMatch(col, /So you can open it on any of your devices|Save it now|→|←/);
   assert.match(col, /id="keep-note">In case you lose your phone\.</);
   assert.match(col, /Ticket saved<\/p>\s*<p class="tp-small" id="saved-note" hidden>Open this page on any of your phones and your ticket is here\.</);
-  assert.match(col, /<p class="tp-small tp-remind" id="wallet-note">Keep a reminder for the night\.<\/p>/);
+  assert.match(col, /<p class="tp-small tp-remind" id="wallet-note">Keep a reminder\.<\/p>/);
   const js = ticketPage;
   assert.match(js, /line\.replace\(\/ \(Your ticket is\|Both are\) below\\\.\$\/, ''\)/); // beside it on a laptop, not below
   const show = clean(gig({ date: '2026-12-28', doors: '19:30', streams: '20:00', lastOrders: '23:00', door: { on: true } })).show;
   const ics = icsOf({ show, kind: 'room', url: 'https://abc123.thenutpub.com/longy' });
   assert.match(ics, /DESCRIPTION:Your ticket: tap here at the door\.\\nhttps:\/\/abc123\.thenutpub\.com\/longy/);
   assert.doesNotMatch(icsOf({ show: { ...show, door: { on: false } }, kind: 'room', url: 'x' }), /DESCRIPTION/);
-  assert.equal([SHOW_AT.door, 'Save my ticket', 'In case you lose your phone.', 'Keep a reminder for the night.'].join(' ').split(/\s+/).length, 19); // 32 before tp09
+  assert.equal([SHOW_AT.door, 'Save my ticket', 'In case you lose your phone.', 'Keep a reminder.'].join(' ').split(/\s+/).length, 16); // 32 before tp09, 19 before up01b
 });
 
 test('the door QR’s frame (tp04; tp09): where to show it and THE NUTPU₿ in Bebas at the foot, no name above, the 10 s round the edge in the picture’s colour', () => {

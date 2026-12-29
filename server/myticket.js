@@ -1,6 +1,6 @@
 // Your ticket (/my-ticket, or01b; drawn in ap01): a gig made there, a part at a time. kv 'making' says where it stands:
 //   { said: [...] }  being made: the questions answered so far. No ticket is given until it's opened (shows.js notOpen)
-//   { open: true }   the artist pressed Open for tickets
+//   { open: true }   the artist pressed Get my link
 //   nothing          a gig from Plan gig: on sale once its boxes are full, as it always was
 // Only a free night in a room opens here. A price or a stream may be picked, and goes on to Plan gig with whatever's been
 // typed; no price is ever written here.
