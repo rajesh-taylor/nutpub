@@ -12,7 +12,8 @@ export const ANSWERS = {
   night: { colour: 'check', mark: '?', word: 'Not tonight', line: 'This ticket is for {day}.', next: '' }, // another night on this stage
   retry: { colour: 'check', mark: '↻', word: 'Try again', line: 'Open your ticket again, please.', next: '' },
   full: { colour: 'check', mark: '⏸', word: 'Full', line: 'The room’s full.', next: 'In when someone leaves.' }, // the ticket isn't used up
-  buycode: { colour: 'check', mark: '↻', word: 'Buy code', line: 'Buy on your phone, then show your ticket.', next: '' },
+  buycode: { colour: 'check', mark: '?', word: 'Not a ticket yet', line: 'Buy on your phone, then show it.', next: '' }, // a laptop's QR, or a poster's, held up as the ticket (rh01, 29 Dec)
+  good: { colour: 'check', mark: '✓', word: 'Good ticket', line: 'Open the doors, then scan it again.', next: '' }, // rh01: a real one in Try it first. Never green: it isn't used up, and nobody's let in
   shut: { colour: 'check', mark: '⏸', word: 'Door closed', line: 'Nobody else gets in now.', next: '' }, // dr01: Close door entry, pressed on another phone a moment ago; the ticket isn't used up
   off: { colour: 'check', mark: '⏸', word: 'Door off', line: 'The artist hasn’t turned the door on.', next: '' },
   postponed: { colour: 'check', mark: '⏸', word: 'Postponed', line: 'Tickets work on the new date.', next: '' }, // mo36a: a door phone already open when the artist pressed it
@@ -26,7 +27,7 @@ export const ANSWERS = {
 export const REENTRY = { stamp: 'Check their stamp.', wrist: 'Check their wristband.', none: '' };
 export const CHECK_ID = 'CHECK ID · 18+'; // on Come in at an 18+ gig
 // A free ticket's door (session wn15): the same screens, with no word of money. The rest of the table stands as it is.
-const FREE_ANSWERS = { ...ANSWERS, buycode: { colour: 'check', mark: '↻', word: 'Ticket code', line: 'Get it on your phone, then show your ticket.', next: '' } };
+const FREE_ANSWERS = { ...ANSWERS, buycode: { ...ANSWERS.buycode, line: 'Scan it with your own phone first.' } };
 // A meetup (tp09) is as often in the daytime: today, never tonight, and never a gig; whoever runs it is the organiser, never
 // the artist (rh01b).
 const byDay = (t) => t.replace(/([Tt]h(?:is|e)) (gig|night)/g, '$1 meetup').replace(/onight/g, 'oday').replace(/([Tt]he) artist/g, '$1 organiser');
@@ -74,7 +75,7 @@ export const SAY = {
   noSignal: 'No signal',
   siteDown: 'Site down',
   signalSay: 'Keep scanning. It catches up by itself.', // in the menu, under either of those: the door's own screen never says them (Rajesh, 22 Dec)
-  toSend: 'Keep scanning · {n} to send later', // the cream strip, only while something waits
+  stillCount: 'Your scans still count.', // the cream strip, after No signal or Site down, only while something waits (rh01: never what the phone sends, or when)
   later: '{n} to send when the signal’s back.', // on the first screen, locked
   again: 'Signal’s back. Press the button to send {n}.',
   openOnce: 'No signal. This phone needs it once to open tonight’s door.',
@@ -86,6 +87,11 @@ export const SAY = {
   finishWait: 'Once everything’s sent.',
   finishSure: 'All done on this phone?',
   finishYes: 'Yes, finish',
+  finishDoor: 'Close the door too?', // rh01: he finished, and the door was still open
+  finishBoth: 'Close it and finish',
+  finishMe: 'Just me',
+  finishMeSay: 'Others are still scanning.',
+  finishLater: 'No signal. Finish when it’s back.',
   finished: 'Scanning finished',
   cameIn: 'came in',
   thanks: 'Thanks for helping.',
@@ -96,6 +102,7 @@ export const SAY = {
   drinkIn: 'A drink on {artist} at the bar.',
   sell: 'Sell a ticket',
   left: '{n} left',
+  oneLeft: '1 left',
   scanToBuy: 'Scan to buy',
   soldOut: 'Sold out',
   backToDoor: 'Back to the door',
@@ -105,8 +112,8 @@ export const SAY = {
   doors: 'Doors {at}',
   starts: 'Starts {at}',
   onStage: 'On stage {at}',
-  taken: 'of {n} taken',
-  takenNoLimit: 'taken',
+  taken: 'of {n} tickets taken', // rh01: "2 of 15 taken" was read as two already in
+  takenNoLimit: 'tickets taken',
   closeDoor: 'Close door entry',
   closeSay: 'Nobody else gets in. The show carries on.',
   notYet: 'Not yet',
@@ -116,7 +123,8 @@ export const SAY = {
   thanksName: 'Thanks for helping, {name}.',
   tell: 'Tell {who}',
   sentTo: 'Sent to {who}: {what}',
-  onIt: '{who} is on it: {what}',
+  onWay: '{who} is on the way: {what}', // rh01: "on it" didn't say if anybody was coming
+  coming: 'Somebody’s coming: {what}',
   organiser: 'the organiser',
   notSent: 'No signal. Try again in a moment.',
   roomLimit: 'Room limit: {n}',
@@ -124,8 +132,10 @@ export const SAY = {
   practice: 'Practice scan',
   practiceSay: 'See each answer. Nothing is counted.',
   practiceTag: 'Practice',
+  practiceNote: 'Nothing counts until the doors open.', // Try it first (rh01)
+  seeEach: 'See each answer',
 };
-const FREE_SAY = { ...SAY, sell: 'Walk-in ticket', scanToBuy: 'Scan for a ticket', soldOut: 'All tickets taken' };
+const FREE_SAY = { ...SAY, sell: 'No ticket?', left: '{n} tickets left', oneLeft: '1 ticket left', scanToBuy: 'Scan for one', soldOut: 'All tickets taken' };
 const DAY_SAY = [SAY, FREE_SAY].map((all) => ({ ...Object.fromEntries(Object.entries(all).map(([k, t]) => [k, byDay(t)])), onStage: SAY.starts, closeSay: 'Nobody else gets in.' })); // a meetup has no show to carry on
 export const sayFor = (free, meetup = false) => (meetup ? DAY_SAY[free ? 1 : 0] : free ? FREE_SAY : SAY);
 // The three set lines to whoever runs the night (Show Time), help two presses away (dr01); and as the door phone's own strip

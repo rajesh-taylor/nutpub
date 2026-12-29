@@ -101,7 +101,7 @@ function steps() {
   const parts = [];
   if (now.stage === 'on' && t.on) parts.push(['b', `The show is on, since ${hhmm(t.on)}`]);
   if (now.stage === 'closed' && t.closed) parts.push(['b', `Night over at ${hhmm(t.closed)}`]);
-  if (open && now.stage !== 'doors') parts.push([now.stage === 'open' ? 'b' : '', `stream on since ${hhmm(open)}`]);
+  if (streamed && open && now.stage !== 'doors') parts.push([now.stage === 'open' ? 'b' : '', `stream on since ${hhmm(open)}`]);
   if (now.reachedAt && now.live) parts.push(['', `streaming for ${lasted(now.reachedAt)} (since ${hhmm(now.reachedAt)})`]);
   $('times').hidden = !parts.length;
   $('times').replaceChildren(...parts.flatMap(([tag, text], i) => {

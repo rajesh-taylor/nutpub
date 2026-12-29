@@ -64,10 +64,14 @@ async function run(engine, joiner) {
       return { amber: btns.filter((e) => getComputedStyle(e).backgroundColor === 'rgb(217, 149, 58)').map(text), wide: document.documentElement.scrollWidth - innerWidth,
         low: over.matches('.dkf') ? btns.filter((e) => e.getBoundingClientRect().bottom > innerHeight + 1).map(text) : [],
         cut: [...over.querySelectorAll('h1, .facts, .small, .taken, .told, .ask p, .gig, .thanks, .n, button')].filter((e) => seen(e) && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(text),
-        under: (() => { const h = document.querySelector('.dkf.tk h1')?.getBoundingClientRect(); return h ? Math.round(h.top) : 9; })() };
+        under: (() => { const h = document.querySelector('.dkf.tk h1')?.getBoundingClientRect(); return h ? Math.round(h.top) : 99; })(),
+        cam: (() => { const [c, b] = ['.cam', '.aim button'].map((q) => document.querySelector(`.dkf ${q}`)?.getBoundingClientRect()); return b ? Math.round(c.bottom - b.bottom) : 9; })(),
+        ghost: [...document.querySelectorAll('.dkf img:not([src])')].filter(seen).length,
+        gap: (() => { const [g, h] = ['.gig', 'h1'].map((q) => document.querySelector(`.dkf.done ${q}`)?.getBoundingClientRect()); return g && h ? Math.round(h.top - g.bottom) : 99; })(),
+        foot: (() => { const g = document.querySelector('.dkf:is(.tk, .done) .bottom .sign'); return g ? Math.round(innerHeight - g.getBoundingClientRect().bottom + parseFloat(getComputedStyle(g).paddingBottom)) : 99; })() };
     });
     ok(`${name}: one amber press`, at.amber.length <= 1, at.amber); ok(`${name}: nothing off the side`, at.wide <= 0, at.wide); ok(`${name}: every button in sight`, !at.low.length, at.low);
-    ok(`${name}: no word cut`, !at.cut.length, at.cut); ok(`${name}: the name on the screen`, at.under >= 0, at.under);
+    ok(`${name}: no word cut`, !at.cut.length, at.cut); ok(`${name}: the name on the screen`, at.under >= 14, at.under); ok(`${name}: the camera’s button whole`, at.cam >= 0, at.cam); ok(`${name}: no empty picture`, !at.ghost, at.ghost); ok(`${name}: the name clear of Door closed`, at.gap >= 22, at.gap); ok(`${name}: the sign clear of the edge`, at.foot >= 24, at.foot);
     shots += 1;
     if (SHOTS) await p.screenshot({ path: `${SHOTS}/${engine}-${all ? 'all' : String(shots).padStart(3, '0')}-${name}.jpg`, type: 'jpeg', quality: 80 });
   };
@@ -99,7 +103,7 @@ async function run(engine, joiner) {
     return s;
   }
   const helper = async (s, name, size = PHONE, more = {}) => { const { code } = await ask(s, 'POST', '/api/admin/crew/pass', { name }); const p = await open(size, '', more); await p.goto(`${s.origin}/door.html#p=${code}`); await p.locator('.dkf h1, .dkf .cnt').first().waitFor(); return p; };
-  const show = async (p, s, i) => { const f = s.fans[i]; await p.evaluate((x) => { location.hash = `b=${x}`; }, doorProof(f.t, unblind(f.t, f.sig, s.pub), stepAt(Date.now()))); const w = await p.locator('.ans .word').textContent(); await p.locator('.ans').click(); return w; };
+  const show = async (p, s, i, seen = null) => { const f = s.fans[i]; await p.evaluate((x) => { location.hash = `b=${x}`; }, doorProof(f.t, unblind(f.t, f.sig, s.pub), stepAt(Date.now()))); const w = await p.locator('.ans .word').textContent(); await seen?.(); await p.locator('.ans').click(); return w; };
   const doors = async (s) => (await ask(s, 'GET', '/api/admin/door')).lines.map((l) => `${l.kind} ${l.who || ''}`.trim());
 
   // ---- A gig: two helpers' phones, Your ticket and Show Time.
@@ -108,11 +112,16 @@ async function run(engine, joiner) {
     const late = new Date().getHours() >= 20 || new Date().getHours() < 6; // the clock the check runs by: only the words for the time differ
     const tom = await helper(s, 'Tom'); const ann = await helper(s, 'Ann');
     await btn(tom, 'Open the doors').waitFor();
-    ok('the first screen: the name, the doors’ time, how many are taken', (await h1(tom)) === 'FRANKIE PERONI' && (await tom.locator('.facts').textContent()) === 'DOORS 7PM' && (await tom.locator('.small').first().textContent()) === 'On stage 8pm' && (await tom.locator('.taken').textContent()) === '3of 60 taken', await tom.locator('.main').textContent());
+    ok('the first screen: the name, the doors’ time, how many are taken', (await h1(tom)) === 'FRANKIE PERONI' && (await tom.locator('.facts').textContent()) === 'DOORS 7PM' && (await tom.locator('.small').first().textContent()) === 'On stage 8pm' && (await tom.locator('.taken').textContent()) === '3of 60 tickets taken', await tom.locator('.main').textContent());
     ok('a ring for each place', (await tom.locator('.seats i').count()) === 60 && (await tom.locator('.seats .due').count()) === 3);
     await tom.waitForTimeout(400); await look(tom, 'one');
     await btn(ann, 'Try it first').tap(); await ann.locator('.cnt').waitFor(); await look(ann, 'try-first');
     ok('Try it first: the scanner, with Open the doors still to press', (await btn(ann, 'Open the doors').count()) === 1 && !(await btn(ann, 'Close door entry').count()) && !(await doors(s)).length);
+    // rh01: a real ticket in Try it first is only read. Nobody's in, nothing is kept, and it still opens the door afterwards.
+    ok('Try it first says Practice, never Doors open, and has no numbers', (await ann.locator('.top .st').textContent()) === 'Practice' && await ann.locator('.cnt .note').isVisible() && !(await ann.locator('.cnt b:visible').count()) && !(await ann.locator('.pair:visible').count()), await ann.locator('.dkf').innerText());
+    const tried = await show(ann, s, 2, async () => look(ann, 'good-ticket'));
+    ok('a real ticket there: Good ticket, and nobody in', tried === 'GOOD TICKET' && (await ask(s, 'GET', '/api/admin/door')).came === 0 && !(await ann.evaluate(() => Object.keys(localStorage).filter((k) => /door-(q:|in$)/.test(k)))).length, tried);
+    await btn(ann, 'See each answer').tap(); for (const w of ['COME IN', 'ALREADY IN', 'TRY AGAIN', 'SORRY']) { await ann.locator('.ans .word', { hasText: w }).waitFor(); ok(`practice: ${w}`, (await ann.locator('.ans .gigtop .chip').last().textContent()) === 'Practice'); await ann.locator('.ans').click(); }
     const st = await open({ viewport: { width: 1280, height: 800 } }, s.key); await st.goto(`${s.origin}/show`);
     await st.locator('#doors-row .btn.primary', { hasText: 'Open the doors' }).waitFor(); await look(st, 'show-before');
     ok('Show Time: Open the doors is the one amber press', (await st.locator('.big:not(:disabled)').first().evaluate((e) => getComputedStyle(e).backgroundColor)) !== 'rgb(217, 149, 58)' && (await st.locator('#doors-row b').textContent()) === 'Doors 7pm', await st.locator('#doors-row').textContent());
@@ -122,6 +131,7 @@ async function run(engine, joiner) {
     await until('and is gone, with the scanner behind it', async () => !(await tom.locator('.leaf').count()) && (await tom.locator('.cnt').count()) === 1);
     await look(tom, 'open');
     await until('the other phone hears the doors are open', async () => (await btn(ann, 'Close door entry').count()) === 1);
+    ok('and has its numbers and Out and In now', (await ann.locator('.cnt b:visible').count()) === 2 && await ann.locator('.pair').isVisible() && !(await btn(ann, 'See each answer').count()) && (await ann.locator('.top .st').textContent()) !== 'Practice');
     await until('so does Show Time, with who', async () => /^Tom opened the doors at \d/.test(await st.locator('#doors-row b').textContent()));
     ok('no code: a phone is on the door', await st.locator('#door-code').isHidden());
     ok('a ticket comes in', (await show(tom, s, 0)) === 'COME IN');
@@ -132,8 +142,14 @@ async function run(engine, joiner) {
     await until('sent, and said so', async () => (await tom.locator('.told:visible').textContent()) === 'Sent to Frankie Peroni: queue outside');
     await look(tom, 'told');
     await st.locator('.door-news', { hasText: 'Queue outside' }).waitFor(); await look(st, 'show-help');
-    await st.locator('.door-news .btn', { hasText: 'I’m on it' }).click();
-    await until('and that somebody’s on it', async () => (await tom.locator('.told:visible').textContent()) === 'Frankie Peroni is on it: queue outside');
+    for (const w of [360, 375, 412, 440]) { await st.setViewportSize({ width: w, height: 760 }); await st.locator('.door-news').scrollIntoViewIfNeeded(); // Show Time on a phone: both answers side by side, whole
+      const b = await st.evaluate(() => [...document.querySelectorAll('.door-news .btn')].map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.right), x.scrollWidth <= x.clientWidth + 1, Math.round(r.height)]; }));
+      ok(`the two answers at ${w}`, b.length === 2 && b[0][0] === b[1][0] && b.every((x) => x[1] <= w && x[2] && x[3] >= 40), JSON.stringify(b)); if (w === 360) await look(st, 'show-help-phone'); }
+    await st.setViewportSize({ width: 1280, height: 800 });
+    await st.locator('.door-news .btn', { hasText: 'I’m on my way' }).click();
+    await until('and that they’re on the way', async () => (await tom.locator('.told:visible').textContent()) === 'Frankie Peroni is on the way: queue outside'); await look(tom, 'on-the-way');
+    await tom.locator('button[aria-label="Menu"]').tap(); await tom.locator('.sheet button', { hasText: 'Need help' }).tap(); await st.locator('.door-news .btn', { hasText: 'Somebody’s coming' }).click();
+    await until('or that somebody is', async () => (await tom.locator('.told:visible').textContent()) === 'Somebody’s coming: help at the door');
     ok('never on the other phone', !(await ann.locator('.told:visible').count()));
     // Close door entry: asked once, in its own place.
     const was = await btn(tom, 'Close door entry').boundingBox(); const cam = await tom.locator('.cam').boundingBox();
@@ -180,6 +196,16 @@ async function run(engine, joiner) {
     await p.goto(`${s.origin}/my-ticket`); await p.locator('#ask .next', { hasText: 'Scan tickets' }).waitFor(); ok('Your ticket: Scan tickets now', (await p.locator('#ask .next').getAttribute('href')) === '/door.html');
     await s.laptop.goto(`${s.origin}/my-ticket`); await s.laptop.locator('#ask .next', { hasText: 'Show Time' }).waitFor(); await look(s.laptop, 'your-ticket-opened');
     await p.locator('#ask .next').tap(); await p.waitForURL(/door\.html/); await p.locator('.cnt').waitFor(); ok('Scan tickets: straight to the scanner', (await doors(s)).length === 1);
+    // rh01: finishing with the door still open asks about it. Just me leaves it open for the others; Close it and finish closes it.
+    const finishing = async (name) => { const x = await helper(s, name); await x.locator('.cnt').waitFor(); await x.locator('button[aria-label="Menu"]').tap(); await x.locator('.sheet button', { hasText: 'Finish ticket scanning' }).tap(); return x; };
+    const kim = await finishing('Kim'); await look(kim, 'finish-asks'); ok('finishing asks about the door', (await kim.locator('.sheet .to').textContent()) === 'Close the door too?', await kim.locator('.sheet').innerText());
+    await kim.locator('.sheet button', { hasText: 'Just me' }).tap(); await until('Just me: finished', async () => /SCANNING\s*FINISHED/i.test(await kim.locator('.dkf').innerText())); ok('and the door’s still open', (await doors(s)).join() === 'open', await doors(s));
+    const lee = await finishing('Lee'); await lee.locator('.sheet button', { hasText: 'Close it and finish' }).tap(); await until('Close it and finish: finished', async () => /SCANNING\s*FINISHED/i.test(await lee.locator('.dkf').innerText())); ok('and the door’s closed', (await doors(s)).join() === 'open,shut Lee', await doors(s)); await look(lee, 'finished-both');
+    const mo = await helper(s, 'Mo'); await mo.locator('.dkf.done').waitFor(); await btn(mo, 'Open it again').tap(); await mo.locator('.cnt').waitFor();
+    await mo.locator('button[aria-label="Menu"]').tap(); await mo.locator('.sheet button', { hasText: 'Finish ticket scanning' }).tap(); await mo.context().setOffline(true); await mo.locator('.sheet button', { hasText: 'Close it and finish' }).tap();
+    await until('no signal: closed here, and it says when to finish', async () => (await h1(mo)) === 'DOOR CLOSED' && (await mo.locator('#said').textContent()) === 'No signal. Finish when it’s back.' && await btn(mo, 'Finish ticket scanning').isDisabled()); await look(mo, 'finish-no-signal');
+    await mo.context().setOffline(false); await until('back: the site knows, and it can finish', async () => (await doors(s)).at(-1) === 'shut Mo' && !(await btn(mo, 'Finish ticket scanning').isDisabled()) && !(await mo.locator('#said').textContent()), 30_000);
+    await btn(mo, 'Open it again').tap(); await mo.locator('.cnt').waitFor(); for (const x of [kim, lee, mo]) await x.context().close();
     const jo = await helper(s, 'Jo'); await jo.locator('.cnt').waitFor(); // opened already: straight in
     await btn(jo, 'Close door entry').tap(); ok('a meetup has no show to carry on', (await jo.locator('.ask p').textContent()) === 'Nobody else gets in.'); await btn(jo, 'Close door entry').tap(); await jo.locator('.dkf.done').waitFor(); await look(jo, 'meetup-closed');
     await jo.locator('.dkf.done button', { hasText: 'Open it again' }).tap(); await jo.locator('.cnt').waitFor();
@@ -213,7 +239,7 @@ async function run(engine, joiner) {
     const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
     await p.goto(new URL(`/crew#i=${row.stage}.${row.code}`, SITE).href);
     await p.locator('#inv-make').tap(); await p.waitForURL(/door\.html/);
-    await btn(p, 'Open the doors').waitFor(); ok('their link lands on the first screen, before the doors open', (await p.locator('.taken').textContent()) === '2of 60 taken' && !(await doors(s)).length);
+    await btn(p, 'Open the doors').waitFor(); ok('their link lands on the first screen, before the doors open', (await p.locator('.taken').textContent()) === '2of 60 tickets taken' && !(await doors(s)).length);
     await passkeyIn(p.context(), { passkey: (await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials[0], count: 5 }); // Chrome takes no passkey for "localhost" on a stage's own local address: signed here, with theirs
     await p.reload(); await btn(p, 'Try it first').waitFor();
     await btn(p, 'Try it first').tap(); await p.locator('.cnt').waitFor(); await p.locator('button[aria-label="Menu"]').tap(); await p.locator('.sheet button', { hasText: 'Lock now' }).tap();
@@ -236,11 +262,16 @@ async function run(engine, joiner) {
   async function sizes() {
     const s = await stage('Frankie Peroni', { doors: '19:00', streams: '20:00', capacity: 60 }, PHOTO, 14);
     const l = await stage('Pudding Lane Bakers', { meetup: true, streams: '19:00', capacity: 20 }, LOGO, 5);
+    const b = await stage('Rehearsal', { meetup: true, streams: '19:00', capacity: 15 }, LOGO, 2); // four door phones a stage, so the ones with no picture have their own
     const heights = [915, 870, 844, 820, 780, 740, 700, 667, 640, 600];
-    const each = async (p, name) => { for (const h of heights) for (const w of h > 700 ? [412, 390] : [375, 360]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(30); await look(p, `${name}-${w}x${h}`); } };
-    const named = async (st, name) => { const p = await open(PHONE); if (name) await p.route('**/api/show', async (r) => { const res = await r.fetch(); const j = await res.json(); j.show.artist = name; await r.fulfill({ response: res, json: j }); }); const { code } = await ask(st, 'POST', '/api/admin/crew/pass', { name: 'Tom' }); await p.goto(`${st.origin}/door.html#p=${code}`); await btn(p, 'Open the doors').waitFor(); await p.waitForTimeout(500); return p; };
-    await Promise.all([[s, ''], [s, LONG], [l, ''], [l, LONG]].map(async ([st, name]) => {
-      const p = await named(st, name); await each(p, `one-${st === l ? 'logo' : 'photo'}${name ? '-long' : ''}`);
+    // Then what's left of the screen between the browser's own bars on the phones people have (rh01, Rajesh: not only the 13 mini):
+    // iPhone SE, 13 mini, 14 to 17, Pro, Plus, Pro Max, Galaxy S, Pixel 9a, Pixel Pro XL; then a small tablet stood upright.
+    const real = [[375, 553], [375, 610], [390, 664], [402, 681], [430, 739], [440, 763], [360, 632], [412, 762], [448, 829], [744, 1026]];
+    const each = async (p, name) => { for (const [w, h] of [...heights.flatMap((h) => (h > 700 ? [412, 390] : [375, 360]).map((w) => [w, h])), ...real]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(30); await look(p, `${name}-${w}x${h}`); } };
+    const named = async (st, name, bare = false) => { const p = await open(PHONE); if (name || bare) await p.route('**/api/show', async (r) => { const res = await r.fetch(); const j = await res.json(); if (name) j.show.artist = name; if (bare) Object.assign(j, { photo: null, photos: {}, roles: {}, pictures: {}, shelf: [], bare: true }); await r.fulfill({ response: res, json: j }); }); const { code } = await ask(st, 'POST', '/api/admin/crew/pass', { name: 'Tom' }); await p.goto(`${st.origin}/door.html#p=${code}`); await btn(p, 'Open the doors').waitFor(); await p.waitForTimeout(500); return p; };
+    await Promise.all([[s, ''], [s, LONG], [l, ''], [l, LONG], [b, 'Rehearsal', true], [b, LONG, true]].map(async ([st, name, bare]) => {
+      const p = await named(st, name, bare); await each(p, `one-${bare ? 'bare' : st === l ? 'logo' : 'photo'}${name === LONG ? '-long' : ''}`);
+      if (st === l && !name) { await btn(p, 'Try it first').tap(); await btn(p, 'No ticket?').tap(); await p.locator('.sell svg').waitFor(); await each(p, 'no-ticket'); }
       if (st === s) {
         await btn(p, 'Try it first').tap(); await p.locator('.cnt').waitFor(); await each(p, `scan${name ? '-long' : ''}`);
         await p.locator('button[aria-label="Menu"]').tap(); await each(p, `menu${name ? '-long' : ''}`);
@@ -258,7 +289,7 @@ async function run(engine, joiner) {
       await btn(still, 'Not yet').tap();
     }
     await btn(still, 'Close door entry').tap(); await each(still, 'ask'); await btn(still, 'Close door entry').tap(); await still.locator('.dkf.done').waitFor(); await each(still, 'closed');
-    for (const x of [still, s.laptop, l.laptop]) await x.context().close();
+    for (const x of [still, s.laptop, l.laptop, b.laptop]) await x.context().close();
   }
   const parts = { gig, meetup, alone, passkey, sizes };
   await Promise.all(Object.entries(parts).filter(([k]) => ONLY.test(k)).map(([k, fn]) => fn().catch(async (e) => {

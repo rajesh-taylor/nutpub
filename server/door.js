@@ -123,11 +123,13 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
     flags: await all("SELECT id, kind, at, who FROM door_log WHERE kind IN ('forged', 'twice', 'after', 'after-shut') AND seen = 0 ORDER BY at"),
     lines, doors: doorsOf(lines), state: await doorSays(c, doorsOf(lines)), phone: !!(await one("SELECT (SELECT COUNT(*) FROM kv WHERE key LIKE 'door:%') + (SELECT COUNT(*) FROM kv WHERE key = 'doorMine' AND value = 'true') + (SELECT COUNT(*) FROM door_in WHERE scan IS NOT NULL) AS n")).n,
     words: await all('SELECT w.word, w.at, i.at AS in_at FROM door_words w LEFT JOIN door_in i ON i.y = w.y WHERE w.at >= ? OR i.y IS NOT NULL ORDER BY w.at', Date.now() - WORD_MS) }); });
-  // I'm on it, on Show Time: a message, whichever phones sent the same one, with who pressed. Got it: the late scans that
+  // I'm on my way, or Somebody's coming, on Show Time: a message, whichever phones sent the same one, with who pressed (seen: 1, or
+  // 2 for somebody else coming; rh01). Got it: the late scans that
   // didn't check out.
   route('POST', '/api/admin/door/seen', crew, async (c) => {
-    const ids = JSON.stringify(list((await body(c))?.ids).filter(str).slice(0, 200));
-    await run("UPDATE door_log SET seen = 1, seen_by = ? WHERE seen = 0 AND (id IN (SELECT value FROM json_each(?)) OR (kind LIKE 'msg-%' AND kind IN (SELECT kind FROM door_log WHERE id IN (SELECT value FROM json_each(?)))))", await presser(c), ids, ids);
+    const b = await body(c);
+    const ids = JSON.stringify(list(b?.ids).filter(str).slice(0, 200));
+    await run("UPDATE door_log SET seen = ?, seen_by = ? WHERE seen = 0 AND (id IN (SELECT value FROM json_each(?)) OR (kind LIKE 'msg-%' AND kind IN (SELECT kind FROM door_log WHERE id IN (SELECT value FROM json_each(?)))))", b?.how === 'coming' ? 2 : 1, await presser(c), ids, ids);
     return json({ ok: true });
   });
   route('POST', '/api/admin/door/let-in', crew, async (c) => {
@@ -141,7 +143,7 @@ export function mountDoor(route, admin, pass, crew = admin) { // crew: the artis
   });
   // used: the phone has been used since it last asked (Sell a ticket), so its session lives on; asking alone doesn't count.
   // msg: the last message this phone sent, by its own id: whether somebody's on it, and who, and never which one it was.
-  const seenIt = async (id, show) => { const m = SCAN_ID.test(id || '') ? await one("SELECT seen, seen_by FROM door_log WHERE id = ? AND kind LIKE 'msg-%'", id) : null; return m?.seen ? { seen: true, by: m.seen_by || artistSays(show) } : {}; };
+  const seenIt = async (id, show) => { const m = SCAN_ID.test(id || '') ? await one("SELECT seen, seen_by FROM door_log WHERE id = ? AND kind LIKE 'msg-%'", id) : null; return m?.seen ? { seen: true, by: m.seen_by || artistSays(show), how: m.seen === 2 ? 'coming' : 'way' } : {}; };
   route('GET', '/api/door/count', doorman, async (c) => { if (c.url.searchParams.get('used')) await touched(c); const show = await showOf(c); const doors = await doorsNow(); return json({ ...(await seenIt(c.url.searchParams.get('msg'), show)), on: await doorOn(c), gig: await gigLine(c), state: await doorSays(c, doors), doors, boss: await bossOf(show, c), limit: show.capacity, reentry: show.door.reentry, drink: await drinkLine(show), now: Date.now(), ...(await counts()) }); });
   // Screen 1 (wn14a), before the passkey: only what the gig's own ticket page shows anyone (the page reads /api/show for
   // the rest), and the door's state. practice: a demo's door, opened without a passkey.

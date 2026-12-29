@@ -133,10 +133,10 @@ async function pourBy(word) {
 }
 
 // ---- What the door sent: one of its three lines, or scans made with no signal that didn't check out (wn14 Part B).
-// A message: I'm on it, and the phone that sent it says so, with who (dr01).
-const gotIt = (ids, words) => {
+// A message: I'm on my way, or Somebody's coming (rh01), and the phone that sent it says which, and who (dr01).
+const gotIt = (ids, words, how) => {
   const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn quiet', textContent: words });
-  b.onclick = async () => { b.disabled = true; await api('POST', '/api/admin/door/seen', { ids }).catch(() => {}); refresh().catch(() => {}); };
+  b.onclick = async () => { b.disabled = true; await api('POST', '/api/admin/door/seen', { ids, ...(how ? { how } : {}) }).catch(() => {}); refresh().catch(() => {}); };
   return b;
 };
 let newsDrawn = '';
@@ -144,15 +144,15 @@ function drawNews({ messages = [], flags = [] }) {
   const is = JSON.stringify([messages, flags]);
   if (is === newsDrawn) return; // said once, not every 4 seconds
   newsDrawn = is;
-  const row = (title, say, ids, words = 'Got it') => {
+  const row = (title, say, ids, answers = [['Got it']]) => {
     const d = Object.assign(document.createElement('div'), { className: 'host door-news' });
-    d.append(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('span'), { className: 'count', textContent: say }), gotIt(ids, words));
+    d.append(Object.assign(document.createElement('b'), { textContent: title }), Object.assign(document.createElement('span'), { className: 'count', textContent: say }), (() => { const s = document.createElement('span'); s.className = 'answers'; s.append(...answers.map(([w, how]) => gotIt(ids, w, how))); return s; })());
     return d;
   };
   const n = (kind) => flags.filter((f) => f.kind === kind).length;
   const bad = [n('forged') && `${n('forged')} not a ticket for this gig`, n('twice') && `${n('twice')} let in twice`, n('after') && `${n('after')} after you ended that door phone`, n('after-shut') && `${n('after-shut')} after the door closed`].filter(Boolean).join(', ');
   $('door-news').replaceChildren(
-    ...messages.map((m) => row(MESSAGES[m.kind] || m.kind, `${m.who || 'The door'}, ${atClock(m.at)}`, [m.id], 'I’m on it')),
+    ...messages.map((m) => row(MESSAGES[m.kind] || m.kind, `${m.who || 'The door'}, ${atClock(m.at)}`, [m.id], [['I’m on my way', 'way'], ['Somebody’s coming', 'coming']])),
     ...(flags.length ? [row('Let in while the door had no signal', `${bad}. The count leaves ${flags.length === 1 ? 'this one' : 'them'} out.`, flags.map((f) => f.id))] : []));
 }
 

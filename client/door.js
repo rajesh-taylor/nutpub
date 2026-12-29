@@ -88,9 +88,11 @@ const artistPlain = () => gig.show.artist || (gig.show.meetup ? 'the organiser' 
 const stateWord = () => statesFor(!!gig.show.meetup)[front.state]?.(clock(gig.show.doors || gig.show.streams)) || '';
 const shortDay = (date) => dayShort(date).replace(/Sep$/, 'Sept');
 const artistName = () => String(gig.show.artist || todayWord(gig.show)).toUpperCase();
+const stateIs = () => (unopened() ? 'before' : front.state);
+const stateSay = () => (unopened() ? SAY.practiceTag : stateWord()); // the start time has come, and nobody has opened the doors: not Doors open (rh01)
 const stateEl = () => {
-  const s = el('span', `st ${front.state}`);
-  s.append(el('i'), document.createTextNode(stateWord()));
+  const s = el('span', `st ${stateIs()}`);
+  s.append(el('i'), document.createTextNode(stateSay()));
   return s;
 };
 const own = (path) => fetch(path, { signal: AbortSignal.timeout(4000) }).then(async (r) => { if (!r.ok) throw new Error('down'); return r.json(); });
@@ -202,6 +204,7 @@ function closedScreen(said = '') {
     const me = p.name() === DOOR_PHONE ? '' : p.name();
     last.textContent = at && who !== undefined && who !== p.name() ? SAY.closedBy.replace('{who}', who || bossName('', true)).replace('{at}', atClock(at)) : me ? SAY.thanksName.replace('{name}', me) : '';
     if (end) end.disabled = !!p.queue.length;
+    if (!p.queue.length && document.getElementById('said')?.textContent === SAY.finishLater) tell(''); // it's back
   };
   paint();
 }
@@ -290,6 +293,7 @@ async function openDoor(btn, to = '') {
 // like a pair of doors, with the camera already starting behind it.
 async function opened() {
   const first = unopened();
+  lastTicket = { id: '', until: 0 }; // one just tried is let in now
   const sent = p.press('open');
   const said = await Promise.race([sent, new Promise((ok) => setTimeout(() => ok('slow'), 900))]);
   const no = () => Object.assign(new Error('locked'), { status: 403 });
@@ -394,10 +398,10 @@ function drawReady() {
   const r2 = el('div', 'r2'); r2.append(st);
   if (adults()) r2.append(el('span', 'chip', '18+'));
   top.append(r1, r2);
-  const band = el('p', 'band cream'); // Keep scanning · 3 to send later: over the foot of the camera, by the count, so nothing moves (Rajesh, 22 Dec)
+  const band = el('p', 'band cream'); // No signal. Your scans still count.: over the foot of the camera, by the count, so nothing moves (Rajesh, 22 Dec)
   const drink = el('p', 'band'); // the artist announced the drink: until it ends
   const tip = el('p', 'band', SAY.keepOn);
-  const told = el('p', 'told'); // Sent to Jo: queue outside. Then: Jo is on it (dr01)
+  const told = el('p', 'told'); // Sent to Jo: queue outside. Then: Jo is on the way, or somebody's coming (dr01, rh01)
   const cam = el('div', 'cam');
   const video = el('video');
   const frame = el('div', 'frame'); frame.append(el('i'), el('i'), el('i'), el('i'));
@@ -405,6 +409,7 @@ function drawReady() {
   cam.append(video, frame, aim, band);
   const foot = el('div');
   const cnt = el('div', 'cnt');
+  const note = el('p', 'note', SAY.practiceNote); // Try it first: no numbers, there's nothing to count yet (rh01)
   const a = el('div'); const bIn = el('b'); a.append(bIn, el('small', '', SAY.inside));
   // Out and In, the clicker (Rajesh, 20 Dec). Once in, a fan's phone shows no QR, so back in is a press, by their stamp. In
   // works only while someone's out, so it never lets in a person with no ticket; it also puts right an Out pressed by mistake.
@@ -412,10 +417,11 @@ function drawReady() {
   const out = press(SAY.out, SAY.outSay, oneOut);
   const inn = press(SAY.in, SAY.inSay, oneIn);
   const z = el('div'); const bTo = el('b'); const sTo = el('small'); z.append(bTo, sTo);
-  cnt.append(a, z);
+  cnt.append(note, a, z);
   const tools = el('div', 'tools');
   const pair = el('div', 'pair'); pair.append(out, inn);
-  tools.append(pair);
+  const each = button('btn-quiet', SAY.seeEach, () => answer(PRACTICE[0], { practice: 0 }));
+  tools.append(pair, each);
   foot.append(cnt, tools);
   if (gig.show.ticket?.on && (gig.show.ticket.price || free())) {
     const s = el('button', 'btn-quiet', SAY.sell); s.type = 'button'; s.onclick = () => sell();
@@ -441,6 +447,8 @@ function drawReady() {
   paint = () => {
     if (doorsNow().is === 'shut') { closedScreen(); return; }
     drawRow();
+    const trying = unopened();
+    for (const [e, off] of [[note, !trying], [a, trying], [z, trying], [pair, trying], [each, !trying]]) e.hidden = off;
     const was = [bIn.textContent, bTo.textContent];
     bIn.textContent = String(p.counted.inside ?? 0);
     const { limit } = p.counted;
@@ -453,13 +461,13 @@ function drawReady() {
     band.hidden = p.signal === 'ok' || !p.queue.length;
     const m = p.said();
     told.hidden = !m;
-    if (m) told.textContent = (m.by === null ? SAY.sentTo : SAY.onIt).replace('{who}', bossName(m.by ?? p.counted.boss, m.by !== null)).replace('{what}', MESSAGE_SAID[m.which]);
+    if (m) told.textContent = (m.by === null ? SAY.sentTo : m.how === 'coming' ? SAY.coming : SAY.onWay).replace('{who}', bossName(m.by ?? p.counted.boss, m.by !== null)).replace('{what}', MESSAGE_SAID[m.which]);
     tip.hidden = !sleepy;
-    band.textContent = SAY.toSend.replace('{n}', p.queue.length);
+    band.textContent = `${p.signal === 'down' ? SAY.siteDown : SAY.noSignal}. ${SAY.stillCount}`;
     drink.hidden = !p.counted.drink;
     if (p.counted.drink) drink.replaceChildren(SAY.drink.replace('{artist}', artistPlain()), el('small', '', p.counted.drink.until ? SAY.drinkUntil.replace('{until}', clock(p.counted.drink.until)) : ''));
     for (const [n, w] of [[bIn, was[0]], [bTo, was[1]]]) if (w && w !== n.textContent) { n.classList.remove('tick'); void n.offsetWidth; n.classList.add('tick'); }
-    st.className = `st ${front.state}`; st.lastChild.textContent = stateWord();
+    st.className = `st ${stateIs()}`; st.lastChild.textContent = stateSay();
   };
   paint();
   startCamera(video, aim);
@@ -495,7 +503,7 @@ async function sell() {
   paint = () => {
     const left = show.capacity ? Math.max(0, show.capacity - (p.counted.sold ?? 0)) : null;
     qf.hidden = left === 0;
-    price.textContent = (left === 0 ? SAY.soldOut : [free() ? '' : pence ? pounds(pence) : satsText(sats), left === null ? '' : SAY.left.replace('{n}', left), SAY.scanToBuy].filter(Boolean).join(' · ')).toUpperCase();
+    price.textContent = (left === 0 ? SAY.soldOut : [free() ? '' : pence ? pounds(pence) : satsText(sats), left === null ? '' : left === 1 ? SAY.oneLeft : SAY.left.replace('{n}', left), SAY.scanToBuy].filter(Boolean).join(' · ')).toUpperCase();
   };
   paint();
   const { qrArt } = await import('./qr-art.js');
@@ -556,6 +564,7 @@ function closeAnswer() {
   busy = false;
 }
 async function scan(proof) {
+  if (unopened()) { answer(p.tryOut(proof), { tag: true }); lastTicket = { id: ticketId(proof), until: Infinity }; return; } // Try it first (rh01): nobody's let in, whoever holds up a ticket
   busy = true;
   scanner?.pause();
   layer('wait').replaceChildren(); // plain navy the moment the code is read
@@ -574,7 +583,7 @@ async function backByStamp(first) {
 }
 // practice: the menu's Practice scan, each answer in turn, nothing asked of the server.
 const PRACTICE = ['in', 'already', 'retry', 'nope'];
-function answer(key, { first = null, date = '', practice = -1 } = {}) {
+function answer(key, { first = null, date = '', practice = -1, tag = false } = {}) {
   busy = true;
   scanner?.pause();
   clearTimeout(back);
@@ -583,7 +592,7 @@ function answer(key, { first = null, date = '', practice = -1 } = {}) {
   const who = el('p', 'gigtop');
   who.append(document.createTextNode(artistName()));
   if (adults()) who.append(el('span', 'chip', '18+'));
-  if (practice >= 0) who.append(el('span', 'chip', SAY.practiceTag));
+  if (practice >= 0 || tag) who.append(el('span', 'chip', SAY.practiceTag));
   const reentry = p.counted.reentry || gig.show.door?.reentry || 'stamp';
   const body = el('div', 'body');
   body.append(el('div', 'ring', a.mark), el('p', `poster word${a.word.length > 7 ? ' long' : ''}`, a.word.toUpperCase()));
@@ -624,7 +633,19 @@ function sheetOf(fill) {
   fill(sheet, close);
   root.append(dim, sheet);
 }
-const finishLines = (sheet, close) => sheet.replaceChildren(el('p', 'sheet-say', SAY.finishSure), item(SAY.finishYes, '', finish), item(SAY.close, '', close));
+// The door is letting people in: then finishing asks about it too (rh01: he finished, and it stayed open).
+const letsIn = () => isDay() && !front.called && !unopened() && doorsNow().is !== 'shut' && !['ended', 'closed'].includes(front.state);
+const finishLines = (sheet, close) => (letsIn() ? sheet.replaceChildren(el('p', 'to', SAY.finishDoor), item(SAY.finishBoth, SAY.closeSay, closeAndFinish), item(SAY.finishMe, SAY.finishMeSay, finish), item(SAY.notYet, '', close))
+  : sheet.replaceChildren(el('p', 'sheet-say', SAY.finishSure), item(SAY.finishYes, '', finish), item(SAY.close, '', close)));
+async function closeAndFinish() {
+  for (const b of document.querySelectorAll('.sheet button')) b.disabled = true;
+  const told = await p.press('shut').catch(() => 'no'); // drawn closed by the press itself (paint)
+  if (told === null) { await shut(); return; }
+  if (told === 'no') { for (const b of document.querySelectorAll('.sheet button')) b.disabled = false; await count().catch(() => {}); return; } // the site said no: it can be pressed again
+  if (p.queue.length) { tell(SAY.finishLater); return; } // closed here; Finish ticket scanning is on this screen, once the site knows
+  if (doorsNow().is !== 'shut') return; // opened again meanwhile: somebody's still scanning
+  await finish();
+}
 const menu = () => sheetOf((sheet, close) => {
   const { boss } = p.counted;
   if (boss !== null) {

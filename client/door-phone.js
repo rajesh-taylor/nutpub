@@ -185,7 +185,7 @@ export function doorPhone({ store, fetch, host, now = Date.now, changed = () => 
     if (Number.isFinite(c.now)) p.skew = c.now - now();
     p.counted = { ...p.counted, limit: whole(c.limit) || null, reentry: c.reentry, drink: obj(c.drink), on: c.on !== false, boss: typeof c.boss === 'string' ? c.boss : null };
     take(c, asOf);
-    if (msg && c.seen && p.said()?.id === msg) store.set(SAID, JSON.stringify({ gig: p.gig, ...p.said(), by: String(c.by ?? '').slice(0, 60), at: now() }));
+    if (msg && c.seen && p.said()?.id === msg) store.set(SAID, JSON.stringify({ gig: p.gig, ...p.said(), by: String(c.by ?? '').slice(0, 60), how: c.how === 'coming' ? 'coming' : 'way', at: now() }));
     changed();
     return c;
   };
@@ -196,7 +196,7 @@ export function doorPhone({ store, fetch, host, now = Date.now, changed = () => 
     const m = obj(parse(store.get(SAID)));
     if (!m || m.gig !== p.gig || !is(HEX32, m.id) || !['queue', 'help', 'full'].includes(m.which) || !whole(m.at)) return null;
     const by = typeof m.by === 'string' ? m.by : null;
-    return now() - m.at < (by === null ? WAIT_MS : ON_IT_MS) ? { id: m.id, which: m.which, at: m.at, by } : null;
+    return now() - m.at < (by === null ? WAIT_MS : ON_IT_MS) ? { id: m.id, which: m.which, at: m.at, by, how: m.how === 'coming' ? 'coming' : 'way' } : null; // how: they're on the way, or somebody is (rh01)
   };
   p.tell = async (which) => {
     p.touch();
@@ -230,6 +230,10 @@ export function doorPhone({ store, fetch, host, now = Date.now, changed = () => 
     later({ id, kind: to, at });
     return 'kept';
   };
+
+  // ---- Try it first (rh01): a ticket held up before anybody has opened the doors. Read here, by its own freshness, and that's all:
+  // nothing asked, counted, kept or sent, so the same ticket still lets them in. The answer's name.
+  p.tryOut = (proof) => { p.touch(); return checkAlone(proof, p.now()) || 'good'; };
 
   // ---- A ticket held up: [answer, more], or null when the site won't have this phone (locked or ended).
   p.scan = async (proof) => {

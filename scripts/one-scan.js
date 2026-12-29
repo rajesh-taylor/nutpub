@@ -66,7 +66,7 @@ async function run(engine) {
       const before = await out();
       await p.locator('#get-free').click();
       await p.locator('#tp-scanme').waitFor();
-      ok(`${name}: pressed: one big QR and what it does`, (await shown('#tp-open-qr')) && !(await shown('#get-free')) && (await p.locator('#tp-row').innerText()).replace(/\s+/g, ' ').trim().toLowerCase() === 'scan qr with your phone your ticket opens on your phone. don’t have your phone to hand? save it here for later', await p.locator('#tp-row').innerText());
+      ok(`${name}: pressed: one big QR and what it does`, (await shown('#tp-open-qr')) && !(await shown('#get-free')) && (await p.locator('#tp-row').innerText()).replace(/\s+/g, ' ').trim().toLowerCase() === 'not your ticket yet scan this qr with your phone. your ticket opens there. don’t have your phone to hand? save it here for later', await p.locator('#tp-row').innerText());
       if (width > 1000) ok(`${name}: the words on one line`, await p.locator('#scan-h').evaluate((e) => e.offsetHeight < 1.5 * parseFloat(getComputedStyle(e).fontSize)), 'two');
       ok(`${name}: the press alone takes no ticket`, (await out()) === before, await out());
       if (width > 1000) {

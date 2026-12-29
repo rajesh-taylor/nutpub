@@ -242,7 +242,7 @@ test('a free ticket page starts with one press, the same on every screen, and no
   assert.match(html, /<div class="tp-scanme" id="tp-scanme"[^>]* hidden>/); // the words for the scan wait for the press
 });
 test('after the press on a laptop: what to do, what happens, and a way without a phone', () => {
-  assert.deepEqual([FREE_WORDS.scan, FREE_WORDS.opens, FREE_WORDS.noPhone, FREE_WORDS.here], ['Scan QR with your phone', 'Your ticket opens on your phone.', 'Don’t have your phone to hand?', 'Save it here for later']);
+  assert.deepEqual([FREE_WORDS.scan, FREE_WORDS.opens, FREE_WORDS.noPhone, FREE_WORDS.here], ['Not your ticket yet', 'Scan this QR with your phone. Your ticket opens there.', 'Don’t have your phone to hand?', 'Save it here for later']);
 });
 
 // ---- No money words, anywhere a fan or the door sees.

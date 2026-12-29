@@ -70,9 +70,9 @@ async function engineRun(engine) {
   // the saved pages, or Playwright's throwaway Safari loses them with the last page that used them (a phone keeps them on disk).
   const reopen = async (ctx, page, url) => { const spare = await ctx.newPage(); await spare.goto(new URL('/privacy', url).href); await spare.evaluate(async () => { window.held = await Promise.all((await caches.keys()).map((k) => caches.open(k).then(async (c) => [c, await c.keys()]))); }); await page.close(); await ctx.setOffline(true); const again = await ctx.newPage(); await again.goto(url, { waitUntil: 'load' }); return again; };
   const count = async (page) => Number(await page.locator('.cnt b').first().textContent());
-  // ☰ › Finish ticket scanning › Yes, finish, to the last screen; what it says there.
+  // ☰ › Finish ticket scanning › Yes, finish (Just me, if the door's open), to the last screen; what it says there.
   const sheet = (page, text) => page.locator('.sheet button', { hasText: text });
-  const finish = async (page) => { await page.locator('button[aria-label="Menu"]').click(); await sheet(page, 'Finish ticket scanning').click(); await sheet(page, 'Yes, finish').dblclick(); await page.locator('.dkf.done').waitFor({ timeout: 10_000 }); return page.locator('.dkf.done').innerText(); };
+  const finish = async (page) => { await page.locator('button[aria-label="Menu"]').click(); await sheet(page, 'Finish ticket scanning').click(); await sheet(page, 'Yes, finish').or(sheet(page, 'Just me')).dblclick(); await page.locator('.dkf.done').waitFor({ timeout: 10_000 }); return page.locator('.dkf.done').innerText(); };
   // Everything a page can keep on a phone, but the site's own list of gigs.
   const leftOn = (page) => page.evaluate(async () => [...Object.keys(localStorage), ...Object.keys(sessionStorage), ...(await caches.keys()), ...(await navigator.serviceWorker.getRegistrations()).map((r) => r.scope)].filter((k) => !/gig/.test(k)));
   // A Door pass's phone on this stage, its door open.
@@ -282,12 +282,12 @@ async function engineRun(engine) {
     const page = await passPhone(ctx, stage);
     const [a, b] = [await freeTicket(stage.host), await freeTicket(stage.host)];
     const menu = page.locator('button[aria-label="Menu"]');
-    // One comes in while Yes, finish is already on the screen.
+    // One comes in while Just me is already on the screen.
     await menu.click();
     await sheet(page, 'Finish ticket scanning').click();
     await ctx.setOffline(true);
     if (await show(page, a) !== 'COME IN') return 'a ticket wasn’t let in';
-    await sheet(page, 'Yes, finish').click();
+    await sheet(page, 'Just me').click();
     await page.locator('.band.cream').waitFor({ timeout: 8000 });
     const back = !(await page.locator('.dkf.done').count());
     // And with it waiting, the button is grey and says why.
@@ -320,7 +320,7 @@ async function engineRun(engine) {
     await page.locator('button[aria-label="Menu"]').click(); await note(page);
     await sheet(page, 'Queue outside').click(); await page.locator('.told', { hasText: 'Sent to the organiser' }).waitFor(); await note(page);
     await show(page, () => 'x'.repeat(222)).catch(() => {});
-    await page.locator('.tools .btn-quiet').click(); await note(page);
+    await page.locator('.tools .btn-quiet:visible').click(); await note(page);
     await page.getByRole('button', { name: 'Back to the door' }).click();
     read.push(await finish(page));
     await ctx.close();
@@ -351,7 +351,7 @@ async function engineRun(engine) {
     const said = await show(again, t);
     const says = await again.locator('.band.cream').textContent();
     await ctx.close();
-    return starts || !still ? `Start came up ${starts} times` : strip || quiet ? 'a strip with nothing waiting' : said !== 'COME IN' ? `it said ${said}` : says !== 'Keep scanning · 1 to send later' ? `the strip says ${says}` : '';
+    return starts || !still ? `Start came up ${starts} times` : strip || quiet ? 'a strip with nothing waiting' : said !== 'COME IN' ? `it said ${said}` : says !== 'No signal. Your scans still count.' ? `the strip says ${says}` : '';
   });
 
   await is('nonsense kept on the phone: both pages still open, and nothing says Come in by itself', async () => {

@@ -119,8 +119,8 @@ export const FREE_WORDS = {
   // phone that scans it. The last two: whoever has no phone by them keeps it on this computer.
   bare: 'No email, no account.',
   expect: 'What to expect',
-  scan: 'Scan QR with your phone',
-  opens: 'Your ticket opens on your phone.',
+  scan: 'Not your ticket yet', // rh01, 29 Dec: shown at the door as if it were one
+  opens: 'Scan this QR with your phone. Your ticket opens there.',
   noPhone: 'Don’t have your phone to hand?',
   here: 'Save it here for later',
   full: 'All tickets taken',
@@ -167,7 +167,7 @@ export function newsText(show, called, url) {
 // The day itself: a meetup is as often in the daytime (tp09).
 export const todayWord = (show) => (show?.meetup ? 'Today' : 'Tonight');
 // Let in: the big words that fill the ticket. A meetup's are warmer (Rajesh 21 Dec).
-export const insideWords = (show) => (show?.meetup ? { big: 'Welcome in.', small: 'Say hello to someone new.' } : { big: 'Enjoy the\u00a0night.', small: '' });
+export const insideWords = (show) => (show?.meetup ? { big: 'Welcome in.', small: '' } : { big: 'Enjoy the\u00a0night.', small: '' });
 
 // The ticket's price: pence (the £ the artist set, for the card and the words) and sats.
 export function priceOf(show, kind) {

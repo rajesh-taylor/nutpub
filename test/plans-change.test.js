@@ -378,7 +378,7 @@ test('the door’s own words for it', () => {
 // ---- A meetup.
 test('a meetup: its own welcome, and comments off when it’s ticked', async () => {
   assert.deepEqual(insideWords(clean(gig()).show), { big: 'Enjoy the\u00a0night.', small: '' });
-  assert.deepEqual(insideWords(clean(gig({ meetup: true })).show), { big: 'Welcome in.', small: 'Say hello to someone new.' });
+  assert.deepEqual(insideWords(clean(gig({ meetup: true })).show), { big: 'Welcome in.', small: '' });
   const seen = (over = {}) => gig({ capacity: null, ticket: { free: false, price: 1000 }, stream: { mode: 'free' }, ...over }); // with a stream: comments have somewhere to go
   await saveShow(seen());
   assert.equal((await currentShow()).show.comments, true);
