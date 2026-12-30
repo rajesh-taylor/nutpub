@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { kit, people, gig, day, PEOPLE as P } from './stage-kit.js';
 import { kv, run } from '../server/db.js';
 import { standing } from '../server/standing.js';
-import { byTheMinute, otherCounts, whereTo, waitingWords, countParts } from '../client/viewer/who.js';
+import { byTheMinute, otherCounts, whereTo, waitingWords, countParts, replayWords } from '../client/viewer/who.js';
 
 const MODES = { free: { mode: 'free' }, pay: { mode: 'pay', perMinute: 60 }, ticket: { mode: 'ticket' }, off: { mode: 'off' } };
 const PAID = { on: true, free: false, price: 13000 };
@@ -134,7 +134,7 @@ test('a real gig’s words are sent and kept; a demo visitor’s never leave the
   await k.on(() => people(night('free', NONE, { tipWords: false }))); const { pass } = await k.call('POST', '/api/pass'); await k.on(() => kv.set('stage', 'open'));
   const sent = await k.call('POST', '/api/message', { 'X-Pass': pass }, { text: 'Louder please' }); assert.equal(sent.status, 200, sent.text);
   const [m] = (await k.call('GET', '/api/tick?after=0', { 'X-Pass': pass })).messages; assert.deepEqual([m.text, m.mine], ['Louder please', true]);
-  const js = readFileSync('client/viewer/chat.js', 'utf8'); const say = js.slice(js.indexOf('async function comment('));
+  const js = readFileSync('client/viewer/chat.js', 'utf8'); const say = js.slice(js.indexOf('async function comment(')); 
   assert.ok(say.indexOf('TRY.wrote(') > 0 && say.indexOf('TRY.wrote(') < say.indexOf("fetch('/api/message'"), 'a demo stops before the server');
   const row = readFileSync('client/viewer/tiprow.js', 'utf8'); assert.match(row, /'\/api\/card-tip\/demo'[^\n]*JSON\.stringify\(\{ pence: p \}\)/); // a demo's card tip: how much, never the words
   assert.match(row, /if \(TRY\) \{[\s\S]*?return pay\.focus\([\s\S]*?stripeFields\(cardTipsOn\)/); // and Stripe's own form on a real gig alone
@@ -167,4 +167,16 @@ test('a name too long for one line gets lines of its own, from the first moment'
   assert.equal(longName('Longy'), false); assert.equal(longName('Late Night Ravens'), false); assert.equal(longName('The Wandering Minstrels of Old Leigh-on-Sea'), true);
   const info = (artist) => ({ show: { artist, venue: 'The Burnt Crust', goals: [] }, colours: {} });
   assert.match(standing(info('The Wandering Minstrels of Old Leigh-on-Sea')), /class="w-who long"/); assert.match(standing(info('Longy')), /class="w-who"/);
+});
+
+// ---- After End night, with a replay.
+test('the replay: its price and terms once, nothing to pay with a ticket or once bought, and why it’s gone; its last day is the UK’s', () => {
+  const r = { state: 'on', price: 10400, pence: 400, until: '2027-01-09T23:30:00.000Z' };
+  assert.deepEqual(replayWords({ replay: r, mine: false }), { title: 'Watch it again', press: 'Watch · 10,400 sats', cash: ' · £4', small: 'Twice through, until Saturday 9 January. It starts at once, so you can’t cancel it.' });
+  assert.deepEqual(replayWords({ replay: r, mine: true }), { mine: true, small: 'Yours to watch twice, until Saturday 9 January.' });
+  assert.equal(replayWords({ replay: { ...r, until: '2027-07-09T23:30:00.000Z' }, mine: true }).small, 'Yours to watch twice, until Saturday 10 July.'); // half past midnight there
+  assert.equal(replayWords({ replay: { ...r, pence: 0 }, mine: false }).cash, '');
+  for (const mine of [true, false]) assert.deepEqual(replayWords({ replay: { ...r, state: 'gone' }, mine, artist: 'Longy' }), { gone: true, title: 'The replay has gone', small: 'Replays stay for 7 days.' });
+  assert.equal(replayWords({ replay: { ...r, state: 'deleted' }, mine: true, artist: 'Longy' }).small, 'Longy took it down.');
+  assert.equal(replayWords({ replay: null, mine: false }), null);
 });

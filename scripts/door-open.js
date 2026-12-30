@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { invited, passkeyIn } from './invited.js';
 import { ticketFrom, unblind, doorProof } from '../server/blind.js';
 import { stepAt } from '../server/totp.js';
+import { quiet } from './quiet.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // as scripts/pages.js
@@ -44,7 +45,7 @@ const oks = (engine) => (what, yes, got = '') => { n += 1; if (yes) return; bad 
 
 async function run(engine, joiner) {
   const ok = oks(engine);
-  const browser = await playwright[engine].launch({ args: engine === 'chromium' ? [QUICK, '--mute-audio', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : [] });
+  const browser = await quiet(playwright[engine].launch({ args: engine === 'chromium' ? [QUICK, '--mute-audio', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : [] }));
   const open = async (size = PHONE, key = '', more = {}) => {
     const ctx = await browser.newContext({ ...size, locale: 'en-GB', ...more });
     if (key) await ctx.addInitScript((k) => { try { localStorage.setItem('nutpub-admin', k); } catch {} }, key);
@@ -298,7 +299,7 @@ async function run(engine, joiner) {
   })));
   await browser.close();
 }
-const joiner = await playwright.chromium.launch({ args: [QUICK, '--mute-audio'] });
+const joiner = await quiet(playwright.chromium.launch({ args: [QUICK, '--mute-audio'] }));
 const t = Date.now();
 try { for (const e of ENGINES) await run(e, joiner); } finally { await joiner.close(); }
 console.log(`${bad ? '✕' : '✓'} the doors: ${n - bad} of ${n} (${Math.round((Date.now() - t) / 1000)} s)`);

@@ -1,14 +1,14 @@
-// Cellar and Plan gig: the photos, the stretch goal's bar, the stream key and the live stream (Larix).
+// Cellar and Plan gig: the photos, the tip goals' bar, the stream key and the live stream (Larix).
 import { $, status, api, show, saved } from './main.js';
 
 // The pictures are photos.js's (tp09: a phone's, a laptop's and a logo, all on Plan gig).
-// ---- The stretch goal's bar, filled by the tips so far.
+// ---- The tip goals' bar, filled by what's given so far.
 async function goalPreview() {
   const { tipped, goals } = await api('GET', '/api/tick?after=999999999').catch(() => ({ tipped: 0, goals: [] })); // with the setup key: the bar still fills once the night is over
   const g = goals.find((x) => tipped < x.at) || goals[goals.length - 1];
   const n = (v) => Number(v).toLocaleString('en-GB');
   document.getElementById('goal-bar').style.width = g ? `${Math.min(100, (tipped / g.at) * 100)}%` : '0';
-  document.getElementById('goal-note').textContent = !g ? `Tips so far: ${n(tipped)} sats` : tipped >= g.at ? `All goals met: ${n(tipped)} sats` : `${g.label}: ${n(tipped)} of ${n(g.at)} sats`;
+  document.getElementById('goal-note').textContent = !g ? `Tips so far: ${n(tipped)} sats` : tipped >= g.at ? `Last goal met: ${n(tipped)} sats` : `${g.label}: ${n(tipped)} of ${n(g.at)} sats`;
 }
 // ---- The live stream: made through Cloudflare Stream; Larix is set up by scanning its QR.
 let larixFor = null;

@@ -71,20 +71,23 @@ export function mountTick(route, crew) {
   // changed since `shown`, and with `door=1` this phone's drink. One request, to keep the free plan's daily limit.
   // After End night (pr01, session 75) the night's chat, pin, tips total, goals' progress and top tippers (with the
   // artist's Lightning address) go to the artist and their producer only (the setup key: Cellar's goal bar), never to a
-  // stranger or a fan, for the 7 days the night is kept. Show Time reads the chat from /api/admin/chat.
+  // stranger, for the 7 days the night is kept. Show Time reads the chat from /api/admin/chat. Sp01: a fan with a ticket, or who bought
+  // the replay, reads the chat and the goal beside it; never the pinned line, nor the top tippers.
   const HUSHED = { messages: [], deleted: [], tipped: 0, goals: [], thanks: '', pin: '', slow: false };
   route('GET', '/api/tick', async (c) => {
     const q = c.url.searchParams;
     const { show, updated } = await current(c);
     const stage = await stageNow(show);
-    const hush = chatIsHushed({ stage, crew: stage === 'closed' && (await crew(c)) === null });
+    const closed = stage === 'closed';
+    const [ours, replay] = await Promise.all([closed && crew(c).then((no) => no === null), replayFor(show, c)]);
+    const hush = chatIsHushed({ stage, crew: ours, replay });
     const [stageAt, live, chat, door, top, mod] = await Promise.all([
       kv.get('stageAt'), liveNow(show.page), hush ? HUSHED : chatSince(c, Number(q.get('after')) || 0),
       q.get('door') ? heldBy(c.req.headers.get('X-Pass') || '', c) : null,
-      q.get('top') && !hush ? topTippers() : null,
+      q.get('top') && (!closed || ours) ? topTippers() : null,
       q.get('mod') ? modOf(c) : undefined, // a mod's page asks: still a mod? (Remove signs them out at once, session 55b)
     ]);
     if (mod) await modSeen(); // a mod is on: on a free stream, free comments open (session 55c)
-    return json({ stage, live, replay: await replayFor(show, c), opensAt: opensAt(show), freeUntil: await freeUntil(show, stage, live), now: Date.now(), every: pollEvery({ live, date: show.date, stageAt }), ...chat, updated, ...(q.get('shown') === updated ? {} : { show: publicShow(show) }), ...(door ? { door } : {}), ...(top ? { top, lightning: show.lightning || '' } : {}), ...(mod === undefined ? {} : { mod: !!mod }) }); // the TV page: the artist's own Lightning address under its QR (session 45)
+    return json({ stage, live, replay, opensAt: opensAt(show), freeUntil: await freeUntil(show, stage, live), now: Date.now(), every: pollEvery({ live, date: show.date, stageAt }), ...chat, ...(closed && !ours ? { pin: '' } : {}), updated, ...(q.get('shown') === updated ? {} : { show: publicShow(show) }), ...(door ? { door } : {}), ...(top ? { top, lightning: show.lightning || '' } : {}), ...(mod === undefined ? {} : { mod: !!mod }) }); // the TV page: the artist's own Lightning address under its QR (session 45)
   });
 }

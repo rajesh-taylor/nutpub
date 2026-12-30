@@ -17,6 +17,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { invited } from './invited.js';
+import { quiet } from './quiet.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // this Mac can be slow to answer on its other local address, ::1: Chrome's engine then loses files
@@ -263,7 +264,7 @@ async function stagesFor(ctx, profile, engine) {
   // An invited artist's stage (or01b): its passkey is made in Chrome's engine, its key kept in this profile as the others' are.
   let mine = kept.invited;
   if (!mine || !(await keyOk(mine).catch(() => false))) {
-    const joiner = await chromium.launch({ args: [QUICK] });
+    const joiner = await quiet(chromium.launch({ args: [QUICK] }));
     try {
       const made = await invited(joiner, SITE, ADMIN);
       mine = made.id;
@@ -281,7 +282,7 @@ async function stagesFor(ctx, profile, engine) {
 async function run(engine) {
   const profile = `${tmpdir()}/nutpub-pages/${engine}-${SITE.port || 80}`;
   mkdirSync(profile, { recursive: true });
-  const ctx = await BROWSERS[engine].launchPersistentContext(`${profile}/browser`, { headless: true, viewport: LAPTOP });
+  const ctx = await quiet(BROWSERS[engine].launchPersistentContext(`${profile}/browser`, { headless: true, viewport: LAPTOP, args: engine === 'chromium' ? [QUICK] : [] }));
   try {
     // thenutpub.com's own setup key (Rajesh's Cellar), as the local server has it.
     const first = ctx.pages()[0] || await ctx.newPage();
@@ -289,7 +290,7 @@ async function run(engine) {
     await first.evaluate((k) => localStorage.setItem('nutpub-admin', k), ADMIN);
     const stages = await stagesFor(ctx, profile, engine);
     // A fan has no setup key: their lines open in a fresh window of their own; the artist's in the profile with the key.
-    const fanBrowser = await BROWSERS[engine].launch({ headless: true, args: engine === 'chromium' ? [QUICK] : [] });
+    const fanBrowser = await quiet(BROWSERS[engine].launch({ headless: true, args: engine === 'chromium' ? [QUICK] : [] }));
     const fan = await fanBrowser.newContext({ viewport: LAPTOP });
     const jobs = [];
     const add = (where, origin, item, label) => {

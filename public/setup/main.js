@@ -264,7 +264,9 @@ function refresh() {
   const d = show.date ? new Date(`${show.date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
   $('mini-when').textContent = [d, show.streams].filter(Boolean).join(' · ');
   const n = (v) => Number(v || 0).toLocaleString('en-GB');
-  $('tip-preview').textContent = `Tip ${show.artist || 'the artist'} · ${n(show.tip.price)} sats`;
+  const minutes = show.stream.mode === 'pay' && show.stream.perMinute; // they fill the goal too (sp01)
+  $('goal-minutes').hidden = !minutes;
+  $('goal-minutes').textContent = minutes ? `Paid minutes too: 10 people watching for an hour adds ${n(minutes * 600)} sats.` : '';
   $('drink-on').checked = show.drink?.mode === 'artist';
   // Bar collab needs the door on: the bar scans the door QR.
   $('door-on').disabled = (show.drink?.mode === 'artist' && !!show.ticket?.on) || (!!show.ticket?.free && show.stream.mode === 'off'); // a free ticket is always scanned (wn15)

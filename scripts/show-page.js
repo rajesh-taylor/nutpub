@@ -2,12 +2,13 @@
 // somebody in the room and somebody at home, in every main phone's real window and on laptops' windows. In each: nothing wider than the
 // window, the words on the picture inside it, the ticket whole with its way back in sight, the comment box in sight on a phone, and one
 // amber press at most. Then a ticket to the room from the page to the bar: the QR, the word, let in, the drink, poured, gone.
-//   SITE=http://localhost:8791 node scripts/show-page.js       (ENGINES=webkit; SHOTS=<folder>; ONLY=pay|room|home|chat|card|goal). Test sats only. No sound.
+//   SITE=http://localhost:8791 node scripts/show-page.js       (ENGINES=webkit; SHOTS=<folder>; ONLY=pay|room|home|chat|card|goal|out). Test sats only. No sound.
 import http from 'node:http';
 import net from 'node:net';
 import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { quiet } from './quiet.js';
 
 net.setDefaultAutoSelectFamilyAttemptTimeout(3000);
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -32,7 +33,7 @@ const ask = (host, method, path, body, key) => new Promise((yes, no) => {
 const ukDay = (n = 0) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
 
 async function run(engine) {
-  const browser = await playwright[engine].launch(engine === 'chromium' ? { args: ['--mute-audio', '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'] } : {});
+  const browser = await quiet(playwright[engine].launch(engine === 'chromium' ? { args: ['--mute-audio', '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'] } : {}));
   const oops = [];
   const open = async (size = [1280, 700]) => { const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, locale: 'en-GB', reducedMotion: 'reduce' }); const p = await ctx.newPage(); p.setDefaultTimeout(15_000); p.on('pageerror', (e) => { if (!/ResizeObserver/.test(e.message)) oops.push(e.message); }); return p; };
   // A night on a stage of its own. A price is set before its day: on the day none goes up.
@@ -118,18 +119,29 @@ async function run(engine) {
       const [n, minute] = await Promise.all([night({ stream: { mode: 'free' } }, 'on'), night({ stream: { mode: 'pay', perMinute: 60 } }, 'on')]);
       const TWO = [{ label: 'Encore', at: 15000 }, { label: 'New strings', at: 35000 }]; const LONGEST = [{ label: 'A brand new song nobody has ever heard before, played twice', at: 1_500_000 }, { label: 'And the whole band back in the van to Leigh for the weekend', at: 3_500_000 }];
       await Promise.all([['none', 0, TWO, 'Tip goal'], ['some', 5410, TWO, 'Tip goal'], ['first', 15000, TWO, 'Stretch goal'], ['last', 35000, TWO, 'Stretch goal'], ['thanks', 35000, TWO, 'Stretch goal', 'Cheers all. The strings are on you, the next song is on me.'], ['one', 9000, TWO.slice(0, 1), 'Tip goal'], ['long', 1_400_000, LONGEST, 'Tip goal'], ['minute', 9000, TWO, 'Tip goal']].map(async ([name, tipped, goals, title, thanks = '']) => {
-        const p = await open(); await p.route('**/api/tick?*', async (r) => { const res = await r.fetch(); return r.fulfill({ response: res, json: { ...(await res.json()), tipped, goals, thanks } }); }); await go(p, (name === 'minute' ? minute : n).at('?new&as=home')); await p.locator('.g-title', { hasText: title }).waitFor(); await nap(300);
+        const p = await open(); await p.route('**/api/tick?*', async (r) => { const res = await r.fetch().catch(() => null); if (!res) return; return r.fulfill({ response: res, json: { ...(await res.json()), tipped, goals, thanks } }); }); await go(p, (name === 'minute' ? minute : n).at('?new&as=home')); await p.locator('.g-title', { hasText: title }).waitFor(); await nap(300);
         for (const full of [false, true]) for (const [w, h] of [...PHONES, ...WIDE, ...(full ? [[844, 390]] : [])]) {
           const isFull = () => p.evaluate(() => document.body.classList.contains('full')); if (await isFull()) { await p.locator('#full').click(); await p.waitForFunction(() => !document.fullscreenElement && !document.body.classList.contains('full')); } // Chrome won't size a window that's full
           await p.setViewportSize({ width: w, height: h }); if (w < 760 && !full) await p.locator('#tabs [data-tab=goal]').click(); if (full) await p.locator('#full').click(); await nap(full ? 380 : 180); const at = `${engine} goal ${name} ${w}x${h}${full ? ' full' : ''}`;
           if (SHOTS) await p.screenshot({ path: `${SHOTS}/${engine}-goal-${name}-${w}x${h}${full ? '-full' : ''}.jpg`, type: 'jpeg', quality: 75 });
           const x = await p.evaluate(() => { const r = (q) => { const e = document.querySelector(q); return e && e.offsetParent !== null && !e.hidden ? e.getBoundingClientRect() : null; }; const g = document.querySelector('.g-stand .p2 > path[fill="none"]').getBoundingClientRect(), line = r('.g-line'), gold = r('.g-line i'), sum = r('.g-sum'), name = r('.g-name'), size = (q) => getComputedStyle(document.querySelector(q)).fontSize; const mid = g.left + g.width / 2;
-            return { turned: document.body.classList.contains('turned'), feet: Math.round(g.bottom - line.top), glass: [g.left - line.left, line.right - g.right].map(Math.round), under: Math.round(mid - gold.right), tick: r('.g-tick') && Math.round(mid - r('.g-tick').left - 1), over: Math.max(sum.bottom, name.bottom) - g.top, wide: document.documentElement.scrollWidth - innerWidth, sum: sum.right <= line.right + 2 && (name.right <= sum.left + 1 || name.bottom <= sum.top + 8), titles: [size('.g-title'), size('.w-top h2')], glasses: document.querySelectorAll('.w-goal .gls').length }; });
+            return { turned: document.body.classList.contains('turned'), feet: Math.round(g.bottom - line.top), glass: [g.left - line.left, line.right - g.right].map(Math.round), under: Math.round(mid - gold.right), tick: r('.g-tick') && Math.round(mid - r('.g-tick').left - 1), over: Math.max(sum.bottom, name.bottom) - g.top, wide: document.documentElement.scrollWidth - innerWidth, sum: sum.right <= line.right + 2 && (name.right <= sum.left + 1 || name.bottom <= sum.top + 8), titles: [size('.g-title'), size('.w-top h2')], glasses: document.querySelectorAll('.w-goal .gls').length,
+              foot: ['.g-from', '.g-mid', '.g-end'].map((q) => { const e = document.querySelector(q); const b = e && r(q); return b && getComputedStyle(e).visibility !== 'hidden' && { left: b.left, right: b.right, says: e.innerText }; }).filter(Boolean) }; });
+          if (x.foot.length) ok(`${at}: under the line, pounds and sats, none touching`, x.foot.every((f, i) => /^£[\d,.]+ \/ [\d.]+[kM]?( sats)?$/.test(f.says) && (!i || f.left >= x.foot[i - 1].right + 6)) && / sats$/.test(x.foot.at(-1).says), JSON.stringify(x.foot));
           ok(`${at}: one glass, on the line and under the words`, x.glasses === 1 && (x.turned || (x.glass.every((v) => v >= -4) && x.over <= 3 && Math.abs(x.feet) <= 4)), JSON.stringify(x)); ok(`${at}: nothing wider than the window, no words over each other`, x.turned || (x.wide <= 0 && x.sum), JSON.stringify(x)); ok(`${at}: both titles one size`, x.titles[0] === x.titles[1], x.titles.join(' '));
           if (tipped && !x.turned && tipped < goals.at(-1).at) ok(`${at}: it stands over the end of the gold`, Math.abs(x.under) <= 2, `${x.under} px`); if (name === 'first' && !x.turned) ok(`${at}: and over the mark when the first is met`, Math.abs(x.tick) <= 2, `${x.tick} px`);
         }
         await p.context().close();
       }));
+    },
+    // Move sats out, and no wallet takes them (Rajesh, 30 Dec): still theirs after a reload, and pasted back they're in the wallet, never said to have moved.
+    async out() {
+      const n = await night({ stream: { mode: 'free' } }, 'on'); const p = await open(); p.context().on('page', (q) => q.close().catch(() => {})); await go(p, n.at('?new&as=home'));
+      const btn = (t) => p.locator('.w-under button:visible, .player button:visible', { hasText: t }).first(); const card = () => p.locator('.w-under').innerText(); const says = (re) => p.waitForFunction((r) => new RegExp(r).test(document.querySelector('.w-under').innerText), re, { timeout: 20_000 }).then(() => true, () => false);
+      await btn(/^Add sats/).click(); await btn(/Add test sats/).click(); await btn('Move sats out').waitFor(); await btn('Move sats out').click(); ok(`${engine} out: on their way, to open or to copy`, await says('on their way') && await p.locator('.w-out').isVisible(), await card());
+      await p.reload(); await p.locator('body.ready').waitFor(); ok(`${engine} out: still theirs after a reload`, await says('on their way') && await p.locator('.w-out').isVisible(), await card());
+      const token = await p.evaluate(() => Object.values(localStorage).map((v) => { try { return JSON.parse(v)?.token; } catch { return null; } }).find((x) => /^cashu/.test(x || ''))); await btn(/^Add sats/).click(); await btn('Paste sats').click(); await p.locator('.ad-field input').fill(token);
+      ok(`${engine} out: pasted back, in the wallet`, await says('[1-9][\\d,]* ?sats[\\s\\S]*Move sats out'), await card()); await nap(3200); const now = await card(); ok(`${engine} out: no longer on their way, and never said to have moved`, !/on their way|moved to your own/.test(now) && !(await p.locator('.w-out').isVisible()), now); await p.context().close();
     },
     // A card tip on a real gig: Stripe's own form (a stand-in as tall and as late as the real one), its press in sight in every window.
     async card() {
@@ -146,6 +158,23 @@ async function run(engine) {
       }
       ok(`${engine} card: asked for what was shown`, made.length === PHONES.length + WIDE.length && made.every((d) => d.pence === 700 && d.text === 'Cheers Longy'), JSON.stringify(made[0]));
     },
+    // After End night, with a replay (Rajesh, 30 Dec): a ticket holder's and a stranger's; the comments for whoever paid, and nobody else.
+    async replay() {
+      const n = await night({ stream: { mode: 'ticket' }, ticket: { on: false }, online: { price: 2000, fiat: null }, lastOrders: '02:02', replay: { mode: 'on', price: null, fiat: 4 }, goals: [{ label: 'Encore', at: 5000 }] }, 'on'); const SAID = ['Southend in the house', 'Louder please', 'What a noise'];
+      const fan = await open(); await fan.goto(n.at('?new&as=home')); await fan.waitForURL(/ticket/); await fan.locator('.tp-pay:visible', { hasText: 'Bitcoin' }).first().click(); await fan.locator('#tp-bought:not([hidden])').waitFor({ timeout: 60_000 }); await go(fan, n.at('?new&as=home'));
+      for (const text of SAID) { const { pass } = await ask(n.host, 'POST', '/api/pass'); await new Promise((yes, no) => { const r = http.request({ host: SITE.hostname, port: SITE.port, method: 'POST', path: '/api/message', headers: { Host: n.host, Origin: `http://${n.host}`, 'Content-Type': 'application/json', 'X-Pass': pass } }, (x) => { x.resume(); x.on('end', yes); }); r.on('error', no); r.end(JSON.stringify({ text })); }); }
+      const reads = (p) => p.locator('#feed li').allInnerTexts().then((l) => l.map((x) => x.split('\n').pop()).filter((x) => SAID.includes(x))); await fan.locator('#feed li', { hasText: SAID[2] }).waitFor(); await n.to('closed'); await fan.locator('.rp.low').waitFor({ timeout: 15_000 });
+      ok(`${engine} replay: a page left open keeps the comments`, (await reads(fan)).length === 3 && (await fan.locator('#chat').isVisible()) && !(await fan.locator('#say').isVisible())); await go(fan, n.at('?new&as=home')); await fan.locator('#feed li').first().waitFor(); ok(`${engine} replay: and opened again with a ticket`, (await reads(fan)).length === 3 && /^Yours to watch twice, until/.test(await fan.locator('.rp').innerText()));
+      ok(`${engine} replay: the artist’s cheers where the comment box was`, /^Cheers for coming!\s*Longy$/.test(await fan.locator('.w-bye').innerText())); await each(fan, 'replay-ticket');
+      const twice = async () => { const q = await open(); const sent = []; q.on('request', (r) => { if (paid(r)) sent.push(1); }); await go(q, n.at('?new&as=home')); await q.locator('.rp .btn').click(); await q.locator('.adds .btn.primary').waitFor(); await q.locator('.of-shut:visible').first().click(); await nap(300); await q.locator('.w-purse .btn:visible', { hasText: 'Add sats' }).click(); await q.locator('.ad-num').waitFor(); await q.locator('.adds [data-k=custom]').click(); for (let i = 0; i < 60 && Number((await q.locator('.ad-num').innerText()).replace(/\D/g, '')) < 11_000; i += 1) await q.locator('.adds [aria-label=More]').click(); await q.locator('.adds .btn.primary').click(); await q.locator('.adds').waitFor({ state: 'hidden', timeout: 30_000 }); await nap(1500); ok(`${engine} replay: sats added for no reason given play nothing`, !(await q.locator('body.playing').count()) && !sent.length); await q.locator('.rp .btn').dblclick(); await q.locator('body.playing').waitFor({ timeout: 20_000 }); await nap(1500); ok(`${engine} replay: pressed twice, paid once`, sent.length === 1, `${sent.length} payments`); };
+      const paid = (r) => /\/api\/replay\/buy/.test(r.url()) && Object.keys(r.headers()).some((h) => /cashu/i.test(h));
+      const p = await open(); const pays = []; p.on('request', (r) => { if (paid(r)) pays.push(1); }); await go(p, n.at('?new&as=home')); ok(`${engine} replay: a stranger reads none of them`, !(await reads(p)).length && !(await p.locator('#chat').isVisible())); ok(`${engine} replay: the price and the terms, once`, /^Watch it again\s+Watch · [\d,]+ sats\s*· £4\s+Twice through, until .+ It starts at once, so you can’t cancel it\.$/i.test((await p.locator('.rp').innerText()).trim()), await p.locator('.rp').innerText());
+      await each(p, 'replay-pay'); for (const [w, h] of [...PHONES, ...WIDE]) { await p.setViewportSize({ width: w, height: h }); await nap(120); const x = await p.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(); return { pic: b('.player').bottom - b('.rp p').bottom, badge: b('.rp h2').top - b('.replay-badge').bottom, side: b('.rp h2').left - b('.replay-badge').right, press: b('.rp .btn').height, wallet: b('.w-purse').top < innerHeight }; }); ok(`${engine} replay-pay ${w}x${h}: all of it on the picture, clear of the badge`, x.pic >= 4 && (x.badge >= 0 || x.side >= 6) && x.press >= 44 && x.wallet, JSON.stringify(x)); }
+      await p.setViewportSize({ width: 1280, height: 700 }); await p.locator('.rp .btn').click(); await p.locator('.ad-num').waitFor(); const cost = Number((await p.locator('.rp .btn').innerText()).replace(/\D*([\d,]+) sats[^]*/, '$1').replace(/,/g, '')); const add = Number((await p.locator('.ad-num').innerText()).replace(/\D/g, '')); ok(`${engine} replay: Add sats offers enough for it`, add > cost && add <= cost + 110, `${add} for ${cost}`);
+      await p.locator('.adds .btn.primary').click(); await p.waitForFunction((c) => Number(document.querySelector('.w-big').textContent.replace(/\D/g, '')) >= c, cost, { timeout: 30_000 }); await p.locator('.adds').waitFor({ state: 'hidden' }); await p.locator('body.playing').waitFor({ timeout: 20_000 }); await nap(1200); ok(`${engine} replay: the sats in, it's paid for once and plays by itself`, !(await p.locator('.rp').isVisible()) && pays.length === 1, `${pays.length} payments`);
+      await p.locator('#feed li', { hasText: SAID[0] }).waitFor({ timeout: 15_000 }); ok(`${engine} replay: and the comments are there to read`, (await reads(p)).length === 3); await p.locator('#play').click(); await go(p, n.at('?new&as=home')); ok(`${engine} replay: theirs after a reload, nothing to pay`, await p.locator('.rp.low').isVisible());
+      await p.route('**/api/tick?*', async (r) => { const res = await r.fetch().catch(() => null); if (!res) return; const j = await res.json(); return r.fulfill({ response: res, json: { ...j, replay: { ...j.replay, state: 'gone' }, messages: [], goals: [] } }); }); await go(p, n.at('?new&as=home')); await p.locator('.after-gone').waitFor({ timeout: 15_000 }); ok(`${engine} replay: gone says so`, /^The replay has gone\s+Replays stay for 7 days\.$/i.test((await p.locator('.rp').innerText()).trim()) && !(await p.locator('#big-play').isVisible())); await each(p, 'replay-gone'); await twice();
+    },
     async room() {
       const n = await night({ artist: LONG, stream: { mode: 'off' }, door: { on: true, reentry: 'stamp' }, drink: { mode: 'artist', reveal: 'door', until: '23:58' } }, '');
       const p = await open(); await p.goto(n.at('?new')); await p.waitForURL(/\/ticket/); await p.locator('.tp-pay:visible', { hasText: 'Bitcoin' }).first().click(); await p.locator('#tp-bought:not([hidden])').waitFor({ timeout: 60_000 });
@@ -161,7 +190,7 @@ async function run(engine) {
   };
   // A few at a time: with twenty pages at once Safari's engine gives up on some.
   const some = (names) => Promise.all(names.filter((k) => parts[k] && ONLY.test(k)).map((k) => parts[k]().catch(async (e) => { ok(`${engine} ${k}`, false, String(e.message).split('\n').slice(0, 2).join(' ')); if (SHOTS) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: `${SHOTS}/${engine}-fail-${k}-${i}.png` }).catch(() => {}); })));
-  await some(['pay', 'home', 'chat']); await some(['card', 'room', 'replay']); await some(['goal']);
+  await some(['pay', 'home', 'chat']); await some(['card', 'room', 'replay']); await some(['goal', 'out']);
   ok(`${engine}: the page never threw`, !oops.length, [...new Set(oops)].slice(0, 3).join(' | ')); await browser.close();
 }
 const t = Date.now();

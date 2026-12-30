@@ -77,7 +77,8 @@ export const ADDED_COLUMNS = [['messages', 'pence', 'INTEGER NOT NULL DEFAULT 0'
   ['crew', 'tonight', 'INTEGER'], // wn14e: a Door pass for tonight
   ['locked', 'pence', 'REAL'], ['locked', 'price', 'REAL'], ['locked', 'price_at', 'TEXT'], // kp01: what's kept with each payment
   ['locked', 'place', 'TEXT'], ['locked', 'gift', 'TEXT'], ['locked', 'gig', 'TEXT'],
-  ['locked', 'fee', 'INTEGER'], ['locked', 'round', 'TEXT'], ['messages', 'gift', 'TEXT']]; // as01c: tips for the chat
+  ['locked', 'fee', 'INTEGER'], ['locked', 'round', 'TEXT'], ['messages', 'gift', 'TEXT'], // as01c: tips for the chat
+  ['card_tips', 'price', 'REAL']]; // sp01: the price when it was paid, for the goal
 // And a table Longy's D1 lacks (a stage runs schema.sql when it wakes): made here, so a deploy needs no step by hand.
 const ADDED_TABLES = ['CREATE TABLE IF NOT EXISTS gift_takers (round TEXT NOT NULL, pass TEXT NOT NULL, locked INTEGER NOT NULL UNIQUE, at TEXT NOT NULL, PRIMARY KEY (round, pass)) WITHOUT ROWID', // as01c
   'CREATE TABLE IF NOT EXISTS places (pass TEXT PRIMARY KEY, kind TEXT NOT NULL, sats INTEGER NOT NULL, until INTEGER NOT NULL, blind TEXT, gig TEXT NOT NULL, coins TEXT) WITHOUT ROWID', // fx04
@@ -86,8 +87,8 @@ const ADDED_TABLES = ['CREATE TABLE IF NOT EXISTS gift_takers (round TEXT NOT NU
   'CREATE TABLE IF NOT EXISTS moving (one INTEGER PRIMARY KEY CHECK (one = 1), id TEXT NOT NULL, at INTEGER NOT NULL, gig TEXT, sats INTEGER NOT NULL, fee INTEGER NOT NULL, finger TEXT NOT NULL, parts TEXT)', // ms01a
   // Empty there (Longy's stage has no crew), but the nightly close and a new gig tidy it on every stage alike (wn14e).
   'CREATE TABLE IF NOT EXISTS crew (id INTEGER PRIMARY KEY, role TEXT NOT NULL, name TEXT NOT NULL, icon TEXT, invite TEXT UNIQUE, until INTEGER, who TEXT, npub TEXT, mod INTEGER, code TEXT, code_until INTEGER, created TEXT NOT NULL, tonight INTEGER)'];
-// And two indexes, asked every tick (as01c), once the table they're on is there.
-const ADDED_INDEXES = ['aside', 'left'].map((k) => ['locked', `CREATE INDEX IF NOT EXISTS locked_${k} ON locked (id) WHERE kind = '${k}'`]);
+// And three indexes, asked every tick (as01c, sp01), once the table they're on is there.
+const ADDED_INDEXES = ['aside', 'left', 'piece'].map((k) => ['locked', `CREATE INDEX IF NOT EXISTS locked_${k} ON locked (id) WHERE kind = '${k}'`]);
 export async function addColumns(st) {
   for (const t of ADDED_TABLES) await st.prepare(t).run();
   for (const [table, text] of ADDED_INDEXES) if (await st.prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?").bind(table).first()) await st.prepare(text).run();

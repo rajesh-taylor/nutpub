@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { quiet } from './quiet.js';
 
 export const FILE = process.env.LOADS_FILE || `${homedir()}/.nutpub/loads.jsonl`;
 const QUIET = 700; // nothing new for this long, and what the page is for has come: it's all there
@@ -113,9 +114,9 @@ async function main() {
   });
 
   async function run(engine) {
-    const b = await playwright[engine].launch({ args: engine === 'chromium' ? QUICK : [] }); let s; let live2; let gig = ''; // live2: a night that's streaming, on a stage of its own: with a ticket out, the first one stays as it is
+    const b = await quiet(playwright[engine].launch({ args: engine === 'chromium' ? QUICK : [] })); let s; let live2; let gig = ''; // live2: a night that's streaming, on a stage of its own: with a ticket out, the first one stays as it is
     if (pages.some((p) => p.at !== 'front')) { // a free night with a picture, weeks away, on a stage of its own
-      const joiner = await playwright.chromium.launch({ args: QUICK });
+      const joiner = await quiet(playwright.chromium.launch({ args: QUICK }));
       try {
         s = await invited(joiner, SITE, process.env.ADMIN_KEY || 'local-test-only', 'Pudding Lane Bakers');
         await ask(s, 'PUT', '/api/admin/ticket', { kind: 'room', free: true, artist: 'Pudding Lane Bakers', date: day(40), doors: '19:00', streams: '20:00', venue: 'The Burnt Crust', capacity: 40, said: ['who', 'name', 'when', 'price'] });

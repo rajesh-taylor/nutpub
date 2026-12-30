@@ -121,7 +121,7 @@ test('/try/frankie: its own gig, nothing to buy first, ready to be paid with nob
   assert.ok(await k.on(() => kv.get('artistKey', null)));
   const { show, demo } = await k.call('GET', '/api/show');
   assert.deepEqual([demo, show.stream.mode, show.stream.perMinute, !!show.ticket?.on], ['byminute', 'pay', 60, false]);
-  assert.ok(!TRY.includes('frankie') && GIGS_FOR_TEST.frankie.show.set === 'frankie-1' && !GIGS_FOR_TEST.frankie.minute);
+  assert.ok(!TRY.includes('frankie') && GIGS_FOR_TEST.frankie.show.set === 'frankie-3' && !GIGS_FOR_TEST.frankie.minute);
 });
 test('one picture, one gig: his is on no other, and it’s the one on his phones', () => {
   const his = Object.values(G.photos);
@@ -173,6 +173,17 @@ test('a note nobody took is still theirs: there after a reload, and back in the 
   const again = w.open(); assert.equal(again.note.token, first.token);
   w.balance = 500; const n = await again.out(); assert.deepEqual([n.amount, w.balance, w.notes.size], [1500, 0, 1]);
   w.take(); w.balance = 70; assert.equal((await again.out()).amount, 70); // the last one had landed: only what's here now
+});
+test('sats a wallet wouldn’t take, pasted back here, are in this wallet again: never said to be in their own', async () => {
+  const w = out(1000); const m = w.open(); const { token } = await m.out();
+  const slow = async () => { w.balance += w.notes.get(token); w.notes.delete(token); await new Promise((r) => setTimeout(r, 5)); return { sats: 1000 }; };
+  const [r, said] = await Promise.all([m.back(` cashu:${token}\n`, slow), m.taken()]);
+  assert.deepEqual([r.sats, said, m.note, await m.taken(), w.balance, w.mem.length], [1000, 0, null, 0, 1000, 0]);
+  await m.out(); const other = await m.back('cashuBsomebodyelses', async () => ({ sats: 5 })); assert.equal(other.sats, 5); assert.ok(m.note); // not the one on its way
+  const no = await m.back(m.note.token, async () => ({ no: 'signal' })); assert.equal(no.no, 'signal'); assert.ok(m.note); // still theirs
+  await assert.rejects(m.back(m.note.token, async () => { throw new Error('no signal'); })); w.take(); assert.equal(await m.taken(), 1000);
+  assert.match(page('client/viewer/watch.js'), /paste: \(text\) => \(out \? out\.back\(text, \(\) => wallet\.paste\(text\)\) : wallet\.paste\(text\)\)/);
+  assert.match(page('client/viewer/adding.js'), /await paste_\(text\)/);
 });
 test('no signal: nothing is lost and nothing is said to have landed', async () => {
   const w = out(1000); const m = w.open(); w.off = true;

@@ -43,11 +43,11 @@ export function paperOf({ eye, onclick = () => {} }) {
 // or ''. left(): minutes in the wallet while it's low, or null. test: the test mint pays its own invoices, so its sats go in on a press
 // and the invoice on show is only that. phone(): this screen is a phone's. inTab(): the Wallet tab, out of full screen.
 // landed(sats, held): they're in the wallet. moved(): it opened, or shut.
-export function adder({ player, under, eye, wallet, minutes, rate, cost, fees, toEnd, cash, left, test, mint, phone, inTab, landed, moved = () => {} }) {
-  const S = stepOf(minutes);
+export function adder({ player, under, eye, wallet, minutes: byMinute, rate, cost, fees, toEnd, cash, left, test, mint, phone, inTab, landed, moved = () => {}, paste: paste_ = (text) => wallet.paste(text) }) {
+  let minutes = byMinute; let S = stepOf(minutes); let need = 0; // need: sats for one thing, the replay, whatever the night costs a minute
   const TIPS = 5000;
   let box = null; let keep = null; let done = null; let held = false; let kind = 'end'; let custom = S.first; let end = 0; let request = ''; let said = null; let adding = false;
-  const units = () => (kind === 'custom' ? custom : minutes ? end : TIPS);
+  const units = () => (kind === 'custom' ? custom : minutes ? end : need || TIPS);
   const worth = () => (minutes ? units() * cost() : units());
   const leftWords = (m) => (m < 1 ? 'Under a minute left' : `About ${m} minute${m === 1 ? '' : 's'} left`);
   const why = () => (minutes ? (left() != null ? leftWords(left()) : rate()) : 'Add sats to tip');
@@ -103,7 +103,7 @@ export function adder({ player, under, eye, wallet, minutes, rate, cost, fees, t
     const num = el('b'); const sub = el('span', { className: 'ad-worth' });
     const read = el('div', { className: 'ad-read', role: 'status' }, el('span', { className: 'ad-num' }, el('i', { textContent: 'Add' }), num, el('i', { textContent: minutes ? 'minutes' : 'sats' })), el('span', { className: 'ad-line' }, sub, el('span', { className: 'ad-step' }, less, more)));
     const key = (k, textContent) => { const b = el('button', { type: 'button', textContent, onclick: () => { kind = k; draw(); changed(); } }); b.dataset.k = k; return b; };
-    const keys = el('div', { className: 'ad-keys', role: 'group', ariaLabel: 'How much' }, key('end', minutes ? 'To the end' : `${n(TIPS)} sats`), key('custom', 'Custom'));
+    const keys = el('div', { className: 'ad-keys', role: 'group', ariaLabel: 'How much' }, key('end', minutes ? 'To the end' : `${n(need || TIPS)} sats`), key('custom', 'Custom'));
     function draw() {
       const money = cash(worth());
       num.textContent = n(units());
@@ -139,7 +139,7 @@ export function adder({ player, under, eye, wallet, minutes, rate, cost, fees, t
     async function land(text) {
       const mine = box;
       clearTimeout(t); ways.replaceChildren(el('p', { role: 'status' }, icon('paste'), words('Adding…', 'One moment')));
-      const { sats, no } = await wallet.paste(text).catch(() => ({ no: 'signal' }));
+      const { sats, no } = await paste_(text).catch(() => ({ no: 'signal' }));
       if (box !== mine) return; // shut meanwhile: in the wallet, if they were good
       if (!sats) return field(PASTE[no] || PASTE.bad);
       ways.replaceChildren(did(`${n(sats)} sats`, 'Yours to spend here'));
@@ -188,7 +188,7 @@ export function adder({ player, under, eye, wallet, minutes, rate, cost, fees, t
   function onPicture(words) {
     kind = 'end';
     const sub = el('small', { textContent: `${n(worth())} sats${cash(worth()) ? ` · ${cash(worth())}` : ''}` });
-    const label = el('b', { textContent: minutes ? 'To the end' : `${n(TIPS)} sats` });
+    const label = el('b', { textContent: minutes ? 'To the end' : `${n(need || TIPS)} sats` });
     const go = test ? el('button', { type: 'button', className: 'btn primary', onclick: () => testSats(go) }, label, sub) : el('a', { className: 'btn primary', onclick: () => opening(go) }, label, sub);
     if (!minutes) sub.textContent = cash(worth());
     said = el('h3', { className: 'of-why', textContent: words });
@@ -203,9 +203,11 @@ export function adder({ player, under, eye, wallet, minutes, rate, cost, fees, t
   return {
     get on() { return !!box; },
     // words: why it's asked, or it says so itself. hold: Play was pressed, so the film goes on when they land. The sats added, or 0: shut.
-    open(words = '', { hold = false } = {}) {
+    // need: offered first, in place of the usual amount.
+    open(words = '', { hold = false, need: wants = 0 } = {}) {
       if (box && !words) { shut(); return Promise.resolve(0); } // pressed again
       if (box) { held ||= hold; if (said) said.textContent = words; return new Promise((ok) => { const was = done; done = (s) => { was?.(s); ok(s); }; }); }
+      need = wants; minutes = byMinute && !need; S = stepOf(minutes);
       held = hold; kind = 'end'; custom = S.first; end = minutes ? toEnd() : 0;
       const p = new Promise((ok) => { done = ok; });
       if (!phone()) { onFilm(words || why()); document.body.classList.add('asking'); } else if (words) { onPicture(words); document.body.classList.add('asking'); } else inCard();

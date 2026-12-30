@@ -60,13 +60,3 @@ if (document.body.dataset.room === 'cellar') {
   }
   show();
 }
-
-// Plan gig's Card tip buttons (session 82): shown only once cards are on (Stripe connected in Cellar). Tickets by card
-// need no switch since tp04: on for every gig once Stripe is connected.
-const tipStep = document.getElementById('card-tip-step');
-if (tipStep && document.body.dataset.room !== 'cellar') {
-  let key = null;
-  try { key = localStorage.getItem('nutpub-admin'); } catch {}
-  if (key) fetch('/api/admin/stripe', { headers: { 'X-Admin': key } }).then((r) => r.json())
-    .then((r) => { tipStep.hidden = r.state !== 'on' && !r.freeOnly; }).catch(() => {});
-}

@@ -20,6 +20,7 @@ import { body, tab, showTab, layoutStart1, layoutStart2, layoutStart3 } from './
 import { cardHere, cardTicketBox, refundSaid, refundLine, cardStart1, cardStart2 } from './viewer/card.js';
 import { countdown } from './viewer/countdown.js';
 import { tippedIs, countIs, noteOut } from './viewer/watch.js';
+import { again } from './viewer/again.js';
 import { byTheMinute, otherCounts, whereTo } from './viewer/who.js';
 import { waiting } from './viewer/waiting.js';
 import { atDoor } from './viewer/atdoor.js';
@@ -325,7 +326,8 @@ function render() {
   // A Bar collab's drink (session 85c): on the door QR once the door lets them in (viewer/ticket.js withTicket).
   const drinkHeld = room && ticket && !closed && !TICKET_VIEW && !!door.drink;
   // One screen: no drink card of its own and no full-window room view: the drink and the door live on the Ticket tab.
-  $('closing').hidden = !closed;
+  const after = WATCH && closed && !!replay && !CLOSING_VIEW; // the new page after End night, while there's a replay or word of one: the page stays
+  $('closing').hidden = !closed || after;
   $('door').hidden = been || !room || !show.ticket.on || ticket;
   $('inside').hidden = closed || !room || !ticket;
   $('drink-open').hidden = !drinkHeld || !!door.drink?.poured;
@@ -338,11 +340,12 @@ function render() {
   walletLinks(WALLET_CARDS && room && doorCheck && door.ticketKind === 'room' && !closed && !TICKET_VIEW && !door.checkedAt && door.mine);
   body.classList.toggle('as-demo', testMoney && !TRY); // Demo, once, on the picture (fr01)
   body.classList.toggle('inside-doors', !$('inside').hidden);
-  $('player').hidden = closed && !replaying();
+  $('player').hidden = closed && !replaying() && !after;
   replayLines(closed);
-  $('money').hidden = closed || (room && !ticket);
+  if (WATCH) again(after);
+  $('money').hidden = (closed && !after) || (room && !ticket);
   // One screen: the chat is open whenever the night is.
-  $('chat').hidden = closed;
+  $('chat').hidden = closed && !(after && replaying() && (replay.free || replay.bought || ticket)); // the replay's comments: for whoever paid (Rajesh, 30 Dec; server/rules.js chatIsHushed)
   // At home the set plays whenever you press play (the clip, on a loop); in the room it waits for Start show.
   const live = replaying() || (AS === 'home' && !HOLD ? !closed && !confirmed && (opened || !!MOD) : stage === 'on' || (WATCH && liveOn)); // the new page plays the stream to a ticket holder from the moment it's on for everybody
   const counting = AS === 'home' && !closed && !confirmed && !opened && !TICKET_VIEW && !MOD;

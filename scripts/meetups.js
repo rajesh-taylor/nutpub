@@ -7,6 +7,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { MEETUPS, STEPS } from '../client/meetups.js';
+import { quiet } from './quiet.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 net.setDefaultAutoSelectFamilyAttemptTimeout(3000);
@@ -23,7 +24,7 @@ const STEPS4 = Object.keys(STEPS); let bad = 0; let n = 0;
 
 async function run(engine) {
   const ok = (what, yes, got = '') => { n += 1; if (!yes) { bad += 1; console.log(`✕ ${engine} ${what}: ${typeof got === 'string' ? got : JSON.stringify(got)}`); } };
-  const browser = await playwright[engine].launch({ args: engine === 'chromium' ? ['--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1', '--mute-audio'] : [] });
+  const browser = await quiet(playwright[engine].launch({ args: engine === 'chromium' ? ['--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1', '--mute-audio'] : [] }));
   const open = async ([width, height], more = {}, before = null) => {
     const phone = width <= 760; const ctx = await browser.newContext({ viewport: { width, height }, locale: 'en-GB', deviceScaleFactor: phone ? 3 : 2, ...(phone ? { hasTouch: true, isMobile: true } : {}), ...more });
     const p = await ctx.newPage(); p.setDefaultTimeout(15_000); p.on('pageerror', (e) => ok('no page errors', false, e.message)); await before?.(p, ctx);

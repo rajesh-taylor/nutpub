@@ -9,6 +9,7 @@ import net from 'node:net';
 import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { quiet } from './quiet.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // this Mac can be slow to answer on its other local address, ::1: Chrome's engine then loses files
@@ -427,7 +428,7 @@ const stages = Object.fromEntries(await Promise.all(Object.keys(DEMOS).map(async
 })));
 let walked = 0;
 await Promise.all(ENGINES.map(async (engine) => {
-  const browser = await playwright[engine].launch({ headless: true, args: engine === 'chromium' ? ['--mute-audio', QUICK] : [] });
+  const browser = await quiet(playwright[engine].launch({ headless: true, args: engine === 'chromium' ? ['--mute-audio', QUICK] : [] }));
   // Every demo on a phone and in a laptop's window; Peggy Sue's at every size.
   const jobs = Object.keys(DEMOS).flatMap((d) => (d === 'peggysues' || SHOTS ? Object.keys(SIZES) : ['window', 'phone']).map((s) => [d, s]));
   await Promise.all(Array.from({ length: engine === 'chromium' ? 2 : 4 }, async () => {

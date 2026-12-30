@@ -35,10 +35,10 @@ export function fullStart() {
 export function filmSays(text) { if (film) { film.textContent = text; film.hidden = !text; } }
 // Hidden: the film alone, as big as the window lets it be. The goal, the comment row and Tip go with the comments, and the buttons fade
 // until the next tap; stopped, they're all back. A phone turned by hand never asked for real full screen, so this press does: Android,
-// tablets and laptops lose the browser's bars. An iPhone gives that to a video alone, so there Safari's bar stays.
+// tablets and laptops lose the browser's bars. An iPhone gives that to a video alone: Apple's own, but by the minute (player.js).
 function hush(off) {
   b.classList.toggle('hush', off);
-  if (off) { if (over.contains(document.activeElement)) document.activeElement.blur(); realFull(); }
+  if (off) { if (over.contains(document.activeElement)) document.activeElement.blur(); realFull(() => hush(false)); }
   talk.setAttribute('aria-label', off ? 'Show the comments' : 'Hide the comments');
 }
 // The window's shape, or the film's, may have changed.

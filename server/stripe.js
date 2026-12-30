@@ -15,6 +15,7 @@ import { modOf } from './mods.js';
 import { walletDomain } from './wallets.js';
 import { startCard, heldUp, BUSY } from './limits.js';
 import { held, paidOn } from './onsale.js';
+import { rateKept } from './rate.js';
 
 const API = 'https://api.stripe.com';
 const V2_VERSION = '2026-11-18.endive'; // the version Stripe named when it refused v1 accounts (25 Nov 2026)
@@ -259,8 +260,8 @@ export function mountStripe(route, admin, pass) {
 // by Stripe's payment id), and its line in the chat once (the words taken from kv in one statement).
 export async function landTip(pi) {
   await oldTips();
-  await run('INSERT OR IGNORE INTO card_tips (pi, pence, fee, stripe_fee, net, refunded, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    pi.id, pi.amount, pi.application_fee_amount || 0, fees(pi).stripeFee ?? null, fees(pi).net ?? null, pi.latest_charge?.amount_refunded || 0, now());
+  await run('INSERT OR IGNORE INTO card_tips (pi, pence, fee, stripe_fee, net, refunded, at, price) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    pi.id, pi.amount, pi.application_fee_amount || 0, fees(pi).stripeFee ?? null, fees(pi).net ?? null, pi.latest_charge?.amount_refunded || 0, now(), (await rateKept())?.gbp ?? null);
   const said = await one('DELETE FROM kv WHERE key = ? RETURNING value', `cardSaid:${pi.id}`);
   if (said) { const w = JSON.parse(said.value); await addMessage(w.pass, w.text, 0, w.mod, null, pi.amount); }
 }

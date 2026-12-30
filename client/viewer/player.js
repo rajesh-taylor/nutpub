@@ -190,8 +190,14 @@ async function playLive(rp = false) {
   }
 }
 // The replay's one payment (session 35): a 402 for the whole replay, before the first play. A ticket gets in free.
+let buyingIt = false; // a second press while it's being paid for does nothing
 async function buyReplay() {
   if (replay.bought) return true;
+  if (buyingIt) return false;
+  buyingIt = true;
+  try { return await payReplay(); } finally { buyingIt = false; }
+}
+async function payReplay() {
   say('');
   let res;
   try { res = await paidFetch({ what: 'replay', url: '/api/replay/buy', most: replay.price }); } catch (e) { trouble(e); return false; }
@@ -282,6 +288,11 @@ async function refilled(mine, startAt) {
     await new Promise((r) => setTimeout(r, 50));
   }
   return playing && mine === run;
+}
+// A press that plays later, once sats are in (again.js): the sound and both videos are let go now, or Safari wants another press.
+export function letGo() {
+  unlockAudio();
+  for (const v of vids) { v.play().catch(() => {}); v.pause(); }
 }
 // After Add sats, by itself, but only where the browser lets the sound start without a press (an iPhone back from its wallet app may
 // not): true if it's on, or Play is the next press (watch.js).
@@ -415,9 +426,10 @@ function wake() {
   }, 3000);
 }
 // The browser's own full screen, asked for in a press, where it isn't on yet. wantFull only once it is: the way out then closes both.
-export function realFull() {
+export function realFull(back) {
   const doc = document.documentElement;
-  if (document.fullscreenElement || !doc.requestFullscreen) return;
+  if (!doc.requestFullscreen) return appleFull(back);
+  if (document.fullscreenElement) return;
   doc.requestFullscreen().then(() => { wantFull = true; layout(); }, () => {});
 }
 const leaveFull = () => {
@@ -427,6 +439,15 @@ const leaveFull = () => {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   layout();
 };
+
+// An iPhone gives it to one video alone, with Apple's own buttons: a stream or a recording, never by the minute, where what it has cost
+// stays in sight, and never a gig's clip, which is two videos taking turns. back: run on the way out, the film going on.
+function appleFull(back) {
+  const v = vids[0];
+  if (!v.webkitEnterFullscreen || !playing || !body.classList.contains('live-video') || (byMinute && !replaying())) return;
+  v.addEventListener('webkitendfullscreen', () => { back(); if (playing) v.play().catch(() => {}); }, { once: true });
+  try { v.webkitEnterFullscreen(); } catch { /* no picture yet: Safari's bar stays */ }
+}
 
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function playerStart1() {

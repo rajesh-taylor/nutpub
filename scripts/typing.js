@@ -8,6 +8,7 @@ import http from 'node:http';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { blank } from '../server/shows.js';
+import { quiet } from './quiet.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // this Mac can be slow to answer on its other local address, ::1: Chrome's engine then loses files
@@ -42,7 +43,7 @@ async function run(engine) {
   let bad = 0;
   let n = 0;
   const ok = (what, yes, got) => { n += 1; if (yes) return; bad += 1; console.log(`✕ ${engine} ${what}: ${JSON.stringify(got)}`); };
-  const browser = await playwright[engine].launch({ args: engine === 'chromium' ? [QUICK] : [] });
+  const browser = await quiet(playwright[engine].launch({ args: engine === 'chromium' ? [QUICK] : [] }));
   try {
     const p = await browser.newPage({ viewport: { width: 1200, height: 800 }, locale: 'en-GB' });
     p.setDefaultTimeout(8000);

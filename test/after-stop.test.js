@@ -100,7 +100,7 @@ test('the comments hidden: the film alone, real full screen where the browser ha
   assert.match(css, /\.full\.hush:not\(\.stopped\) :is\(\.f-top, \.w-goal, \.say, \.say-thanks\) \{[^}]*visibility: hidden/);
   assert.match(css, /\.full\.hush:not\(\.stopped\) \.f-foot > \* \{ pointer-events: none; \}/);
   assert.doesNotMatch(css, /\.full\.hush(?!:not\(\.stopped\)|\.idle:not\(\.stopped\)| \.feed-hold)/); // stopped: nothing but the comments stays hidden
-  assert.match(full, /if \(off\) \{[^\n]*realFull\(\);/);
+  assert.match(full, /if \(off\) \{[^\n]*realFull\(\(\) => hush\(false\)\);/);
   assert.match(player, /const by = pressed \|\| e\.pointerType;/); // a finger's tap never stops the show
   assert.match(full, /else \{ hush\(false\);/); // out of full screen and in again: they're there
   assert.match(player, /requestFullscreen\(\)\.then\(\(\) => \{ wantFull = true;/); // never before it's on: an iPhone hasn't got it
@@ -113,4 +113,21 @@ test('a real gig’s page has none of it: no full screen of the new kind, no ten
   assert.match(js, /if \(!WATCH \|\| wasLive \|\| ended === true\) v\.classList\.remove\('on'\)/);
   assert.match(js, /TRY\?\.stopped\(\)/); assert.match(js, /TRY\?\.playing\(\)/);
   assert.doesNotMatch(js + page('client/viewer.js') + page('client/viewer/watch.js'), /^import .*wayon/m); // only viewer/try.js has it, and only a demo loads that
+});
+
+// ---- An iPhone (sp01): a page there can't fill the screen, one video can.
+test('hiding the comments on an iPhone opens Apple’s own full screen: a stream or a recording, never by the minute, never a clip; the way out brings them back', () => {
+  const js = readFileSync('client/viewer/player.js', 'utf8'); const from = js.indexOf('function appleFull(back) {'); const code = js.slice(from, js.indexOf('\n}\n', from) + 2);
+  const press = ({ live = true, minute = false, replay = false, playing = true, video = {} } = {}) => {
+    const did = []; let out;
+    const v = { webkitEnterFullscreen: () => did.push('full'), addEventListener: (name, fn, o) => { assert.deepEqual([name, o], ['webkitendfullscreen', { once: true }]); out = fn; }, play: async () => { did.push('play'); }, ...video };
+    new Function('vids', 'playing', 'body', 'byMinute', 'replaying', `${code}; return appleFull;`)([v], playing, { classList: { contains: () => live } }, minute, () => replay)(() => did.push('comments'));
+    return { did, out };
+  };
+  const one = press(); assert.deepEqual(one.did, ['full']); one.out(); assert.deepEqual(one.did, ['full', 'comments', 'play']);
+  assert.deepEqual(press({ minute: true }).did, []); // what it has cost stays in sight
+  assert.deepEqual(press({ minute: true, replay: true }).did, ['full']); // paid for whole: nothing counts
+  assert.deepEqual(press({ live: false }).did, []); assert.deepEqual(press({ playing: false }).did, []); assert.deepEqual(press({ video: { webkitEnterFullscreen: undefined } }).did, []);
+  assert.doesNotThrow(() => press({ video: { webkitEnterFullscreen: () => { throw new Error('no picture yet'); } } }));
+  assert.match(js, /if \(!doc\.requestFullscreen\) return appleFull\(back\);/); assert.match(readFileSync('client/viewer/full.js', 'utf8'), /realFull\(\(\) => hush\(false\)\)/);
 });

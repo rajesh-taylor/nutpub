@@ -7,11 +7,11 @@ import { kit, people, gig, count } from './stage-kit.js';
 import { kv, run, all } from '../server/db.js';
 import { showOf } from '../server/shows.js';
 import { setlist, topUp, cue, showAfresh, GIGS_FOR_TEST, TRY } from '../server/setlist.js';
-import { DEMO_ACCOUNT } from '../server/stripe.js';
+import { DEMO_ACCOUNT, landTip } from '../server/stripe.js';
 import { DEMO_TIP_FLOOR } from '../server/demotip.js';
 import { addMessage, demoTipped } from '../server/messages.js';
 import { DEMO_POUND } from '../client/demo.js';
-import { goalStep, goalTitle, cheerFor, CHEERS } from '../client/viewer/goalstep.js';
+import { goalStep, goalTitle, cheerFor, CHEERS, short } from '../client/viewer/goalstep.js';
 import { step, nextIn, moved } from '../client/viewer/glide.js';
 
 const page = (f) => readFileSync(f, 'utf8');
@@ -96,12 +96,31 @@ test('a visitor’s tip comes first: the crowd gives only what’s missing, in r
   assert.deepEqual(topUp({ to: 52000 }, 60000), { sats: 0 });
   assert.deepEqual(topUp({ to: 104000, card: true }, 200000), { pence: 0 });
 });
-test('only a demo’s goal counts the crowd and cards: a real gig’s counts the sats locked to the artist, as before', async () => {
+test('a real gig’s goal: tips, paid minutes and cards at their own price, less refunds; a line in the chat alone never counts', async () => {
   await start();
   await k.on(() => people(gig()));
-  await k.on(() => addMessage('x'.repeat(32), 'hello', 13000, null, null, 500));
-  await k.on(() => run("INSERT INTO kv (key, value) VALUES ('nightStart', '\"\"') ON CONFLICT DO NOTHING"));
-  assert.equal((await chat(await pass())).tipped, 0);
+  const at = (d) => new Date(Date.parse('2030-01-01T20:00:00Z') + d * 1000).toISOString();
+  const locked = (kind, sats, when) => k.on(() => run('INSERT INTO locked (sats, kind, pubkey, token, at) VALUES (?, ?, ?, ?, ?)', sats, kind, 'x', 'x', when));
+  const p = await pass(); const tipped = async () => (await chat(p)).tipped;
+  await k.on(() => kv.set('nightStart', at(0)));
+  await k.on(() => addMessage('x'.repeat(32), 'hello', 13000, null, null, 500)); // the crowd's kind of line: no money behind it
+  await locked('tip', 9000, at(-60)); await locked('piece', 9000, at(-60)); await locked('ticket', 9000, at(5)); await locked('replay', 9000, at(5)); // before tonight, and not for the goal
+  assert.equal(await tipped(), 0);
+  await locked('tip', 2100, at(10)); assert.equal(await tipped(), 2100);
+  for (let i = 0; i < 6; i += 1) await locked('piece', 10, at(20 + i));
+  assert.equal(await tipped(), 2160);
+  await locked('piece', 10, at(30)); assert.equal(await tipped(), 2170); // the next one added to those already counted
+  assert.equal(await tipped(), 2170);
+  await k.on(() => kv.set('rate', { gbp: 50_000, usd: 66_000, at: Date.now(), source: 'coingecko' }));
+  await k.on(() => landTip({ id: 'pi_goal1', amount: 500 })); await k.on(() => landTip({ id: 'pi_goal1', amount: 500 })); // said twice by Stripe, counted once
+  assert.equal(await tipped(), 12170);
+  await k.on(() => kv.set('rate', { gbp: 100_000, usd: 130_000, at: Date.now(), source: 'coingecko' }));
+  assert.equal(await tipped(), 12170); // the price it was paid at, whatever comes after
+  await k.on(() => landTip({ id: 'pi_goal2', amount: 1000 })); assert.equal(await tipped(), 22170);
+  await k.on(() => run('UPDATE card_tips SET refunded = 500 WHERE pi = ?', 'pi_goal1')); assert.equal(await tipped(), 12170);
+  await k.on(() => run('INSERT INTO card_tips (pi, pence, fee, at) VALUES (?, ?, ?, ?)', 'pi_old', 500, 0, at(40))); assert.equal(await tipped(), 17170); // no price kept: the last one read
+  await k.on(async () => { await run('DELETE FROM card_tips'); await kv.set('nightStart', at(100)); }); assert.equal(await tipped(), 0); // a new night starts empty
+  await locked('piece', 10, at(101)); assert.equal(await tipped(), 10);
 });
 
 // ---- Tip by card on a demo.
@@ -216,4 +235,9 @@ test('Move sats out, on every page a fan or a judge reads: the old words are gon
   }
   assert.match(readFileSync('public/wallet.html', 'utf8'), /id="home" hidden>Move sats out<\/button>/);
   assert.match(readFileSync('public/index.html', 'utf8'), /id="take-home" hidden>Move sats out<\/a>/);
+});
+
+test('under the goal’s line: 1k from four digits up, and never rounded up to a goal that isn’t met', () => {
+  const said = [[0, '0'], [300, '300'], [999, '999'], [1000, '1k'], [1100, '1.1k'], [4990, '4.9k'], [5000, '5k'], [7840, '7.8k'], [12_000, '12k'], [12_500, '12.5k'], [130_000, '130k'], [999_999, '999.9k'], [1_400_000, '1.4M'], [9_000_000, '9M']];
+  for (const [n, words] of said) assert.equal(short(n), words);
 });

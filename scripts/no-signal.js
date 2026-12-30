@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ticketFrom, unblind, doorProof, readProof } from '../server/blind.js';
 import { proofIn } from '../server/doorqr.js';
 import { stepAt } from '../server/totp.js';
+import { quiet } from './quiet.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // this Mac can be slow to answer on its other local address, ::1: Chrome's engine then loses files
@@ -53,7 +54,7 @@ const show = async (page, qr, ahead = 0) => { await page.evaluate((p) => { locat
 
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : /./; // ONLY='old kept': one check
 async function engineRun(engine) {
-  const browser = await playwright[engine].launch(engine === 'chromium' ? { args: [QUICK] } : {});
+  const browser = await quiet(playwright[engine].launch(engine === 'chromium' ? { args: [QUICK] } : {}));
   const is = async (name, fn) => { if (!ONLY.test(name)) return; try { const why = await fn(); note(engine, name, !why, why); } catch (e) { note(engine, name, false, String(e.message || e).split('\n')[0]); } };
   const door = `http://${doorHost}/door.html`;
   const open = async (ctx) => {

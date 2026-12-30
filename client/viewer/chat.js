@@ -161,7 +161,8 @@ function watchChat(r) {
     if (m.sats && !firstTime) glint();
     if (own) comments.mine(li); else others.push(li);
   }
-  if (firstTime) comments.first(others); else if (others.length) comments.later(others);
+  if (firstTime || document.body.classList.contains('after')) comments.first(others); // a night that's over: all of them at once (again.js)
+  else if (others.length) comments.later(others);
   firstTime = false;
   for (const id of r.deleted) { feed.querySelector(`[data-id="${id}"]`)?.remove(); comments.drop(id); }
   modBar(r.slow, r.busy);

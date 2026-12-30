@@ -61,7 +61,7 @@ const GIGS = {
     show: {
       artist: 'Frankie Peroni', page: 'frankie-peroni', venue: 'The Fickle Pickle, 228 London Road', town: 'Westcliff-on-Sea', postcode: 'SS0 7JG',
       description: 'The Devils Train, filmed at The Fickle Pickle. Russ Strutter, bass · Levent Basharan, lead guitar solo · Emma Jane Beaumont, backing vocals. Frankie’s Lightning address: frankieperoni@fountain.fm',
-      set: 'frankie-1',
+      set: 'frankie-3',
       // Pay as you watch (Rajesh 15 Nov, late): 60 sats a minute online, the only way judges pay here. A £30 venue
       // ticket is on sale, with no door check and no drink: those are gig 3's.
       ticket: { on: true, price: null, fiat: 30, locked: false },
@@ -268,7 +268,7 @@ GIGS.peggysues = { photos: { tall1: '/img/longy-peggy-tall.jpg', wide1: '/img/lo
   } };
 // dg01f, Frankie by the minute: the show page and nothing before it, 60 sats a minute from the visitor's own wallet. `frankie` is gig 2's
 // name above, so this one's is byminute and its address /try/frankie. One goal, one pint: £20 at the demo's 2,600 sats a pound.
-// Its set is gig 2's song with the soft opening evened out (media/sets/frankie-3; the original stays gig 2's). Its photo is on no other gig.
+// Its set is gig 2's song with the soft opening evened out (media/sets/frankie-3; gig 2's too since sp01). Its photo is on no other gig.
 GIGS.byminute = { photos: { wide1: '/img/frankie-wide.jpg' },
   colours: { edge: '#db4396', eye: '#a81c69' },
   day: 6,

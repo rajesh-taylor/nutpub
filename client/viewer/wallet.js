@@ -3,7 +3,7 @@ import { openWallet, walletStep } from '../wallet.js';
 import { payments } from '../paying.js';
 import { TRY, door, health, show, pass, modH, opened, nightOver, replay, setReplay, setDoor, render, words, meter, tipped } from '../viewer.js';
 import { WATCH, $, T, KEEP, AS, TOP_UP, say, sats } from './base.js';
-import { walletIs, chargeIs } from './watch.js';
+import { walletIs, chargeIs, walletShut } from './watch.js';
 import { DEMO_WALLET } from '../demo.js';
 import { received, close, W, HEAD } from './received.js';
 import { myDoor } from './ticket.js';
@@ -41,7 +41,8 @@ const balance = async () => {
   $('tab-balance').textContent = $('strip-balance').textContent = inFiat() ? fiat(have) : n; // the Wallet tab, the full-screen strip
 };
 // If it never opens, say so: every wallet button waits for it, and a button that does nothing looks broken.
-const walletTrouble = (text) => { $('balance').classList.add('opening'); $('balance').textContent = text; };
+const walletTrouble = (text, short = text) => { if (WATCH) walletShut(short); $('balance').classList.add('opening'); $('balance').textContent = text; };
+const SHUT = 'Your wallet didn’t open. Reload the page.';
 let walletFailed = false;
 // On the test mint every wallet fills itself to 150,000 test sats when the page opens: nobody fiddles before the show.
 // A demo's holds something only for a visitor who paid in Bitcoin: whoever paid by card starts with nothing in it (dg01e3).
@@ -109,9 +110,9 @@ export function walletStart() {
     walletTrouble(blocked ? (/iPhone|iPad/.test(navigator.userAgent)
       ? 'This browser blocks the wallet. In Settings → Apps → Safari → Advanced, turn off Block All Cookies, then reload. Or use another browser.'
       : 'This browser blocks the wallet: it may be set to block all cookies. Allow them for this site and reload, or use another browser.')
-      : `Your wallet didn't open: ${e.message}`);
+      : `Your wallet didn't open: ${e.message}`, blocked ? undefined : SHUT);
   });
-  setTimeout(() => { if (!realWallet && !walletFailed) walletTrouble(`Wallet stuck: ${walletStep.now}. Try reloading.`); }, 20_000);
+  setTimeout(() => { if (!realWallet && !walletFailed) walletTrouble(`Wallet stuck: ${walletStep.now}. Try reloading.`, SHUT); }, 20_000);
   balance().catch(() => {});
   wallet.on('proofs:saved', balance);
   if (WATCH) wallet.charge().then(chargeIs).catch(() => {});

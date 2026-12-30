@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { getDecodedToken } from '@cashu/cashu-ts';
 import { mint, MINT } from '../test/mint-kit.js';
+import { quiet } from './quiet.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SITE = new URL(process.env.SITE || 'http://localhost:8791'); const PORT = Number(process.env.MINT_PORT) || 8799;
@@ -49,7 +50,7 @@ const num = (t) => Number((/[\d,]+/.exec(t) || ['-1'])[0].replace(/,/g, ''));
 const SIZES = { 1280: [1280, 800], 1000: [1000, 760], 850: [850, 760], 768: [768, 1024], 412: [412, 915] };
 
 async function engineRun(engine) {
-  const browser = await playwright[engine].launch(engine === 'chromium' ? { args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-features=LocalNetworkAccessChecks', '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'] } : {});
+  const browser = await quiet(playwright[engine].launch(engine === 'chromium' ? { args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-features=LocalNetworkAccessChecks', '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'] } : {}));
   const reader = await (await browser.newContext()).newPage(); await reader.addScriptTag({ content: JSQR });
   // (LocalNetworkAccessChecks: a page the check has changed on its way counts as from outside, and Chrome would keep it from this mint.)
   let made = Promise.resolve(); // one demo stage at a time

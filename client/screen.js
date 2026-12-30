@@ -81,7 +81,7 @@ function goals(tipped, all, thanks) {
   $('goals').hidden = allMet && !done;
   $('goals').classList.toggle('thanks-only', done);
   $('goal-title').textContent = goalTitle(list.length, list.filter((g) => tipped >= g.at).length); // the names on the show page
-  $('goal-sum').textContent = allMet ? `${short(tipped)} sats · all met` : `${short(tipped)} / ${short(next.at)} sats`;
+  $('goal-sum').textContent = allMet ? `${short(tipped)} sats · last goal met` : `${short(tipped)} / ${short(next.at)} sats`;
   $('thanks').hidden = !done;
   $('thanks').textContent = done ? thanks : '';
   $('track').hidden = done;

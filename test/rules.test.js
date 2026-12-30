@@ -87,4 +87,5 @@ test('writing in the chat: never with comments off, never free where a tip is as
 
 test('after End night only the artist and their producer see the chat', () => {
   for (const stage of ['doors', 'open', 'on', 'closed']) for (const crew of either) assert.equal(chatIsHushed({ stage, crew }), stage === 'closed' && !crew);
+  for (const [replay, reads] of [[{ state: 'on', free: true }, true], [{ state: 'on', bought: true }, true], [{ state: 'on', free: false, bought: false }, false], [{ state: 'on' }, false], [{ state: 'gone', bought: true }, false], [{ state: 'deleted', free: true }, false]]) assert.equal(chatIsHushed({ stage: 'closed', crew: false, replay }), !reads);
 });

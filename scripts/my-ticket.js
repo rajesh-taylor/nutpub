@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { invited } from './invited.js';
 import { sale } from './my-ticket-sale.js';
+import { quiet } from './quiet.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // as scripts/pages.js
@@ -42,7 +43,7 @@ const ask = (s, method, path, data, admin = true) => new Promise((ok, no) => {
 
 let bad = 0; let n = 0;
 const oks = (engine) => (what, yes, got = '') => { n += 1; if (yes) return; bad += 1; console.log(`✕ ${engine} ${what}: ${typeof got === 'string' ? got : JSON.stringify(got)}`); };
-const launch = (engine) => playwright[engine].launch({ args: engine === 'chromium' ? [QUICK, '--mute-audio'] : [] });
+const launch = (engine) => quiet(playwright[engine].launch({ args: engine === 'chromium' ? [QUICK, '--mute-audio'] : [] }));
 function looker(engine, ok, set = '') {
   let shots = 0;
   return async (p, name) => { // each screen: one amber press at most, nothing off the side, no word cut in a button
@@ -258,7 +259,7 @@ async function run(engine, joiner) {
 }
 
 const started = Date.now();
-const joiner = await playwright.chromium.launch({ args: [QUICK] });
+const joiner = await quiet(playwright.chromium.launch({ args: [QUICK] }));
 const says = [];
 const caught = (e) => (err) => { bad += 1; console.log(`✕ ${e}: ${String(err.stack || err).split('\n').slice(0, 6).join('\n   ')}`); };
 const second = (e) => { const ok = oks(e); return sale({ engine: e, joiner, launch: () => launch(e), SITE, ADMIN, ok, look: looker(e, ok, '-sale'), ask, sizes: { LAPTOP, WINDOW, PHONE, SMALL } }).then((list) => says.push(...list)); };

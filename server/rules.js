@@ -73,8 +73,9 @@ export function mayNotWrite({ mod, comments, tipOnly, last, now, wait }) {
   if (tipOnly) return 'tip_words';
   return last && now - Date.parse(last) < wait ? 'too_soon' : null;
 }
-// After End night the chat, the tips and the goals are for the artist and their producer only (pr01, session 75).
-export const chatIsHushed = ({ stage, crew }) => stage === 'closed' && !crew;
+// After End night the chat, the tips and the goals are for the artist and their producer only (pr01, session 75), and while there's a
+// replay for whoever paid: a ticket, or the replay itself (Rajesh, 30 Dec). replay: as replayFor gives it for this phone.
+export const chatIsHushed = ({ stage, crew, replay = null }) => stage === 'closed' && !crew && !(replay?.state === 'on' && (replay.free || replay.bought));
 
 // ---- Prices while the show is on (session fx04): never up. show: a gig's settings (shows.js clean).
 const up = (was, now) => !!was && !!now && now > was;

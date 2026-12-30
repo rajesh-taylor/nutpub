@@ -72,7 +72,8 @@ CREATE TABLE IF NOT EXISTS card_tickets (pi TEXT PRIMARY KEY, pass TEXT UNIQUE N
 -- Card tips (session 81; a list in kv before): one row per Stripe payment, so a tip seen by the fan's page and by
 -- Stripe's note is kept once. No pass: who tipped isn't kept. Cleared with the night's tickets.
 CREATE TABLE IF NOT EXISTS card_tips (pi TEXT PRIMARY KEY, pence INTEGER NOT NULL, fee INTEGER NOT NULL, stripe_fee INTEGER,
-  net INTEGER, refunded INTEGER NOT NULL DEFAULT 0, fee_back INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL) WITHOUT ROWID;
+  net INTEGER, refunded INTEGER NOT NULL DEFAULT 0, fee_back INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL,
+  price REAL) WITHOUT ROWID; -- price: a bitcoin's, in pounds, when it was paid (the goal counts sats; sp01, addColumns)
 -- Blind-signed venue tickets (server/blind.js, session 39). blinded: the blinded ticket (B_) a phone sent with its 402
 -- and tonight's gig key's signature on it, with its DLEQ proof (JSON): neither says what the ticket is. door_in: the
 -- fingerprint (Y) of each ticket let in, so none gets in twice; it can't be matched to a purchase. door_words: the
@@ -122,6 +123,7 @@ CREATE INDEX IF NOT EXISTS locked_tips ON locked (at) WHERE kind = 'tip';
 -- Tips for the chat, asked for every tick (as01c): only those set aside or left.
 CREATE INDEX IF NOT EXISTS locked_aside ON locked (id) WHERE kind = 'aside';
 CREATE INDEX IF NOT EXISTS locked_left ON locked (id) WHERE kind = 'left';
+CREATE INDEX IF NOT EXISTS locked_piece ON locked (id) WHERE kind = 'piece'; -- the goal's paid minutes (sp01)
 -- Deleted messages, also read every tick: only those rows, not the whole chat.
 CREATE INDEX IF NOT EXISTS messages_gone ON messages (id) WHERE deleted = 1;
 -- Passkeys for tickets (server/passkey.js): the public key and which ticket's pass it opens; nothing about the person.

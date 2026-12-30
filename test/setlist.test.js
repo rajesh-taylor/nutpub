@@ -71,7 +71,7 @@ test('Finish gig ticks a gig off and opens the next: Frankie Peroni, then the ve
     assert.equal(show.artist, 'Frankie Peroni');
     assert.equal(show.stream.mode, 'pay');
     assert.equal(show.stream.perMinute, 60);
-    assert.equal(show.set, 'frankie-1');
+    assert.equal(show.set, 'frankie-3');
     assert.equal(show.drink.mode, 'off'); // no drink, no door: those are gig 3's
     assert.equal(show.door.on, false);
     assert.deepEqual(await placed(), ['photo', 'photo-wide1']); // Longy's wide photo gone

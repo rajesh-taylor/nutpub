@@ -1,6 +1,6 @@
 // The live chat: who may write, what goes in it and what each phone is sent of it. Moderators are mods.js, the mute list and
 // free comments chat.js, the word lists wordlist.js.
-import { one, all, run, sql, kv } from './db.js';
+import { one, all, run, sql, kv, stageDb } from './db.js';
 import { showOf } from './shows.js';
 import { json, body, now } from './http.js';
 import { modOf, hasLink, slowMode, slowBusy, noteBusy, pinned, SLOW, NORMAL } from './mods.js';
@@ -11,6 +11,7 @@ import { mayNotWrite } from './rules.js';
 import { tryNow } from './setlist.js';
 import { giftFor } from './gifts.js';
 import { DEMO_POUND } from '../client/demo.js';
+import { FALLBACK } from './rate.js';
 
 // A message for the live chat: plain text, one paragraph, 120 letters at most (Rajesh 24 Dec: three lines of the comment box;
 // the pages stop there too). Shown as text, never as HTML.
@@ -40,7 +41,7 @@ export const noGuestLinks = (text) => async (c) => (hasLink(await text(c)) && !(
 export const tipMessage = (c) => { try { return decodeURIComponent(c.req.headers.get('X-Message') || ''); } catch { return ''; } };
 
 // A demo's goal (dg01e3) counts every tip in its chat, the crowd's scripted ones and cards too, at the demo's own rate. Every other
-// gig's counts the coins locked to the artist (chatSince).
+// gig's: goalSats.
 // By the minute (dg01f), each whole minute paid for fills it too, once: six pieces of ten seconds (setlist.js minute).
 export const demoTipped = async () => {
   const [{ s }, minute] = await Promise.all([one(`SELECT COALESCE(SUM(sats), 0) + COALESCE(SUM(pence), 0) * ${DEMO_POUND / 100} AS s FROM messages WHERE deleted = 0`), kv.get('minute', null)]);
@@ -48,19 +49,35 @@ export const demoTipped = async () => {
   return s + Math.floor(((await one('SELECT COUNT(*) AS n FROM paid')).n - minute.from) / 6) * minute.sats;
 };
 
+// A real gig's goal (Rajesh, 30 Dec): everything given tonight, since the last New night. The tips and the paid minutes locked to
+// the artist, and card tips in sats at the price when each was paid, less what's refunded.
+export async function goalSats() {
+  const start = await kv.get('nightStart', '');
+  const [tips, minutes, cards] = await Promise.all([one("SELECT COALESCE(SUM(sats), 0) AS s FROM locked WHERE kind = 'tip' AND at >= ?", start), minutesPaid(start),
+    all('SELECT pence - refunded AS pence, price FROM card_tips WHERE pence > refunded')]); // tonight's only: they go with each New night
+  const last = cards.some((t) => !t.price) ? (await kv.get('rate'))?.gbp || FALLBACK.gbp : 0; // no price kept with it: the last one read
+  return tips.s + minutes + cards.reduce((sum, t) => sum + Math.round((t.pence * 1e6) / (t.price || last)), 0);
+}
+// Six payments a minute from everyone watching: the sum so far is kept in memory, and each tick reads only the new ones.
+const soFar = new WeakMap();
+async function minutesPaid(start) {
+  const stage = stageDb() || soFar; const had = soFar.get(stage); const from = had?.start === start ? had : { start, id: 0, sats: 0 };
+  const more = await one("SELECT MAX(id) AS id, COALESCE(SUM(sats), 0) AS s FROM locked WHERE kind = 'piece' AND id > ? AND at >= ?", from.id, start);
+  if (more.id) soFar.set(stage, { start, id: more.id, sats: from.sats + more.s });
+  return from.sats + more.s;
+}
+
 // `me`: the phone asking (X-Pass). A quiet phone's own lines (deleted = 2) come back to it alone.
 export const chatSince = async (c, after) => {
   const me = c.req.headers.get('X-Pass') || '';
   const LINE = 'SELECT m.id, m.pass, m.sats, m.pence, m.text, m.mod, m.nostr, m.gift, n.locked AS zap FROM messages m LEFT JOIN nutzaps n ON n.message = m.id';
-  const [rows, tipped, gone, show, slow, busy, pin, cued, back, demo, gift] = await Promise.all([
+  const [rows, gone, show, slow, busy, pin, cued, back, tipped, gift] = await Promise.all([
     all(`${LINE} WHERE m.id > ? AND (m.deleted = 0 OR (m.deleted = 2 AND m.pass = ?)) ORDER BY m.id DESC LIMIT 50`, after, me),
-    // Tonight's tips only (since the last New night), so the stretch goal starts empty each night.
-    kv.get('nightStart', '').then((since) => one("SELECT COALESCE(SUM(sats), 0) AS s FROM locked WHERE kind = 'tip' AND at >= ?", since)),
     all('SELECT id FROM messages WHERE (deleted = 1 OR (deleted = 2 AND pass != ?)) AND id > ?', me, Math.max(after - 60, 0)), // the page shows the last 60
     showOf(c), slowMode(), slowBusy(), pinned(), kv.get('cuedIds', []),
     // Lines brought back by Undo (or Stop on the mute list), older than this chat's last: sent again, marked back.
     after ? backSince(after).then((ids) => (ids.length ? all(`${LINE} WHERE m.id IN (SELECT value FROM json_each(?)) AND m.deleted = 0`, JSON.stringify(ids)) : [])) : [],
-    tryNow().then((on) => (on ? demoTipped() : null)), giftFor(c, me),
+    tryNow().then((on) => (on ? demoTipped() : goalSats())), giftFor(c, me),
   ]);
   const scripted = new Set(cued);
   const backIds = new Set(back.map((m) => m.id)); // an example gig's scripted lines (setlist.js cue): the TV page lets them go first
@@ -70,7 +87,7 @@ export const chatSince = async (c, after) => {
     messages: [...back, ...rows.reverse()].filter((m) => words || m.sats > 0 || m.pence > 0 || m.gift).map((m) => ({ id: m.id, sats: m.sats, ...(m.pence ? { pence: m.pence } : {}), text: words || (m.gift && !m.sats) ? m.text : '', ...(m.gift ? { gift: m.gift } : {}),
       who: m.mod || m.nostr || `guest ${String(m.pass || '').slice(0, 4)}`, ...(m.mod ? { mod: true } : {}), ...(m.nostr ? { nostr: true } : {}), ...(m.zap ? { nutzap: true } : {}), ...(scripted.has(m.id) ? { cue: true } : {}), ...(backIds.has(m.id) ? { back: true } : {}), ...(me && m.pass === me ? { mine: true } : {}) })), // mine: only ever said to the phone that wrote it
     slow, ...(busy ? { busy } : {}), ...((await tipOnly(show)) ? { tipOnly: true } : {}), pin: words ? pin : '',
-    deleted: gone.map((r) => r.id), tipped: demo ?? tipped.s, goals: show.goals.filter((g) => g.label && g.at), thanks: show.goalsThanks || '', ...(gift ? { gift } : {}),
+    deleted: gone.map((r) => r.id), tipped, goals: show.goals.filter((g) => g.label && g.at), thanks: show.goalsThanks || '', ...(gift ? { gift } : {}),
   };
 };
 

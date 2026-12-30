@@ -307,3 +307,23 @@ test('after End night: no chat, pin, tips, goals or top tippers to anyone but th
   assert.equal(mine.goals.length, 1);
   assert.ok(mine.messages.some((m) => m.text === 'Lovely set'));
 });
+
+// Rajesh, 30 Dec (sp01): with a replay on, whoever paid reads the comments and the goal: a ticket, or the replay itself. Nobody else.
+test('the replay: a ticket or the replay bought reads the comments, a stranger or a fan who hasn’t paid none, and nobody the pinned line or the top tippers', async () => {
+  await setShow({ goals: [{ label: 'New strings', at: 100 }], lightning: 'longy@example.com', stream: { mode: 'ticket' }, online: { price: 9000, fiat: null }, replay: { mode: 'on', price: 500, fiat: null } });
+  const [chatty, ticket, bought] = [await newPass(), await newPass(), await newPass()];
+  await say(chatty, 'Lovely set');
+  await db(async () => {
+    await run("INSERT INTO kv (key, value) VALUES ('pin', '\"Merch by the bar\"') ON CONFLICT (key) DO UPDATE SET value = excluded.value");
+    await run("INSERT INTO locked (token, sats, kind, pubkey, at) VALUES ('t2', 21, 'tip', 'a', '2099-01-01T00:00:00.000Z')");
+    await kv.set('stage', 'closed'); await kv.set('replay', { start: '', ended: new Date().toISOString(), until: new Date(Date.now() + 5 * 864e5).toISOString(), recorded: false, deleted: null });
+    await run('INSERT INTO replay_free (pass) VALUES (?)', ticket); await run('INSERT INTO replay_bought (pass, sats, watched, until) VALUES (?, 500, 0, 0)', bought);
+  });
+  const reads = async (pass) => fan('GET', '/api/tick?after=0&top=1', null, pass ? { 'X-Pass': pass } : {});
+  for (const p of [ticket, bought]) {
+    const t = await reads(p); assert.equal(t.replay.state, 'on'); assert.ok(t.messages.some((m) => m.text === 'Lovely set')); assert.deepEqual([t.goals.length, t.tipped, t.pin, t.top, t.lightning], [1, 21, '', undefined, undefined]);
+  }
+  for (const p of [chatty, null, 'f'.repeat(32)]) { const t = await reads(p); assert.equal(t.replay.state, 'on'); assert.deepEqual([t.messages, t.tipped, t.goals, t.pin, t.top], [[], 0, [], '', undefined]); assert.equal(JSON.stringify(t).includes('Lovely set'), false); }
+  await db(async () => kv.set('replay', { ...(await kv.get('replay')), until: new Date(Date.now() - 1000).toISOString() })); // its days are up
+  for (const p of [ticket, bought]) assert.deepEqual((await reads(p)).messages, []);
+});

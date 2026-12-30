@@ -1,6 +1,6 @@
 // The replay after End night (viewer.js): its badge and lines, and the strip at the top that says a judge's one next thing.
 import { replay, replaying, door, show } from '../viewer.js';
-import { $, AS, TICKET_VIEW } from './base.js';
+import { $, AS, WATCH, TICKET_VIEW } from './base.js';
 import { TODO, todoMark } from './judge-box.js';
 import { stoppedAt } from './player.js';
 import { body } from './layout.js';
@@ -60,7 +60,7 @@ function fanStrip(items) {
   else $('fan-line-text').textContent = `${next.text}.`;
 }
 export function replayStart() {
-  FAN_STRIP = TODO && AS !== 'room' && top === self;
+  FAN_STRIP = !WATCH && TODO && AS !== 'room' && top === self;
   // A step's own button in the strip (gig 2's Seen it): ticks that step.
   $('fan-line').addEventListener('click', (e) => { const k = e.target.closest('[data-todo]')?.dataset.todo; if (k) todoMark(k); });
 }

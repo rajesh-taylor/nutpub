@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import jsQR from 'jsqr';
 import { invited } from './invited.js';
+import { quiet } from './quiet.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const QUICK = '--host-resolver-rules=MAP *.localhost 127.0.0.1, MAP localhost 127.0.0.1'; // as scripts/pages.js
@@ -45,7 +46,7 @@ const oks = (engine) => (what, yes, got = '') => { n += 1; if (yes) return; bad 
 
 async function run(engine, joiner) {
   const ok = oks(engine);
-  const browser = await playwright[engine].launch({ args: engine === 'chromium' ? [QUICK, '--mute-audio'] : [] });
+  const browser = await quiet(playwright[engine].launch({ args: engine === 'chromium' ? [QUICK, '--mute-audio'] : [] }));
   const open = async (s, [width, height], signedIn = true) => {
     const small = width <= 760;
     const ctx = await browser.newContext({ viewport: { width, height }, locale: 'en-GB', ...(small ? { hasTouch: true, isMobile: true } : {}) });
@@ -280,7 +281,7 @@ async function run(engine, joiner) {
 }
 
 const started = Date.now();
-const joiner = await playwright.chromium.launch({ args: [QUICK] });
+const joiner = await quiet(playwright.chromium.launch({ args: [QUICK] }));
 for (const e of ENGINES) await run(e, joiner).catch((err) => { bad += 1; console.log(`✕ ${e}: ${String(err.stack || err).split('\n').slice(0, 6).join('\n   ')}`); });
 await joiner.close();
 const secs = ((Date.now() - started) / 1000).toFixed(0);

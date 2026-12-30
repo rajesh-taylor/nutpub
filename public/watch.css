@@ -97,6 +97,7 @@ main { padding: 20px 24px; overflow-x: clip; }
 .g-tick, .g-mid { position: absolute; left: calc(var(--first) * (100% - var(--h) * .45) + var(--h) * .225); transform: translateX(-50%); }
 .g-tick { top: -3px; bottom: -3px; width: 2px; background: var(--cream); }
 .g-foot { position: relative; display: flex; justify-content: space-between; margin-top: 9px; font-size: 15px; line-height: 1.3; color: var(--smoke); white-space: nowrap; }
+.g-foot i { font-style: normal; } .g-foot.tight :is(.g-from, .g-mid) i { display: none; }
 .g-mid.met { font-weight: 600; color: var(--cream); }
 .g-thanks { margin-top: 10px; font-size: 15.5px; line-height: 1.35; color: #e7dbc2; }
 /* A glass. The beer rises from under it; met, the half gets its head, and the last one runs over: once, then it stays. */
@@ -594,6 +595,22 @@ dialog.ask::backdrop { background: rgb(5 9 20 / .75); }
 .b4 .w { font-size: 17px; line-height: 1.3; }
 .waiting .player::after { inset: 30% 0 0; background: linear-gradient(transparent, rgb(4 7 14 / .86)); }
 .waiting :is(.bar, .big-play, .live-badge) { display: none; }
+
+/* After End night, with a replay (again.js): what it costs, or that it's theirs, on the picture. */
+.replay-badge { position: absolute; z-index: 3; left: 20px; top: 20px; padding: 6px 9px; border: 1px solid rgb(242 229 202 / .55); border-radius: 4px; background: rgb(4 7 14 / .7); font: 600 14px/1 var(--body); }
+.rp { position: absolute; z-index: 2; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 44px 20px 16px; background: rgb(4 7 14 / .62); text-align: center; }
+.rp h2 { font: 400 40px/1 var(--poster); letter-spacing: .05em; }
+.rp .btn { display: flex; align-items: center; gap: .3em; min-height: 52px; padding: 0 22px; font-size: 18px; white-space: nowrap; } .rp .btn span { font-weight: 500; }
+.rp p { max-width: 25em; font-size: 16px; line-height: 1.35; text-wrap: balance; }
+.rp.low { inset: auto 0 0; display: block; padding: 40px 20px 24px; background: linear-gradient(transparent, rgb(4 7 14 / .86)); } .rp.low p { max-width: none; margin: 0 auto; }
+.after .live-badge, .after:not(.playing):not(.stopped) .bar, .after:is(.after-pay, .after-gone) .big-play, .after.playing .rp { display: none; }
+
+.w-bye { display: none; padding: 18px 16px 20px; border-top: 1px solid var(--edge); text-align: center; font-size: 16px; }
+.w-bye b { display: block; margin-top: 7px; font: 400 32px/1 var(--poster); letter-spacing: .05em; overflow-wrap: anywhere; }
+.after .w-bye { display: block; } .after :is(.w-say, .mr, .chat > .pin, #im-mod, #nostr-in, #w-more, .f-talk) { display: none; }
+.after:not(.after-talk):not(.full) .w-lap { grid-template-columns: minmax(0, 1fr); max-width: min(1080px, max(560px, calc((100dvh - 330px) * var(--ratio, 1.893)))); } /* nobody's comments to read: the picture and the wallet alone */
+.after:not(.after-talk) :is(#tabs, .w-drop) { display: none; }
+@media (max-width: 759px) { .rp { gap: 9px; padding: 44px 14px 10px; } .rp h2 { font-size: 30px; } .rp p { font-size: 14.5px; } .rp .btn { min-height: 46px; font-size: 16.5px; } .rp.low { padding: 30px 16px 16px; } .replay-badge { left: 16px; top: 16px; } [data-tab="goal"] .w-bye { display: none; } }
 
 /* The free minutes are over: one question on the picture, and its press. */
 .free-over { position: absolute; z-index: 4; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 16px; background: rgb(4 7 14 / .82); text-align: center; }

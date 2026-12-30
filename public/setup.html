@@ -366,7 +366,7 @@
             <div class="two-up">
               <div>
                 <h3 class="sub">Tip goals</h3>
-                <p class="sub-note">Fed by live tips. Everyone sees the bar fill.</p>
+                <p class="sub-note">Every tip fills it, Bitcoin or card.</p>
                 <div class="goal-row">
                   <label class="field">Tip goal<input data-path="goals.0.label" maxlength="60"></label>
                   <label class="field">At, sats<input type="number" min="1" step="1" inputmode="numeric" data-path="goals.0.at"></label>
@@ -376,6 +376,8 @@
                   <label class="field">At, sats<input type="number" min="1" step="1" inputmode="numeric" data-path="goals.1.at"></label>
                 </div>
                 <p class="add-row"><button type="button" class="btn quiet" id="add-goal">+ Add a stretch goal</button></p>
+                <p class="sub-note" id="goal-minutes" hidden></p>
+                <label class="field goal-thanks">Your thanks, once the last goal’s met <span class="optional">· optional</span><input data-path="goalsThanks" maxlength="140" placeholder="e.g. Cheers all. New strings by Friday."></label>
                 <div class="goal-track"><i id="goal-bar"></i></div>
                 <p style="margin: 0; font-size: 14px; color: var(--smoke);" id="goal-note">Tips so far: …</p>
               </div>
@@ -388,20 +390,8 @@
             </div>
             </div>
             <div id="tips-card">
-            <h3 class="sub">Tip button <span class="demo-tag money">Demo</span></h3>
-            <p class="sub-note">One tap, for every fan. Any other amount goes in the comment box.</p>
-            <label class="field tip-amount">Each tap tips, sats<input type="number" min="21" step="1" inputmode="numeric" data-path="tip.price" placeholder="2100"></label>
-            <!-- Card tip buttons (session 82): only once Stripe is connected in Cellar (setup-stripe.js shows it). -->
-            <div id="card-tip-step" hidden>
-              <h3 class="sub">Card tip buttons</h3>
-              <p class="sub-note">Two one-tap amounts by card. Fans can also pick Other. £2 to £100: Stripe keeps a fixed fee from every card payment, so on a small tip more of it goes in fees.</p>
-              <div class="card-tip-row">
-                <label class="field">£<input type="number" min="2" max="100" step="1" inputmode="numeric" data-path="cardTip.0" placeholder="5" aria-label="First card tip button, pounds"></label>
-                <label class="field">£<input type="number" min="2" max="100" step="1" inputmode="numeric" data-path="cardTip.1" placeholder="10" aria-label="Second card tip button, pounds"></label>
-              </div>
-            </div>
-            <h3 class="sub">Nutzap buttons</h3>
-            <p class="sub-note">One-tap tips under the chat, for fans signed in with Nostr: public, with their name. Up to three. Leave an amount empty for fewer.</p>
+            <h3 class="sub">One-tap tips <span class="demo-tag money">Demo</span></h3>
+            <p class="sub-note">Under the chat, for fans with sats. Leave an amount empty for fewer.</p>
             <div class="nutzap-row">
               <label class="field">Emoji<select data-path="nutzaps.0.emoji" class="nz-emoji"></select></label>
               <label class="field">Sats<input type="number" min="21" step="1" inputmode="numeric" data-path="nutzaps.0.sats" placeholder="21"></label>
@@ -494,7 +484,6 @@
         <!-- Kept for older shows and the hidden extras the script still fills. -->
         <div hidden>
           <p id="ends-note"></p><p id="replay-note"></p>
-          <span id="tip-preview"></span>
           <!-- Off for the demo; they come back with a Venue/Hosts section. -->
           <input data-path="tip.label">
           <a id="takings-link"></a><a id="bar-link"></a><a id="doors-open"></a>

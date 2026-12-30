@@ -38,3 +38,15 @@ export function countParts(left) {
 
 // A name too long for one line beside its place gets lines of its own (watch.css .w-who.long; the server draws it so too).
 export const longName = (name) => String(name || '').length > 18;
+
+// ---- After End night, with a replay (again.js).
+const pounds = (pence) => `£${(pence / 100).toFixed(2).replace(/\.00$/, '')}`;
+// What the picture says. mine: a ticket's, or paid for. Its last day is the UK's.
+export function replayWords({ replay: r, mine, artist = '' }) {
+  if (!r) return null;
+  if (r.state !== 'on') return { gone: true, title: 'The replay has gone', small: r.state === 'deleted' ? `${artist || 'The artist'} took it down.` : 'Replays stay for 7 days.' };
+  const until = dayLong(new Date(r.until).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }));
+  if (mine) return { mine: true, small: `Yours to watch twice, until ${until}.` };
+  // UK reg 37 (session 83): digital content keeps 14 days to cancel unless the fan agrees it starts at once.
+  return { title: 'Watch it again', press: `Watch · ${r.price.toLocaleString('en-GB')} sats`, cash: r.pence ? ` · ${pounds(r.pence)}` : '', small: `Twice through, until ${until}. It starts at once, so you can’t cancel it.` };
+}

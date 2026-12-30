@@ -15,3 +15,9 @@ export function goalStep(state, tipped, goals) {
 export const goalTitle = (count, met) => (count > 1 && met > 0 ? 'Stretch goal' : 'Tip goal');
 // Its line in the chat, made from the goal's own name, so the artist writes nothing extra. Never when, or what comes next.
 export const cheerFor = (label) => `${CHEERS} ${String(label).trim().replace(/[.!?…]+$/, '')} it is.`;
+
+// 1k from four digits up, 7.8k, 1.4M. Never rounded up: 4,990 of 5,000 isn't there yet.
+export function short(n) {
+  const [by, sign] = n < 1000 ? [1, ''] : n < 1e6 ? [1000, 'k'] : [1e6, 'M'];
+  return `${Math.floor((n / by) * 10 + 1e-9) / 10}${sign}`;
+}
