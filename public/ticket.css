@@ -278,7 +278,7 @@ body.tp {
   .tp:is([data-view="soldout"], [data-view="over"]) .tp-row { margin-top: 14px; }
   .tp:is([data-view="soldout"], [data-view="over"]) .tp-price-top .bb { color: var(--smoke); font-size: 24px; white-space: nowrap; }
   .tp-sats { display: none; }
-  .tp-box-top:not(:has(.tp-gets li:not(.tp-kind))) { display: none; } /* a room ticket: straight to the ways to pay */
+  .tp:not([data-view="buy"]) .tp-box-top:not(:has(.tp-gets li:not(.tp-kind))) { display: none; } /* a room ticket: straight to the ways to pay */
   /* Side by side on a phone too (Rajesh, session 85): two equal ways to pay, neither first. */
   .tp-pays { gap: 10px; }
   .tp-pay { padding: var(--s3) var(--s2); text-align: center; }
@@ -464,7 +464,8 @@ body.tp {
   .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open img { width: 186px; height: 186px; }
   .tp.tp-both[data-view="buy"] #tp-open::before, .tp.tp-both[data-view="buy"] #tp-open::after { display: none; }
   .tp-both:not(.tp-side) .tp-cards { gap: 16px; grid-auto-rows: 1fr; } /* the two tickets the same size */
-  .tp-both:not(.tp-side) .tc { --notch: 400px; grid-template-columns: minmax(0, 1fr) auto; border-radius: 14px; }
+  .tp-both:not(.tp-side) :is(#tp-buy, .tc) { --notch: 400px; }
+  .tp-both:not(.tp-side) .tc { grid-template-columns: minmax(0, 1fr) auto; border-radius: 14px; }
   .tp-both:not(.tp-side) .tc::before, .tp-both:not(.tp-side) .tc::after { right: calc(var(--notch) - 11px); width: 22px; height: 22px; } .tp-both:not(.tp-side) .tc::before { top: -12px; clip-path: inset(11px 0 0 0); } .tp-both:not(.tp-side) .tc::after { bottom: -12px; clip-path: inset(0 0 11px 0); }
   .tp-both:not(.tp-side) .tc-face { display: grid; align-content: center; gap: 10px; padding: 18px 26px; }
   .tp-both:not(.tp-side) .tc h2.bb { margin: 0; font-size: 40px; }
@@ -480,14 +481,14 @@ body.tp {
 /* A laptop's narrower window: the pays closer, and the photo lower, so both tickets are in sight. */
 @media (min-width: 761px) and (max-width: 1180px) {
   .tp-both:not(.tp-side, .tp-sleeve) .tp-hero { height: min(55vh, calc(100vh - 395px)); min-height: 270px; }
-  .tp-both:not(.tp-side) .tc { --notch: 330px; }
+  .tp-both:not(.tp-side) :is(#tp-buy, .tc) { --notch: 330px; }
   .tp-both:not(.tp-side) .tc-face { gap: 6px; padding: 16px 12px 16px 22px; }
   .tp-both:not(.tp-side) .tc h2.bb { font-size: 34px; } .tp-both:not(.tp-side) .tc-price b.bb { font-size: 38px; } .tp-both:not(.tp-side) .tc .tc-line { font-size: 15px; }
   .tp-both:not(.tp-side) .tc-pays { gap: 10px; padding: 16px; }
 }
 @media (min-width: 761px) and (max-width: 940px) {
   .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-row { grid-template-columns: minmax(0, 1fr) 150px; gap: 24px; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open img { width: 150px; height: 150px; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open { font-size: 15px; }
-  .tp-both:not(.tp-side) .tc { --notch: 298px; }
+  .tp-both:not(.tp-side) :is(#tp-buy, .tc) { --notch: 298px; }
 }
 @media (max-width: 400px) { .tc { --notch: 158px; } .tc-face { padding-left: 14px; padding-right: 4px; } .tc h2.bb { font-size: 23px; } .tc-price span { font-size: 13px; } .tc .tc-price { gap: 2px 7px; } .tc-pays { padding: 0 10px; gap: 6px; } .tc .tp-pay { font-size: 15px; } }
 
@@ -673,4 +674,22 @@ body.tp {
 @media (min-width: 761px) {
   .tp[data-view="buy"] :is(.tp-kind, .tp-sats) { white-space: nowrap; }
   .tp[data-view="buy"]:not(.tp-free) #tp-buy .tp-pays { margin-bottom: 18px; }
+}
+
+/* Session sp01 (Rajesh, 30 Dec: refunds beside the press may scare people off). The refund line goes with the price, on the left; under
+   the ways to pay, only that there's no email, no account and no booking fee. A phone's price is up by the date, so there it comes last. */
+@media (min-width: 1121px) {
+  .tp[data-view="buy"]:not(.tp-both, .tp-free) .tp-box-top { flex-direction: column; justify-content: center; }
+  .tp[data-view="buy"]:not(.tp-both, .tp-free) .tp-price { order: -1; }
+  .tp[data-view="buy"]:not(.tp-both, .tp-free) #tp-refund { width: 0; min-width: 100%; text-wrap: balance; }
+}
+@media (min-width: 761px) {
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-buy { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--notch) - 26px); justify-content: normal; }
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-buy > * { grid-column: 1 / -1; }
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-buy > #tp-refund { grid-area: 2 / 1; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-buy > .tp-after { grid-area: 2 / 2; }
+}
+@media (max-width: 760px) {
+  .tp[data-view="buy"] .tp-box-top { display: contents; }
+  .tp[data-view="buy"] .tp-price, .tp[data-view="buy"] .tp-gets:not(:has(li:not(.tp-kind))) { display: none; }
+  .tp[data-view="buy"] .tp-after { display: block; order: 1; } .tp[data-view="buy"] #tp-refund { order: 2; } .tp[data-view="buy"] .tp-find-row { order: 3; }
 }

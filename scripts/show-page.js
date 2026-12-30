@@ -2,7 +2,7 @@
 // somebody in the room and somebody at home, in every main phone's real window and on laptops' windows. In each: nothing wider than the
 // window, the words on the picture inside it, the ticket whole with its way back in sight, the comment box in sight on a phone, and one
 // amber press at most. Then a ticket to the room from the page to the bar: the QR, the word, let in, the drink, poured, gone.
-//   SITE=http://localhost:8791 node scripts/show-page.js       (ENGINES=webkit; SHOTS=<folder>; ONLY=room|home). Test sats only. No sound.
+//   SITE=http://localhost:8791 node scripts/show-page.js       (ENGINES=webkit; SHOTS=<folder>; ONLY=pay|room|home). Test sats only. No sound.
 import http from 'node:http';
 import net from 'node:net';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -69,6 +69,18 @@ async function run(engine) {
   };
   const go = async (p, url) => { await p.goto(url); await p.locator('body.ready.watch').waitFor(); await nap(700); };
   const parts = {
+    // The ticket page it opens on (Rajesh, 30 Dec): refunds with the price, never between the ways to pay and what reassures; in sight at every size.
+    async pay() {
+      await Promise.all([['one', { stream: { mode: 'off' }, ticket: { price: 62_000, fiat: 50, locked: true } }], ['until', { stream: { mode: 'off' }, ticket: { price: 13_000 }, date: ukDay(12) }], ['both', { stream: { mode: 'ticket' }, online: { price: 9000, fiat: null }, date: ukDay(12) }], ['same', { stream: { mode: 'ticket' }, online: { price: 9000, fiat: null } }]].map(async ([name, over]) => {
+        const n = await night(over, ''); if (['until', 'both'].includes(name)) await n.api('POST', '/api/admin/refunds', { mode: 'until', days: 2 }); const p = await open(); await p.goto(n.at('?new')); await p.locator('.tp-pay:visible').first().waitFor(); await nap(500);
+        for (const [w, h] of [...PHONES, ...WIDE]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(140); const at = `${engine} pay ${name} ${w}x${h}`;
+          if (SHOTS) await p.screenshot({ path: `${SHOTS}/${engine}-pay-${name}-${w}x${h}.jpg`, type: 'jpeg', quality: 75, fullPage: true });
+          const x = await p.evaluate(() => { const box = (q) => { const e = [...document.querySelectorAll(q)].filter((y) => y.offsetWidth).at(-1); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }; return { refund: box('#tp-refund'), said: document.querySelector('#tp-refund').textContent, lines: Math.round(document.querySelector('#tp-refund').offsetHeight / parseFloat(getComputedStyle(document.querySelector('#tp-refund')).lineHeight)), after: box('#tp-after'), pay: box('.tp-pay'), price: box('#tp-pounds'), wide: document.documentElement.scrollWidth - innerWidth }; });
+          ok(`${at}: refunds are said`, x.refund && ({ until: /^Refunds until/, both: /^Room tickets: refunds until/ }[name] || /^No refunds/).test(x.said), x.said); if (name === 'both') ok(`${at}: a line each, neither over two`, x.lines === 2, `${x.lines} lines`); ok(`${at}: no email, no account, under the ways to pay`, x.after && x.after.t >= x.pay.b); ok(`${at}: no wider than the window`, x.wide <= 0, `${x.wide} px`);
+          if (x.refund && x.after) ok(`${at}: nothing about refunds between them`, !(x.refund.t >= x.pay.b - 1 && x.refund.b <= x.after.t + 1 && x.refund.l < x.pay.r - 1 && x.refund.r > x.pay.l + 1), JSON.stringify(x));
+          if (x.refund && w > 760 && !['both', 'same'].includes(name)) ok(`${at}: refunds under the price`, x.refund.t >= x.price.b - 2 && Math.abs(x.refund.l - x.price.l) < 6, JSON.stringify([x.refund, x.price])); }
+      }));
+    },
     async home() {
       await Promise.all([
         (async () => { const n = await night({ stream: { mode: 'pay', perMinute: 60 } }, 'on'); const p = await open(); await go(p, n.at('?new')); ok(`${engine}: a by-the-minute link plays at home`, /as=home/.test(p.url()), p.url()); ok(`${engine}: and counts`, await p.locator('.w-count').isVisible()); await each(p, 'minute'); })(),

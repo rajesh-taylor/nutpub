@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { W, HEAD, whose, pounds } from '../client/viewer/received.js';
 import { KEPT } from '../client/paying.js';
-import { refundLine, cleanRefunds } from '../server/refund-line.js';
+import { refundLine, refundLines, cleanRefunds } from '../server/refund-line.js';
 import { clean } from '../server/shows.js';
 
 const count = (...parts) => parts.join(' ').split(/\s+/).filter((w) => /[\p{L}\p{N}£]/u.test(w)).length;
@@ -52,11 +52,15 @@ test('the refund line: no refunds by default; "until" for venue tickets only, wh
   assert.equal(refundLine(cleanRefunds(null), { kind: 'room', date: '2026-12-11' }), plain);
   const until = cleanRefunds({ mode: 'until', days: 3 });
   assert.deepEqual(until, { mode: 'until', days: 3 });
-  assert.equal(refundLine(until, { kind: 'room', date: '2026-12-11', today: '2026-12-04' }), 'Refunds until Tue 8 Dec. After that, only if the gig is cancelled or moved.');
+  assert.equal(refundLine(until, { kind: 'room', date: '2026-12-11', today: '2026-12-04' }), 'Refunds until Tue 8 Dec, or if the gig is cancelled or moved.');
   assert.equal(refundLine(until, { kind: 'room', date: '2026-12-11', today: '2026-12-08' }).startsWith('Refunds until Tue 8 Dec'), true); // the last day still counts
   assert.equal(refundLine(until, { kind: 'room', date: '2026-12-11', today: '2026-12-09' }), plain); // past it
   assert.equal(refundLine(until, { kind: 'home', date: '2026-12-11', today: '2026-12-04' }), plain); // Watch online: plain
   assert.equal(refundLine(until, { kind: 'room', date: '' }), plain); // no date yet
+  // Two tickets on one page (Rajesh, 30 Dec: too much writing): a short line each, one when it's the same for both.
+  const two = (today) => refundLines(until, { date: '2026-12-11', today });
+  assert.deepEqual(two('2026-12-08'), ['Room tickets: refunds until Tue 8 Dec.', 'Gig cancelled or moved: refunds on both.']);
+  assert.deepEqual(two('2026-12-09'), [plain]); assert.deepEqual(refundLines(cleanRefunds(null), { date: '2026-12-11' }), [plain]);
   for (const bad of [{ mode: 'until', days: 5 }, { mode: 'until' }, { mode: 'always' }, 'x', 7]) assert.deepEqual(cleanRefunds(bad), { mode: 'none' });
   assert.deepEqual(cleanRefunds({ mode: 'until', days: '7' }), { mode: 'until', days: 7 });
 });

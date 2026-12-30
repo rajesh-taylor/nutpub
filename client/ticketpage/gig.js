@@ -1,6 +1,6 @@
 // The gig on the ticket page (ticketpage.js): the picture, the night, the place, the price, the chips, Share and Add to calendar.
 import { clock, UK, withUK, dayLong, dayShort, timesLine, supportLine, whenShort, pounds, satsText, inTicket, mapLink, chipsOf, icsOf, FREE_WORDS, expectOf, shotOf } from '../ticketview.js';
-import { refundLine } from '../../server/refund-line.js';
+import { refundLine, refundLines } from '../../server/refund-line.js';
 import { $, body, PHONE, say, ukNow, info, show, refunds, kind, pence, sats, FREE, called, OFF, place, DEMO, BOTH } from './base.js';
 import { DEMO_WORDS } from '../demo.js';
 
@@ -67,8 +67,8 @@ function drawKind() {
   $('tp-kind').textContent = kind === 'home' ? 'Watch online' : 'Venue ticket';
   $('tp-gets').replaceChildren($('tp-kind'), ...inTicket(show, kind).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
   refund = refundOf(kind || 'room');
-  // Under the two tickets, both of theirs: one line when it's the same.
-  const lines = !BOTH || refundOf('room') === refundOf('home') ? [refund] : [`In the room: ${refundOf('room')}`, `Watch online: ${refundOf('home')}`];
+  const lines = BOTH ? refundLines(refunds, { date: show.date, today: ukNow().slice(0, 10) }) : [refund];
+  if (BOTH) $('tp-after').after($('tp-refund')); // two tickets, one line for both: under them, not in either's price
   $('tp-refund').replaceChildren(...(FREE ? [] : lines.flatMap((t, i) => (i ? [document.createElement('br'), t] : [t]))));
 }
 drawKind();
