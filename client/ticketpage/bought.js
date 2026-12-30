@@ -7,7 +7,7 @@ import { stepAt, STEP } from '../../server/totp.js';
 import { frameSay, frameRun } from '../qframe.js';
 import { dropMe } from '../kept-ticket.js';
 import { keepPage, dropPage, freshen, wasKept } from '../keep-page.js';
-import { $, body, PREVIEW, HELD, PHONE, SIDEWAYS, offline, ukNow, info, show, walletCards, path, AS, kind, FREE, DEMO, called, OFF, place, skew, myDoor, door, setDoor } from './base.js';
+import { $, body, PREVIEW, HELD, PHONE, SIDEWAYS, offline, ukNow, info, show, walletCards, path, AS, kind, FREE, DEMO, called, OFF, place, skew, myDoor, door, setDoor, NEW } from './base.js';
 import { DEMO_WORDS } from '../demo.js';
 import { COLOURS, SHOT, nightDay, mapInto } from './gig.js';
 import { view, render } from '../ticketpage.js';
@@ -53,7 +53,7 @@ function bought() {
   const can = passkeysWork() && !PREVIEW;
   const steps = ticketSteps({ show, kind, now: ukNow(), sealed: !door.mine && !!door.sealed, saved: !!door.passkey });
   $('tk-watch-row').hidden = !steps.watch;
-  $('tk-watch').href = `${path}?live${room ? '' : '&as=home'}`; // the ticket it was bought as (dg01e2)
+  $('tk-watch').href = `${path}?live${room ? '' : '&as=home'}${NEW}`; // the ticket it was bought as (dg01e2)
   watching = !!steps.watch;
   const note = (night.inAt ? nightLines() : offline ? [NO_SIGNAL_TICKET] : DEMO && !room ? [] : steps.lines).filter(Boolean); // in at the door: the drink waiting, poured, or the night (85c); a demo's Watch online has its press there (try.js)
   lines($('tk-note'), note);

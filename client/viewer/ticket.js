@@ -11,6 +11,7 @@ import { reads } from './money.js';
 import { IN_SHOW } from './judge-box.js';
 import { pays, leaveFull } from './player.js';
 import { frameSay, frameRun } from '../qframe.js';
+import { cheers } from './atdoor.js';
 
 // The same split as the server's (server/shows.js ticketSplit): one price, all the artist's (session 85c).
 const split = () => { const total = show.ticket.price || 0; return { artist: total, drink: 0, total }; };
@@ -25,7 +26,7 @@ async function withTicket(d) {
   d.drink = d.mine ? nightOf({ show, door: d, short: shortY(d.mine.t.y), now: ukNow() }).drink : null;
   return d;
 }
-const myDoor = () => fetch('/api/door/me', { headers: { 'X-Pass': pass } }).then((r) => r.json()).then(withTicket).catch(() => ({}));
+const myDoor = (asked = null) => (asked || fetch('/api/door/me', { headers: { 'X-Pass': pass } }).then((r) => r.json())).then(withTicket).catch(() => ({}));
 let GIG3; // set in ticketStart1()
 let HOLD; // set in ticketStart1()
 let PASSKEYS; // set in ticketStart1()
@@ -43,7 +44,7 @@ const WALLET_CARDS = false;
 // has the ticket. A screenshot goes stale.
 let qrDrawn = '';
 async function doorQr() {
-  if (!door.mine || $('door-pass').hidden) return;
+  if (WATCH || !door.mine || $('door-pass').hidden) return; // the new page's own: atdoor.js
   for (const id of ['door-qf-tab', 'door-qf']) frameSay($(id), door.checkedAt ? SHOW_AT.bar : SHOW_AT.door, colours?.edge);
   const step = stepAt(Date.now() + skew);
   const want = `${door.mine.t.y}.${step}`;
@@ -60,11 +61,11 @@ function doorBar() {
   const part = (((Date.now() + skew) / 1000) % STEP) / STEP;
   for (const id of ['door-qf-tab', 'door-qf']) if ($(id).offsetParent) frameRun($(id), part);
 }
-(function barLoop() { if (!document.hidden && (!$('door-screen').hidden || !$('door-pass').hidden)) doorBar(); requestAnimationFrame(barLoop); })();
+(function barLoop() { if (WATCH) return; if (!document.hidden && (!$('door-screen').hidden || !$('door-pass').hidden)) doorBar(); requestAnimationFrame(barLoop); })();
 // The Ticket tab when watching online: how this page watches, and the venue ticket on the venue's page beside it.
 // (The venue's page shows its own ticket box, door QR and drink there, with "Watch online instead".)
 function ticketTab({ room, ticket, closed, s, confirmed }) {
-  if (WATCH) return; // the new show page has no Ticket tab yet (sp01)
+  if (WATCH) return; // the new show page has no Ticket tab: atdoor.js
   const online = show.stream.mode === 'ticket';
   if (room) { // a venue ticket with no door QR to show: say so, so the tab is never empty
     $('tt-online').hidden = !ticket || closed || confirmed || !$('door-pass').hidden || !$('door-open').hidden; // session 59: or Open your ticket
@@ -128,6 +129,7 @@ function pint() {
     document.addEventListener('visibilitychange', back);
     return;
   }
+  if (WATCH) return cheers();
   $('pint-line').textContent = `Cheers\nfrom\n${(show.artist || 'the artist').split(' ')[0]}!`; // one word a line (Rajesh 18 Nov)
   $('pint-screen').hidden = false;
   setTimeout(() => { $('pint-screen').hidden = true; }, 7000);
@@ -172,10 +174,10 @@ export function ticketStart1() {
   // Passkeys (passkey.js): on the page itself, not in the setup page's frames. None on a judge's stage (/judge, 14 Nov):
   // no Save ticket, no Find my ticket; the ticket lives in this browser, with its link to keep. Gig 3, the night at the
   // venue (session 39), has one optional step: Save your ticket as a passkey, on the fan's phone beside Show Time too.
-  GIG3 = judge && judgeGig === 'pickle' && AS === 'room'; // the venue's page only, not the desktop view
+  GIG3 = !WATCH && judge && judgeGig === 'pickle' && AS === 'room'; // the venue's page only, not the desktop view
   // Gig 3's desktop view on Show Time (Rajesh 20 Nov): like the fan's phone, Doors · chat open and no play until Start show,
   // so judges don't press play on the wrong player.
-  HOLD = judge && judgeGig === 'pickle' && AS === 'home' && IN_SHOW;
+  HOLD = !WATCH && judge && judgeGig === 'pickle' && AS === 'home' && IN_SHOW;
   PASSKEYS = passkeysWork() && !TICKET_VIEW && (GIG3 || (top === self && !judge));
   keepSkipped = (() => { try { return !!skipMark() && localStorage.getItem(SKIP) === skipMark(); } catch { return false; } })();
 }

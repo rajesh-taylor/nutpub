@@ -69,6 +69,9 @@ const PAGES = [
   { file: 'index.html', at: 'stage', path: 'fan', phone: true },
   { file: 'index.html', at: 'stage', path: 'fan', key: true, as: 'the artist' },
   { file: 'index.html', at: 'stage', path: 'fan', phone: true, cut: 5000, as: 'a fan, no signal for 5 s' }, // se24
+  { file: 'index.html', at: 'stage', path: 'fan?new', phone: true, as: 'the new show page' }, // sp01
+  { file: 'index.html', at: 'stage', path: 'fan?new&as=home', phone: true, as: 'the new show page, at home' },
+  { file: 'index.html', at: 'stage', path: 'fan?new&live', key: true, as: 'the new show page, the artist' },
   { file: 'poster.html', at: 'stage', path: 'fan/poster' },
   { file: 'ticket.html', at: 'stage', path: '/ticket', phone: true }, // session 85: the ticket page (the gig's link before it's live)
   { file: 'ticket.html', at: 'stage', path: '/ticket?as=home', as: 'watch online' },

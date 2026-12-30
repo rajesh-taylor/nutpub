@@ -1,0 +1,159 @@
+// The new show page on every gig (session sp01): who it's for, who pays by the minute, and what it says before there's anything to
+// play. In a real browser: scripts/pages.js and scripts/two-tabs.js. Run: npm test
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { kit, people, gig, day, PEOPLE as P } from './stage-kit.js';
+import { kv, run } from '../server/db.js';
+import { standing } from '../server/standing.js';
+import { byTheMinute, otherCounts, whereTo, waitingWords, countParts } from '../client/viewer/who.js';
+
+const MODES = { free: { mode: 'free' }, pay: { mode: 'pay', perMinute: 60 }, ticket: { mode: 'ticket' }, off: { mode: 'off' } };
+const PAID = { on: true, free: false, price: 13000 };
+const NONE = { on: false, free: false };
+const night = (mode, ticket = PAID, more = {}) => ({ ...gig({ stream: MODES[mode], ticket }), ...more });
+let k; const log = console.log;
+const files = { ASSETS: { fetch: async (u) => { try { return new Response(readFileSync(`public${new URL(u.url || u).pathname}`)); } catch { return new Response('', { status: 404 }); } } } };
+beforeEach(() => { k = kit(files); console.log = () => {}; });
+afterEach(() => { console.log = log; });
+
+// ---- Which look the server gives.
+const NEW = [/\/watch\.css\?/, /<body class="viewer watch"/];
+const look = async (path, h) => { const r = await k.raw('GET', path, h); return { to: r.headers.get('location'), html: await r.text() }; };
+test('every kind of night opens the new page with ?new, and today’s without it', async () => {
+  for (const mode of Object.keys(MODES)) for (const ticket of [PAID, NONE]) for (const stage of ['doors', 'on', 'closed']) {
+    if (mode === 'off' && ticket === NONE) continue;
+    await k.on(() => people(night(mode, ticket)));
+    await k.on(() => kv.set('stage', stage));
+    for (const as of ['', '&as=home']) {
+      const said = `${mode}, ${ticket === PAID ? 'tickets' : 'no tickets'}, ${stage}${as}`;
+      const { html } = await look(`/longy?new${as}`);
+      for (const like of NEW) assert.match(html, like, said);
+      assert.doesNotMatch(html, /\/app\.css/, said);
+      const today = (await look(`/longy?live${as}`)).html;
+      assert.match(today, /\/app\.css\?/, said); assert.doesNotMatch(today, /viewer watch/, said);
+    }
+  }
+});
+test('a free meetup stays on its ticket page, ?new or not', async () => {
+  await k.on(() => people(gig({ meetup: true })));
+  for (const path of ['/longy', '/longy?new']) assert.match((await look(path)).html, /id="tp-first"/, path);
+});
+test('a gig not opened on Your ticket yet says so, ?new or not', () => {
+  assert.match(readFileSync('server/app.js', 'utf8'), /if \(isFree\(now\.show\) \|\| notOpen\(now\)\) return true;[^\n]*\n\s*if \(c\.url\.searchParams\.has\('new'\)\) return false;/);
+});
+
+// ---- Who pays by the minute.
+test('a ticket holder and a mod are never counted by the minute', () => {
+  const show = night('pay');
+  assert.equal(byTheMinute({ show, ticket: false, mod: null }), true);
+  assert.equal(byTheMinute({ show, ticket: true, mod: null }), false);
+  assert.equal(byTheMinute({ show, ticket: false, mod: { name: 'Mo' } }), false);
+  for (const mode of ['free', 'ticket', 'off']) assert.equal(byTheMinute({ show: night(mode), ticket: false, mod: null }), false, mode);
+});
+test('and the server gives them the sound without a price, whichever page asks', async () => {
+  await k.on(() => people(night('pay')));
+  await k.on(() => Promise.all([kv.set('stage', 'on'), kv.set('artistKey', `02${'11'.repeat(32)}`)]));
+  const ask = async (h) => (await k.raw('GET', '/api/set/audio/0', h)).status;
+  const nobody = { 'X-Pass': (await k.call('POST', '/api/pass')).pass };
+  assert.equal(await ask(nobody), 402);
+  await k.on(() => run('INSERT INTO tickets (pass, sats, at) VALUES (?, 13000, ?)', P.fan['X-Pass'], new Date().toISOString()));
+  assert.equal(await ask(P.fan), 200); // a ticket to the room, or online: the same
+  assert.equal(await ask({ ...nobody, 'X-Mod': P.mod['X-Mod'] }), 200);
+});
+
+// ---- Where somebody belongs.
+const at = (over) => whereTo({ as: 'room', show: night('pay'), stage: 'on', live: false, today: day(), ticket: false, other: false, mod: null, framed: false, ...over });
+test('no ticket: a paid room and a one-price night are the ticket page; free and by the minute play at once', () => {
+  // The plain link, room tickets on sale: before the start it's the ticket page; then a stream with nothing to buy first plays.
+  for (const mode of Object.keys(MODES)) assert.equal(at({ show: night(mode), stage: 'doors' }), 'ticket', mode);
+  for (const stage of ['open', 'on']) assert.deepEqual(Object.keys(MODES).map((mode) => at({ show: night(mode), stage })), ['home', 'home', 'ticket', 'ticket'], stage);
+  assert.equal(at({ as: 'home', show: night('ticket') }), 'ticket');
+  assert.equal(at({ as: 'home', show: night('ticket', NONE) }), 'ticket');
+  for (const mode of ['free', 'pay']) for (const t of [PAID, NONE]) assert.equal(at({ as: 'home', show: night(mode, t) }), '', mode);
+});
+test('a ticket in this browser’s other pass is found: watching online with a room ticket goes to the room’s page, which plays it', () => {
+  for (const mode of ['pay', 'ticket']) assert.equal(at({ as: 'home', show: night(mode), other: true }), 'room', mode);
+  assert.equal(at({ show: night('ticket'), other: true }), 'home');
+  assert.deepEqual(['free', 'pay', 'ticket', 'off'].map((m) => otherCounts({ as: 'home', show: night(m), ticket: false, mod: null })), [false, true, true, false]);
+  assert.equal(otherCounts({ as: 'home', show: night('pay'), ticket: true, mod: null }), false);
+});
+test('with a ticket: the ticket page until the day, then here', () => {
+  const show = night('ticket', PAID, { date: day(3) });
+  assert.equal(at({ show, stage: 'doors', ticket: true }), 'ticket');
+  assert.equal(at({ show, stage: 'doors', ticket: true, framed: true }), '');
+  assert.equal(at({ show, stage: 'doors', ticket: true, live: true }), ''); // a sound check shown early
+  assert.equal(at({ show: night('ticket'), stage: 'doors', ticket: true }), '');
+  assert.equal(at({ ticket: true }), '');
+});
+test('a mod stays, on every kind of night; so does everybody once it’s over', () => {
+  for (const mode of Object.keys(MODES)) for (const as of ['room', 'home']) {
+    assert.equal(at({ as, show: night(mode), mod: { name: 'Mo' } }), '', mode);
+    assert.equal(at({ as, show: night(mode), stage: 'closed' }), '', mode);
+  }
+});
+
+// ---- Before there's anything to play.
+const wait = (over) => waitingWords({ as: 'home', show: night('free', PAID, { doors: '19:00', streams: '20:00' }), stage: 'doors', opened: false, live: false, now: `${day()}T18:00`, opensAt: 2e9, venue: 'The Fickle Pickle', ...over });
+test('at home a countdown, then the show', () => {
+  assert.deepEqual(wait({}), { count: true });
+  assert.deepEqual(wait({ opened: true }), { big: 'Starting now', small: '' });
+  assert.deepEqual(wait({ opensAt: null }), { big: 'Starting soon', small: '' });
+  assert.equal(wait({ opened: true, live: true }), null);
+});
+test('in the room, when it starts and whether the doors are open', () => {
+  assert.deepEqual(wait({ as: 'room' }), { big: 'Starts 8pm', small: 'Doors 7pm.' });
+  assert.deepEqual(wait({ as: 'room', now: `${day()}T19:20` }), { big: 'Starts 8pm', small: 'Doors are open.' });
+  assert.deepEqual(wait({ as: 'room', opened: true, now: `${day()}T20:05` }), { big: 'Starting soon', small: '' });
+  assert.equal(wait({ as: 'room', stage: 'on', opened: true, live: true }), null);
+});
+test('a night at the venue only never waits for a picture', () => {
+  const show = night('off', PAID, { doors: '19:00', streams: '20:00' });
+  for (const as of ['room', 'home']) {
+    assert.deepEqual(wait({ as, show, stage: 'on', opened: true, live: true }), { big: 'On stage now', small: 'At The Fickle Pickle only.' });
+    assert.equal(wait({ as, show }).big, 'Starts 8pm');
+  }
+});
+test('the countdown’s figures: days, then hours, then minutes', () => {
+  assert.deepEqual(countParts(3 * 86400 + 4 * 3600 + 12 * 60), [[3, 'days'], [4, 'h'], [12, 'm']]);
+  assert.deepEqual(countParts(86400), [[1, 'day'], [0, 'h'], [0, 'm']]);
+  assert.deepEqual(countParts(2 * 3600 + 14 * 60 + 9), [[2, 'h'], [14, 'm'], [9, 's']]);
+  assert.deepEqual(countParts(59.2), [[1, 'm'], [0, 's']]);
+  assert.deepEqual(countParts(-4), [[0, 'm'], [0, 's']]);
+});
+
+// ---- Nothing of the demos on a real gig.
+test('the demos’ words and sats stay on the demos', () => {
+  const js = readFileSync('client/viewer/watch.js', 'utf8');
+  assert.match(js, /TRY \|\| testMoney \?/); // the Demo mark: a demo, or an invited stage's paid gig (fr01)
+  for (const bit of ['W.on, hidden: !TRY', 'part.skip.hidden = !TRY']) assert.ok(js.includes(bit), bit);
+});
+
+// ---- There from the first moment (server/standing.js; Rajesh 29 Dec: a page appears whole, never an empty background first).
+const firstOf = (html) => JSON.parse(html.match(/<script type="application\/json" id="w-first">([\s\S]*?)<\/script>/)[1]);
+test('the page comes with its picture, name and place in it, and the first two answers; a name is only ever words', async () => {
+  await k.on(() => people(night('free', NONE, { artist: '</script><b>$& Co', venue: 'The Fickle Pickle, High St', town: 'Leigh', doors: '00:01', streams: '00:02' }))); await k.on(() => kv.set('stage', 'on'));
+  const html = await (await k.raw('GET', '/longy?new&as=home')).text(); const top = html.slice(html.indexOf('<main>'), html.indexOf('id="back-link"'));
+  assert.match(top, /^<main><div class="w-standing no-goal" id="w-standing" aria-hidden="true">/);
+  assert.match(top, /<h1>&lt;\/script&gt;&lt;b&gt;\$&amp; Co<\/h1><p class="w-place"><span>The Fickle Pickle<\/span><span class="w-town">, Leigh<\/span><\/p>/);
+  assert.match(html, /<link rel="preload" as="image" href="[^"]+" fetchpriority="high">\n<\/head>/);
+  const first = firstOf(html); assert.deepEqual([first['/api/show'].show.artist, first['/api/stage'].stage], ['</script><b>$& Co', 'on']);
+  for (const testMoney of [true, false]) assert.equal(/w-demo/.test(standing({ ...first['/api/show'], testMoney })), testMoney); // Demo only where the page itself says it
+  assert.ok(Math.abs(first['/api/stage'].now - Date.now()) < 5000);
+});
+test('and nothing stands there for somebody who may belong on the ticket page, or once the night is over', async () => {
+  const has = async (q) => /id="w-standing"/.test(await (await k.raw('GET', `/longy${q}`)).text());
+  await k.on(() => people(night('ticket'))); await k.on(() => kv.set('stage', 'on'));
+  assert.deepEqual([await has('?new'), await has('?new&as=home'), await has('?new&live')], [false, false, true]); // live: from their own ticket
+  await k.on(() => people(night('pay'))); await k.on(() => kv.set('stage', 'on')); assert.deepEqual([await has('?new'), await has('?new&as=home')], [true, true]);
+  await k.on(() => kv.set('stage', 'closed')); const html = await (await k.raw('GET', '/longy?new&as=home')).text();
+  assert.doesNotMatch(html, /id="w-standing"/); assert.equal(firstOf(html)['/api/stage'], undefined); // the replay's answer is each fan's own
+  assert.doesNotMatch(await (await k.raw('GET', '/longy?as=home')).text(), /w-first|w-standing/); // today's page: as it was
+});
+
+test('a name too long for one line gets lines of its own, from the first moment', async () => {
+  const { longName } = await import('../client/viewer/who.js'); const { standing } = await import('../server/standing.js');
+  assert.equal(longName('Longy'), false); assert.equal(longName('Late Night Ravens'), false); assert.equal(longName('The Wandering Minstrels of Old Leigh-on-Sea'), true);
+  const info = (artist) => ({ show: { artist, venue: 'The Burnt Crust', goals: [] }, colours: {} });
+  assert.match(standing(info('The Wandering Minstrels of Old Leigh-on-Sea')), /class="w-who long"/); assert.match(standing(info('Longy')), /class="w-who"/);
+});

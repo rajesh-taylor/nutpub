@@ -101,7 +101,7 @@ let SCREEN; // set in playerStart3()
 // One token: free for a ticket or a free show, otherwise a 402. Returns its reply, or null with the picture stopped.
 async function renew(mine, first, rp = false) {
   if (!rp && pays() && !agreed && freeUntil && freeLeft() <= 0) { freeOver(); return null; } // nobody starts paying without saying so
-  if (!rp && pays() && agreed && liveSpent + liveFees + show.stream.perMinute > budget()) { stop(T.budget(liveSpent + liveFees)); return null; }
+  if (!rp && pays() && agreed && liveSpent + liveFees + show.stream.perMinute > budget()) { if (counted()) stop('', false, 'limit'); else stop(T.budget(liveSpent + liveFees)); return null; }
   const res = await owed.pay(() => paidFetch({ what: rp ? 'replay' : 'minute', url: rp ? '/api/replay/token' : `/api/live/token${first ? '?start=1' : ''}`, most: rp ? 0 : minutePrice, extra: rp ? {} : { 'X-Screen': SCREEN, ...(pays() && !agreed ? { 'X-Free-Only': '1' } : {}) }, ...(!rp && pays() ? { room: () => budget() - liveSpent - liveFees } : {}) }), async (paid) => {
     liveFees += wallet.lastFee;
     feeKept();
@@ -182,7 +182,7 @@ async function playLive(rp = false) {
     } catch (e) {
       if (/insufficient|not enough|balance/i.test(e.message)) { if (counted()) stop('', false, 'empty'); else stop(T.empty); break; }
       if (e.code === 'dearer') { stop(e.message); break; }
-      if (e.code === 'limit') { stop(T.budget(liveSpent + liveFees)); break; } // the mint's charge would have gone over it
+      if (e.code === 'limit') { if (counted()) stop('', false, 'limit'); else stop(T.budget(liveSpent + liveFees)); break; } // the mint's charge would have gone over it
       if (mine === run && isCut(e)) { cut = true; say(`No signal.${paying() ? ' Nothing more is charged.' : ''}`, false, Infinity); } // the token has 20 s of slack, so try again soon
       else if (mine === run) say(T.retrying);
     }
@@ -206,7 +206,7 @@ async function buyReplay() {
 async function play() {
   if (replaying() && !(await buyReplay())) return;
   if (replaying() && replay.recorded) return playLive(true);
-  if (liveOn && !replaying()) return playLive();
+  if (liveOn && !replaying()) { if (counted() && freeLeft() <= 0 && (await noSats())) return; return playLive(); }
   const ac = unlockAudio();
   // A demo's (dg01e2): both videos in the press itself, whichever press it was. Safari lets the second one start ten seconds on
   // only if a press has touched it.
@@ -451,8 +451,10 @@ export function playerStart3() {
   SCREEN = Math.random().toString(36).slice(2); // this page, this time: a ticket opens one screen at a time
   $('keep-watching').onclick = () => {
     $('free-over').hidden = true;
-    if ($('free-over').dataset.for === 'ticket') return $('whole').onclick();
-    agreed = true; playLive();
+    if ($('free-over').dataset.for === 'ticket') return WATCH ? location.assign(`/ticket${location.search.includes('new') ? '?as=home&new' : '?as=home'}`) : $('whole').onclick();
+    agreed = true;
+    if (counted()) return void play(); // Add sats first, with nothing to pay with
+    playLive();
   };
   $('mute').onclick = () => { muted = !muted; level(); };
   $('vol').oninput = () => { volume = Number($('vol').value); muted = volume === 0; level(); };
@@ -499,7 +501,7 @@ export function playerStart3() {
   $('player').addEventListener('pointerdown', (e) => { pressed = e.pointerType; }, { passive: true });
   $('player').addEventListener('click', (e) => {
     // The way the press came, not where it is now: a button that has changed its own words is already off the page, and counted as the picture (as01b: Add test sats stopped the show).
-    const onPicture = !e.composedPath().some((x) => x.matches?.('button, a, input, label, form, .bar, .free-over, .countdown, .f-foot, .feed-hold, .w-purse, .received, .on-film'));
+    const onPicture = !e.composedPath().some((x) => x.matches?.('button, a, input, label, form, .bar, .free-over, .countdown, .b4, .f-foot, .feed-hold, .w-purse, .received, .on-film'));
     const by = pressed || e.pointerType; // what went down on the picture: Safari can call a finger's click a mouse's, and a tap would stop the show
     const mouse = by ? by === 'mouse' : matchMedia('(pointer: fine)').matches;
     if (onPicture && mouse && starting) return;

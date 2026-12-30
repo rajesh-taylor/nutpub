@@ -1,12 +1,13 @@
 // The new show page's layout (dg01e3; drawn in dg01e, pictures 2 and 3): the same page (public/index.html) and the same parts, set
 // out again. A laptop: the picture, the name, the goal beside the wallet, and the chat down the right. A phone: the picture, the
-// name, then Chat, Goal, Wallet and ••• in tabs. The parts this page doesn't show yet stay on it, hidden, for sp01, which brings
-// it to real gigs: until then the server gives it to a demo only. Looks: public/watch.css, in place of app.css.
-import { TRY, byMinute, demoCard, show, health, colours, opensAt, skew, liveOn, tipped } from '../viewer.js';
+// name, then Chat, Goal, Wallet and ••• in tabs. The older page's own parts stay on it, hidden, until it goes (sp01). Before there's
+// anything to play: waiting.js. A ticket to the room: atdoor.js. Looks: public/watch.css, in place of app.css.
+import { TRY, testMoney, byMinute, demoCard, show, health, colours, opensAt, opened, skew, liveOn, freeLeft, tipped } from '../viewer.js';
 import { $, AS, KEEP } from './base.js';
 import { wallet, balance, paidFetch, refusal, trouble } from './wallet.js';
 import { inFiat, fiat, cash, SYMBOL, unit, rate, turnTo } from './money.js';
 import { venueName } from './ticket.js';
+import { longName } from './who.js';
 import { tell } from '../ask.js';
 import { el } from './nostr-sign-in.js';
 import { pounds } from './received.js';
@@ -32,7 +33,8 @@ let have = null; // sats in the wallet, once it has opened
 let spare = 0; // what of them can go anywhere: less the mint's charge (client/wallet.js most)
 let charge = 0; // the mint's, on each payment: in every sum of what a minute costs (Rajesh, 28 Dec)
 const minute = () => costOf(show.stream.perMinute, charge, liveOn);
-export const canPay = () => have === null || have >= (liveOn ? minute() : minute() / 6); // the next payment
+const freeNow = () => (byMinute && (liveOn || !opened) ? freeLeft() : 0); // seconds of the first minutes, free on some nights: Infinity until they start. Of the stream alone, never of a film
+export const canPay = () => have === null || freeNow() > 0 || have >= (liveOn ? minute() : minute() / 6); // the next payment
 let REAL = true; // Move sats out moves them. Longy's demo only shows it: its test sats are nobody's
 let ready = false; // sats just added and the film not on yet: Play is the next press, and nothing else is amber
 let adds; let remains; // Add sats, and what's left after Stop: set in watchStart(), once the page's own facts are here
@@ -92,13 +94,13 @@ export function walletIs(n, now = false, most = n) {
 }
 const rateIs = () => `${plain(show.stream.perMinute)} sats a minute`;
 const OUT = 'Your sats ran out';
-const lowNow = () => byMinute && playing && !over && have !== null && lowAt(have, minute());
+const lowNow = () => byMinute && playing && !over && freeNow() <= 0 && have !== null && lowAt(have, minute());
 const leftIs = () => { const m = minutesLeft(have, minute()); return m < 1 ? 'Under a minute left' : `About ${m} minute${m === 1 ? '' : 's'} left`; };
 function drawWallet() {
   if (!part.big || have === null) return;
   const money = cash(have).replace(/^(\D)0\.00$/, '$10');
   part.big.textContent = inFiat() ? money : plain(have);
-  part.small.replaceChildren(inFiat() ? `${plain(have)} sats` : 'sats', ...(!inFiat() && have && money ? [el('span', { className: 'w-about', textContent: ` · about ${money}` })] : []));
+  part.small.replaceChildren(inFiat() ? `${plain(have)} sats` : 'sats', ...(!inFiat() && have && money && !money.startsWith('<') ? [el('span', { className: 'w-about', textContent: ` · about ${money}` })] : []));
   const now = over && !!spare && !ready; // stopped, or over: what's left goes to the artist or home, and that's the next press
   const giving = remains.state === 'giving' || remains.state === 'going';
   part.card.classList.toggle('now', now);
@@ -109,8 +111,8 @@ function drawWallet() {
   part.skip.hidden = !TRY || !now || giving;
   part.keep.classList.toggle('going', remains.state === 'going');
   part.move.classList.toggle('primary', now);
-  part.add.classList.toggle('primary', byMinute && !spare && !adds.on && !(over && out?.note)); // nothing plays without them
-  if (!part.line.dataset.said) part.line.textContent = now ? YOURS : have ? '' : byMinute ? (out?.note || count.spent ? '' : FIRST) : demoCard ? 'Tip by card, or add sats to tip in Bitcoin.' : 'Add sats to tip in Bitcoin.';
+  part.add.classList.toggle('primary', byMinute && freeNow() <= 0 && !spare && !adds.on && !(over && out?.note)); // nothing plays without them
+  if (!part.line.dataset.said) part.line.textContent = now ? YOURS : have ? '' : byMinute ? (out?.note || count.spent ? '' : freeNow() > 0 ? '' : FIRST) : demoCard ? 'Tip by card, or add sats to tip in Bitcoin.' : 'Add sats to tip in Bitcoin.';
   part.line.hidden = !part.line.textContent;
   $('tab-balance').textContent = have ? (inFiat() ? fiat(have) : plain(have)) : '';
   if (byMinute) countIs();
@@ -152,7 +154,8 @@ export function countIs(spent = count.spent, fees = count.fees) {
   if (!part.count || !budget()) return;
   const w = countWords({ perMinute: show.stream.perMinute, spent, fees, limit: budget(), sats: !inFiat(), read: (n) => amount(n, inFiat() ? unit : 'btc', rate?.[unit]) });
   const [sum, ...far] = w.far.split(' ');
-  part.rate.textContent = w.rate; part.far.replaceChildren(el('strong', { textContent: sum }), ` ${far.join(' ')}`); part.stops.textContent = w.stops;
+  const gift = freeNow(); // the first minutes free: said where what it has cost will be
+  part.rate.textContent = w.rate; part.far.replaceChildren(...(gift > 0 && !spent ? [el('strong', { textContent: gift === Infinity ? `First ${show.stream.freeMinutes} minutes free` : `Free for ${Math.ceil(gift / 60)} more min` })] : [el('strong', { textContent: sum }), ` ${far.join(' ')}`])); part.stops.textContent = w.stops;
   const low = lowNow();
   if (low && have <= budget() - spent) part.stops.textContent = leftIs(); // the sats end before the limit does
   part.stops.classList.toggle('c-low', low); part.change.hidden = low;
@@ -320,7 +323,7 @@ export function watchStart() {
   const invite = $('mod-invite');
   // The picture's own line: the name, the place, Demo.
   const place = el('p', { className: 'w-place' }, el('span', { textContent: venueName() }), ...(show.town ? [el('span', { className: 'w-town', textContent: `, ${show.town}` })] : []));
-  const who = el('div', { className: 'w-who' }, $('artist-line'), place, ...(TRY ? [el('span', { className: 'w-demo', textContent: W.tag })] : []));
+  const who = el('div', { className: `w-who${longName(show.artist) ? ' long' : ''}` }, $('artist-line'), place, ...(TRY || testMoney ? [el('span', { className: 'w-demo', textContent: W.tag })] : []));
   const goal = el('section', { className: 'w-card w-goal', ariaLabel: 'The goal', hidden: true });
   REAL = byMinute || !TRY;
   remains = remainsStart();
@@ -328,8 +331,9 @@ export function watchStart() {
   adds = addsStart(under);
   NOT_PHONE.addEventListener('change', () => adds.shut());
   const left = el('div', { className: 'w-left' }, $('player'), who, $('status'), $('tabs'), under);
+  const now = $('w-standing'); now?.remove(); // on show until the page is ready
   const rest = el('div', { className: 'w-rest', hidden: true }, ...main.children); // what this page has no place for yet
-  main.replaceChildren(el('div', { className: 'w-lap' }, left, chat), rest, invite);
+  main.replaceChildren(el('div', { className: 'w-lap' }, left, chat), rest, invite, ...(now ? [now] : []));
   goalStart(goal, tabs());
   // The chat's top: Live chat, Mod, Nostr Sign In; the pinned line under it. On a phone the two are behind •••.
   const head = chat.querySelector('.chat-top');

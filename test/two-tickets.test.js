@@ -95,7 +95,7 @@ test('an online ticket never shows a QR, and its Watch now opens the online one'
   const bought = page('client/ticketpage/bought.js');
   assert.match(bought, /const scan = room && /);
   assert.match(bought, /const showQr = scan && !!door\.mine/);
-  assert.ok(bought.includes("`${path}?live${room ? '' : '&as=home'}`"));
+  assert.ok(bought.includes("`${path}?live${room ? '' : '&as=home'}${NEW}`"));
   const show = clean(gig({ date: '2026-12-28', streams: '20:00', door: { on: true }, stream: { mode: 'ticket' }, online: { fiat: 10, price: 26000 } })).show;
   for (const now of ['2026-12-06T18:00', '2026-12-28T20:01']) assert.doesNotMatch(ticketSteps({ show, kind: 'home', now }).lines.join(' '), /QR|door/i);
 });

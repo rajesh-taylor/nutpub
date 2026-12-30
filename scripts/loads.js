@@ -37,6 +37,8 @@ export const PAGES = [
   { name: 'Your ticket, on the night', at: 'night', path: '/my-ticket', key: true, there: '#tkt iframe:not(.wait)', limit: [600, 1400, 350, 550, 150, 60] },
   { name: 'Show Time', at: 'night', path: '/show', key: true, limit: [700, 1200, 450, 900] },
   { name: 'The door phone', at: 'night', path: 'door', phone: true, limit: [800, 1100, 450, 600] },
+  { name: 'The show', at: 'show', path: 'show', there: 'body.ready', limit: [500, 1300, 350, 700, 60, 60] }, // sp01: the new show page, live
+  { name: 'The show, on a phone', at: 'show', path: 'show', phone: true, there: 'body.ready', limit: [500, 1300, 350, 700, 60, 60] },
 ];
 
 // ---- What's kept, and what's slow. A run is { at, code, engine, line, pages: { name: [words, there, words again, there again, empty, empty again] }, slow: [names] }.
@@ -111,7 +113,7 @@ async function main() {
   });
 
   async function run(engine) {
-    const b = await playwright[engine].launch({ args: engine === 'chromium' ? QUICK : [] }); let s; let gig = '';
+    const b = await playwright[engine].launch({ args: engine === 'chromium' ? QUICK : [] }); let s; let live2; let gig = ''; // live2: a night that's streaming, on a stage of its own: with a ticket out, the first one stays as it is
     if (pages.some((p) => p.at !== 'front')) { // a free night with a picture, weeks away, on a stage of its own
       const joiner = await playwright.chromium.launch({ args: QUICK });
       try {
@@ -122,17 +124,22 @@ async function main() {
         const [f] = await Promise.all([p.waitForEvent('filechooser'), p.locator('[data-pick="pic:photo"]').click()]); await f.setFiles([`${ROOT}public/img/frankie-tall.jpg`, `${ROOT}public/logos/pudding-lane-bakers.png`].find(existsSync));
         await p.locator('#go:not([disabled])').click(); await p.locator('#open').click(); await p.locator('#desk[data-seen]').waitFor();
         gig = (await ask(s, 'GET', '/api/show')).path;
+        if (pages.some((x) => x.at === 'show')) {
+          live2 = await invited(joiner, SITE, process.env.ADMIN_KEY || 'local-test-only', 'The Bakers Live'); const { show } = await ask(live2, 'GET', '/api/show');
+          const put = await ask(live2, 'PUT', '/api/admin/show', { ...show, artist: 'The Bakers Live', venue: 'The Burnt Crust', date: day(0), doors: '00:01', streams: '00:02', stream: { ...show.stream, mode: 'free' }, comments: true }); if (put.error) throw new Error(`the show: ${put.detail || put.error}`);
+          for (const stage of ['open', 'on']) await ask(live2, 'POST', '/api/admin/stage', { stage }); live2.gig = (await ask(live2, 'GET', '/api/show')).path;
+        }
       } finally { await joiner.close(); }
     }
     const via = (origin) => (near ? origin.replace(/:\d+$/, `:${near.port}`) : origin);
     // One page, the first time and again, in a browser that's never been here.
     const once = async (item) => {
-      const origin = via(item.at === 'front' ? SITE.origin : s.origin); let saw = [];
+      const origin = via(item.at === 'front' ? SITE.origin : item.at === 'show' ? live2.origin : s.origin); let saw = [];
       const c = await b.newContext({ viewport: item.phone ? { width: 412, height: 762 } : { width: 1280, height: 800 }, locale: 'en-GB' });
       await c.exposeFunction('changed', (...it) => { saw.push(it); }); await c.addInitScript(watch, item.there || '');
       if (item.key) await c.addInitScript((k) => { try { if (location.hostname !== 'localhost') localStorage.setItem('nutpub-admin', k); } catch {} }, s.key);
       const p = await c.newPage(); p.setDefaultTimeout(15_000); const ms = []; const empty = [];
-      const to = async (again) => (item.path === 'code' ? `${(await ask(s, 'GET', '/api/admin/setlist')).to === '/my-ticket' ? '/my-ticket?in' : '/'}#h=${(await ask(s, 'POST', '/api/admin/handoff', {})).code}` : item.path === 'gig' ? gig : item.path === 'door' ? `/door.html${again ? '' : `#p=${(await ask(s, 'POST', '/api/admin/crew/pass', { name: 'Tom' })).code}`}` : item.path);
+      const to = async (again) => (item.path === 'code' ? `${(await ask(s, 'GET', '/api/admin/setlist')).to === '/my-ticket' ? '/my-ticket?in' : '/'}#h=${(await ask(s, 'POST', '/api/admin/handoff', {})).code}` : item.path === 'gig' ? gig : item.path === 'show' ? `${live2.gig}?new&as=home` : item.path === 'door' ? `/door.html${again ? '' : `#p=${(await ask(s, 'POST', '/api/admin/crew/pass', { name: 'Tom' })).code}`}` : item.path);
       try {
         if (item.got) { await p.goto(origin + gig); await p.locator('#get-free').click(); await p.locator('#tk-qr-img').waitFor(); await p.waitForTimeout(300); }
         for (const again of [false, true]) {
@@ -149,7 +156,7 @@ async function main() {
     const kept = {}; const slow = []; const said = [];
     try {
       await once(pages[0]).catch(() => {}); // the site's awake
-      for (const at of ['front', 'soon', 'night']) {
+      for (const at of ['front', 'soon', 'night', 'show']) {
         const some = pages.filter((x) => x.at === at); if (at === 'night' && some.length) await ask(s, 'PUT', '/api/admin/ticket', { date: day(0) });
         for (const item of some) {
           const usual = usualOf(runs, { name: item.name, engine, line }); const all = [await once(item), await once(item)]; const limit = live ? null : item.limit;

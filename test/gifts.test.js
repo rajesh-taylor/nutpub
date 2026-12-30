@@ -201,7 +201,7 @@ test('End night pressed by mistake and opened again: they’re still there to ta
 test('Finish gig, or the clean-up a night later, gives them back too: none is stuck or lost', async () => {
   await open(); await aside(10); await leave(5); await k.on(async () => { await kv.set('stage', 'closed'); await clearGig(); });
   assert.deepEqual(await kinds(), { back: 10 }); assert.equal((await waiting()).length, 10);
-  await open(); await aside(5); await k.on(async () => { const { show } = await currentShow(); await run("UPDATE shows SET settings = ? WHERE id = 'current'", JSON.stringify({ ...show, date: day(-1) })); assert.equal(await gigOver(await currentShow()), true); await closeNights(); });
+  await open(); await aside(5); await k.on(async () => { const { show } = await currentShow(); await run("UPDATE shows SET settings = ? WHERE id = 'current'", JSON.stringify({ ...show, date: day(-2) })); assert.equal(await gigOver(await currentShow()), true); await closeNights(); });
   assert.deepEqual(await kinds(), { back: 5 });
 });
 

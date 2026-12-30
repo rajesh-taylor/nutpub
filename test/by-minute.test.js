@@ -58,7 +58,7 @@ test('Change raises it there and then, and lowers it too: the next ten seconds k
 test('live video, paid a minute at a time: the mint’s charge counts towards the limit too, never a sat over', () => {
   const js = page('client/viewer/player.js');
   assert.match(js, /what: rp \? 'replay' : 'minute'[^\n]*\.\.\.\(!rp && pays\(\) \? \{ room: \(\) => budget\(\) - liveSpent - liveFees \} : \{\}\)/);
-  assert.match(js, /e\.code === 'limit'\) \{ stop\(T\.budget\(liveSpent \+ liveFees\)\); break; \}/);
+  assert.match(js, /e\.code === 'limit'\) \{ if \(counted\(\)\) stop\('', false, 'limit'\); else stop\(T\.budget\(liveSpent \+ liveFees\)\); break; \}/); // the new page says it where the count is
 });
 test('the player keeps to it: the limit asked at every payment, the count and the balance drawn together, and no word of a limit on other gigs', () => {
   const js = page('client/viewer/player.js');
@@ -66,7 +66,7 @@ test('the player keeps to it: the limit asked at every payment, the count and th
   assert.match(js, /addSpent\(piecePrice\);\n\s+if \(counted\(\)\) \{ liveFees \+= paid\.fee; feeKept\(\); \}/);
   assert.match(js, /meter\(\); walletIs\(have, true, most\); \/\/ both at once/);
   assert.match(js, /if \(e\.code === 'limit'\) \{ if \(await raised\(mine, startAt\)\) continue; break; \}/);
-  assert.match(page('client/viewer.js'), /const byMinute = WATCH && show\.stream\.mode === 'pay';/); // WATCH: a demo's stage only, until sp01
+  assert.match(page('client/viewer.js'), /byMinute = byTheMinute\(\{ show, ticket: mine\.ticket, mod: MOD \}\)/); // who that is: test/show-page.test.js
 });
 
 // ---- Its words.

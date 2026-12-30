@@ -1,5 +1,5 @@
 /* The new show page (dg01e3; drawn in dg01e, pictures 2 to 4, agreed 26 Dec): public/index.html in palette C's navy, laid out by
-   client/viewer/watch.js. In place of app.css, on a demo only until sp01. Bebas for headings and big amounts, Plex for the rest;
+   client/viewer/watch.js. In place of app.css: on the demos, and on any gig with ?new on its address (sp01). Bebas for headings and big amounts, Plex for the rest;
    amber only on the next press; sats orange, card green, purple only a Nostr name. */
 @font-face { font-family: "Bebas Neue"; src: url(/fonts/BebasNeue-Regular.ttf) format("truetype"); font-display: swap; }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 100 700; font-display: swap; src: url(/fonts/IBMPlexSans-var-latin.woff2) format("woff2"); }
@@ -16,7 +16,11 @@
 [hidden] { display: none !important; }
 html, body { margin: 0; }
 body { min-height: 100dvh; background: radial-gradient(70% 62% at 34% 26%, var(--glow), transparent 72%), radial-gradient(60% 50% at 20% 100%, rgb(217 149 58 / .07), transparent 70%), var(--night); color: var(--cream); font: 400 16px/1.4 var(--body); -webkit-font-smoothing: antialiased; }
-body.viewer:not(.ready) main { visibility: hidden; }
+body.viewer:not(.ready) main { position: relative; visibility: hidden; }
+/* The picture, the name and the panels, there from the first moment (server/standing.js), until the page has its own. */
+.w-standing { position: absolute; inset: 0 0 auto; padding: inherit; visibility: visible; }
+@media (min-width: 760px) { .w-standing .w-lap { min-height: calc(100dvh - 40px); } }
+@media (min-width: 760px) and (max-width: 1159px) { .w-standing .w-card { min-height: 186px; } }
 h1, h2, h3, p, ol { margin: 0; padding: 0; font-weight: 400; }
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: default; }
@@ -67,11 +71,12 @@ main { padding: 20px 24px; overflow-x: clip; }
 .big-play { position: absolute; z-index: 2; left: 50%; top: 50%; width: 92px; height: 92px; padding: 0; border: 2px solid var(--cream); border-radius: 50%; background: rgb(8 13 25 / .4); transform: translate(-50%, -50%); }
 .big-play svg { width: 38px; height: 38px; fill: var(--cream); display: block; margin: auto; }
 .playing:not(.starting) .big-play { display: none; }
-.ov-goal, .ov-btc, #ov-tip, .demo-chip, .doors-sign { display: none; }
+.ov-goal, .ov-btc, #ov-tip, .demo-chip, .doors-sign, .countdown, .judge-line, .todo, .todo-now, .door-screen, .pint-screen { display: none; } /* the older page's */
 
 /* Under it: the name, the place, Demo. */
 .w-who { display: flex; align-items: center; gap: 14px; margin: 14px 0 12px; white-space: nowrap; }
 .w-who h1 { flex: none; font: 400 38px/1 var(--poster); letter-spacing: .05em; }
+.w-who.long { flex-wrap: wrap; row-gap: 5px; } .w-who.long h1 { flex: 1 1 100%; font-size: 32px; white-space: normal; text-wrap: balance; }
 .w-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 17px; color: var(--soft); }
 .w-demo { flex: none; padding: 5px 9px; border: 1px solid rgb(242 229 202 / .4); border-radius: 4px; font: 600 13px/1 var(--body); }
 .status { margin: -4px 0 12px; font-size: 15.5px; color: var(--soft); }
@@ -151,7 +156,7 @@ main { padding: 20px 24px; overflow-x: clip; }
 .nostr-in .linkish { font-size: 14px; }
 .pin { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--edge); background: rgb(242 229 202 / .05); font: 500 14.5px/1.3 var(--body); }
 .pin svg { display: block; width: 17px; height: 17px; fill: none; stroke: var(--gold); stroke-width: 1.8; }
-.pin a { color: inherit; }
+.pin a { color: inherit; } #pin-text { min-width: 0; overflow-wrap: anywhere; }
 .mod-bar, .slow-note, .goal, .nutzaps { display: none; } /* a real gig's: sp01 */
 .feed-hold { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
 .feed-box { flex: 1; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(242 229 202 / .25) transparent; mask: linear-gradient(transparent, #000 42px); }
@@ -561,3 +566,82 @@ dialog.ask::backdrop { background: rgb(5 9 20 / .75); }
 .giving { position: relative; overflow: hidden; } .giving::before { content: ""; position: absolute; inset: 0; background: rgb(242 229 202 / .14); transform-origin: 0 0; animation: give 5s linear both; } .giving span { position: relative; } .giving.going::before { animation: none; }
 @keyframes give { from { transform: scaleX(0); } }
 .g-plus { display: inline-block; margin-left: 9px; padding: 4px 8px; border-radius: 11px; background: rgb(247 147 26 / .2); color: var(--sats); font: 600 14px/1 var(--body); vertical-align: 1px; }
+
+/* ---- Every gig (session sp01, drawn in design/sp01). Before there's anything to play (waiting.js): on the photo, low and to the left,
+   clear of a face. Nothing to play, so no controls. */
+.b4 { position: absolute; z-index: 2; left: 22px; right: 22px; bottom: 20px; display: grid; gap: 8px; text-shadow: 0 1px 10px rgb(4 7 14 / .8); }
+.b4 .k { font: 600 17px/1.2 var(--body); }
+.b4 .d { display: flex; align-items: baseline; gap: .17em; font: 400 clamp(54px, 7.4vw, 104px)/.86 var(--poster); letter-spacing: .01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.b4 .d b { font-weight: 400; } .b4 .d i { margin-left: .05em; font: 500 .3em/1 var(--body); color: var(--soft); }
+.b4 .w { font-size: 17px; line-height: 1.3; }
+.waiting .player::after { inset: 30% 0 0; background: linear-gradient(transparent, rgb(4 7 14 / .86)); }
+.waiting :is(.bar, .big-play, .live-badge) { display: none; }
+
+/* The free minutes are over: one question on the picture, and its press. */
+.free-over { position: absolute; z-index: 4; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 16px; background: rgb(4 7 14 / .82); text-align: center; }
+.free-over p { display: grid; gap: 6px; font-size: 17px; color: var(--soft); }
+.free-over b { font: 400 34px/1.05 var(--poster); letter-spacing: .05em; color: var(--cream); }
+.free-over .btn { min-height: 50px; padding: 0 24px; font-size: 17px; }
+.player:has(.free-over:not([hidden])) :is(.big-play, .bar, .w-stopped) { display: none; }
+
+/* A ticket to the room (atdoor.js): one line by the name until it's done with, and the ticket over the whole window. */
+.tk { display: flex; align-items: center; gap: 14px; margin-left: auto; min-width: 0; }
+.tk span { display: grid; gap: 3px; min-width: 0; line-height: 1.2; text-align: right; }
+.tk :is(b, small) { overflow: hidden; text-overflow: ellipsis; } .tk b { font-weight: 600; font-size: 16px; } .tk small { font-size: 14.5px; color: var(--soft); }
+.tk .btn { flex: none; min-height: 40px; margin: -3px 0; padding: 0 16px; white-space: nowrap; }
+.big-tk { position: fixed; z-index: 70; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 18px; padding: max(20px, env(safe-area-inset-top)) 24px max(20px, env(safe-area-inset-bottom)); overflow: auto; background: var(--deep); text-align: center; outline: 0; }
+.big-tk h2 { font: 400 30px/1.05 var(--poster); letter-spacing: .05em; overflow-wrap: anywhere; }
+.big-tk h2 small { display: block; margin-top: 6px; font: 400 17px/1.3 var(--body); letter-spacing: 0; color: var(--soft); }
+.big-tk .in { font: 400 clamp(64px, 20vw, 104px)/1 var(--poster); color: var(--ok); }
+.big-tk .word { font: 400 clamp(64px, 19vw, 120px)/1 var(--poster); letter-spacing: .04em; }
+.big-tk p { font-size: 18px; line-height: 1.4; text-wrap: balance; }
+.big-tk .tk-said:empty { display: none; }
+.big-tk .btn { min-width: 160px; min-height: 48px; }
+.big-tk .linkish { min-height: 32px; font-size: 16px; }
+.big-tk .pour { height: min(46dvh, 380px); } .big-tk .pour .gls { height: 100%; }
+/* The door QR's frame (qframe.js), as on the ticket page (app.css): the ten seconds run round it. */
+.qf { --qf-paper: #f2e5ca; --qf-ink: #1c1611; position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 14px 0; border-radius: 14px; background: var(--qf-paper); }
+.qf-code { line-height: 0; } .qf-code img { display: block; width: min(80vw, 100vw - 80px, 52dvh, 380px); height: auto; aspect-ratio: 1; background: var(--qf-paper); }
+.qf-foot { align-self: stretch; display: flex; justify-content: space-between; gap: 12px; margin-top: -6px; padding: 10px 2px 9px; font: 400 16px/1 var(--poster); letter-spacing: .1em; text-transform: uppercase; color: rgb(28 22 17 / .7); }
+.qf-foot b { font-weight: 400; color: var(--qf-ink); } .qf-foot i { font-style: normal; color: #c8691a; }
+.qf-ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.qf-ring rect { fill: none; stroke-width: 4; } .qf-track { stroke: rgb(28 22 17 / .12); }
+.qf-run { stroke: var(--qf-edge, var(--qf-ink)); stroke-linecap: round; stroke-dasharray: 0 9999; }
+
+/* A moderator's invite, over the page: yes with Nostr, or a passkey. */
+.mod-invite { position: fixed; z-index: 60; left: 50%; top: 50%; display: grid; gap: 10px; width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 22px 24px; border: 1px solid var(--rim); border-radius: 12px; overflow: auto; background: #17213a; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .6); transform: translate(-50%, -50%); }
+.mi-chip { font: 600 13px/1.2 var(--body); color: var(--smoke); }
+.mi-head { font: 400 30px/1.05 var(--poster); letter-spacing: .05em; }
+.mi-say { font-size: 16px; line-height: 1.45; }
+.mi-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 4px; }
+.mi-nostr { min-height: 44px; padding: 0 16px; border: 1px solid var(--purple); border-radius: 8px; background: none; font: 600 15.5px/1 var(--body); } .mi-nostr:disabled { opacity: .5; }
+.mi-fine { font-size: 13px; line-height: 1.5; color: var(--smoke); } .mi-said { font-size: 14px; color: #f0b27a; }
+.mi-later { justify-self: start; padding: 4px 0; border: 0; background: none; color: var(--soft); font: 500 14px/1.3 var(--body); text-decoration: underline; text-underline-offset: 3px; }
+
+/* The night's over: the photo as the artist gave it, the sats first, then thanks with their name on it. ty01 draws it again. */
+body.viewer:not(.ready) .closing { visibility: hidden; }
+.closing { position: fixed; z-index: 5; inset: 0; display: flex; align-items: stretch; text-align: center; }
+.closing img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .closing img.logo { object-fit: contain; background: var(--ground, var(--deep)); }
+@media (orientation: landscape) { .closing img { object-position: 50% 22%; } }
+.closing > div { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: max(56px, calc(env(safe-area-inset-top) + 40px)) 24px max(40px, calc(env(safe-area-inset-bottom) + 24px)); }
+.cheers { font: 400 72px/.9 var(--poster); letter-spacing: .04em; text-shadow: 0 2px 12px rgb(4 7 14 / .85), 0 0 32px rgb(4 7 14 / .6); }
+.closing-card { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 30em; padding: 16px 20px; border: 1px solid var(--edge); border-radius: 12px; background: rgb(4 7 14 / .8); }
+.closing-card p { text-wrap: balance; } .closing-card :is(#change, .sign):empty { display: none; }
+.closing-card #change { font-size: 17px; line-height: 1.4; } .closing-card #change.all-done { color: var(--ok); }
+.closing-card .amt { font: 400 1.6em/1 var(--poster); letter-spacing: .03em; }
+.closing-card .take-home { align-self: stretch; min-height: 52px; font-size: 18px; }
+.goodbye { display: grid; gap: 4px; } .goodbye .thanks { font-size: 18px; } .goodbye .sign { font: 400 34px/1 var(--poster); letter-spacing: .06em; }
+@media (min-width: 900px) { .closing-card { max-width: 34em; padding: 22px 28px; } .closing-card #change { font-size: 21px; } .goodbye .thanks { font-size: 22px; } .goodbye .sign { font-size: 44px; } }
+
+@media (max-width: 1159px) and (min-width: 760px) { .has-tk .w-place, .tk small { display: none; } }
+@media (max-width: 759px) {
+  .b4 { left: 16px; right: 16px; bottom: 14px; gap: 5px; } .b4 .d { font-size: 58px; } .b4 :is(.k, .w) { font-size: 15.5px; }
+  .free-over { gap: 10px; } .free-over b { font-size: 27px; } .free-over p { font-size: 15.5px; } .free-over .btn { min-height: 46px; }
+  .has-tk .w-who { flex-wrap: wrap; }
+  .tk { flex: 1 0 100%; justify-content: space-between; margin: 2px 0 0; padding: 10px 10px 10px 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--front); }
+  .tk span { text-align: left; } .tk .btn { min-height: 46px; margin: 0; }
+}
+/* An iPhone SE between Safari's bars: the pinned line keeps to one, so there's room to read. */
+@media (max-width: 759px) { .w-who.long h1 { font-size: 27px; } }
+@media (max-width: 759px) and (max-height: 640px) { #pin-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .w-who.long { margin: 9px 16px 8px; row-gap: 2px; } .w-who.long h1 { font-size: 23px; } .has-tk:not(.playing) .player { aspect-ratio: 2.4; }
+  .big-tk { gap: 12px; padding-top: 14px; padding-bottom: 14px; } .big-tk h2 { font-size: 25px; } .big-tk h2 small { margin-top: 3px; font-size: 16px; } .qf-code img { width: min(100vw - 80px, 46dvh); } }

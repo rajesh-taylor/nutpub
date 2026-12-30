@@ -60,11 +60,18 @@ async function engineRun(engine) {
     const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: phone, ...(phone && engine === 'chromium' ? { isMobile: true } : {}) }); ctx.setDefaultTimeout(20_000);
     const oops = []; const lost = []; ctx.on('requestfailed', (r) => { const w = r.failure()?.errorText || ''; if (!/ABORTED|cancell?ed/i.test(w)) lost.push(`${new URL(r.url()).pathname} ${w}`); });
     await ctx.route(`http://localhost:${PORT}/**`, (r) => r.continue({ headers: { ...r.request().headers(), 'x-check': tag } }));
+    const notTest = ({ mint: k, ...j }) => ({ ...j, mint: { ...k, test: false } });
+    // The show page has the show's answer in it (server/standing.js, sp01): changed there too.
+    if (real) await ctx.route((u) => u.port === SITE.port && !/^\/(api|js|img|fonts|try|ticket|set-media)\b|\.\w+$/.test(u.pathname), async (r) => {
+      if (r.request().resourceType() !== 'document') return r.fallback();
+      const a = await r.fetch({ maxRedirects: 0 }).catch(() => null); if (!a) return r.abort('connectionfailed').catch(() => {}); if (a.status() >= 300) return r.fulfill({ response: a });
+      await r.fulfill({ response: a, body: (await a.text()).replace(/(<script[^>]*id="w-first"[^>]*>)([\s\S]*?)(<\/script>)/, (_, x, j, y) => { const f = JSON.parse(j); f['/api/show'] = notTest(f['/api/show']); return x + JSON.stringify(f).replace(/</g, '\\u003c') + y; }) });
+    });
     if (real) for (const path of ['/api/health', '/api/show', '/ticket']) await ctx.route((u) => u.pathname === path, async (r) => {
       let a; for (let i = 0; !a && i < 4; i += 1) a = await r.fetch().catch(() => nap(500)); // this Mac drops one of its own connections now and then
       if (!a) return r.abort('connectionfailed').catch(() => {});
       const text = await a.text(); const page = path === '/ticket';
-      await r.fulfill({ response: a, body: page ? text.replace(/(<script[^>]*id="tp-first"[^>]*>)([\s\S]*?)(<\/script>)/, (_, x, j, y) => { const f = JSON.parse(j); delete f.info.demo; return x + JSON.stringify(f).replace(/</g, '\\u003c') + y; }) : JSON.stringify((({ mint: k, ...j }) => ({ ...j, mint: { ...k, test: false } }))(JSON.parse(text))) });
+      await r.fulfill({ response: a, body: page ? text.replace(/(<script[^>]*id="tp-first"[^>]*>)([\s\S]*?)(<\/script>)/, (_, x, j, y) => { const f = JSON.parse(j); delete f.info.demo; return x + JSON.stringify(f).replace(/</g, '\\u003c') + y; }) : JSON.stringify(notTest(JSON.parse(text))) });
     });
     const open = async (url, ready = 'body.ready.watch') => { const p = await ctx.newPage(); p.on('pageerror', (e) => oops.push(e.message)); await p.goto(url); if (ready) await p.locator(ready).first().waitFor(); return p; };
     const show = async () => { const mine = made.then(() => open(new URL('/try/frankie', SITE).href)); made = mine.catch(() => {}); return mine; };
@@ -106,6 +113,8 @@ async function engineRun(engine) {
       for (const p of [a, c]) await p.waitForFunction(() => Number(document.querySelector('.w-count b').textContent.replace(/\D/g, '')) > 0);
       eq(await Promise.all([a, c].map((p) => p.evaluate(() => document.body.classList.contains('playing')))), [true, true], 'both still playing');
       await Promise.all([a, c].map((p) => p.evaluate(() => document.querySelector('#play').click()))); for (const p of [a, c]) await p.locator('body.stopped:not(.playing)').waitFor(); await nap(1500);
+      // One may still be on its way: written down on this phone, and it lands by itself. Then the sums.
+      const since = Date.now(); await a.waitForFunction(() => !Object.keys(localStorage).some((k) => k.includes('-paying:')), null, { timeout: 20_000 }).catch(() => { throw new Error('a payment never landed'); }); const late = Date.now() - since; await nap(500);
       for (const p of [a, c]) went += num(await p.locator('.w-count b').textContent()); went -= from;
       const w = opened.find((x) => /wallet\.html/.test(x.url())); await w.reload(); await w.locator('#where-note:not([hidden])').waitFor(); const left = num(await w.locator('#balance').textContent()); eq(left + went, put, `what went (${went}) and what’s left (${left})`);
       await w.locator('#home').click(); await w.locator('#takeout:not([hidden])').waitFor(); eq(f.worth(await w.locator('#token').inputValue()), left, 'out of the wallet page'); await f.end();
@@ -160,6 +169,20 @@ async function engineRun(engine) {
       const p = await f.open(`http://${host}/ticket`, '.tp-pay:visible'); await f.go(p, '.tp-pay:visible:has-text("Bitcoin")'); await p.locator('#btc-open[href]').waitFor(); const first = invoice(await f.scan(p, '#btc-qr-box')); eq(`lightning:${first}`, await p.locator('#btc-open').getAttribute('href'), 'the QR and the link');
       await p.waitForFunction((was) => { const h = document.querySelector('#btc-open').getAttribute('href'); return h && h !== was; }, `lightning:${first}`, { timeout: 20_000 }); const second = invoice(await f.scan(p, '#btc-qr-box')); eq(second !== first, true, 'another');
       eq(m.scan(first, { late: true }), true, 'paid'); await p.locator('#tp-bought:not([hidden])').waitFor(); await f.end();
+    },
+    // sp01: a ticket holder is never counted by the minute, on any tab or after a reload.
+    'a ticket bought in another tab: the one playing by the minute stops, and nothing more is charged there, reloaded or at ?as=home': async (fan) => {
+      const f = await fan('held', 1000); const st = await stageOf(f); const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+      await f.open(st.at('/takings'), null); for (let i = 0; i < 40 && !(await st.api('GET', '/api/show')).artistKey; i += 1) await nap(250); // a payment has somebody to lock to
+      await st.api('POST', '/api/admin/stage', { stage: 'doors' }); const { show, path } = await st.api('GET', '/api/show'); const later = new Date(Date.now() + 5 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }); const soon = { ...show, stream: { ...show.stream, mode: 'pay', perMinute: 60 }, ticket: { ...show.ticket, on: true, free: false, price: 5000 } };
+      for (const it of [{ ...show, date: later }, { ...soon, date: later }, { ...soon, date: day }]) { const put = await st.api('PUT', '/api/admin/show', it); eq(put.status, 200, `the night (${put.detail || put.error})`); }
+      for (const stage of ['open', 'on']) await st.api('POST', '/api/admin/stage', { stage });
+      const g = await fan('holder', 1000); const a = await g.open(st.at(`${path}?new&as=home`)); let asked = 0; g.ctx.on('response', (r) => { if (/\/api\/(set|live)\//.test(r.url()) && r.status() === 402) asked += 1; });
+      await g.go(a, '#big-play'); await g.go(a, '.on-film .btn.primary'); await a.locator('body.playing').waitFor(); await a.waitForFunction(() => /[1-9]/.test(document.querySelector('.w-count b').textContent)); eq(asked > 0, true, 'counted by the minute');
+      const b = await g.open(st.at('/ticket?new'), '.tp-pay:visible'); await g.go(b, '.tp-pay:visible:has-text("Bitcoin")'); await b.locator('#tp-bought:not([hidden])').waitFor({ timeout: 30_000 });
+      const shut = async (p) => { if (await p.locator('.big-tk').isVisible()) await p.locator('.big-tk .btn').first().click(); };
+      const free = async (p, what) => { await p.locator('body.ready').waitFor(); await nap(1200); await shut(p); eq(await p.locator('.w-count:visible').count(), 0, `${what}: no count`); asked = 0; await g.go(p, '#big-play'); await p.locator('body.playing').waitFor(); await nap(2500); eq([asked, await p.locator('.adds:visible').count()], [0, 0], `${what}: asked for sats`); };
+      await a.waitForURL((u) => !/as=home/.test(u.search), { timeout: 15_000 }); await free(a, 'the tab that was playing'); await a.reload(); await free(a, 'reloaded'); await free(await g.open(st.at(`${path}?new&as=home`)), '?as=home'); await g.end(); await f.end();
     },
     // Tips for the chat (session as01c), on one gig from start to finish.
     'tips for the chat: set aside in two tabs, the page shut half way; left by two at once; one a fan; the rest back, once': async (fan) => {

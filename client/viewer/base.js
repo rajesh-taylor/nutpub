@@ -66,7 +66,15 @@ let sayTimer = null;
 const WAITS = [1, 2, 4, 8];
 let missing = 0; // questions still waiting on a second try
 const signal = () => { const n = document.getElementById('no-signal'); if (n) n.hidden = !missing; };
+// What the server put in the page itself (server/standing.js), each used once. Not from a page the browser kept: Back can open an old one.
+let given = {};
+const navigated = performance.getEntriesByType?.('navigation')[0];
+try { if (navigated && navigated.type !== 'back_forward') given = JSON.parse(document.getElementById('w-first')?.textContent || '{}'); } catch {}
 async function ask(url, opts) {
+  if (given[url]) {
+    const it = given[url]; delete given[url];
+    return Response.json(it.now ? { ...it, now: it.now + Math.round(performance.now() - navigated.responseStart) } : it); // its clock went on while the page came
+  }
   let missed = false;
   for (let i = 0; ; i += 1) {
     let r = null;

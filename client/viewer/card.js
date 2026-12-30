@@ -2,7 +2,7 @@
 import { received, W, pounds } from './received.js';
 import { refundLine as refundWords } from '../../server/refund-line.js';
 import { show, pass, modH, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy } from '../viewer.js';
-import { $, AS, KEEP, say } from './base.js';
+import { WATCH, $, AS, KEEP, say } from './base.js';
 import { inFiat, SYMBOL, unit, saysSats } from './money.js';
 import { playing, play } from './player.js';
 import { myDoor } from './ticket.js';
@@ -60,7 +60,7 @@ export function cardStart1() {
   cardTicketPence = cardTipsOn && cardTicketsOn ? (AS === 'home' ? cardTicketsOn.home : cardTicketsOn.room) : null;
   // The gig's two card tip amounts (Plan gig, session 82): whole pounds; £5 and £10 when the artist left them empty.
   const cardTipAmounts = (show.cardTip || []).filter((n) => Number.isInteger(n)).map((n) => n * 100);
-  if (cardTipsOn) import('../cardtip.js').then(({ cardTips, cardWords, resumeTip }) => {
+  if (cardTipsOn && !WATCH) import('../cardtip.js').then(({ cardTips, cardWords, resumeTip }) => {
     cardBox = cardTips({ row: $('tip-btns'), button: $('card-tip'), also: [$('goal-card')], ...cardTipsOn, artist: show.artist, headers: cardHeaders,
       paid: cardPaid, keep: KEEP, ...(cardTipAmounts.length ? { amounts: cardTipAmounts } : {}) });
     byCard = cardWords({ form: $('say'), text: $('say-text'), amount: $('say-sats'), unit: $('say-unit'), ...cardTipsOn, artist: show.artist,

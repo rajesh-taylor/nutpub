@@ -45,10 +45,11 @@ const walletTrouble = (text) => { $('balance').classList.add('opening'); $('bala
 let walletFailed = false;
 // On the test mint every wallet fills itself to 150,000 test sats when the page opens: nobody fiddles before the show.
 // A demo's holds something only for a visitor who paid in Bitcoin: whoever paid by card starts with nothing in it (dg01e3).
+// The new page on any other gig (sp01): empty, as a fan's is. Add sats puts test sats in.
 async function fill() {
   const have = await wallet.balance();
-  const full = TRY ? (door.ticketSats ? DEMO_WALLET : 0) : TOP_UP;
-  if (!health.mint.test || have >= full / 2) return;
+  const full = TRY ? (door.ticketSats ? DEMO_WALLET : 0) : WATCH ? 0 : TOP_UP;
+  if (!health.mint.test || !full || have >= full / 2) return;
   const { id } = await wallet.topup(full - have);
   for (let i = 0; i < 30 && !(await wallet.topupDone(id)); i += 1) await new Promise((r) => setTimeout(r, 1000));
   await balance();

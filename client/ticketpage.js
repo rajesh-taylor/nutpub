@@ -8,7 +8,7 @@
 import { clock, UK, priceOf, pounds, satsText, homeLine, viewOf, waysOf, FREE_WORDS, nightIsOver, ukTime, calledNotice } from './ticketview.js';
 import { passkeysWork } from './passkey.js';
 import { DEMO_WORDS } from './demo.js';
-import { $, body, PREVIEW, HELD, LOOK, PHONE, SIDEWAYS, onPhone, wait, ukNow, first, info, show, path, kind, pence, sats, FREE, DEMO, MINUTE, over, setOver, BOTH, called, OFF, cardOk, payable, skew, setSkew, linked, door } from './ticketpage/base.js';
+import { $, body, PREVIEW, HELD, LOOK, PHONE, SIDEWAYS, onPhone, wait, ukNow, first, info, show, path, kind, pence, sats, FREE, DEMO, MINUTE, over, setOver, BOTH, called, OFF, cardOk, payable, skew, setSkew, linked, door, NEW } from './ticketpage/base.js';
 import { priceText, gigStart, flagStart } from './ticketpage/gig.js';
 import { drawFree, getFree, freeStart } from './ticketpage/free.js';
 import { bought, doorQr, keepTicket, boughtStart, receivedStart } from './ticketpage/bought.js';
@@ -42,7 +42,7 @@ function drawHome() {
   $('tp-open-words').hidden = out || FREE; // free: #tp-scanme says it. Sold out: the line beside the QR says it (Rajesh, 85b)
   if (!home) return;
   if (show.stream.mode === 'ticket') {
-    const a = Object.assign(document.createElement('a'), { href: `${location.pathname}?as=home`, textContent: 'watch online' });
+    const a = Object.assign(document.createElement('a'), { href: `${location.pathname}?as=home${NEW}`, textContent: 'watch online' });
     const [before, after] = home.split(/watch online/i);
     p.replaceChildren(before, before ? a : Object.assign(a, { textContent: 'Watch online' }), after);
   } else p.textContent = home;

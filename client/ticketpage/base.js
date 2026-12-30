@@ -55,7 +55,7 @@ const [info, firstStage] = first?.info ? [first.info, first.stage || {}] : await
 const LOOK = PREVIEW && !info.demo && new URLSearchParams(location.search).has('mine') ? await import('./look.js').then((l) => l.hear(info), () => new Promise(() => {})) : null; // didn't come: this one draws nothing, and Your ticket asks for another
 const { show, cardTips: stripeInfo = null, cardTickets: cardInfo = null, refunds = null, walletCards = {}, path = '/' } = info;
 // A moderator's link (#mod=… or #invite=…): the player page, where mods work (?live always opens it).
-if (/(^|[#&])(mod|invite)=/.test(location.hash)) { location.replace(`${path}?live${location.hash}`); await new Promise(() => {}); }
+if (/(^|[#&])(mod|invite)=/.test(location.hash)) { location.replace(`${path}?live${new URLSearchParams(location.search).has('new') ? '&new' : ''}${location.hash}`); await new Promise(() => {}); }
 
 // dg01c: Now make yours. On a demo only, the name, the place, the prices and the picture this visitor chose stand in for the
 // demo's in the phones on the last screen, which are this page in a frame; this page itself stays the demo's (dg01e2), and so do the frames of
@@ -79,7 +79,8 @@ const setOver = (is) => { over = is; }; // a press and the watch on the stage se
 const DEMO = !!info.demo && !PREVIEW;
 // By the minute, nothing to buy first (dg01f): that demo is its show page, and this page only its last screens. Not watched yet: there.
 const MINUTE = !!info.demo && show.stream?.mode === 'pay' && !show.ticket?.on;
-const SHOW_AT = `${path}?live&as=home`;
+const NEW = new URLSearchParams(location.search).has('new') ? '&new' : ''; // sp01: the new show page, until every gig has it
+const SHOW_AT = `${path}?live&as=home${NEW}`;
 if (DEMO && MINUTE && !(() => { try { return sessionStorage.getItem(DEMO_WATCHED); } catch { return ''; } })()) { location.replace(`${SHOW_AT}${location.hash}`); await new Promise(() => {}); }
 const DEMO_CARD = !!info.demoCard && !PREVIEW; // dg01b: Pay by Card there is one press, no form; and on an invited stage's Demo gig (fr01)
 // In the room and Watch online, on a gig that sells both (tp07): two cards, each with its own two pays (dg01e2).
@@ -162,9 +163,9 @@ async function pickKind(k) {
   AS = kind = k;
   KEEP = keepOf(k);
   ({ pence, sats } = priceOf(show, k));
-  history.replaceState(null, '', `${location.pathname}${k === 'home' ? '?as=home' : ''}`);
+  history.replaceState(null, '', `${location.pathname}${k === 'home' ? `?as=home${NEW}` : NEW.replace('&', '?')}`);
   pass = passHere(KEEP);
   door = await myDoor();
 }
 
-export { $, body, PREVIEW, SAVED, HELD, LOOK, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, MINUTE, SHOW_AT, YOURS, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor, pickKind, forgetDemo };
+export { $, body, PREVIEW, SAVED, HELD, LOOK, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, NEW, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, MINUTE, SHOW_AT, YOURS, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor, pickKind, forgetDemo };

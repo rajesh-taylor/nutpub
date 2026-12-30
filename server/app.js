@@ -40,6 +40,7 @@ import { mountCardTickets, cardTicketsInfo, demoCard } from './cardticket.js';
 import { roomFull } from './places.js';
 import { mountRefunds, refundsInfo } from './refunds.js';
 import { mountDemoTip } from './demotip.js';
+import { filled } from './standing.js';
 import { setlist, finished, again, cue, cueTimes, tryNow, showAfresh, FAN_DEMOS, tryAt } from './setlist.js';
 import { keepMoved } from './closing.js';
 import { holdFree, demoGig, held } from './onsale.js';
@@ -69,8 +70,9 @@ const page = (file) => async (c) => {
   if (pieces.size) html = html.replace('</head>', () => `${preload([...pieces])}\n</head>`);
   html = html.replace(/<head[^>]*>/, (m) => m + speedTag(c.url)); // session 73: localhost only, with ?speed
   const demo = file === 'index.html' && !!(await tryNow()); // a demo's show (dg01e2)
-  // The new show page (dg01e3), on a demo only until sp01: the same page with its own styles, and client/viewer/watch.js lays it out.
-  if (demo) html = html.replace('/app.css?', '/watch.css?').replace('<body class="viewer"', '<body class="viewer watch"');
+  // The new show page (dg01e3): the same page with its own styles, and client/viewer/watch.js lays it out. A demo's, and any gig's
+  // with ?new on the end of its address (sp01), until every gig has it.
+  if (demo || (file === 'index.html' && c.url.searchParams.has('new'))) html = html.replace('/app.css?', '/watch.css?').replace('<body class="viewer"', '<body class="viewer watch"');
   if (file === 'stage.html' && stageDb().kept) html = html.replace('<html lang="en">', '<html lang="en" class="own">'); // an artist's own stage: straight on, nothing navy on the way
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...OURS } });
 };
@@ -274,6 +276,7 @@ export async function ticketFirst(c) {
   if (['view', 'live'].some((k) => c.url.searchParams.has(k))) return false;
   const now = await current(c);
   if (isFree(now.show) || notOpen(now)) return true; // not opened yet: the ticket page says so. Else a free room only night (wn15): nothing to play or tip, so the ticket all night
+  if (c.url.searchParams.has('new')) return false; // sp01: the new show page, before its time too
   return (await stageNow(now.show)) === 'doors' && !now.problems.includes('date.past');
 }
 
@@ -305,10 +308,20 @@ async function ticketPage(c) {
   return new Response(html, { headers: res.headers });
 }
 
+// The new show page arrives the same way (sp01): the show, the stage and its picture in it, already drawn (standing.js).
+async function showItself(c) {
+  const res = await page('index.html')(c); if (!res) return null;
+  const html = await res.text(); if (!html.includes('<body class="viewer watch"')) return new Response(html, { headers: res.headers });
+  const ask = (p) => serve(new Request(new URL(p, c.url)), c.env).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const [info, stage] = await Promise.all([ask('/api/show'), ask('/api/stage')]);
+  const query = c.url.searchParams;
+  return new Response(info?.show ? filled(html, { info, stage, as: query.get('as') === 'home' ? 'home' : 'room', query }) : html, { headers: res.headers });
+}
+
 // A page per artist: the show page at /<page> (e.g. /longy), the link the artist shares, and its poster.
 async function showPage(c) {
   const { path } = await current(c);
-  if (c.url.pathname === path) return (await ticketFirst(c)) ? ticketPage(c) : page('index.html')(c);
+  if (c.url.pathname === path) return (await ticketFirst(c)) ? ticketPage(c) : showItself(c);
   if (c.url.pathname === `${path}/poster`) return page('poster.html')(c);
   if (c.url.pathname === `${path}/screen`) return page('screen.html')(c); // the room's tippers screen, for the venue
   return null;

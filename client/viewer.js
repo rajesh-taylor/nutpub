@@ -20,6 +20,9 @@ import { body, tab, showTab, layoutStart1, layoutStart2, layoutStart3 } from './
 import { cardHere, cardTicketBox, refundSaid, refundLine, cardStart1, cardStart2 } from './viewer/card.js';
 import { countdown } from './viewer/countdown.js';
 import { tippedIs, countIs, noteOut } from './viewer/watch.js';
+import { byTheMinute, otherCounts, whereTo } from './viewer/who.js';
+import { waiting } from './viewer/waiting.js';
+import { atDoor } from './viewer/atdoor.js';
 import { forgetHere } from './demo.js';
 import { replayLines, replayStart } from './viewer/replay.js';
 import { hostIs } from './badges.js';
@@ -58,6 +61,7 @@ moneyStart1();
 const SHOW_INFO = await ask('/api/show').then((r) => r.json());
 // A demo's show (dg01e2; viewer/try.js), or null: every other gig. No Stripe form on one: its card is the demo's own.
 const TRY = SHOW_INFO.demo ? await import('./viewer/try.js') : null;
+const testMoney = !!SHOW_INFO.testMoney; // a price that isn't real yet: Demo, once, on the page (fr01)
 const asDemo = !!SHOW_INFO.asDemo; // an invited stage's paid gig (fr01): its ticket says Demo over the code
 const demoCard = !!(TRY && SHOW_INFO.demoCard); // the new show page's; an invited stage's comes with cardTips (cardtip.js)
 if (TRY && top === self && location.hash === '#new') { forgetHere(); history.replaceState(null, '', location.pathname + location.search); } // by the minute there's no ticket page first (dg01f)
@@ -69,15 +73,21 @@ hostIs(show); // a meetup's host has a mic by their name, not a plectrum
 $('billing').textContent = show.title;
 const free = show.stream.mode === 'free';
 const online = show.stream.mode === 'ticket';
-const byMinute = WATCH && show.stream.mode === 'pay'; // the new show page, paid for as it plays (dg01f)
+let byMinute = false; // the new show page, paid for as it plays (dg01f): known once this browser's ticket is, below (sp01)
 document.body.classList.toggle('no-comments', show.comments === false);
 document.body.dataset.rows = [5, 10].includes(show.chatRows) ? show.chatRows : 3; // the chat over the picture: the newest few, the artist's pick // tips stay; the words go // watching from home needs a Watch online ticket (or a venue ticket)
 // A stream-only gig (no venue tickets): the show's link opens the home view.
 // The setup page's phone (view=ticket) follows the same rule, and turns back when venue tickets are switched on again.
 const homeOnly = !show.ticket.on && show.stream.mode !== 'off';
 // Session 74: once the page moves on, nothing more runs here (it had made a fan pass for nothing, then thrown as it went).
-// A ticket link goes along: the page it moves to takes it, or asks (session fx03).
-const moveTo = (to) => { location.replace(to + (linkOf(location.hash) ? location.hash : '')); return new Promise(() => {}); };
+// A ticket link goes along: the page it moves to takes it, or asks (session fx03). So does what the address asks for: ?live, ?new.
+const HERE = new URLSearchParams(location.search);
+const moveTo = (to) => {
+  const [path, q = ''] = to.split('?');
+  const along = [...q.split('&'), ...['new', ...(path === '/ticket' ? [] : ['live'])].filter((k) => HERE.has(k))].filter(Boolean).join('&');
+  location.replace(`${path}${along ? `?${along}` : ''}${linkOf(location.hash) ? location.hash : ''}`);
+  return new Promise(() => {});
+};
 if (AS === 'room' && homeOnly) await moveTo(`${location.pathname}?as=home${TICKET_VIEW ? '&view=ticket' : PLAYER ? '&view=player' : ''}`);
 // A free room only night (wn15) has nothing to play or tip: fans belong on the ticket page, all night (a mod stays, for the chat).
 if (isFree(show) && !MOD && !PLAYER) await moveTo('/ticket');
@@ -106,6 +116,12 @@ function tipLabel(amount) {
 }
 tipLabel(sats(show.tip.price || 0));
 
+// UK time now, as "YYYY-MM-DDTHH:MM", to compare with the show's date and times.
+const ukNow = () => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+};
 // ---- This phone's pass: what paid pieces are recorded against. Kept in this browser.
 // A saved ticket link (…#ticket=<pass>): this browser takes that pass, ticket and all. After the #, so it never reaches a server log.
 // Read before the # is cleared (bt01: the seed was read after, so a venue ticket's link brought no door QR).
@@ -136,9 +152,12 @@ let ticketHere = 0; // what this browser's ticket cost: it counts as support too
 let resumeAt = 0; // this pass's first unpaid piece
 let liveSpentSoFar = 0;
 let clip = 0; // how many ten seconds the set has
+// The new page (sp01) asks what this browser holds beside it, so it's known before anything is drawn.
+const doorHere = () => (WATCH && !TICKET_VIEW ? ask('/api/door/me', { headers: { 'X-Pass': pass } }).then((r) => r.json()).catch(() => ({})) : null);
+let doorAsked = doorHere();
 const me = await ask('/api/pass/me', { headers: { 'X-Pass': pass } });
 const gonePass = me.status === 403 ? pass : null; // the server doesn't know it: its ticket's passkeys go (tidyKeys)
-if (me.status === 403) pass = await getPass(true);
+if (me.status === 403) { pass = await getPass(true); doorAsked = doorHere(); }
 // Session 73: the stage asked now, beside the questions below, not after them (one round trip less before the page
 // knows doors, open or on). The pass is final here; nothing below changes it before firstStage.
 const stageAsked = ask('/api/stage', { headers: { 'X-Pass': pass } }).then((r) => r.json()).catch(() => ({}));
@@ -153,6 +172,21 @@ if (!MOD && nostrModHere && (top === self || PLAYER)) {
 if (MOD) { INVITE = null; try { sessionStorage.removeItem('nutpub-mod-invite'); sessionStorage.removeItem('nutpub-mod-again'); } catch {} } // a mod already
 else ({ spent: spentHere = 0, next: resumeAt = 0, live: liveSpentSoFar = 0, tipped: tippedHere = 0, pieces: clip = 0 } = await me.json());
 spentHere += liveSpentSoFar;
+// The new page (sp01): a ticket, to the room or to watch online, plays the show, so its holder is never counted by the minute; and
+// whoever belongs on another page goes there.
+const otherKeep = AS === 'home' ? '' : '-home';
+const otherTicket = async () => { const p = passHere(otherKeep); return !!p && isTicket(p, ask, otherKeep ? null : keptMe(p)); };
+const belongs = async (mine, s) => {
+  const about = { as: AS, show, ticket: !!mine.ticket, mod: MOD };
+  return whereTo({ ...about, stage: s.stage, live: !!s.live, today: ukNow().slice(0, 10), other: otherCounts(about) && await otherTicket(), framed: top !== self });
+};
+const goTo = (to) => moveTo(to === 'ticket' ? `/ticket${AS === 'home' ? '?as=home' : ''}` : `${location.pathname}${to === 'home' ? '?as=home' : ''}`);
+if (doorAsked) {
+  const [mine, now] = await Promise.all([doorAsked, stageAsked]);
+  byMinute = byTheMinute({ show, ticket: mine.ticket, mod: MOD });
+  const to = TRY || PLAYER || CLOSING_VIEW ? '' : await belongs(mine, now);
+  if (to) await goTo(to);
+}
 // ---- The player (viewer/player.js)
 playerStart1();
 // What this browser has given tonight: minutes watched and tips. A free stream says so, and asks for a tip.
@@ -208,12 +242,6 @@ layoutStart2();
 cardStart1();
 layoutStart3();
 // The words that come from the setup page: redrawn whenever it saves (the demo changes prices live).
-// UK time now, as "YYYY-MM-DDTHH:MM", to compare with the show's date and times.
-const ukNow = () => {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-    .formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
-};
 // The line under the name follows the night: the date and both times before; once the stream is live, only what's
 // next: the show's start, then when it ends.
 function whenLine() {
@@ -249,7 +277,7 @@ words();
 let shownAt = null;
 // ---- The ticket (viewer/ticket.js)
 ticketStart1();
-let door = TICKET_VIEW ? {} : await myDoor();
+let door = TICKET_VIEW ? {} : await myDoor(doorAsked);
 const setDoor = (d) => { door = d; }; // a ticket by card (viewer/card.js) sets it too
 if (door.refunded) refundSaid(door.refunded); // a card ticket the artist refunded in Stripe (session 81)
 ticketHere = door.ticketSats || 0;
@@ -303,12 +331,12 @@ function render() {
   $('drink-open').hidden = !drinkHeld || !!door.drink?.poured;
   // Bought ahead of the night: the page is only the confirmation (the photo, the receipt, the link). The tips, goals,
   // chat and wallet come on the gig day, or as soon as the stream or the show is on.
-  const confirmed = ticket && !closed && !TICKET_VIEW && top === self && stage === 'doors' && !liveOn && show.date !== ukNow().slice(0, 10);
+  const confirmed = !WATCH && ticket && !closed && !TICKET_VIEW && top === self && stage === 'doors' && !liveOn && show.date !== ukNow().slice(0, 10);
   body.classList.toggle('confirmed', confirmed);
   $('save-ticket').hidden = !confirmed;
   if (confirmed) receipt();
   walletLinks(WALLET_CARDS && room && doorCheck && door.ticketKind === 'room' && !closed && !TICKET_VIEW && !door.checkedAt && door.mine);
-  body.classList.toggle('as-demo', !!SHOW_INFO.testMoney && !TRY); // Demo, once, on the picture (fr01)
+  body.classList.toggle('as-demo', testMoney && !TRY); // Demo, once, on the picture (fr01)
   body.classList.toggle('inside-doors', !$('inside').hidden);
   $('player').hidden = closed && !replaying();
   replayLines(closed);
@@ -316,11 +344,11 @@ function render() {
   // One screen: the chat is open whenever the night is.
   $('chat').hidden = closed;
   // At home the set plays whenever you press play (the clip, on a loop); in the room it waits for Start show.
-  const live = replaying() || (AS === 'home' && !HOLD ? !closed && !confirmed && (opened || !!MOD) : stage === 'on');
+  const live = replaying() || (AS === 'home' && !HOLD ? !closed && !confirmed && (opened || !!MOD) : stage === 'on' || (WATCH && liveOn)); // the new page plays the stream to a ticket holder from the moment it's on for everybody
   const counting = AS === 'home' && !closed && !confirmed && !opened && !TICKET_VIEW && !MOD;
   $('countdown').hidden = !counting;
   body.classList.toggle('counting', counting);
-  countdown();
+  if (WATCH) { waiting({ closed, live }); atDoor({ held: room && ticket && doorCheck && door.ticketKind === 'room' && !closed }); } else countdown();
   // No stream (gig 3, at the venue): the photo and a line on it, no player (Rajesh 15 Nov, late).
   const noStream = show.stream.mode === 'off';
   body.classList.toggle('no-stream', noStream);
@@ -392,7 +420,7 @@ function render() {
   const doorSpot = confirmed ? $('save-ticket') : $('welcome'); // under the receipt the day before; under the photo on the day
   if ($('door-pass').previousElementSibling !== doorSpot) doorSpot.after($('door-pass'), $('door-open'));
   // The first render picks the tab: the Ticket tab while the venue's page has no ticket or its door QR is still to show.
-  if (tab === null) showTab(TICKET_VIEW || confirmed || keepOn || (room && (!ticket || (passOn && !door.checkedAt))) ? 'ticket' : byMinute && innerWidth < 760 ? 'wallet' : 'chat'); // by the minute, on a phone: what it costs is the first thing seen, and Add sats the first press
+  if (tab === null) showTab(WATCH ? (byMinute && innerWidth < 760 ? 'wallet' : 'chat') : TICKET_VIEW || confirmed || keepOn || (room && (!ticket || (passOn && !door.checkedAt))) ? 'ticket' : 'chat'); // by the minute, on a phone: what it costs is the first thing seen, and Add sats the first press
   if (confirmed && tab !== 'ticket') showTab('ticket'); // bought ahead: the receipt is the page
   $('door-pass').classList.toggle('in', !!door.checkedAt);
   // A door word instead of the QR (No scanner?), until they're let in or its ten minutes run out.
@@ -573,8 +601,25 @@ cardStart2();
 tidyKeys();
 if (!TICKET_VIEW && !PLAYER) resumePaying(); // a payment the signal cut off: sent again (paying.js)
 TRY?.start({ play: () => { nextPiece(0); play(); }, box: sayBox, mine: ownLine, waits: noteOut });
+$('w-standing')?.remove(); // the server's picture of this page, there until now (server/standing.js)
 document.body.classList.add('ready'); // the page shows once it knows what to show (no flash of Doors before the ticket)
 tick().catch(() => {}).finally(nextTick);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick().catch(() => {}).finally(nextTick); });
+// A ticket that came in another tab while this one counts by the minute (sp01): nothing more is paid here, and the page is the ticket's.
+if (byMinute && !TRY) {
+  let asking = false;
+  const ticketCame = async () => {
+    if (asking || document.body.dataset.gone) return;
+    asking = true;
+    try {
+      const mine = await fetch('/api/door/me', { headers: { 'X-Pass': pass } }).then((r) => r.json());
+      const to = mine.ticket ? 'here' : await belongs(mine, { stage: opened ? 'on' : 'doors', live: liveOn });
+      if (to) { document.body.dataset.gone = '1'; if (playing) stop(''); if (to === 'here') location.reload(); else goTo(to); }
+    } catch {}
+    asking = false;
+  };
+  addEventListener('storage', (e) => { if (/^nutpub-(pass|ticket)/.test(e.key || '')) ticketCame(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ticketCame(); });
+}
 
-export { TRY, asDemo, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };
+export { TRY, asDemo, testMoney, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };
