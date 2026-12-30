@@ -71,7 +71,7 @@ function controls(on) {
   if (on && WATCH) stopIs(null);
   if (on) TRY?.playing();
   // The cover photo is for before Play: once playing, plain black behind the picture.
-  $('player').style.backgroundImage = on || (WATCH && vids.some((v) => v.classList.contains('on'))) ? 'none' : `url("${cover}")`;
+  $('player').style.backgroundImage = on || (WATCH && vids.some((v) => v.classList.contains('on'))) || !cover ? 'none' : `url("${cover}")`;
   $('play').setAttribute('aria-label', on ? (document.body.classList.contains('live-video') ? 'Pause' : T.stop) : T.play);
   document.body.classList.toggle('playing', on);
 }

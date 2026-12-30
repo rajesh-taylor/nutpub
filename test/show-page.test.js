@@ -4,7 +4,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { kit, people, gig, day, PEOPLE as P } from './stage-kit.js';
-import { kv, run } from '../server/db.js';
+import { kv, run, stageDb } from '../server/db.js';
 import { standing } from '../server/standing.js';
 import { byTheMinute, otherCounts, whereTo, waitingWords, countParts, replayWords } from '../client/viewer/who.js';
 
@@ -20,27 +20,61 @@ afterEach(() => { console.log = log; });
 // ---- Which look the server gives.
 const NEW = [/\/watch\.css\?/, /<body class="viewer watch"/];
 const look = async (path, h) => { const r = await k.raw('GET', path, h); return { to: r.headers.get('location'), html: await r.text() }; };
-test('every kind of night opens the new page with ?new, and today’s without it', async () => {
+test('every kind of night opens this page, and the one before it only with ?old', async () => {
   for (const mode of Object.keys(MODES)) for (const ticket of [PAID, NONE]) for (const stage of ['doors', 'on', 'closed']) {
     if (mode === 'off' && ticket === NONE) continue;
     await k.on(() => people(night(mode, ticket)));
     await k.on(() => kv.set('stage', stage));
     for (const as of ['', '&as=home']) {
       const said = `${mode}, ${ticket === PAID ? 'tickets' : 'no tickets'}, ${stage}${as}`;
-      const { html } = await look(`/longy?new${as}`);
+      const { html } = await look(`/longy?live${as}`);
       for (const like of NEW) assert.match(html, like, said);
       assert.doesNotMatch(html, /\/app\.css/, said);
-      const today = (await look(`/longy?live${as}`)).html;
-      assert.match(today, /\/app\.css\?/, said); assert.doesNotMatch(today, /viewer watch/, said);
+      const before = (await look(`/longy?live&old${as}`)).html;
+      assert.match(before, /\/app\.css\?/, said); assert.doesNotMatch(before, /viewer watch/, said);
     }
   }
 });
-test('a free meetup stays on its ticket page, ?new or not', async () => {
-  await k.on(() => people(gig({ meetup: true })));
-  for (const path of ['/longy', '/longy?new']) assert.match((await look(path)).html, /id="tp-first"/, path);
+test('the front page’s practice gigs keep the page before it, for the strip Show Time sends people to; ?new opens this one', async () => {
+  await k.on(() => people(night('pay'))); await k.on(() => kv.set('stage', 'on'));
+  for (const at of ['longy', 'frankie', 'pickle']) {
+    await k.on(() => kv.set('setlist', { at, done: [], only: true }));
+    for (const q of ['?live', '?live&as=home', '?as=home&view=player']) { const { html } = await look(`/longy${q}`); assert.match(html, /\/app\.css\?/, at + q); assert.doesNotMatch(html, /viewer watch|w-standing/, at + q); assert.match(html, /id="fan-line"/); }
+    assert.match((await look('/longy?live&new&as=home')).html, NEW[1], at);
+    assert.equal((await k.call('GET', '/api/show')).judge, true, at); // the same gigs that have the Judges' list
+  }
+  await k.on(() => kv.set('setlist', { at: 'byminute', done: [], only: true })); assert.match((await look('/longy?live&as=home')).html, NEW[1]); // a demo: only ever this one
+  await k.on(async () => { await kv.set('setlist', { at: 'longy', done: [], only: true }); stageDb().kept = true; }); assert.match((await look('/longy?live&as=home')).html, NEW[1]); // an invited artist's own stage: always this one
+  await k.on(async () => { stageDb().kept = false; await kv.set('setlist', null); }); assert.match((await look('/longy?live&as=home')).html, NEW[1]);
+  assert.match(readFileSync('public/judge-line.js', 'utf8'), /follow the strip there/);
 });
-test('a gig not opened on Your ticket yet says so, ?new or not', () => {
+test('an invited artist’s gig without a picture never borrows Longy’s, wherever it was made', async () => {
+  await k.on(() => people(night('free', { on: true, free: true }))); await k.on(() => kv.set('stage', 'on'));
+  const longys = /\/img\/longy-(wide|tall)/;
+  assert.match((await look('/longy?as=home')).html, longys); // the NutPub's own stage: his
+  await k.on(() => { stageDb().kept = true; });
+  assert.equal((await k.call('GET', '/api/show')).bare, true);
+  for (const q of ['?as=home', '?live', '']) { const { html } = await look(`/longy${q}`); assert.doesNotMatch(html, longys, q); assert.doesNotMatch(html, /url\(''\)|href=""/, q); }
+  await k.on(() => kv.set('pictures', { laptop: { id: 'laptop', w: 2000, h: 1197 } }));
+});
+test('a free meetup stays on its ticket page, ?old or not', async () => {
+  await k.on(() => people(gig({ meetup: true })));
+  for (const path of ['/longy', '/longy?old']) assert.match((await look(path)).html, /id="tp-first"/, path);
+});
+test('a gig not opened on Your ticket yet says so, whatever the address asks for', () => {
   assert.match(readFileSync('server/app.js', 'utf8'), /if \(isFree\(now\.show\) \|\| notOpen\(now\)\) return true;[^\n]*\n\s*if \(c\.url\.searchParams\.has\('new'\)\) return false;/);
+});
+test('before the doors the link is the ticket page, for every kind of night, and a ticket’s own way on is this page', async () => {
+  for (const mode of ['free', 'pay', 'ticket']) for (const ticket of [PAID, NONE]) {
+    await k.on(() => people(night(mode, ticket, { date: day(3) }))); await k.on(() => kv.set('stage', 'doors'));
+    assert.match((await look('/longy')).html, /id="tp-first"/, mode);
+    assert.match((await look('/longy?live&as=home')).html, NEW[1], mode);
+  }
+});
+test('the Mod page’s frame is this page too, with nothing standing in it', async () => {
+  await k.on(() => people(night('pay'))); await k.on(() => kv.set('stage', 'on'));
+  for (const as of ['', 'as=home&']) { const { html } = await look(`/longy?${as}view=player`); assert.match(html, NEW[1]); assert.doesNotMatch(html, /id="w-standing"/); }
+  assert.match(readFileSync('public/watch.css', 'utf8'), /html\.player-view :is\(body > :not\(main\)/);
 });
 
 // ---- Who pays by the minute.
@@ -144,7 +178,7 @@ test('a real gig’s words are sent and kept; a demo visitor’s never leave the
 const firstOf = (html) => JSON.parse(html.match(/<script type="application\/json" id="w-first">([\s\S]*?)<\/script>/)[1]);
 test('the page comes with its picture, name and place in it, and the first two answers; a name is only ever words', async () => {
   await k.on(() => people(night('free', NONE, { artist: '</script><b>$& Co', venue: 'The Fickle Pickle, High St', town: 'Leigh', doors: '00:01', streams: '00:02' }))); await k.on(() => kv.set('stage', 'on'));
-  const html = await (await k.raw('GET', '/longy?new&as=home')).text(); const top = html.slice(html.indexOf('<main>'), html.indexOf('id="back-link"'));
+  const html = await (await k.raw('GET', '/longy?live&as=home')).text(); const top = html.slice(html.indexOf('<main>'), html.indexOf('id="back-link"'));
   assert.match(top, /^<main><div class="w-standing no-goal" id="w-standing" aria-hidden="true">/);
   assert.match(top, /<h1>&lt;\/script&gt;&lt;b&gt;\$&amp; Co<\/h1><p class="w-place"><span>The Fickle Pickle<\/span><span class="w-town">, Leigh<\/span><\/p>/);
   assert.match(html, /<link rel="preload" as="image" href="[^"]+" fetchpriority="high">\n<\/head>/);
@@ -155,11 +189,11 @@ test('the page comes with its picture, name and place in it, and the first two a
 test('and nothing stands there for somebody who may belong on the ticket page, or once the night is over', async () => {
   const has = async (q) => /id="w-standing"/.test(await (await k.raw('GET', `/longy${q}`)).text());
   await k.on(() => people(night('ticket'))); await k.on(() => kv.set('stage', 'on'));
-  assert.deepEqual([await has('?new'), await has('?new&as=home'), await has('?new&live')], [false, false, true]); // live: from their own ticket
-  await k.on(() => people(night('pay'))); await k.on(() => kv.set('stage', 'on')); assert.deepEqual([await has('?new'), await has('?new&as=home')], [true, true]);
-  await k.on(() => kv.set('stage', 'closed')); const html = await (await k.raw('GET', '/longy?new&as=home')).text();
+  assert.deepEqual([await has(''), await has('?as=home'), await has('?live')], [false, false, true]); // live: from their own ticket
+  await k.on(() => people(night('pay'))); await k.on(() => kv.set('stage', 'on')); assert.deepEqual([await has(''), await has('?as=home')], [true, true]);
+  await k.on(() => kv.set('stage', 'closed')); const html = await (await k.raw('GET', '/longy?as=home')).text();
   assert.doesNotMatch(html, /id="w-standing"/); assert.equal(firstOf(html)['/api/stage'], undefined); // the replay's answer is each fan's own
-  assert.doesNotMatch(await (await k.raw('GET', '/longy?as=home')).text(), /w-first|w-standing/); // today's page: as it was
+  assert.doesNotMatch(await (await k.raw('GET', '/longy?old&as=home')).text(), /w-first|w-standing/); // the page before this one: as it was
 });
 
 test('a name too long for one line gets lines of its own, from the first moment', async () => {

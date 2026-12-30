@@ -161,7 +161,7 @@ async function engineRun(engine) {
       const f = await fan('both', 1280); const p = await f.show(); await f.ctx.route('https://wallet.cashu.me/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'Cashu.me' }));
       await f.go(p, '#big-play'); await f.go(p, '.ad-keys [data-k="custom"]'); await f.go(p, '.on-film .btn.primary'); await p.locator('body.playing:not(.starting)').waitFor(); await p.evaluate(() => document.querySelector('#play').click()); await p.locator('.w-purse.now').waitFor(); await p.locator('.w-btns .btn:visible', { hasText: 'Give to' }).waitFor(); const left = await f.have(p); let given = 0; p.on('response', (r) => { const t = /\/api\/tip\/(\d+)/.exec(r.url()); if (t && r.ok()) given += Number(t[1]); });
       await p.evaluate(() => { const b = [...document.querySelectorAll('.w-btns .btn')].filter((x) => x.offsetWidth); b.find((x) => /^Give to/.test(x.textContent)).click(); b.find((x) => /Move sats out/.test(x.textContent)).click(); });
-      for (let i = 0; i < 30 && !given && !(await p.locator('.w-out a[href*="#token="]').count()); i += 1) await nap(500);
+      for (let i = 0; i < 80 && !given && !(await p.locator('.w-out a[href*="#token="]').count()); i += 1) await nap(500); // five seconds to change your mind, then this mint's answer: slow with every check at once
       await nap(1500); const href = await p.locator('.w-out a[href*="#token="]').getAttribute('href', { timeout: 500 }).catch(() => null);
       const out = href ? f.worth(href.split('#token=')[1]) : 0; eq([!!given !== !!out, given + out > left - 3], [true, true], `one of them, once (${given} given, ${out} out, of ${left})`); await f.end(); return out ? `${out} moved out` : `${given} given`;
     },

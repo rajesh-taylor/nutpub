@@ -11,7 +11,7 @@ import { DEMO_ACCOUNT, landTip } from '../server/stripe.js';
 import { DEMO_TIP_FLOOR } from '../server/demotip.js';
 import { addMessage, demoTipped } from '../server/messages.js';
 import { DEMO_POUND } from '../client/demo.js';
-import { goalStep, goalTitle, cheerFor, CHEERS, short } from '../client/viewer/goalstep.js';
+import { cardTitle, goalStep, goalTitle, cheerFor, CHEERS, costs, outOf, raised, short, soFar } from '../client/viewer/goalstep.js';
 import { step, nextIn, moved } from '../client/viewer/glide.js';
 
 const page = (f) => readFileSync(f, 'utf8');
@@ -215,13 +215,15 @@ test('the chat follows the newest line unless the visitor’s own hand moved it'
   assert.deepEqual(moved({ ...up, foot: true, down: false }), { down: true, back: false }); // back at the newest line
 });
 
-// ---- Only the demos, until sp01.
-test('a real gig’s page is as it was: today’s styles, none of the new page’s', async () => {
+// ---- Every gig since sp01.
+test('a real gig opens the demos’ page, and the one before it only with ?old', async () => {
   await start();
   const demo = await (await k.raw('GET', '/longy?live&as=home')).text();
   assert.match(demo, /\/watch\.css\?/); assert.match(demo, /<body class="viewer watch"/); assert.doesNotMatch(demo, /\/app\.css/);
   await k.on(() => people(gig()));
-  const real = await (await k.raw('GET', '/longy')).text();
+  const now = await (await k.raw('GET', '/longy?live')).text();
+  assert.match(now, /\/watch\.css\?/); assert.match(now, /<body class="viewer watch"/); assert.doesNotMatch(now, /\/app\.css/);
+  const real = await (await k.raw('GET', '/longy?live&old')).text();
   assert.match(real, /\/app\.css\?/); assert.doesNotMatch(real, /watch\.css|class="viewer watch"/);
   assert.ok(TRY.includes('ficklepickle'));
 });
@@ -240,4 +242,13 @@ test('Move sats out, on every page a fan or a judge reads: the old words are gon
 test('under the goal’s line: 1k from four digits up, and never rounded up to a goal that isn’t met', () => {
   const said = [[0, '0'], [300, '300'], [999, '999'], [1000, '1k'], [1100, '1.1k'], [4990, '4.9k'], [5000, '5k'], [7840, '7.8k'], [12_000, '12k'], [12_500, '12.5k'], [130_000, '130k'], [999_999, '999.9k'], [1_400_000, '1.4M'], [9_000_000, '9M']];
   for (const [n, words] of said) assert.equal(short(n), words);
+  assert.equal(costs(5000, '£1.90'), '£1.90 / 5k sats'); assert.equal(costs(5000, ''), '5k sats');
+  // The card (Rajesh, 30 Dec): both goals listed with their amounts, and under the line the only words that change while the show's on.
+  const both = [{ label: 'Encore', at: 5000 }, { label: 'New strings', at: 12000 }]; const line = (tipped, state, goals = both) => soFar(goalStep(state, tipped, goals), raised(tipped, ''));
+  assert.deepEqual([line(300, 0), line(5000, 0), line(5100, 1), line(12000, 1), line(12000, null), line(4000, null, both.slice(0, 1))],
+    ['300 sats so far', 'Cheers! 5,000 sats', '5,100 sats so far', 'Cheers! 12,000 sats', 'Cheers! 12,000 sats', '4,000 sats so far']);
+  assert.deepEqual([cardTitle(1), cardTitle(2)], ['Tip goal', 'Tip goals']);
+  // What's raised, to the sat and in pounds; in full screen, what it's out of (Rajesh, 30 Dec).
+  assert.equal(raised(300, '£0.11'), '£0.11 / 300 sats'); assert.equal(raised(7840, '£2.98'), '£2.98 / 7,840 sats'); assert.equal(raised(7840, ''), '7,840 sats');
+  assert.deepEqual([outOf(300, 5000), outOf(7840, 12000), outOf(40, 500), outOf(12340, 12345), outOf(900, 12300)], ['300 of 5k sats', '7,840 of 12k sats', '40 of 500 sats', '12,340 of 12,345 sats', '900 of 12.3k sats']);
 });

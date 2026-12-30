@@ -1,5 +1,5 @@
 // How the gig page is laid out (viewer.js): the tabs on a phone, one wallet card, the Tip card, and the gig's pictures.
-import { show, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures } from '../viewer.js';
+import { show, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, bare } from '../viewer.js';
 import { WATCH, $, AS, TICKET_VIEW } from './base.js';
 import { watchStart } from './watch.js';
 import { shotOf } from '../ticketview.js';
@@ -102,16 +102,16 @@ export function layoutStart3() {
   // The gig's pictures (tp09): the phone's fills this page before the show and Cheers after it, the laptop's is the player's
   // cover, like a video's. A logo is shown whole on its own ground, never cropped. An example gig may have a Cheers photo of
   // its own (the old strip's).
-  const INFO = { shelf: showShelf, photos: showPhotos, photo: showPhoto, pictures };
+  const INFO = { shelf: showShelf, photos: showPhotos, photo: showPhoto, pictures, bare };
   const [PHONE_SHOT, WIDE_SHOT] = [shotOf(show, INFO, 'phone'), shotOf(show, INFO, 'laptop')];
   if (colours?.ground) document.documentElement.style.setProperty('--ground', colours.ground);
-  const putShot = (el, s) => { el.src = s.url; el.style.objectPosition = s.focus; el.classList.toggle('logo', s.logo); };
+  const putShot = (el, s) => { el.hidden = !s.url; if (s.url) el.src = s.url; el.style.objectPosition = s.focus; el.classList.toggle('logo', s.logo); };
   putShot($('welcome-photo'), PHONE_SHOT);
   const cheers = showShelf.find((p) => p.id === photoRoles.cheers);
   if (cheers) $('closing-photo').src = cheers.url; else putShot($('closing-photo'), PHONE_SHOT);
   const setCover = () => {
     cover = WIDE_SHOT.url;
-    $('player').style.background = WIDE_SHOT.logo ? `${colours?.ground || '#000'} center / contain no-repeat url("${cover}")` : `#000 ${WIDE_SHOT.focus} / cover no-repeat url("${cover}")`;
+    $('player').style.background = !cover ? 'var(--front, #0c1322)' : WIDE_SHOT.logo ? `${colours?.ground || '#000'} center / contain no-repeat url("${cover}")` : `#000 ${WIDE_SHOT.focus} / cover no-repeat url("${cover}")`;
     if (playing) $('player').style.backgroundImage = 'none';
   };
   setCover();

@@ -53,6 +53,7 @@ function purse() {
   part.add = b('Add sats', () => during(addSats()));
   part.give = b(`Give to ${show.artist}`, () => remains.give());
   part.skip = el('button', { type: 'button', className: 'linkish w-skip', textContent: W.on, hidden: true, onclick: () => TRY.now() }); // neither: the way on, while it waits
+  part.move.hidden = part.give.hidden = true; // until the wallet says there's something in it
   part.keep = el('button', { type: 'button', className: 'btn giving', hidden: true, onclick: () => remains.keep() }, el('span'));
   part.tipped = el('b');
   part.row = el('p', { className: 'w-row', hidden: !byMinute }, el('span', { textContent: 'Tipped tonight' }), part.tipped);
@@ -106,7 +107,7 @@ export function endedIs(on, all) {
 export function walletShut(text) {
   if (!part.big || have !== null) return;
   part.line.dataset.said = part.line.textContent = text;
-  part.line.hidden = false; part.add.hidden = part.move.hidden = true;
+  part.line.hidden = false; part.add.hidden = part.move.hidden = part.give.hidden = true;
 }
 const rateIs = () => `${plain(show.stream.perMinute)} sats a minute`;
 const OUT = 'Your sats ran out';

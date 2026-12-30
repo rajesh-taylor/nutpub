@@ -54,8 +54,10 @@ const [info, firstStage] = first?.info ? [first.info, first.stage || {}] : await
 // up01b: the organiser's own ticket in Your ticket's phone (/my-ticket): this page with what they've typed on it, saved or not.
 const LOOK = PREVIEW && !info.demo && new URLSearchParams(location.search).has('mine') ? await import('./look.js').then((l) => l.hear(info), () => new Promise(() => {})) : null; // didn't come: this one draws nothing, and Your ticket asks for another
 const { show, cardTips: stripeInfo = null, cardTickets: cardInfo = null, refunds = null, walletCards = {}, path = '/' } = info;
+// Which show page the address asks for, carried on to it: ?new or ?old (server/app.js page()).
+const NEW = ['new', 'old'].filter((w) => new URLSearchParams(location.search).has(w)).map((w) => `&${w}`).join('');
 // A moderator's link (#mod=… or #invite=…): the player page, where mods work (?live always opens it).
-if (/(^|[#&])(mod|invite)=/.test(location.hash)) { location.replace(`${path}?live${new URLSearchParams(location.search).has('new') ? '&new' : ''}${location.hash}`); await new Promise(() => {}); }
+if (/(^|[#&])(mod|invite)=/.test(location.hash)) { location.replace(`${path}?live${NEW}${location.hash}`); await new Promise(() => {}); }
 
 // dg01c: Now make yours. On a demo only, the name, the place, the prices and the picture this visitor chose stand in for the
 // demo's in the phones on the last screen, which are this page in a frame; this page itself stays the demo's (dg01e2), and so do the frames of
@@ -79,7 +81,6 @@ const setOver = (is) => { over = is; }; // a press and the watch on the stage se
 const DEMO = !!info.demo && !PREVIEW;
 // By the minute, nothing to buy first (dg01f): that demo is its show page, and this page only its last screens. Not watched yet: there.
 const MINUTE = !!info.demo && show.stream?.mode === 'pay' && !show.ticket?.on;
-const NEW = new URLSearchParams(location.search).has('new') ? '&new' : ''; // sp01: the new show page, until every gig has it
 const SHOW_AT = `${path}?live&as=home${NEW}`;
 if (DEMO && MINUTE && !(() => { try { return sessionStorage.getItem(DEMO_WATCHED); } catch { return ''; } })()) { location.replace(`${SHOW_AT}${location.hash}`); await new Promise(() => {}); }
 const DEMO_CARD = !!info.demoCard && !PREVIEW; // dg01b: Pay by Card there is one press, no form; and on an invited stage's Demo gig (fr01)

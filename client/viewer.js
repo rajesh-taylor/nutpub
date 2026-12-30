@@ -67,7 +67,7 @@ const asDemo = !!SHOW_INFO.asDemo; // an invited stage's paid gig (fr01): its ti
 const demoCard = !!(TRY && SHOW_INFO.demoCard); // the new show page's; an invited stage's comes with cardTips (cardtip.js)
 if (TRY && top === self && location.hash === '#new') { forgetHere(); history.replaceState(null, '', location.pathname + location.search); } // by the minute there's no ticket page first (dg01f)
 if (TRY) { SHOW_INFO.cardTips = null; await fetch('/api/try/show', { method: 'POST' }).catch(() => {}); } // its chat from the start
-const { mint, show, photo: showPhoto, photos: showPhotos = {}, shelf: showShelf = [], roles: photoRoles = {}, pictures, colours = null, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null } = SHOW_INFO;
+const { mint, show, photo: showPhoto, photos: showPhotos = {}, shelf: showShelf = [], roles: photoRoles = {}, pictures, bare = false, colours = null, nutzap: zapTo = null, judge = false, gig: judgeGig = null, cues = [], cardTips: cardTipsOn = null, cardTickets: cardTicketsOn = null, refunds: refundPolicy = null } = SHOW_INFO;
 const health = { mint };
 document.title = `${show.artist || show.title || 'The show'} · The NutPub`;
 hostIs(show); // a meetup's host has a mic by their name, not a plectrum
@@ -81,11 +81,11 @@ document.body.dataset.rows = [5, 10].includes(show.chatRows) ? show.chatRows : 3
 // The setup page's phone (view=ticket) follows the same rule, and turns back when venue tickets are switched on again.
 const homeOnly = !show.ticket.on && show.stream.mode !== 'off';
 // Session 74: once the page moves on, nothing more runs here (it had made a fan pass for nothing, then thrown as it went).
-// A ticket link goes along: the page it moves to takes it, or asks (session fx03). So does what the address asks for: ?live, ?new.
+// A ticket link goes along: the page it moves to takes it, or asks (session fx03). So does what the address asks for: ?live, and ?new or ?old.
 const HERE = new URLSearchParams(location.search);
 const moveTo = (to) => {
   const [path, q = ''] = to.split('?');
-  const along = [...q.split('&'), ...['new', ...(path === '/ticket' ? [] : ['live'])].filter((k) => HERE.has(k))].filter(Boolean).join('&');
+  const along = [...q.split('&'), ...['new', 'old', ...(path === '/ticket' ? [] : ['live'])].filter((k) => HERE.has(k))].filter(Boolean).join('&');
   location.replace(`${path}${along ? `?${along}` : ''}${linkOf(location.hash) ? location.hash : ''}`);
   return new Promise(() => {});
 };
@@ -625,4 +625,4 @@ if (byMinute && !TRY) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ticketCame(); });
 }
 
-export { TRY, asDemo, testMoney, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };
+export { TRY, asDemo, testMoney, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, bare, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };

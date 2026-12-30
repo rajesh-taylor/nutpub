@@ -41,7 +41,7 @@ import { roomFull } from './places.js';
 import { mountRefunds, refundsInfo } from './refunds.js';
 import { mountDemoTip } from './demotip.js';
 import { filled } from './standing.js';
-import { setlist, finished, again, cue, cueTimes, tryNow, showAfresh, FAN_DEMOS, tryAt } from './setlist.js';
+import { setlist, finished, again, cue, cueTimes, tryNow, judged, judgedNow, showAfresh, FAN_DEMOS, tryAt } from './setlist.js';
 import { keepMoved } from './closing.js';
 import { holdFree, demoGig, held } from './onsale.js';
 import { current, stageNow, notOpen, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
@@ -69,10 +69,10 @@ const page = (file) => async (c) => {
   if (file === 'ticket.html' && c.url.searchParams.has('mine')) for (const f of all.look || []) pieces.add(f); // in Your ticket's phone (up01b)
   if (pieces.size) html = html.replace('</head>', () => `${preload([...pieces])}\n</head>`);
   html = html.replace(/<head[^>]*>/, (m) => m + speedTag(c.url)); // session 73: localhost only, with ?speed
-  const demo = file === 'index.html' && !!(await tryNow()); // a demo's show (dg01e2)
-  // The new show page (dg01e3): the same page with its own styles, and client/viewer/watch.js lays it out. A demo's, and any gig's
-  // with ?new on the end of its address (sp01), until every gig has it.
-  if (demo || (file === 'index.html' && c.url.searchParams.has('new'))) html = html.replace('/app.css?', '/watch.css?').replace('<body class="viewer"', '<body class="viewer watch"');
+  // The new show page (dg01e3): the same page with its own styles, and client/viewer/watch.js lays it out. Every gig's since sp01, but
+  // for the front page's practice gigs (setlist.js judged), and those have it with ?new. ?old opens the one before it, until that's deleted.
+  const asked = (k) => c.url.searchParams.has(k);
+  if (file === 'index.html' && (asked('new') || (await tryNow()) || (!asked('old') && !(await judgedNow())))) html = html.replace('/app.css?', '/watch.css?').replace('<body class="viewer"', '<body class="viewer watch"');
   if (file === 'stage.html' && stageDb().kept) html = html.replace('<html lang="en">', '<html lang="en" class="own">'); // an artist's own stage: straight on, nothing navy on the way
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...OURS } });
 };
@@ -173,10 +173,11 @@ route('GET', '/api/show', async (c) => {
   const [{ photo, photos, shelf, roles, pictures, colours }, artist] = await Promise.all([photoInfo(now.show), artistKey()]);
   // judge: a stage made by a gig card on /judge, where nothing asks for a passkey (Rajesh 14 Nov).
   const list = stageDb().id ? await kv.get('setlist', null) : null;
-  const judge = !!list?.only && !FAN_DEMOS[list.at]; // a fan's page only (bt01, bt02, dg01a): no Judges' list
+  const judge = judged(list); // a fan's page only (bt01, bt02, dg01a): no Judges' list
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
+  // bare: no picture of its own, on Your ticket or an invited artist's stage: none, never Longy's (sp01).
   // draft, anyNumber: a gig from Your ticket, not opened yet; one with no number of places typed (myticket.js).
-  return json({ ...now, making: role === 'artist' ? now.making : undefined, draft: notOpen(now), anyNumber: !!now.making && !now.show.capacity, bare: !!now.making && !Object.values(pictures).some(Boolean), called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, demo: await tryNow(), asDemo: demoGig(now.show), testMoney: mintTest() && !isFree(now.show), cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), demoCard: await demoCard(), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, freeOnly: held(), practice: (await practiceGig()) || demoGig(now.show) } : {}) });
+  return json({ ...now, making: role === 'artist' ? now.making : undefined, draft: notOpen(now), anyNumber: !!now.making && !now.show.capacity, bare: (!!now.making || !!stageDb().kept) && !Object.values(pictures).some(Boolean), called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, demo: await tryNow(), asDemo: demoGig(now.show), testMoney: mintTest() && !isFree(now.show), cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), demoCard: await demoCard(), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, freeOnly: held(), practice: (await practiceGig()) || demoGig(now.show) } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link. ?to=ticket: the ticket
 // page's own (its Or scan to buy on your phone, 8 Dec: after the start time the gig's link opens the night, not the
@@ -276,7 +277,7 @@ export async function ticketFirst(c) {
   if (['view', 'live'].some((k) => c.url.searchParams.has(k))) return false;
   const now = await current(c);
   if (isFree(now.show) || notOpen(now)) return true; // not opened yet: the ticket page says so. Else a free room only night (wn15): nothing to play or tip, so the ticket all night
-  if (c.url.searchParams.has('new')) return false; // sp01: the new show page, before its time too
+  if (c.url.searchParams.has('new')) return false; // the checks' way in (sp01), before its time too
   return (await stageNow(now.show)) === 'doors' && !now.problems.includes('date.past');
 }
 

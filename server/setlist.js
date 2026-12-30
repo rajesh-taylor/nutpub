@@ -324,6 +324,10 @@ export async function tryNow() {
   const list = stageDb()?.id && !stageDb().kept ? await kv.get('setlist', null) : null;
   return list?.only && TRY.includes(list.at) ? list.at : null;
 }
+// The three practice gigs the front page opens, artist's side and all, with the Judges' list. They keep the show page before sp01's,
+// as Show Time's line there sends people to its strip, until the new front page takes their place (fd01). Never an invited artist's.
+export const judged = (list) => !!list?.only && !FAN_DEMOS[list.at];
+export const judgedNow = async () => (stageDb()?.id && !stageDb().kept ? judged(await kv.get('setlist', null)) : false);
 
 export const STEPS = ['longy', 'frankie', 'pickle', 'yours'];
 

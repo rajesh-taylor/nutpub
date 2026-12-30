@@ -9,14 +9,14 @@ const safe = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 // Who this address is for may still belong on the ticket page (client/viewer/who.js whereTo). Then nothing stands here meanwhile.
 export function staysHere({ info, stage, as, query }) {
-  if (stage === 'closed') return false; // the goodbye, or the replay
+  if (stage === 'closed' || query.has('view')) return false; // the goodbye, or the replay; the Mod page's frame has only the picture
   if (info.demo || query.has('live')) return true; // live: from their own ticket
   return ['free', 'pay'].includes(info.show.stream?.mode) && (as === 'home' || stage !== 'doors');
 }
 
 export function standing(info) {
   const { show, colours } = info; const shot = shotOf(show, info, 'laptop'); const url = safe(encodeURI(decodeURI(shot.url)));
-  const back = shot.logo ? `${safe(colours?.ground || '#000')} center / contain no-repeat url('${url}')` : `#000 ${safe(shot.focus)} / cover no-repeat url('${url}')`;
+  const back = !url ? 'var(--front)' : shot.logo ? `${safe(colours?.ground || '#000')} center / contain no-repeat url('${url}')` : `#000 ${safe(shot.focus)} / cover no-repeat url('${url}')`;
   const place = String(show.venue || '').split(',')[0].trim(); const goals = (show.goals || []).filter((g) => g?.at).length;
   return `<div class="w-standing${goals ? '' : ' no-goal'}" id="w-standing" aria-hidden="true"><div class="w-lap"><div class="w-left"><div class="player" style="background:${back}"></div>`
     + `<div class="w-who${longName(show.artist) ? ' long' : ''}"><h1>${safe(show.artist)}</h1><p class="w-place"><span>${safe(place)}</span>${show.town ? `<span class="w-town">, ${safe(show.town)}</span>` : ''}</p>${info.demo || info.testMoney ? `<span class="w-demo">${DEMO_WORDS.tag}</span>` : ''}</div>`
