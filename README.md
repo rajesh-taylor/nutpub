@@ -1,49 +1,48 @@
 # The NutPub
 
-**Tickets and live streams for artists, creators and show producers: paid by card or in Bitcoin, straight to the artist. No name, no email, no app.**
+**Tickets for gigs and meetups, in the room and online: paid by card or in Bitcoin, straight to the artist. No name, no email, no app.**
 
-<img src="docs/img/doormans-list.jpg" alt="The Doorman's List on a phone: Let the Nutter in, 1 in of 1 sold" width="240" align="right">
+<img src="docs/img/ticket.jpg" alt="Longy at The Fickle Pickle on a phone: In the room £60, Watch online £10, each by Bitcoin or card" width="270" align="right">
 
-Every price is an HTTP 402: a ticket for the room, a ticket to watch online, each 10 seconds of a live stream, a tip, a replay. A fan's browser pays it in Bitcoin from the wallet in the page, or by card through Stripe; an AI agent pays the 402 itself, with no checkout page.
+Nobody has to say who they are to come in. The ticket is a QR that changes every 10 seconds, so a screenshot won't get in. A friend scans it at the door with any phone, and you see how many came.
 
-In the room, the ticket is a QR that changes every 10 seconds, so a screenshot won't get in, and it can carry a drink, poured once at the bar from the same QR. Online, the same night streams live: one ticket for the whole show, or pay as you watch and stop when you like.
+The same night can go out live: one price for the whole show, or pay by the minute and stop when you like.
 
-- **No list of fans.** At the NutPub, nobody has to say who they are to come in. A venue ticket is signed blind, so the door knows it's real and used once. Never asked for: a name, email, phone number, address or card number. Nothing is sold, and nothing is shared for adverts.
-- **The artist is paid directly.** Card money goes to the artist's own Stripe account; Bitcoin goes to the artist as ecash locked to their key. The NutPub never holds it.
-- **Nothing to install.** It runs in the browser. Keep the ticket with a passkey; add a reminder to Apple Wallet or Google Wallet.
-- **Not tied to a room's size.** Testing starts with pub nights. Each artist's stage runs on its own, and the door and the bar are any phones with a link.
+Every price is an HTTP 402. A browser pays it from the wallet in the page, or by card through Stripe; an AI agent pays the 402 itself, with no checkout page.
+
+- **No list of guests.** A room ticket is signed blind: the door knows it's real and used once, never who bought it. Never asked for: a name, email, phone number or address.
+- **The artist is paid directly.** Card money goes to the artist's own Stripe account; Bitcoin goes to them as ecash locked to their key. The NutPub never holds it.
+- **Nothing to install.** Guests, the door, the bar and the artist all use a browser.
 
 <br clear="right">
 
 ## Try it
 
-Open **[thenutpub.com](https://thenutpub.com)** on a laptop, in Chrome or Safari, and start one of the three demo gigs. Each one opens a practice stage of its own (`<id>.thenutpub.com`) where you're the artist and one of their fans, in two tabs. A line at the top of each page says what to press next. A phone is optional.
+Test sats and a demo card throughout. Nothing is charged, and nothing you type leaves the page.
 
-Test mode throughout: test sats from a public test mint, and Stripe in test mode. Nothing is charged.
+| Demo | What you do |
+|---|---|
+| **[Longy at The Fickle Pickle](https://thenutpub.com/try/ficklepickle)** | Buy a ticket for the room or to watch online, show it at the door, then make your own ticket |
+| **[Frankie Peroni, by the minute](https://thenutpub.com/try/frankie)** | 60 sats a minute, each 10 seconds its own payment. Press Stop and the paying stops; the sats left over are yours to move out |
+| **[Free meetups](https://thenutpub.com/meetups)** | From the link to how many came, on four phones, then a demo to try |
 
-| | Demo gig | You'll see |
-|---|---|---|
-| 1 | **Longy, online** | A £20 Watch online ticket; tips with a comment, in sats or by card; stretch goals; the artist's 12 words |
-| 2 | **Frankie Peroni, pay as you watch** | 60 sats a minute, each 10 seconds a separate payment; stop and the paying stops; the fan's leftover sats go home |
-| 3 | **Longy at The Fickle Pickle** | A venue ticket with a drink in it, by card, Apple Pay or Bitcoin; the door QR; a phone as the door scanner and another as the bar's |
+**A free meetup, start to finish:**
 
-**Check tickets at the door** (on the same page) opens a practice door: your phone scans tickets made on the laptop, nothing charged.
+![Free meetups: you send a link, they get a ticket, a friend scans it, see how many came](docs/img/meetups.jpg)
 
-Every gig ends on **Your takings**: the night's money moves out in one press, then **Finish gig**.
+**Watching by the minute:** the wallet, the tip goal and the chat beside the show.
 
-**Gig 1:** the fan's page after a 50,000-sat tip, both goals met.
-![Gig 1: Longy's fan page, the live chat and a 50,000-sat tip](docs/img/gig-1.jpg)
+![Frankie Peroni's show page: the live picture, the tip goal, the fan's wallet and the live chat](docs/img/show.jpg)
 
-**Gig 3:** Show Time, with the fan's phone holding its door QR.
-![Gig 3: Show Time with the fan's phone showing its door QR](docs/img/gig-3.jpg)
+To be the artist as well as the fan, start one of the three practice gigs on [the front page](https://thenutpub.com): each opens a stage of its own, with a line on every page that says what to press next.
 
-I'm one person, building this with Claude as a coding agent. It started at the btc++ Berlin hackathon (October 2026) and was entered for [NutNovember](https://nutnovember.org) 2026. Everything built, with its specs: [the Kitchen](https://thenutpub.com/kitchen).
+I'm one person, building this most days with Claude as a coding agent. It started at the btc++ Berlin hackathon (October 2026) and was entered for [NutNovember](https://nutnovember.org) 2026. Everything built, with its specs: [the Kitchen](https://thenutpub.com/kitchen).
 
 ---
 
 ## How it runs
 
-On Cloudflare. One Worker serves every page, API and 402, on `thenutpub.com` and each artist's own stage at `<id>.thenutpub.com`.
+On Cloudflare. One Worker serves every page, API and 402, on `thenutpub.com` and on each artist's own stage at `<id>.thenutpub.com`.
 
 | Piece | Used for |
 |---|---|
@@ -61,29 +60,29 @@ Each night's details are deleted 7 days after it ends, except one line of totals
 
 ## What's built
 
-- **Tickets:** a venue ticket and a Watch online ticket per gig; free tickets for meetups (one press, nothing asked, the room's limit kept); sold out said before anyone pays; no refunds unless the gig is cancelled or moved, or the artist refunds in Stripe.
-- **Paying:** Pay by Card (Stripe's card form, Apple Pay and Google Pay) and Pay in Bitcoin (any Cashu or Lightning wallet, or the wallet in the page). One payment, one ticket. A card payment from a closed tab still lands: Stripe tells the NutPub itself.
-- **The door:** the QR is signed again every 10 seconds; each ticket gets in once. Door helpers are invited by the artist and open the door phone with their own passkey, or a Door pass for today by QR. The camera reads tickets in the page; a count of who's inside, with Out and In for smokers. With no signal or the site down, the phone checks each ticket itself and sends it once it can; the door page and a fan's room ticket open with no signal. A printable card for whoever runs the door.
-- **The bar:** a drink on the artist in the ticket's price, a surprise until the door scan or the stage; the bar's phone scans the same QR and pours once.
-- **Keeping the ticket:** saved with a passkey it opens on the fan's other devices; a card for Apple Wallet and Google Wallet as a reminder; a card for open-source wallet apps.
-- **The artist:** Plan gig in four plain steps, for a gig or a meetup, with a picture for phones, one for laptops and a logo; Cellar for what's set once (Stripe, the stream key, the door helpers); Show Time on the night; Takings after. Signed in with a passkey; the 12 words win the gig back after a lost device. Producers and moderators by invite, who never see the takings.
-- **The stream:** live from OBS; a Watch online ticket, or pay as you watch, 10 seconds at a time; a replay; a chat with tips and stretch goals beside it, kept safer (slurs and the artist's own list kept out; comments need a tip while no moderator is on); listed live on Nostr.
+- **Your ticket:** an invited artist answers five questions on the ticket itself and sends the link. Beside it is the guest's own page in a phone, filling in as they type. Who's on the door, a new date, postpone, cancel and the next one are all on that page.
+- **Tickets:** for the room, to watch online, or free for a meetup (one press, nothing asked, the room's limit kept). Sold out is said before anyone pays. A gig that moves keeps its tickets.
+- **Paying:** by card (Stripe, with Apple Pay and Google Pay) or in Bitcoin (any Lightning or Cashu wallet, or the wallet in the page). One payment, one ticket, even if the tab closes or the signal drops halfway.
+- **The door:** the QR is signed again every 10 seconds, and each ticket gets in once. Helpers open the door phone from a link, with no app. With no signal the phone checks each ticket itself, and sends it once it can. A call for help reaches the organiser, and there's a practice where nothing counts.
+- **The bar:** a drink on the artist in the ticket's price, poured once from the same QR.
+- **Keeping the ticket:** saved with a passkey, it opens on the guest's other phones. A reminder goes in Apple Wallet, Google Wallet or an open-source wallet app.
+- **The show page:** the picture, the chat, a tip goal and the fan's wallet on one page, on a laptop or a phone, full screen both ways up. Free with tips, one price, or by the minute. Add sats without leaving the show; what's left goes back to the fan's own wallet. A replay for whoever paid, or for a price.
+- **The chat:** tips by card or in sats, with a comment. Moderators by invite, with an Undo. Slurs and the artist's own list are kept out, and comments need a tip while no moderator is on.
+- **The artist's side:** signed in with a passkey, with 12 words to win the gig back after a lost phone. Producers and moderators never see the takings. The night's money moves out in one press.
 - **Agents:** an AI agent can buy a ticket with no checkout page (below).
-- **A real mint per stage**, by invite, and Send to my Lightning wallet from Takings.
-- **A moved gig keeps its tickets.** A [Privacy page](https://thenutpub.com/privacy) in plain words.
+- **[Support](https://thenutpub.com/support)** and **[Privacy](https://thenutpub.com/privacy)**, in plain words.
 
-### Next, before the first free meetup
+### Next
 
-- Postpone and Cancel, with a real Support page
-- Plan gig, tidied up
-- A rehearsal at home, someone else on the door with the card alone
-- An Online Safety Act risk assessment for the chat (Thu 21 Jan)
+- A rehearsal with somebody else on the door
+- An Online Safety Act risk assessment for the chat
+- A new front page
 
 ---
 
 ## An agent buys a ticket
 
-The gig names its price with an HTTP 402, the agent pays in ecash, and it's in: no browser, no account. This one buys gig 1's Watch online ticket with test ecash. Start gig 1 on thenutpub.com, then give the script your stage's address. Needs Node.js 22 or later.
+The gig names its price with an HTTP 402, the agent pays in ecash, and it's in: no browser, no account. This one buys gig 1's Watch online ticket with test ecash. Start gig 1 on [the front page](https://thenutpub.com), then give the script your stage's address. Needs Node.js 22 or later.
 
 ```bash
 git clone https://github.com/rajesh-taylor/nutpub && cd nutpub && npm install
@@ -122,7 +121,6 @@ Every price is an HTTP 402 (NUT-24). The browser wallet pays with ecash locked t
 | NUT-07 | Whether a coin is spent |
 | NUT-10 · NUT-11 | Locking each payment to its owner |
 | NUT-12 | Every coin checked for the mint's signature; the gig's proof that it signed the ticket |
-| NUT-16 *(proposed)* | Animated QR codes |
 | NUT-18 | Payment requests |
 | NUT-24 | HTTP 402: tickets, each 10 seconds of video, tips, replays |
 | NIP-07 · 46 · 44 · 98 | Nostr sign-in, from an extension or a signer app |
@@ -136,15 +134,15 @@ Every price is an HTTP 402 (NUT-24). The browser wallet pays with ecash locked t
 | Ed25519 · HKDF-SHA256 | The 12 words win a gig back after a lost or stolen device |
 | Stripe Connect *(test mode)* | Card tickets and tips as direct charges on the artist's own Stripe account; a signed webhook; Apple Pay and Google Pay |
 
-Built on [Coco](https://github.com/cashubtc/coco) and [cashu-ts](https://github.com/cashubtc/cashu-ts). The NUT-16 encoder is cashu-ts's own, from pull request [#1309](https://github.com/cashubtc/cashu-ts/pull/1309), unchanged in `vendor/cashu-ts-nut16`, with the spec's test vectors as tests.
+Built on [Coco](https://github.com/cashubtc/coco) and [cashu-ts](https://github.com/cashubtc/cashu-ts).
 
 ```
 client/    browser code: the ticket page, the fan's page, Show Time, wallets
 public/    pages, styles, fonts
 server/    the Worker: tickets, the door, the bar, the 402 gate, card payments, photos, takings, stages
-scripts/   the agent that buys a ticket, the page check, the live check, set-up helpers
-test/      node:test suites (including the NUT-00, NUT-12, NUT-16, BIP-39, BIP-340 and NIP-44 vectors)
-vendor/    cashu-ts's NUT-16 encoder, unchanged
+scripts/   the agent that buys a ticket, the browser checks, the live check, set-up helpers
+test/      node:test suites, 1,017 tests (including the NUT-00, NUT-12, NUT-16, BIP-39, BIP-340 and NIP-44 vectors)
+vendor/    cashu-ts's NUT-16 encoder (from its pull request #1309), unchanged and tested, on no page today
 ```
 
 ---
@@ -164,7 +162,7 @@ npm run live-check                                            # the live site, b
 
 - **Media:** the clips and photos aren't in the repo. `scripts/cut-set.sh <video> [name]` cuts a video into 10-second pieces; photos go in `public/img/`.
 - **Secrets:** `npx wrangler secret put <NAME>`; the names are in `wrangler.jsonc`.
-- **Every page in both engines:** `npm run pages` opens each page in Chromium and WebKit against the local server and fails on any script error or failed request.
+- **Every page in both engines:** `npm run pages` opens and presses through the pages in Chromium and WebKit against the local server; `npm run loads` times how long each one takes to come.
 
 The btc++ Berlin hackathon build (October 2026): [rajesh-taylor/nutpub-btcppberlin26](https://github.com/rajesh-taylor/nutpub-btcppberlin26).
 
@@ -191,27 +189,25 @@ The btc++ Berlin hackathon build (October 2026): [rajesh-taylor/nutpub-btcppberl
 
 ---
 
-## The honest list (as of 20 Dec 2026)
+## The honest list (as of 30 Dec 2026)
 
-The NutPub is a working concept in test mode, not a production service yet.
+**What's real today:** free tickets for the room, on an invited artist's stage. A price, a live stream and tips are there to try, each marked Demo, with test sats and Stripe's test mode. No paid night has run on it yet.
 
 **Limits:**
-- Test sats and Stripe's test mode on the demo gigs. A real mint per stage is by invite.
 - Ecash is a claim on its mint. The NutPub never holds the sats, but if a mint fails, sats not yet moved go with it.
 - A card ticket means Stripe knows the card holder. Paying in Bitcoin is the private way.
 - The web host sees each visitor's internet address, as with any site; the NutPub keeps no record of it.
-- Google Pay hasn't been tried on a real device yet.
+- A ticket that wasn't saved can't be found again. There's no name to look it up by.
+- Google Pay hasn't been tried on a real phone yet.
 - Locally, the practice stages (`<id>.localhost`) need Wrangler to pass the request's own host through; the newest Wrangler rewrites it to the route's.
 
 **What went wrong on the way:**
 - **Move to my phone** (21 Nov) was built and deployed before I timed it: a phone wallet took 15 to 25 seconds to read the animated QR. It came out the same day.
-- **Two Nostr NIPs were listed before they were built** (21 Nov). Built and planned now sit apart on the Kitchen.
-- **Undo didn't bring a line back** on fans' chats (23 Nov). Lines that come back are now sent again.
-- **Cellar sent an artist through Stripe's pages twice** (26 Nov): it read Stripe's minute of checking as unfinished. It now waits.
-- **The door switch could sit off under a drink on the artist** (8 Dec), so the bar had no QR to scan. A ticket with a drink now always has the door on.
-- **A £1 test ticket's Apple Pay sheet said £5** (8 Dec): the sheet only took tip amounts. It now shows the ticket's own price.
-- **A gig moved after its date had passed lost its tickets** (found 19 Dec, before any real night). Plan gig now asks whether it went ahead; *No, it moved* keeps every ticket.
-- **Stripe's script loaded as a paid ticket page opened** (8 to 20 Dec), so Stripe saw fans who then paid in Bitcoin. It was there to make Pay by Card open at once. It now loads only when Pay by Card is pressed.
+- **Stripe's script loaded as a paid ticket page opened** (8 to 20 Dec), so Stripe saw fans who then paid in Bitcoin. It now loads only when Card is pressed.
+- **A gig moved after its date had passed lost its tickets** (found 19 Dec). Plan gig now asks whether it went ahead, and a gig that moved keeps every ticket.
+- **A paid gig whose stream hadn't come in would have played a film and charged for it** (found 30 Dec). Now nothing plays, sells or is charged until the artist's own stream is there.
+
+Each was found before any real night.
 
 ---
 
