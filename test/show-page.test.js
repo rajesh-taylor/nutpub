@@ -129,6 +129,17 @@ test('the demos’ words and sats stay on the demos', () => {
   for (const bit of ['W.on, hidden: !TRY', 'part.skip.hidden = !TRY']) assert.ok(js.includes(bit), bit);
 });
 
+// ---- Words (part 2). In a real browser, with a mod beside the fan: scripts/show-page.js ONLY=chat.
+test('a real gig’s words are sent and kept; a demo visitor’s never leave the page', async () => {
+  await k.on(() => people(night('free', NONE, { tipWords: false }))); const { pass } = await k.call('POST', '/api/pass'); await k.on(() => kv.set('stage', 'open'));
+  const sent = await k.call('POST', '/api/message', { 'X-Pass': pass }, { text: 'Louder please' }); assert.equal(sent.status, 200, sent.text);
+  const [m] = (await k.call('GET', '/api/tick?after=0', { 'X-Pass': pass })).messages; assert.deepEqual([m.text, m.mine], ['Louder please', true]);
+  const js = readFileSync('client/viewer/chat.js', 'utf8'); const say = js.slice(js.indexOf('async function comment('));
+  assert.ok(say.indexOf('TRY.wrote(') > 0 && say.indexOf('TRY.wrote(') < say.indexOf("fetch('/api/message'"), 'a demo stops before the server');
+  const row = readFileSync('client/viewer/tiprow.js', 'utf8'); assert.match(row, /'\/api\/card-tip\/demo'[^\n]*JSON\.stringify\(\{ pence: p \}\)/); // a demo's card tip: how much, never the words
+  assert.match(row, /if \(TRY\) \{[\s\S]*?return pay\.focus\([\s\S]*?stripeFields\(cardTipsOn\)/); // and Stripe's own form on a real gig alone
+});
+
 // ---- There from the first moment (server/standing.js; Rajesh 29 Dec: a page appears whole, never an empty background first).
 const firstOf = (html) => JSON.parse(html.match(/<script type="application\/json" id="w-first">([\s\S]*?)<\/script>/)[1]);
 test('the page comes with its picture, name and place in it, and the first two answers; a name is only ever words', async () => {

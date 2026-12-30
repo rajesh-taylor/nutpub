@@ -1,6 +1,6 @@
 // A comment on the new show page (dg01e3): a face, the name with the tip at its right, the words under it. Every word is set as
 // text, never as HTML. No Nostr profile pictures: they'd load from strangers' servers, which would then see every fan's address.
-import { TRY, show } from '../viewer.js';
+import { show } from '../viewer.js';
 import { inFiat, fiat } from './money.js';
 import { CUP, WHISTLE, colourOf, glass, level } from './pints.js';
 import { DEMO_WORDS as W } from '../demo.js';
@@ -15,7 +15,7 @@ const BIG = { sats: 1000, pence: 200 }; // a soft tint from here
 // m: one of the server's messages; words: its text, ready to go in (a mod's with its links).
 export function line(m, words) {
   const li = el('li', 'fx');
-  const mine = !!(TRY && m.mine && !m.nostr);
+  const mine = !!(m.mine && !m.nostr && !m.mod); // their own name says it's theirs already
   const who = mine ? W.you : m.who;
   const face = el('b', 'fc');
   const artist = m.mod && m.who === show.artist;
@@ -41,6 +41,7 @@ export function line(m, words) {
   if (m.pence >= BIG.pence) li.classList.add('big', 'c');
   const said = el('span', 'words');
   said.append(...words);
+  if (!said.textContent) li.classList.add('bare'); // a tip with no words: one line
   li.append(face, el('div', ''));
   li.lastElementChild.append(top, said);
   return li;

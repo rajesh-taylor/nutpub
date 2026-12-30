@@ -2,7 +2,7 @@
 // out again. A laptop: the picture, the name, the goal beside the wallet, and the chat down the right. A phone: the picture, the
 // name, then Chat, Goal, Wallet and ••• in tabs. The older page's own parts stay on it, hidden, until it goes (sp01). Before there's
 // anything to play: waiting.js. A ticket to the room: atdoor.js. Looks: public/watch.css, in place of app.css.
-import { TRY, testMoney, byMinute, demoCard, show, health, colours, opensAt, opened, skew, liveOn, freeLeft, tipped } from '../viewer.js';
+import { TRY, testMoney, byMinute, demoCard, cardTipsOn, show, health, colours, opensAt, opened, skew, liveOn, freeLeft, tipped } from '../viewer.js';
 import { $, AS, KEEP } from './base.js';
 import { wallet, balance, paidFetch, refusal, trouble } from './wallet.js';
 import { inFiat, fiat, cash, SYMBOL, unit, rate, turnTo } from './money.js';
@@ -112,7 +112,7 @@ function drawWallet() {
   part.keep.classList.toggle('going', remains.state === 'going');
   part.move.classList.toggle('primary', now);
   part.add.classList.toggle('primary', byMinute && freeNow() <= 0 && !spare && !adds.on && !(over && out?.note)); // nothing plays without them
-  if (!part.line.dataset.said) part.line.textContent = now ? YOURS : have ? '' : byMinute ? (out?.note || count.spent ? '' : freeNow() > 0 ? '' : FIRST) : demoCard ? 'Tip by card, or add sats to tip in Bitcoin.' : 'Add sats to tip in Bitcoin.';
+  if (!part.line.dataset.said) part.line.textContent = now ? YOURS : have ? '' : byMinute ? (out?.note || count.spent ? '' : freeNow() > 0 ? '' : FIRST) : demoCard || cardTipsOn ? 'Tip by card, or add sats to tip in Bitcoin.' : 'Add sats to tip in Bitcoin.';
   part.line.hidden = !part.line.textContent;
   $('tab-balance').textContent = have ? (inFiat() ? fiat(have) : plain(have)) : '';
   if (byMinute) countIs();

@@ -60,7 +60,8 @@ export function cardStart1() {
   cardTicketPence = cardTipsOn && cardTicketsOn ? (AS === 'home' ? cardTicketsOn.home : cardTicketsOn.room) : null;
   // The gig's two card tip amounts (Plan gig, session 82): whole pounds; £5 and £10 when the artist left them empty.
   const cardTipAmounts = (show.cardTip || []).filter((n) => Number.isInteger(n)).map((n) => n * 100);
-  if (cardTipsOn && !WATCH) import('../cardtip.js').then(({ cardTips, cardWords, resumeTip }) => {
+  if (cardTipsOn && WATCH) import('../cardtip.js').then(({ resumeTip }) => resumeTip({ keep: KEEP, artist: show.artist })); // the new show page's box is its own (tiprow.js)
+  else if (cardTipsOn) import('../cardtip.js').then(({ cardTips, cardWords, resumeTip }) => {
     cardBox = cardTips({ row: $('tip-btns'), button: $('card-tip'), also: [$('goal-card')], ...cardTipsOn, artist: show.artist, headers: cardHeaders,
       paid: cardPaid, keep: KEEP, ...(cardTipAmounts.length ? { amounts: cardTipAmounts } : {}) });
     byCard = cardWords({ form: $('say'), text: $('say-text'), amount: $('say-sats'), unit: $('say-unit'), ...cardTipsOn, artist: show.artist,
@@ -81,4 +82,4 @@ export function cardStart2() {
   });
 }
 
-export { cardPaid, cardHere, byCard, cardBox, cardTicketBox, refundSaid, refundLine };
+export { cardPaid, cardHeaders, cardHere, byCard, cardBox, cardTicketBox, refundSaid, refundLine };

@@ -259,6 +259,14 @@ export function btcRefusal(e = {}, { kept = false } = {}) {
 // code is as big as the ticket allows). The bar: once in, with a Bar collab's drink waiting.
 export const SHOW_AT = { door: 'Show at the door', bar: 'Show at the bar' };
 
+// A room ticket's way to the chat and the tips (sp01): once its holder is in, or from the doors where nobody checks tickets. ''
+// for none: before that, after the night, and a free place's night, which has neither. now: UK "YYYY-MM-DDTHH:MM".
+export function chatPress({ show = {}, stage = '', now = '', inside = false }) {
+  if (isFree(show) || nightIsOver(show, stage, now)) return '';
+  const opens = `${show.date}T${show.doors || show.streams || '00:00'}`;
+  if (!(show.door?.on ? inside : !!show.date && now >= opens)) return '';
+  return show.comments === false ? `Tip ${show.artist || 'the artist'}` : 'Chat and tip';
+}
 // What a bought ticket says to do next (Rajesh, tp03 part 2). A room ticket with the door check: its door QR from the
 // moment of buying, with the QR's own lines (no QR read as "wait for an email"; it was the day before, session 75).
 // A Watch online ticket: when and where it plays; once it has started, Watch now. now: UK "YYYY-MM-DDTHH:MM".

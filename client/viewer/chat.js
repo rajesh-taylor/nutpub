@@ -1,6 +1,6 @@
 // The gig page's live chat: the stretch goal, links, the mod bar, the pinned line, the messages and sending one.
 import { ask } from '../ask.js';
-import { TRY, demoCard, tipped, MOD, show, opened, stage, modH, free, tippedHere, tick, pass } from '../viewer.js';
+import { TRY, demoCard, cardTipsOn, tipped, MOD, show, opened, stage, modH, free, tippedHere, tick, pass } from '../viewer.js';
 import { paidFetch, refusal, trouble, balance } from './wallet.js';
 import { body } from './layout.js';
 import { byCard } from './card.js';
@@ -15,7 +15,8 @@ import { goalCard } from './goal.js';
 import { cheerFor } from './goalstep.js';
 import { line, cheerLine } from './lines.js';
 import { feedBox, comments, glint } from './watch.js';
-import { tipRowStart, note } from './tiprow.js';
+import { tipRowStart, note, tipFirst } from './tiprow.js';
+import { modRow, modLine, undone } from './modtools.js';
 import { giftIs, gifted, wordsWithIt } from './gift.js';
 import { pick } from '../badges.js';
 
@@ -93,6 +94,11 @@ function withLinks(text) {
 // The mod's strip over the chat (their name, slow mode), and the line guests see while slow mode is on. busy: a busy
 // chat turned it on by itself (session 55c).
 function modBar(slow, busy = false) {
+  if (WATCH) { // the new show page: its own row (modtools.js), and a guest reads it in the comment box
+    $('im-mod').hidden = !!MOD || !STAGE_ID || (top !== self && !TRY) || show.comments === false;
+    if (MOD) modRow(slow); else if (SLOW !== !!slow) { SLOW = !!slow; textHint(); }
+    return;
+  }
   $('slow-note').hidden = !slow || !!MOD;
   $('slow-note').textContent = busy ? 'Busy chat: one message every 30 seconds.' : 'Slow mode: one message every 30 seconds.';
   $('mod-bar').hidden = !MOD;
@@ -118,6 +124,7 @@ function pin(text = '') {
 // Session 55c: comments need a tip (the artist's With a tip on Plan gig, mods or not since tp04; on for a free
 // stream). The note over the chat says so, and ➤ with words and no sats asks for the tip instead of sending.
 let TIP_ONLY = null;
+let SLOW = false;
 function tipWords(on) {
   on = !!on && !MOD;
   if (on === TIP_ONLY) return;
@@ -126,7 +133,8 @@ function tipWords(on) {
   textHint();
 }
 // Full screen has no room for the note over the chat: there the box itself says a comment needs a tip.
-function textHint(full = body.classList.contains('full')) { $('say-text').placeholder = gifted() ? 'Say something with it' : TIP_ONLY && full ? 'Your comment, with a tip' : 'Your comment'; }
+// The new show page has no note over the chat at all: the box says it, and slow mode where there's room.
+function textHint(full = body.classList.contains('full')) { $('say-text').placeholder = gifted() ? 'Say something with it' : TIP_ONLY && (full || WATCH) ? 'Your comment, with a tip' : SLOW && !full ? 'Your comment, one every 30 seconds' : 'Your comment'; }
 const TIP_FIRST = 'Add a tip to send it: 21 sats or more.';
 // Session 58 (Rajesh 23 Nov): gig 3's phone on Show Time holds its chat still until the fan's hello with a tip has gone:
 // nothing new comes in while they read and type. Held lines aren't lost: the next tick after asks from the same place.
@@ -135,14 +143,21 @@ let firstTime = true;
 const ownLine = (m) => comments.mine(line(m, [m.text])); // a demo visitor's comment, drawn here (try.js)
 // The new show page (dg01e3): the visitor's own line at once, everybody else's one by one (glide.js).
 function watchChat(r) {
-  const fresh = r.messages.filter((m) => m.id > lastMsg);
-  const others = [];
-  for (const m of fresh) {
-    lastMsg = Math.max(lastMsg, m.id);
-    const own = !!(TRY && m.mine);
-    const text = own ? TRY.kept() || m.text : m.text;
-    const li = line(m, m.mod ? withLinks(text) : [text]);
+  const draw = (m, text = m.text) => {
+    const li = line(m, m.mod ? withLinks(text) : [text]); // only a mod's links are links
     li.dataset.id = m.id;
+    if (MOD) modLine(li, m);
+    return li;
+  };
+  const others = [];
+  for (const m of r.messages) {
+    if (m.id <= lastMsg) { // drawn already, or brought back by an Undo: older than the last, so in its place
+      if (m.back && !feed.querySelector(`[data-id="${m.id}"]`)) { undone(m.id); comments.back(draw(m)); }
+      continue;
+    }
+    lastMsg = Math.max(lastMsg, m.id);
+    const own = !!m.mine && !firstTime; // at once; a page just opened has them where they were
+    const li = draw(m, TRY && m.mine ? TRY.kept() || m.text : m.text);
     if (m.sats && !firstTime) glint();
     if (own) comments.mine(li); else others.push(li);
   }
@@ -291,16 +306,18 @@ export async function tipSats(n) {
 export async function comment(text) {
   if (TRY) return TRY.wrote(text);
   const box = $('say-sats');
-  if (TIP_ONLY) { thank(TIP_FIRST); box.focus(); return; } // nothing sent, nothing paid
-  const r = await fetch('/api/message', { method: 'POST', headers: { 'X-Pass': pass, ...modH(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  if (TIP_ONLY) { if (WATCH) return tipFirst(); thank(TIP_FIRST); box.focus(); return; } // nothing sent, nothing paid
+  const r = await fetch('/api/message', { method: 'POST', headers: { 'X-Pass': pass, ...modH(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) }).catch((e) => { if (WATCH) return null; throw e; });
+  if (!r) return note('No signal. Press again.');
   if (r.ok) { sayBox.clear(); todoMark('hello'); tick().catch(() => {}); return; }
   const why = await r.json().catch(() => ({}));
+  if (WATCH) { if (why.error !== 'tip_words') return note(why.detail || 'That didn’t send. Press again.'); tipWords(true); return tipFirst(); }
   if (why.error === 'tip_words') { tipWords(true); thank(TIP_FIRST); box.focus(); } else if (why.error === 'not_welcome') thank(why.detail); else say(why.detail || 'Not sent.');
 }
 
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function chatStart2() {
-  if (WATCH) return tipRowStart({ takesCard: demoCard });
+  if (WATCH) return tipRowStart({ takesCard: demoCard || !!cardTipsOn });
   // The comment box: words, sats or both. Enter (or Send) sends them together; no sats is a free comment.
   $('say').onsubmit = async (e) => {
     e.preventDefault();
@@ -323,4 +340,4 @@ export function chatStart2() {
   };
 }
 
-export { ownLine, sent, lastMsg, chat, lastGoal, goal, feed, sayBox, said, textHint };
+export { ownLine, sent, lastMsg, chat, lastGoal, goal, feed, sayBox, said, textHint, pin, pinNow, modBar };

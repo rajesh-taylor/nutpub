@@ -1,9 +1,9 @@
-// The goal on the new show page (dg01e3, drawn in dg01e picture 4). Two goals are one line from nothing to the last, with a glass
-// standing on it at each: a half at the first, a pint at the second. One goal is one pint at the end of its card. The words over
-// the line are the next goal's. A goal met says Cheers! once; the last one's pint runs over and stays that way.
+// The goal on the new show page (dg01e3; one glass since sp01, Rajesh's idea, drawn in design/sp01). One line from nothing to the last
+// goal, and one pint on it: empty at the left, it moves right and fills as tips come, and it's full at the end. A mark on the line is
+// the first of two. The words over the line are the next goal's. A goal met says Cheers! once; at the last the pint runs over and stays.
 import { inFiat, cash, turnOver } from './money.js';
 import { glass, pint, level } from './pints.js';
-import { CHEERS, goalStep } from './goalstep.js';
+import { CHEERS, goalStep, goalTitle } from './goalstep.js';
 
 const CHEER_MS = 4000;
 const plain = (n) => Number(n).toLocaleString('en-GB');
@@ -19,12 +19,10 @@ const $$ = (s) => card.querySelector(s);
 export function goalStart(section, button) { card = section; tab = button; }
 
 function build(list) {
-  const one = list.length === 1;
-  card.classList.toggle('one', one);
-  card.innerHTML = one
-    ? `<div class="g-one"><div><h2 class="g-name"></h2><div class="g-line"><i></i></div><p class="g-sums"><button type="button" class="g-sum"></button><span class="g-other"></span></p><p class="g-thanks" hidden></p></div>${pint('p2')}</div>`
-    : `<div class="g-top"><h2 class="g-name"></h2><button type="button" class="g-sum"></button></div><div class="g-two"><div class="g-stand">${glass('p1')}${pint('p2')}</div><div class="g-line"><i></i></div><p class="g-foot"><span class="g-other"></span><b class="g-mid"></b><b class="g-end"></b></p></div><p class="g-thanks" hidden></p>`;
-  if (!one) card.style.setProperty('--first', `${(list[0].at / list[1].at) * 100}%`);
+  const two = list.length > 1;
+  card.innerHTML = `<h2 class="g-title"></h2><div class="g-top"><span class="g-name"></span><button type="button" class="g-sum"></button></div><div class="g-stand">${pint('p2')}</div>`
+    + `<div class="g-line"><i></i>${two ? '<b class="g-tick"></b>' : ''}</div><p class="g-foot"><span class="g-other"></span>${two ? '<span class="g-mid"></span>' : ''}<span class="g-end"></span></p><p class="g-thanks" hidden></p>`;
+  if (two) card.style.setProperty('--first', list[0].at / list[1].at);
   $$('.g-sum').onclick = turnOver; // the goal's amount is a switch too: sats or £, all over the page
   $$('.g-sum').title = 'Sats or £';
   tab.querySelector('.gls')?.remove();
@@ -56,26 +54,21 @@ export function goalCard(tipped, goals, thanks) {
   }
   state = s.met;
   const money = inFiat();
-  const glasses = [...card.querySelectorAll('.gls')];
-  glasses.forEach((g, i) => level(g, s.parts[i]));
+  card.style.setProperty('--along', s.along); // where the glass stands, and the gold under it (watch.css)
+  card.classList.toggle('none', !s.along); card.classList.toggle('all', s.last);
+  level(pintIs, s.along);
   pintIs.classList.toggle('over', s.last);
-  card.classList.toggle('wait', s.list.length > 1 && !s.met);
-  $$('.g-line i').style.width = `${s.along * 100}%`;
+  $$('.g-title').textContent = goalTitle(s.list.length, cheering ? s.met - 1 : s.met);
   $$('.g-name').textContent = s.last || cheering ? CHEERS : s.next.label;
-  if (s.list.length === 1) {
-    $$('.g-sum').textContent = s.last ? read(tipped) + (money ? '' : ' sats') : of(tipped, s.next.at, money);
-    $$('.g-other').textContent = s.last ? (money ? `${plain(tipped)} sats` : pounds(tipped)) : of(tipped, s.next.at, !money);
-  } else {
-    $$('.g-sum').textContent = s.last ? '' : cheering ? read(cheering.at) + (money ? '' : ' sats') : of(tipped, s.next.at, money);
-    $$('.g-other').textContent = money ? `${plain(tipped)} sats` : pounds(tipped);
-    $$('.g-mid').textContent = read(s.list[0].at);
-    $$('.g-end').textContent = read(s.list[1].at);
-    $$('.g-foot').hidden = s.last && !!thanks; // the artist's own line takes its place
-  }
+  $$('.g-sum').textContent = s.last || cheering ? read(s.last ? tipped : cheering.at) + (money ? '' : ' sats') : of(tipped, s.next.at, money);
+  $$('.g-other').textContent = money ? `${plain(tipped)} sats` : pounds(tipped);
+  $$('.g-end').textContent = read(s.list.at(-1).at);
+  if ($$('.g-mid')) { $$('.g-mid').textContent = read(s.list[0].at); $$('.g-mid').classList.toggle('met', s.met > 0); }
+  $$('.g-foot').hidden = s.last && !!thanks; // the artist's own line takes its place
   plusOn();
   $$('.g-thanks').textContent = thanks || '';
   $$('.g-thanks').hidden = !(s.last && thanks);
-  level(tab.querySelector('.mini'), s.last ? 1 : s.part);
-  tab.querySelector('span').textContent = `Goal ${money ? pounds(tipped) : tipped < 1000 ? tipped : `${+(tipped / 1000).toFixed(tipped < 1e4 ? 1 : 0)}k`}`;
+  level(tab.querySelector('.mini'), s.along);
+  tab.querySelector('span').textContent = `Goal ${money ? pounds(tipped) : tipped < 1000 ? tipped : tipped < 1e6 ? `${+(tipped / 1000).toFixed(tipped < 1e4 ? 1 : 0)}k` : `${+(tipped / 1e6).toFixed(1)}M`}`;
   return s.now.filter((g) => g !== s.list.at(-1));
 }

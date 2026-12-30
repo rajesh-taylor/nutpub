@@ -47,14 +47,14 @@ export async function applyHidden() {
   const list = JSON.stringify([...passes]);
   // Session 56: lines coming back (Undo, Stop) are older than fans' last line, so their chats would never ask for them
   // again; the tick sends them for 2 minutes (messages.js chatSince), and each chat puts them back in their place.
-  const back = await all('SELECT id FROM messages WHERE deleted = 2 AND pass NOT IN (SELECT value FROM json_each(?))', list);
+  const back = await all("SELECT id FROM messages WHERE deleted = 2 AND COALESCE(pass, '') NOT IN (SELECT value FROM json_each(?))", list);
   if (back.length) {
     const at = Date.now();
     await kv.set('chatBack', [...(await kv.get('chatBack', [])).filter((x) => x.at > at - BACK_MS), ...back.map(({ id }) => ({ id, at }))].slice(-100));
   }
   await batch([
     sql('UPDATE messages SET deleted = 2 WHERE deleted = 0 AND mod IS NULL AND pass IN (SELECT value FROM json_each(?))', list),
-    sql('UPDATE messages SET deleted = 0 WHERE deleted = 2 AND pass NOT IN (SELECT value FROM json_each(?))', list),
+    sql("UPDATE messages SET deleted = 0 WHERE deleted = 2 AND COALESCE(pass, '') NOT IN (SELECT value FROM json_each(?))", list),
   ]);
 }
 
@@ -114,6 +114,7 @@ export function mountChat(route, admin, crew) {
       list.push({ id: randomHex(6), pass: m.pass, pubkey, who: m.nostr || guest(m.pass), at: now() });
       await kv.set('quiet', list.slice(-200));
     }
+    c.hushed = list.find((x) => x.pass === m.pass).id; // for the show page's own Undo (sp01)
     await applyHidden();
     return null;
   };
@@ -154,7 +155,14 @@ export function mountChat(route, admin, crew) {
     return json(await state(c));
   });
   // A mod's 🔇 on the gig page, or Quiet on the Mod page: the same Quiet. Undo: Show Time's, or the Mod page's (above).
-  route('POST', '/api/mod/quiet', asMod, quiet, async (c) => json({ ok: true, ...(await modState(c)) }));
+  route('POST', '/api/mod/quiet', asMod, quiet, async (c) => json({ ok: true, hushed: c.hushed, ...(await modState(c)) }));
+  // A mod's Undo on a line they took down (sp01): held back like a quiet phone's, then let out as one is, so a line of somebody
+  // who's quiet tonight stays theirs alone and every other goes back in its place in every chat.
+  route('POST', /^\/api\/mod\/messages\/(?<id>\d+)\/back$/, asMod, async (c) => {
+    await run('UPDATE messages SET deleted = 2 WHERE id = ? AND deleted = 1', Number(c.params.id));
+    await applyHidden();
+    return json({ ok: true });
+  });
 
   // Cellar: the artist's own words to keep out, and their Nostr mute list.
   route('GET', '/api/admin/chat-words', admin, async () => json({ words: await kv.get('chatWords', []) }));

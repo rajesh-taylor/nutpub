@@ -133,8 +133,8 @@ function demoFields() {
 // every payment). Rajesh 3 Dec's line: "£5 sent. Thanks for supporting Frankie Peroni’s gig."
 // A card tip's id, kept until it's checked (session 82): a tab closed just after paying still hears about it.
 const tipKey = (keep) => `nutpub-cardtip${keep}`;
-const holdTip = (keep) => (id) => { try { localStorage.setItem(tipKey(keep), JSON.stringify({ id, at: Date.now() })); } catch {} };
-const dropTip = (keep) => { try { localStorage.removeItem(tipKey(keep)); } catch {} };
+export const holdTip = (keep) => (id) => { try { localStorage.setItem(tipKey(keep), JSON.stringify({ id, at: Date.now() })); } catch {} };
+export const dropTip = (keep) => { try { localStorage.removeItem(tipKey(keep)); } catch {} };
 // On the next visit: a tip paid, then the tab closed before the page heard (Stripe's note landed it): said once.
 export async function resumeTip({ keep = '', artist }) {
   let held = null;

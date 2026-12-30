@@ -404,12 +404,12 @@ const layout = () => {
 };
 // Full screen, playing: the bars fade after 3 seconds without the mouse (or a tap), as on YouTube.
 let idle = 0;
-const HOVER = matchMedia('(hover: hover)').matches ? '.bar:hover' : '.none'; // a phone's last tap goes on counting as a hover
+const HOVERS = matchMedia('(hover: hover)').matches; // a phone's last tap goes on counting as a hover
 function wake() {
   document.body.classList.remove('idle');
   clearTimeout(idle);
   idle = setTimeout(() => {
-    const busy = !$('own-form').hidden || $('player').querySelector(HOVER) || busyFull();
+    const busy = !$('own-form').hidden || (HOVERS && $('player').querySelector('.bar:hover')) || busyFull();
     if (document.body.classList.contains('full') && playing && !busy) document.body.classList.add('idle');
     else if (document.body.classList.contains('full')) wake();
   }, 3000);

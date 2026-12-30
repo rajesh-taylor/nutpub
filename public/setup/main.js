@@ -88,7 +88,7 @@ function fill(s) {
   refresh();
 }
 
-// The second stretch goal shows once it's filled in or + Add a stretch is pressed (two at most, Rajesh 13 Nov).
+// The second stretch goal shows once it's filled in or + Add a stretch goal is pressed (two at most, Rajesh 13 Nov).
 let secondGoal = false;
 function drawGoals() {
   const two = secondGoal || !!(show.goals?.[1]?.label || show.goals?.[1]?.at);

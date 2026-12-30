@@ -1,6 +1,8 @@
 // The room's tippers screen (/longy/screen): for the venue's big screen. Tonight's top three tippers (the server adds
 // them up, ?top=1), then the chat as it comes in: handle · sats · words, newest at the bottom (session 45). The gig page's one request,
 // /api/tick, at the pace it asks for; a message a moderator deletes goes from here too. Comments off: tips only, no words.
+import { goalTitle } from './viewer/goalstep.js';
+
 const $ = (id) => document.getElementById(id);
 const SHOWN = 12; // fit() keeps what fits: the newest, real lines before scripted ones (session 45)
 let after = 0;
@@ -78,6 +80,7 @@ function goals(tipped, all, thanks) {
   // and Superfans get the room. Only the artist's thanks stays, if there is one.
   $('goals').hidden = allMet && !done;
   $('goals').classList.toggle('thanks-only', done);
+  $('goal-title').textContent = goalTitle(list.length, list.filter((g) => tipped >= g.at).length); // the names on the show page
   $('goal-sum').textContent = allMet ? `${short(tipped)} sats · all met` : `${short(tipped)} / ${short(next.at)} sats`;
   $('thanks').hidden = !done;
   $('thanks').textContent = done ? thanks : '';

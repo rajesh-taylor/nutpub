@@ -7,11 +7,11 @@ export function goalStep(state, tipped, goals) {
   const list = goals.filter((g) => g.label && g.at > 0).sort((a, b) => a.at - b.at).slice(0, 2);
   const met = Math.max(state ?? 0, list.filter((g) => tipped >= g.at).length);
   const now = state === null ? [] : list.slice(state, met);
-  const from = met ? list[met - 1].at : 0;
   const next = list[met] || null;
   return { list, met, now, next, last: list.length > 0 && met === list.length,
-    parts: list.map((g, i) => { const low = i ? list[i - 1].at : 0; return Math.max(0, Math.min(1, (tipped - low) / (g.at - low))); }),
-    part: next ? Math.max(0, (tipped - from) / (next.at - from)) : 1, along: list.length ? Math.min(1, tipped / list.at(-1).at) : 0 };
+    along: list.length ? Math.min(1, tipped / list.at(-1).at) : 0 };
 }
+// What the card calls it (Rajesh, 30 Dec): the first is the tip goal, the one past it the stretch goal. The artist's own words go under it.
+export const goalTitle = (count, met) => (count > 1 && met > 0 ? 'Stretch goal' : 'Tip goal');
 // Its line in the chat, made from the goal's own name, so the artist writes nothing extra. Never when, or what comes next.
 export const cheerFor = (label) => `${CHEERS} ${String(label).trim().replace(/[.!?…]+$/, '')} it is.`;

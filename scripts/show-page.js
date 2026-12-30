@@ -2,7 +2,7 @@
 // somebody in the room and somebody at home, in every main phone's real window and on laptops' windows. In each: nothing wider than the
 // window, the words on the picture inside it, the ticket whole with its way back in sight, the comment box in sight on a phone, and one
 // amber press at most. Then a ticket to the room from the page to the bar: the QR, the word, let in, the drink, poured, gone.
-//   SITE=http://localhost:8791 node scripts/show-page.js       (ENGINES=webkit; SHOTS=<folder>; ONLY=pay|room|home). Test sats only. No sound.
+//   SITE=http://localhost:8791 node scripts/show-page.js       (ENGINES=webkit; SHOTS=<folder>; ONLY=pay|room|home|chat|card|goal). Test sats only. No sound.
 import http from 'node:http';
 import net from 'node:net';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -87,7 +87,64 @@ async function run(engine) {
         (async () => { const n = await night({ artist: LONG, venue: 'The Old Railway Tavern and Assembly Rooms', stream: { mode: 'free' }, date: ukDay(12) }, ''); const p = await open(); await go(p, n.at('?new&as=home')); ok(`${engine}: 12 days to go`, /^Live in/.test(await p.locator('.b4').innerText())); await each(p, 'countdown-long'); })(),
         (async () => { const n = await night({ stream: { mode: 'free' } }, 'on'); const p = await open(); await go(p, n.at('?new')); ok(`${engine}: free: nothing counts`, !(await p.locator('.w-count').isVisible())); await each(p, 'free'); await n.to('closed'); await p.locator('.closing:not([hidden])').waitFor({ timeout: 20_000 }); await each(p, 'goodbye'); })(),
         (async () => { const n = await night({ stream: { mode: 'ticket' }, online: { price: 9000, fiat: null } }, 'on'); const p = await open(); await p.goto(n.at('?new&as=home')); await p.waitForURL(/\/ticket\?as=home/); ok(`${engine}: one price, no ticket: the ticket page`, true); })(),
+        // A phone in full screen, a goal set and nothing given yet: the buttons fade, the comments hidden (30 Dec: they never did).
+        (async () => { const n = await night({ stream: { mode: 'free' }, goals: [{ label: 'Encore', at: 5000 }] }, 'on'); const ctx = await browser.newContext({ viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true }); const p = await ctx.newPage(); p.setDefaultTimeout(15_000);
+          await go(p, n.at('?new')); await p.locator('#big-play').tap(); await p.locator('body.playing').waitFor(); await p.locator('#full').tap(); await p.locator('.w-over').waitFor(); await p.locator('.f-talk').tap(); ok(`${engine}: a phone's buttons fade in full screen`, await p.locator('body.full.hush.idle').waitFor({ timeout: 6000 }).then(() => true, () => false)); await ctx.close(); })(),
       ]);
+    },
+    // Part 2: a fan's own words, and the mod's tools: each press lands on both pages, and each has its Undo.
+    async chat() {
+      const n = await night({ stream: { mode: 'free' } }, 'on'); const mod = await n.api('POST', '/api/admin/mods', { name: 'Sam' }); await n.api('POST', `/api/admin/mods/${mod.id}`, { main: true });
+      const say = async (text) => { const { pass } = await ask(n.host, 'POST', '/api/pass'); return new Promise((yes) => { const r = http.request({ host: SITE.hostname, port: SITE.port, method: 'POST', path: '/api/message', headers: { Host: n.host, Origin: `http://${n.host}`, 'Content-Type': 'application/json', 'X-Pass': pass } }, (res) => { res.resume(); res.on('end', yes); }); r.end(JSON.stringify({ text })); }); };
+      await say('Southend in the house'); await say('Louder please'); await say('What a noise');
+      const fan = await open([412, 762]); await go(fan, n.at('?new&as=home')); const m = await open(); await m.addInitScript((k) => localStorage.setItem('nutpub-mod', k), mod.key); await go(m, n.at('?new&as=home'));
+      const li = (p, text) => p.locator('#feed li', { hasText: text }); const act = (text) => m.locator('.acts button', { hasText: text }); const both = async (what, text, there) => { for (const [who, p] of [['the fan', fan], ['the mod', m]]) ok(`${engine} mod: ${what}, for ${who}`, await li(p, text).waitFor({ state: there ? 'visible' : 'detached', timeout: 9000 }).then(() => true, () => false)); };
+      await li(m, 'What a noise').waitFor(); await fan.locator('#say-text').click(); await fan.keyboard.type('Hello from me'); await fan.keyboard.press('Enter'); const own = await li(fan, 'Hello from me').waitFor({ timeout: 2500 }).then(() => true, () => false); ok(`${engine} chat: their words, at once, as You`, own && /^You/.test(await li(fan, 'Hello from me').innerText())); await li(m, 'Hello from me').waitFor(); ok(`${engine} chat: a guest to everybody else`, /^guest /.test(await li(m, 'Hello from me').innerText()));
+      await each(m, 'mod', { sizes: [...PHONES, ...WIDE] });
+      for (const [w, h] of [...PHONES, ...WIDE]) { await m.setViewportSize({ width: w, height: h }); await nap(160); await li(m, 'Louder').click(); await act('Take down').waitFor(); const x = await m.evaluate(() => { const r = (e) => e.getBoundingClientRect(); const a = r(document.querySelector('.acts')), f = r(document.querySelector('.feed-hold')), row = document.querySelector('.mr'); return { acts: a.top >= f.top + 30 && a.bottom <= f.bottom + 1, feed: f.height, row: row.scrollWidth <= row.clientWidth, quiet: getComputedStyle(document.querySelector('.taps')).display }; });
+        ok(`${engine} mod ${w}x${h}: both presses in sight, the row on one line`, x.acts && x.row && x.feed >= 110, JSON.stringify(x)); if (SHOTS) await m.screenshot({ path: `${SHOTS}/${engine}-acts-${w}x${h}.jpg`, type: 'jpeg', quality: 70 }); await m.keyboard.press('Escape'); await m.locator('.acts').waitFor({ state: 'detached', timeout: 1500 }).catch(async () => li(m, 'Louder').click()); }
+      await m.setViewportSize({ width: 1280, height: 700 }); await li(m, 'Louder').click(); await act('Take down').click(); await li(m, 'Taken down.').waitFor(); await both('a line taken down goes', 'Louder', false);
+      await li(m, 'What a noise').click(); await act('Quiet tonight').click(); await li(m, 'is quiet tonight.').waitFor(); await both('a quiet guest’s line goes', 'What a noise', false);
+      for (const t of ['Taken down.', 'is quiet tonight.']) await li(m, t).locator('.linkish').click(); await both('Undo brings it back', 'Louder', true); await both('and the quiet one', 'What a noise', true);
+      const order = (p) => p.locator('#feed li').evaluateAll((l) => l.map((x) => x.lastElementChild.innerText.split('\n').pop()).join('|')); const was = 'Southend in the house|Louder please|What a noise|Hello from me'; ok(`${engine} mod: each in its place`, (await order(m)).endsWith(was) && (await order(fan)).endsWith(was), await order(fan));
+      await m.locator('.mr button', { hasText: 'Pin' }).click(); await m.locator('.pinbox textarea').press('ControlOrMeta+a'); await m.keyboard.type('Merch by the bar'); await m.keyboard.press('Enter'); ok(`${engine} mod: pinned for the fan`, await fan.locator('#pin-text', { hasText: 'Merch by the bar' }).waitFor({ timeout: 9000 }).then(() => true, () => false));
+      await m.locator('.mr button', { hasText: 'Slow mode' }).click(); await m.locator('.mr [aria-pressed=true]').waitFor(); ok(`${engine} mod: slow mode, read in the fan’s comment box`, await fan.waitForFunction(() => /every 30 seconds/.test(document.getElementById('say-text').placeholder), null, { timeout: 9000 }).then(() => true, () => false));
+      await fan.locator('#say-text').click(); await fan.keyboard.type('And again'); await fan.keyboard.press('Enter'); await fan.locator('.say-thanks', { hasText: '30 seconds' }).waitFor(); ok(`${engine} chat: refused, the words kept`, (await fan.locator('#say-text').inputValue()) === 'And again');
+      await n.api('PUT', '/api/admin/show', { ...(await n.api('GET', '/api/show')).show, tipWords: true }); ok(`${engine} chat: comments with a tip only, said in the box`, await fan.waitForFunction(() => document.getElementById('say-text').placeholder === 'Your comment, with a tip', null, { timeout: 9000 }).then(() => true, () => false));
+      await fan.locator('#say-text').press('Enter'); await fan.locator('.say-thanks', { hasText: 'Add a tip to send it.' }).waitFor(); ok(`${engine} chat: a tip first, nothing sent, the words kept`, (await fan.locator('#say-text').inputValue()) === 'And again' && !(await li(m, 'And again').count()));
+    },
+    // The goal (Rajesh, 30 Dec): one glass, empty at the left, full at the right, standing over the end of the gold; its title as big as the wallet's.
+    async goal() {
+      const [n, minute] = await Promise.all([night({ stream: { mode: 'free' } }, 'on'), night({ stream: { mode: 'pay', perMinute: 60 } }, 'on')]);
+      const TWO = [{ label: 'Encore', at: 15000 }, { label: 'New strings', at: 35000 }]; const LONGEST = [{ label: 'A brand new song nobody has ever heard before, played twice', at: 1_500_000 }, { label: 'And the whole band back in the van to Leigh for the weekend', at: 3_500_000 }];
+      await Promise.all([['none', 0, TWO, 'Tip goal'], ['some', 5410, TWO, 'Tip goal'], ['first', 15000, TWO, 'Stretch goal'], ['last', 35000, TWO, 'Stretch goal'], ['thanks', 35000, TWO, 'Stretch goal', 'Cheers all. The strings are on you, the next song is on me.'], ['one', 9000, TWO.slice(0, 1), 'Tip goal'], ['long', 1_400_000, LONGEST, 'Tip goal'], ['minute', 9000, TWO, 'Tip goal']].map(async ([name, tipped, goals, title, thanks = '']) => {
+        const p = await open(); await p.route('**/api/tick?*', async (r) => { const res = await r.fetch(); return r.fulfill({ response: res, json: { ...(await res.json()), tipped, goals, thanks } }); }); await go(p, (name === 'minute' ? minute : n).at('?new&as=home')); await p.locator('.g-title', { hasText: title }).waitFor(); await nap(300);
+        for (const full of [false, true]) for (const [w, h] of [...PHONES, ...WIDE, ...(full ? [[844, 390]] : [])]) {
+          const isFull = () => p.evaluate(() => document.body.classList.contains('full')); if (await isFull()) { await p.locator('#full').click(); await p.waitForFunction(() => !document.fullscreenElement && !document.body.classList.contains('full')); } // Chrome won't size a window that's full
+          await p.setViewportSize({ width: w, height: h }); if (w < 760 && !full) await p.locator('#tabs [data-tab=goal]').click(); if (full) await p.locator('#full').click(); await nap(full ? 380 : 180); const at = `${engine} goal ${name} ${w}x${h}${full ? ' full' : ''}`;
+          if (SHOTS) await p.screenshot({ path: `${SHOTS}/${engine}-goal-${name}-${w}x${h}${full ? '-full' : ''}.jpg`, type: 'jpeg', quality: 75 });
+          const x = await p.evaluate(() => { const r = (q) => { const e = document.querySelector(q); return e && e.offsetParent !== null && !e.hidden ? e.getBoundingClientRect() : null; }; const g = document.querySelector('.g-stand .p2 > path[fill="none"]').getBoundingClientRect(), line = r('.g-line'), gold = r('.g-line i'), sum = r('.g-sum'), name = r('.g-name'), size = (q) => getComputedStyle(document.querySelector(q)).fontSize; const mid = g.left + g.width / 2;
+            return { turned: document.body.classList.contains('turned'), feet: Math.round(g.bottom - line.top), glass: [g.left - line.left, line.right - g.right].map(Math.round), under: Math.round(mid - gold.right), tick: r('.g-tick') && Math.round(mid - r('.g-tick').left - 1), over: Math.max(sum.bottom, name.bottom) - g.top, wide: document.documentElement.scrollWidth - innerWidth, sum: sum.right <= line.right + 2 && (name.right <= sum.left + 1 || name.bottom <= sum.top + 8), titles: [size('.g-title'), size('.w-top h2')], glasses: document.querySelectorAll('.w-goal .gls').length }; });
+          ok(`${at}: one glass, on the line and under the words`, x.glasses === 1 && (x.turned || (x.glass.every((v) => v >= -4) && x.over <= 3 && Math.abs(x.feet) <= 4)), JSON.stringify(x)); ok(`${at}: nothing wider than the window, no words over each other`, x.turned || (x.wide <= 0 && x.sum), JSON.stringify(x)); ok(`${at}: both titles one size`, x.titles[0] === x.titles[1], x.titles.join(' '));
+          if (tipped && !x.turned && tipped < goals.at(-1).at) ok(`${at}: it stands over the end of the gold`, Math.abs(x.under) <= 2, `${x.under} px`); if (name === 'first' && !x.turned) ok(`${at}: and over the mark when the first is met`, Math.abs(x.tick) <= 2, `${x.tick} px`);
+        }
+        await p.context().close();
+      }));
+    },
+    // A card tip on a real gig: Stripe's own form (a stand-in as tall and as late as the real one), its press in sight in every window.
+    async card() {
+      const n = await night({ stream: { mode: 'free' } }, 'on'); const p = await open([412, 762]);
+      await p.route('https://js.stripe.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: 'window.Stripe = () => ({ confirmPayment: async () => ({ error: { message: "Your card was declined." } }), elements: () => ({ submit: async () => ({}), create: () => ({ mount(el) { setTimeout(() => { el.innerHTML = "<div style=height:300px></div>"; }, 500); }, on() {} }), update() {}, getElement() {} }) });' }));
+      const made = []; await p.route('**/api/card-tip', (r) => { made.push(r.request().postDataJSON()); return r.fulfill({ json: { secret: 's' } }); });
+      for (const [w, h] of [...PHONES, ...WIDE]) {
+        await p.setViewportSize({ width: w, height: h }); await go(p, n.at('?new&as=home')); await p.locator('#say-text').click(); await p.keyboard.type('Cheers Longy'); await p.locator('.seg [data-m=card]').click(); await p.locator('#say-sats').click(); await p.keyboard.type('7'); await p.keyboard.press('Enter'); await p.locator('.cardbox .btn.primary:enabled').waitFor(); await nap(900); const at = `${engine} card ${w}x${h}`;
+        if (SHOTS) await p.screenshot({ path: `${SHOTS}/${engine}-card-${w}x${h}.jpg`, type: 'jpeg', quality: 70 });
+        const x = await p.evaluate(() => { const b = document.querySelector('.cardbox .btn.primary'), r = b.getBoundingClientRect(); return { hit: document.elementFromPoint(r.left + r.width / 2, r.bottom - 4) === b, says: b.textContent, words: document.querySelector('.cb-words')?.textContent, wide: document.documentElement.scrollWidth - innerWidth }; });
+        ok(`${at}: Pay is in sight, nothing over it`, x.hit && x.says === 'Pay £7' && x.words === '“Cheers Longy”' && x.wide <= 0, JSON.stringify(x));
+        await p.locator('.cardbox .btn.primary').click(); await p.locator('.cb-said', { hasText: 'declined' }).waitFor(); ok(`${at}: refused, and said in sight`, await p.evaluate(() => { const r = document.querySelector('.cb-said').getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top >= 0; }));
+        await p.locator('.cardbox .linkish').click(); ok(`${at}: Cancel, and nothing typed is lost`, (await p.locator('#say-text').inputValue()) === 'Cheers Longy' && (await p.locator('#say-sats').inputValue()) === '7');
+      }
+      ok(`${engine} card: asked for what was shown`, made.length === PHONES.length + WIDE.length && made.every((d) => d.pence === 700 && d.text === 'Cheers Longy'), JSON.stringify(made[0]));
     },
     async room() {
       const n = await night({ artist: LONG, stream: { mode: 'off' }, door: { on: true, reentry: 'stamp' }, drink: { mode: 'artist', reveal: 'door', until: '23:58' } }, '');
@@ -102,7 +159,9 @@ async function run(engine) {
       await p.locator('.big-tk').waitFor({ state: 'hidden', timeout: 15_000 }); ok(`${engine}: and the ticket line is gone`, !(await p.locator('.tk').isVisible())); await p.reload(); await p.locator('body.ready').waitFor(); await nap(1200); ok(`${engine}: gone after a reload too`, !(await p.locator('.tk').isVisible()) && !(await p.locator('.big-tk').isVisible()));
     },
   };
-  await Promise.all(Object.entries(parts).filter(([k]) => ONLY.test(k)).map(([k, fn]) => fn().catch(async (e) => { ok(`${engine} ${k}`, false, String(e.message).split('\n').slice(0, 2).join(' ')); if (SHOTS) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: `${SHOTS}/${engine}-fail-${k}-${i}.png` }).catch(() => {}); })));
+  // A few at a time: with twenty pages at once Safari's engine gives up on some.
+  const some = (names) => Promise.all(names.filter((k) => parts[k] && ONLY.test(k)).map((k) => parts[k]().catch(async (e) => { ok(`${engine} ${k}`, false, String(e.message).split('\n').slice(0, 2).join(' ')); if (SHOTS) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: `${SHOTS}/${engine}-fail-${k}-${i}.png` }).catch(() => {}); })));
+  await some(['pay', 'home', 'chat']); await some(['card', 'room', 'replay']); await some(['goal']);
   ok(`${engine}: the page never threw`, !oops.length, [...new Set(oops)].slice(0, 3).join(' | ')); await browser.close();
 }
 const t = Date.now();

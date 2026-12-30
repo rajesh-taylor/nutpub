@@ -31,6 +31,7 @@ export function glide({ box, list, more }) {
   const waiting = [];
   let at = { off: 0, v: 0 }, running = false, before = 0;
   let timer = 0, lastIn = -GAP, down = true; // down: at the newest line
+  let held = false; // a mod has a comment open: the rest wait
   let hand = -HAND, mend = true; // when they last moved it themselves; one putting back is left
   const foot = () => Math.max(0, list.offsetHeight - box.clientHeight);
   const hold = () => { mend = true; box.scrollTop = foot(); };
@@ -57,9 +58,10 @@ export function glide({ box, list, more }) {
     if (!running) { running = true; before = performance.now(); requestAnimationFrame(frame); }
   }
   function next() {
-    if (timer || !waiting.length) return;
+    if (timer || held || !waiting.length) return;
     timer = setTimeout(() => {
       timer = 0;
+      if (held) return;
       put(waiting.splice(0, nextIn(waiting.length)), true);
       lastIn = performance.now();
       next();
@@ -88,6 +90,9 @@ export function glide({ box, list, more }) {
     mine: (li) => { if (!down) { down = true; more.hidden = true; } put([li], true); lastIn = performance.now(); },
     // The list has been moved, into full screen or out of it: at the newest line, still.
     settle: () => { at = { off: 0, v: 0 }; down = true; more.hidden = true; draw(); hold(); },
+    wait: (on) => { held = on; if (!on) next(); },
+    // One brought back (a mod's Undo): where it was, still.
+    back: (li) => { list.insertBefore(li, [...list.children].find((x) => Number(x.dataset.id || x.dataset.was) > Number(li.dataset.id)) || null); if (down) hold(); },
     drop: (id) => { const n = waiting.findIndex((li) => li.dataset.id === String(id)); if (n >= 0) waiting.splice(n, 1); },
   };
 }

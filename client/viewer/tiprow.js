@@ -5,13 +5,14 @@
 // Full screen has the same boxes on one row (dg01e4): the comment and Tip; Tip turns it into ‹, the switch, the amount and send,
 // with the three over it. ‹ goes back, the words still there.
 // Tip by card opens a box over the comment box, inside the chat card. On a demo that's the demo's own card: one press, nothing charged.
-// (A real gig's, Stripe's own fields in the same box, comes with sp01.)
-import { TRY, show, pass, door, zapTo } from '../viewer.js';
-import { $, T } from './base.js';
+// On a real gig it's Stripe's own fields (cardtip.js; sp01), the money straight to the artist, and nothing in the chat until it's paid.
+import { TRY, show, pass, door, zapTo, cardTipsOn } from '../viewer.js';
+import { $, T, KEEP } from './base.js';
 import { comment, tipSats, sayBox } from './chat.js';
 import { nutzap, MIN_TIP } from './tips.js';
 import { nostrMe, el } from './nostr-sign-in.js';
-import { cardPaid } from './card.js';
+import { cardPaid, cardHeaders } from './card.js';
+import { leaveFull } from './player.js';
 import { received, W, pounds } from './received.js';
 import { plain, tidy } from './words-box.js';
 import { NUTZAPS } from './lines.js';
@@ -20,8 +21,9 @@ import { unlockAudio } from './player.js';
 import { addSats } from './watch.js';
 
 const TAPS = [300, 500, 1000]; // £3, £5, £10
-export const CARD = { least: 300, most: 10_000 };
-export const okCard = (p) => Number.isInteger(p) && p >= CARD.least && p <= CARD.most;
+const LEAST = TRY ? 300 : 200; // a real gig takes £2, as the server does (server/stripe.js tipPence)
+const okCard = (p) => Number.isInteger(p) && p >= LEAST && p <= 10_000;
+const CARD_SAYS = `${pounds(LEAST)} to £100 by card.`;
 
 let card = false; // this gig takes a card
 let mode = 'sats'; // or 'card': the side that's lit
@@ -43,6 +45,13 @@ export function note(text, ms = 6000, press = null) {
   if (text) noteTimer = setTimeout(() => { $('say-thanks').hidden = true; }, ms);
 }
 const short = () => note(have ? 'Not enough in your wallet.' : 'Your wallet is empty.', 12_000, ['Add sats', async () => { note(''); const n = await during(addSats('Add sats to tip')); if (n) note(`${n.toLocaleString('en-GB')} sats added.`); }]);
+// Comments come with a tip tonight, and there's none in the box.
+export function tipFirst() {
+  note('Add a tip to send it.');
+  if (document.body.classList.contains('full')) document.body.classList.add('tipping');
+  amount().focus({ preventScroll: true });
+  lit();
+}
 const lit = () => $('say-send').classList.toggle('on', !!(typed() || (!tipping() && words()))); // amber once there's something to send
 
 function pick(to, value = '') {
@@ -52,7 +61,7 @@ function pick(to, value = '') {
   const inPounds = mode === 'card';
   a.inputMode = inPounds ? 'decimal' : 'numeric';
   a.placeholder = 'Add a tip';
-  a.setAttribute('aria-label', `A tip with it, ${inPounds ? 'by card, £3 to £100' : `in sats, ${MIN_TIP} or more`}. Empty: a free comment.`);
+  a.setAttribute('aria-label', `A tip with it, ${inPounds ? `by card, ${pounds(LEAST)} to £100` : `in sats, ${MIN_TIP} or more`}. Empty: a free comment.`);
   $('say-sats-box').classList.toggle('card', inPounds);
   a.value = tidy(value, inPounds);
   sayBox.amountIs('');
@@ -97,35 +106,64 @@ export function walletHas(n) {
 function shut() {
   if (!box) return;
   box.remove(); box = null;
+  document.body.classList.remove('by-card');
   $('say').hidden = false;
 }
-function openCard(p) {
+async function openCard(p) {
   const text = words();
   const pay = el('button', { type: 'button', className: 'btn primary', textContent: `Pay ${pounds(p)}` });
   const said = el('p', { className: 'cb-said', role: 'status' });
-  box = el('section', { className: 'cardbox', ariaLabel: `${pounds(p)} to ${show.artist}` },
-    el('div', { className: 'cb-top' }, el('h3', { textContent: `${pounds(p)} to ${show.artist}` }), el('button', { type: 'button', className: 'linkish', textContent: 'Cancel', onclick: () => { shut(); $('say-text').focus({ preventScroll: true }); } })),
+  const cancel = el('button', { type: 'button', className: 'linkish', textContent: 'Cancel', onclick: () => { shut(); $('say-text').focus({ preventScroll: true }); } });
+  const spot = el('div', { className: 'cb-card', textContent: TRY ? DEMO_PAY.card : '' });
+  box = el('section', { className: 'cardbox', tabIndex: -1, ariaLabel: `${pounds(p)} to ${show.artist}` },
+    el('div', { className: 'cb-top' }, el('h3', { textContent: `${pounds(p)} to ${show.artist}` }), cancel),
     ...(text ? [el('p', { className: 'cb-words', textContent: `“${text}”` })] : []),
-    el('p', { className: 'cb-card', textContent: DEMO_PAY.card }), pay, said);
-  box.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); if (!pay.disabled) shut(); } };
-  pay.onclick = () => during(paying());
-  async function paying() {
-    pay.disabled = true; pay.textContent = DEMO_PAY.paying; said.textContent = '';
-    TRY.keep(text); // the visitor's words: drawn beside the tip here, never sent
-    let out = {};
-    try {
-      const r = await fetch('/api/card-tip/demo', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pass': pass }, body: JSON.stringify({ pence: p }) });
-      out = { ok: r.ok, ...(await r.json().catch(() => ({}))) };
-    } catch { out = { detail: 'No signal. Press again.' }; }
-    if (!out.pence) { TRY.keep(''); pay.disabled = false; pay.textContent = `Pay ${pounds(p)}`; said.textContent = out.detail || 'That didn’t go through. Press again.'; return; }
-    shut();
-    sayBox.clear(); clearTip();
-    cardPaid(out.pence);
-    received({ line: W.tip(pounds(out.pence), show.artist, !!text) });
-  }
+    spot, pay, said);
+  const mine = box;
+  box.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); if (!cancel.disabled) shut(); } };
   $('say').hidden = true;
   $('say').after(box);
-  pay.focus({ preventScroll: true });
+  const done = (out) => { shut(); sayBox.clear(); clearTip(); cardPaid(out.pence); received({ line: W.tip(pounds(out.pence), show.artist, !!text) }); };
+  const again = (why) => { pay.disabled = cancel.disabled = false; pay.textContent = `Pay ${pounds(p)}`; said.textContent = why; said.scrollIntoView({ block: 'nearest' }); };
+  const paying = () => { pay.disabled = cancel.disabled = true; // on its way: no leaving it halfway
+    pay.textContent = DEMO_PAY.paying; said.textContent = ''; };
+  if (TRY) {
+    pay.onclick = () => during((async () => {
+      paying();
+      TRY.keep(text); // the visitor's words: drawn beside the tip here, never sent
+      let out = {};
+      try {
+        const r = await fetch('/api/card-tip/demo', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pass': pass }, body: JSON.stringify({ pence: p }) });
+        out = { ok: r.ok, ...(await r.json().catch(() => ({}))) };
+      } catch { out = { detail: 'No signal. Press again.' }; }
+      if (out.pence) return done(out);
+      TRY.keep(''); again(out.detail || 'That didn’t go through. Press again.');
+    })());
+    return pay.focus({ preventScroll: true });
+  }
+  // A real gig's. The page may scroll on a phone while it's open: the card's fields are taller than what's left (watch.css .by-card).
+  if (document.body.classList.contains('turned')) leaveFull(); // nobody types a card number sideways
+  document.body.classList.toggle('by-card', !cardTipsOn.demo);
+  box.focus({ preventScroll: true });
+  new ResizeObserver(() => { if (mine.isConnected && !pay.dataset.hand) mine.scrollIntoView({ block: 'nearest' }); }).observe(mine); // Stripe's form grows as it opens
+  for (const e of ['pointerdown', 'wheel', 'keydown']) mine.addEventListener(e, () => { pay.dataset.hand = '1'; }, { once: true, passive: true });
+  pay.disabled = true;
+  said.textContent = 'Opening…';
+  const { stripeFields, holdTip, dropTip } = await import('../cardtip.js');
+  const card = stripeFields(cardTipsOn);
+  spot.append(card.field);
+  if (!cardTipsOn.demo) said.after(el('img', { className: 'cb-stripe', src: '/badges/powered-by-stripe.svg', alt: 'Powered by Stripe' }));
+  try { await card.ready; card.amount(p); } catch { said.textContent = 'The card form didn’t open. Press Cancel and try again.'; return; }
+  if (box !== mine) return; // cancelled meanwhile
+  pay.disabled = false; said.textContent = '';
+  if (cardTipsOn.demo) pay.focus({ preventScroll: true });
+  pay.onclick = async () => {
+    paying();
+    const out = await card.pay(p, text, cardHeaders(), holdTip(KEEP));
+    if (out.pence) { dropTip(KEEP); return done(out); }
+    if (!['not_welcome', 'no_links'].includes(out.refused)) return again(out.error);
+    shut(); note(out.error); $('say-text').focus({ preventScroll: true }); // words the chat won't take: theirs to change, and nothing's charged
+  };
 }
 
 async function send(e) {
@@ -133,7 +171,7 @@ async function send(e) {
   unlockAudio();
   if ($('say-send').disabled) return;
   if (amount().value) {
-    if (mode === 'card') { if (!okCard(pence())) { note('£3 to £100 by card.'); return amount().focus(); } return openCard(pence()); }
+    if (mode === 'card') { if (!okCard(pence())) { note(CARD_SAYS); return amount().focus(); } return openCard(pence()); }
     const n = typed();
     if (!Number.isInteger(n) || n < MIN_TIP) { note(T.refused.too_small); return amount().focus(); }
     if (have < n) return short();

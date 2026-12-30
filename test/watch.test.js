@@ -11,7 +11,7 @@ import { DEMO_ACCOUNT } from '../server/stripe.js';
 import { DEMO_TIP_FLOOR } from '../server/demotip.js';
 import { addMessage, demoTipped } from '../server/messages.js';
 import { DEMO_POUND } from '../client/demo.js';
-import { goalStep, cheerFor, CHEERS } from '../client/viewer/goalstep.js';
+import { goalStep, goalTitle, cheerFor, CHEERS } from '../client/viewer/goalstep.js';
 import { step, nextIn, moved } from '../client/viewer/glide.js';
 
 const page = (f) => readFileSync(f, 'utf8');
@@ -51,20 +51,25 @@ test('each of the two goals met shows once', () => {
   assert.deepEqual(goalStep(null, 60000, TWO).now, []);
   assert.deepEqual(goalStep(goalStep(1, 40000, TWO).met, 52000, TWO).now, []);
 });
-test('the crowd fills the half, £5 meets it, then the pint fills', () => {
+test('one pint: empty at the start, half way at the first goal, full at the last', () => {
   const at = (n, state = 0) => goalStep(state, n, TWO);
-  assert.deepEqual([at(39000).parts, at(39000).next.label, at(39000).last], [[0.75, 0], 'One more song', false]);
-  assert.deepEqual([at(52000).parts, at(52000).next.label], [[1, 0], 'His new song']);
-  assert.deepEqual([at(78000, 1).parts, at(78000, 1).along], [[1, 0.5], 0.75]);
+  assert.deepEqual([0, 26000, 52000, 78000, 104000, 260000].map((n) => at(n).along), [0, 0.25, 0.5, 0.75, 1, 1]);
+  assert.deepEqual([at(39000).next.label, at(39000).last, at(52000).next.label, at(104000).last], ['One more song', false, 'His new song', true]);
+});
+test('it’s called the tip goal, then the stretch goal once the first is met; one alone is always the tip goal', () => {
+  assert.deepEqual([[2, 0], [2, 1], [2, 2], [1, 0], [1, 1]].map((x) => goalTitle(...x)), ['Tip goal', 'Stretch goal', 'Stretch goal', 'Tip goal', 'Tip goal']);
+  // The same two names where the artist fills them in, and on the room's screen.
+  const plan = page('public/setup.html'); assert.match(plan, />Tip goal<input data-path="goals\.0\.label"/); assert.match(plan, />Stretch goal<input data-path="goals\.1\.label"/);
+  assert.match(page('client/screen.js'), /'goal-title'\)\.textContent = goalTitle\(/);
 });
 test('a tip big enough for both runs over, once', () => {
   const s = goalStep(0, 39000 + 260000, TWO);
-  assert.deepEqual([s.last, s.parts, s.now.length, s.along], [true, [1, 1], 2, 1]);
+  assert.deepEqual([s.last, s.now.length, s.along], [true, 2, 1]);
   assert.equal(goalStep(s.met, 400000, TWO).now.length, 0);
 });
-test('one goal is one pint; none is none', () => {
+test('one goal, or none', () => {
   const s = goalStep(0, 5000, [{ label: 'New strings', at: 20000 }, { label: '', at: 0 }]);
-  assert.deepEqual([s.list.length, s.parts, s.last], [1, [0.25], false]);
+  assert.deepEqual([s.list.length, s.along, s.last], [1, 0.25, false]);
   assert.deepEqual([goalStep(null, 0, []).last, goalStep(null, 0, []).list], [false, []]);
 });
 test('a goal met says Cheers! and its own name, never that tips are still open', () => {

@@ -1,5 +1,5 @@
 // The bought ticket (ticketpage.js): the card, the door QR, the night, the ticket kept for no signal, and Payment received.
-import { dayLong, dayShort, timesLine, supportLine, atClock, walletsFor, ticketSteps, NO_SIGNAL_TICKET, nightWords, insideWords, todayWord, SHOW_AT } from '../ticketview.js';
+import { dayLong, dayShort, timesLine, supportLine, atClock, walletsFor, ticketSteps, chatPress, NO_SIGNAL_TICKET, nightWords, insideWords, todayWord, SHOW_AT } from '../ticketview.js';
 import { received, W } from '../viewer/received.js';
 import { doorLink } from '../ticket.js';
 import { passkeysWork } from '../passkey.js';
@@ -7,7 +7,7 @@ import { stepAt, STEP } from '../../server/totp.js';
 import { frameSay, frameRun } from '../qframe.js';
 import { dropMe } from '../kept-ticket.js';
 import { keepPage, dropPage, freshen, wasKept } from '../keep-page.js';
-import { $, body, PREVIEW, HELD, PHONE, SIDEWAYS, offline, ukNow, info, show, walletCards, path, AS, kind, FREE, DEMO, called, OFF, place, skew, myDoor, door, setDoor, NEW } from './base.js';
+import { $, body, PREVIEW, HELD, PHONE, SIDEWAYS, offline, ukNow, info, show, walletCards, path, AS, kind, FREE, DEMO, called, OFF, place, skew, myDoor, door, setDoor, NEW, firstStage } from './base.js';
 import { DEMO_WORDS } from '../demo.js';
 import { COLOURS, SHOT, nightDay, mapInto } from './gig.js';
 import { view, render } from '../ticketpage.js';
@@ -52,9 +52,12 @@ function bought() {
   // What to do next (tp03): the door QR's lines, or when and where a Watch online ticket plays.
   const can = passkeysWork() && !PREVIEW;
   const steps = ticketSteps({ show, kind, now: ukNow(), sealed: !door.mine && !!door.sealed, saved: !!door.passkey });
-  $('tk-watch-row').hidden = !steps.watch;
+  const chat = room ? chatWords() : '';
+  $('tk-watch-row').hidden = !steps.watch && !chat;
+  $('tk-watch').textContent = chat || 'Watch now';
+  $('tk-watch').className = chat ? 'tp-quiet' : 'tp-go';
   $('tk-watch').href = `${path}?live${room ? '' : '&as=home'}${NEW}`; // the ticket it was bought as (dg01e2)
-  watching = !!steps.watch;
+  watching = !!steps.watch; chatting = chat;
   const note = (night.inAt ? nightLines() : offline ? [NO_SIGNAL_TICKET] : DEMO && !room ? [] : steps.lines).filter(Boolean); // in at the door: the drink waiting, poured, or the night (85c); a demo's Watch online has its press there (try.js)
   lines($('tk-note'), note);
   if (showQr) { frameSay(QF, night.inAt ? SHOW_AT.bar : SHOW_AT.door, COLOURS.edge); qrDrawn = ''; doorQr(); }
@@ -135,8 +138,9 @@ function keepTicket() {
   if (!offline && view === 'bought' && show.door?.on) keepPage('ticket', { path: '/ticket', paths: PATHS, also: [SHOT.url, SHOT.small] });
 }
 const tonight = () => !!show.date && ukNow().slice(0, 10) >= show.date;
-// A Watch online ticket's Watch now shows once the show has started.
-let watching = false;
+// A Watch online ticket's Watch now shows once the show has started; a room ticket's Chat and tip once they're in.
+let watching = false; let chatting = '';
+const chatWords = () => (DEMO || PREVIEW || offline ? '' : chatPress({ show, stage: firstStage.stage, now: ukNow(), inside: !!door.night?.inAt }));
 export function boughtStart() {
   requestAnimationFrame(barLoop);
   setInterval(async () => { // the site answers again: its own answer, and its own page
@@ -163,6 +167,7 @@ export function boughtStart() {
   setInterval(() => {
     if (document.hidden) return;
     if (view === 'bought' && kind !== 'room' && !!ticketSteps({ show, kind, now: ukNow() }).watch !== watching) bought();
+    if (view === 'bought' && kind === 'room' && chatWords() !== chatting) bought();
     doorQr();
   }, 1000);
 }

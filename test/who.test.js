@@ -24,7 +24,7 @@ const TABLE = {
     POST message · GET live/token · GET replay/buy · GET replay/token · POST passkey · GET nostr · POST nostr · DELETE nostr · POST card-tip ·
     POST card-ticket · POST card-ticket/check · POST card-ticket/demo · POST card-tip/demo · POST gift`, // a phone with a pass
   mod: `
-    GET mod/me · DELETE mod/me · DELETE mod/messages/<id> · POST mod/slow · GET mod/chat · DELETE mod/quiet/<id> · POST mod/quiet`, // this gig’s moderators
+    GET mod/me · DELETE mod/me · DELETE mod/messages/<id> · POST mod/messages/<id>/back · POST mod/slow · GET mod/chat · DELETE mod/quiet/<id> · POST mod/quiet`, // this gig’s moderators
   mainMod: `
     POST mod/pin · POST mod/gifts/leave`, // the one main mod
   door: `

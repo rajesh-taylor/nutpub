@@ -207,6 +207,32 @@ test('Quiet: the line goes, that phone sees its own lines and nobody else does, 
   assert.deepEqual(await db(() => kv.get('quiet', [])), []);
 });
 
+test('a mod’s Undo on a line they took down: back in every chat, in its place; a quiet phone’s stays that phone’s', async () => {
+  const fan1 = await newPass(); const troll = await newPass(); const mod = { 'X-Mod': await linkMod() };
+  const { id } = await say(fan1, 'Southend in the house');
+  const last = await say(troll, 'boo');
+  const undo = (n, h = mod) => fan('POST', `/api/mod/messages/${n}/back`, null, h);
+  const past = async (p) => (await fan('GET', `/api/tick?after=${last.id}`, null, { 'X-Pass': p })).messages.map((m) => [m.id, !!m.back]);
+  assert.equal((await fan('DELETE', `/api/mod/messages/${id}`, null, mod)).status, 200);
+  assert.deepEqual(await lines(fan1), ['boo']); // gone for whoever wrote it too
+  assert.equal((await undo(id, { 'X-Mod': 'f'.repeat(32) })).status, 403); assert.equal((await undo(id, {})).status, 403);
+  assert.deepEqual(await lines(troll), ['boo']); // not a fan's, nor a mod's who's been let go
+  assert.equal((await undo(id)).status, 200);
+  assert.deepEqual(await lines(troll), ['Southend in the house', 'boo']);
+  assert.deepEqual(await past(troll), [[id, true]]); // a chat already past it gets it again
+  assert.equal((await undo(id)).status, 200); assert.equal((await undo(999999)).status, 200); // pressed twice, or nothing there: nothing changes
+  assert.deepEqual(await lines(troll), ['Southend in the house', 'boo']);
+  // Taken down, then its phone made quiet: Undo gives it back to that phone alone.
+  await fan('DELETE', `/api/mod/messages/${last.id}`, null, mod);
+  await db(() => run("UPDATE messages SET at = '2000-01-01T00:00:00.000Z'"));
+  const q = await fan('POST', '/api/mod/quiet', { message: (await say(troll, 'boo again')).id }, mod);
+  assert.equal(q.hushed, q.quiet[0].id); // what the show page's Undo asks for
+  await undo(last.id);
+  assert.deepEqual([await lines(fan1), await lines(troll)], [['Southend in the house'], ['Southend in the house', 'boo', 'boo again']]);
+  assert.equal((await fan('DELETE', `/api/mod/quiet/${q.hushed}`, null, mod)).status, 200);
+  assert.deepEqual(await lines(fan1), ['Southend in the house', 'boo', 'boo again']);
+});
+
 test('the Nostr mute list: signed by the artist’s npub (BIP-340), the newest kept, its people quiet and its words kept out', async () => {
   assert.equal(pubkeyOf(npub(ARTIST.pk)), ARTIST.pk);
   assert.equal(pubkeyOf(`nostr:${npub(ARTIST.pk)}`), ARTIST.pk);

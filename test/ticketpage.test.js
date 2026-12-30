@@ -13,7 +13,7 @@ import { mountCardTickets, cardTicketsInfo } from '../server/cardticket.js';
 import { mountDoor } from '../server/door.js';
 import { ticketFrom } from '../server/blind.js';
 import { ticketFirst, serve } from '../server/app.js';
-import { placeOf, clock, whenShort, timesLine, dayBefore, kindOf, priceOf, inTicket, homeLine, viewOf, waysOf, walletsFor, passkeyName, mapLink, feeLine, btcRefusal, SHOW_AT, posterPhoto, DEFAULT_PHOTO, btcLine, ticketSteps, icsOf } from '../client/ticketview.js';
+import { placeOf, clock, whenShort, timesLine, dayBefore, kindOf, priceOf, inTicket, homeLine, viewOf, waysOf, walletsFor, passkeyName, mapLink, feeLine, btcRefusal, SHOW_AT, posterPhoto, DEFAULT_PHOTO, btcLine, ticketSteps, chatPress, icsOf } from '../client/ticketview.js';
 
 // The ticket page's script and its parts (se27), read as one.
 const ticketPage = ['client/ticketpage.js', ...readdirSync('client/ticketpage').map((f) => `client/ticketpage/${f}`)].map((f) => readFileSync(f, 'utf8')).join('\n');
@@ -307,6 +307,16 @@ test('the ticket page’s words after tp03: Cashu or Lightning wallet, one amoun
   // the footer: the project, Support, Privacy (capitals come from the page's style, the words stay plain)
   assert.match(html, /<footer class="tp-foot"><a [^>]+>A Refueler Labs Project<\/a><a href="\/support">Support<\/a><a href="\/privacy">Privacy<\/a><\/footer>/);
   assert.match(readFileSync('public/ticket.css', 'utf8'), /\.tp-foot \{[^}]*letter-spacing: \.18em; text-transform: uppercase;/);
+});
+
+// sp01: somebody in the room can still write and tip, from their ticket.
+test('a room ticket leads to the chat once they’re let in, or from the doors where nobody checks', () => {
+  const show = clean(gig({ date: '2026-12-28', doors: '19:00', streams: '20:00', door: { on: true }, stream: { mode: 'free' } })).show; const at = (more) => chatPress({ show, now: '2026-12-28T21:00', ...more });
+  assert.deepEqual([at({}), at({ inside: true })], ['', 'Chat and tip']);
+  assert.equal(at({ inside: true, show: { ...show, comments: false } }), `Tip ${show.artist}`); // no comments tonight: tips still go
+  const loose = { ...show, door: { on: false } };
+  assert.deepEqual(['2026-12-27T21:00', '2026-12-28T18:59', '2026-12-28T19:00'].map((now) => at({ show: loose, now })), ['', '', 'Chat and tip']);
+  assert.deepEqual([at({ inside: true, stage: 'closed' }), at({ inside: true, show: { ...show, ticket: { on: true, free: true } } })], ['', '']); // the night over; a free meetup
 });
 
 test('a bought ticket shows its door QR at once and says what to do next', () => {
