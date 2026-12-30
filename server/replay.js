@@ -10,7 +10,7 @@ import { closesAt } from './stages.js';
 import { json } from './http.js';
 import { cashuGate, gigNow } from './gate.js';
 import { artistKey } from './takings.js';
-import { recordings, signToken } from './live.js';
+import { recordings, signToken, filmPlays } from './live.js';
 
 const DAY = 86_400_000;
 const KEEP = 7 * DAY;
@@ -51,8 +51,24 @@ export async function replayNow(show = null) {
   const { sats, pence } = await replayPrice(show);
   const left = Date.parse(r.until) - Date.now();
   const state = r.deleted ? 'deleted' : left <= 0 ? 'gone' : sats ? 'on' : null;
-  if (!state) return null;
+  if (!state || (state === 'on' && !(await isThere(r)))) return null;
   return { state, price: sats, pence, times: WATCH_TIMES, days: Math.max(0, Math.ceil(left / DAY)), until: r.until, recorded: r.recorded, start: r.start };
+}
+
+// Something to play (sp01b): the clip, where a film may stand in; else the night's own recording, once Stream has finished it. Nobody
+// pays before that. Stream is asked at most every ten seconds a Worker, and never again once it's there.
+const looked = new Map(); // per stage: when
+async function isThere(r) {
+  if (!r.recorded) return filmPlays();
+  if (r.ready) return true;
+  const at = `${stageDb()?.id ?? ''}/${r.ended}`;
+  if (Date.now() - (looked.get(at) || 0) < 10_000) return false;
+  looked.set(at, Date.now());
+  const v = await nightVideo(r).catch((e) => console.log(`replay: ${String(e.message || e).slice(0, 120)}`));
+  if (!v) return false;
+  looked.delete(at);
+  await run("UPDATE kv SET value = json_set(value, '$.ready', json('true')) WHERE key = 'replay' AND json_extract(value, '$.ended') = ?", r.ended); // that night's alone, whatever else changed meanwhile
+  return true;
 }
 
 // Which gig it's of (kp01): it sells on for days after the next gig has begun. Never sent to a page.

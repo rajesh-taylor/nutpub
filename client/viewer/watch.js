@@ -2,7 +2,7 @@
 // out again. A laptop: the picture, the name, the goal beside the wallet, and the chat down the right. A phone: the picture, the
 // name, then Chat, Goal, Wallet and ••• in tabs. The older page's own parts stay on it, hidden, until it goes (sp01). Before there's
 // anything to play: waiting.js. A ticket to the room: atdoor.js. Looks: public/watch.css, in place of app.css.
-import { TRY, replay, testMoney, byMinute, demoCard, cardTipsOn, show, health, colours, opensAt, opened, skew, liveOn, freeLeft, tipped } from '../viewer.js';
+import { TRY, replay, testMoney, byMinute, demoCard, cardTipsOn, show, health, colours, opensAt, opened, skew, liveOn, film, freeLeft, tipped } from '../viewer.js';
 import { $, AS, KEEP } from './base.js';
 import { wallet, balance, paidFetch, refusal, trouble } from './wallet.js';
 import { inFiat, fiat, cash, SYMBOL, unit, rate, turnTo } from './money.js';
@@ -33,7 +33,7 @@ let have = null; // sats in the wallet, once it has opened
 let spare = 0; // what of them can go anywhere: less the mint's charge (client/wallet.js most)
 let charge = 0; // the mint's, on each payment: in every sum of what a minute costs (Rajesh, 28 Dec)
 const minute = () => costOf(show.stream.perMinute, charge, liveOn);
-const freeNow = () => (byMinute && (liveOn || !opened) ? freeLeft() : 0); // seconds of the first minutes, free on some nights: Infinity until they start. Of the stream alone, never of a film
+const freeNow = () => (byMinute && (liveOn || !opened || !film) ? freeLeft() : 0); // seconds of the first minutes, free on some nights: Infinity until they start. Of the stream alone, never of a film
 export const canPay = () => have === null || freeNow() > 0 || have >= (liveOn ? minute() : minute() / 6); // the next payment
 let REAL = true; // Move sats out moves them. Longy's demo only shows it: its test sats are nobody's
 let ended = false; let theirs = false; // the night's over and this page is its replay (again.js); nothing left to pay for

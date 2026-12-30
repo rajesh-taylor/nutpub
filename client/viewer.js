@@ -74,6 +74,7 @@ hostIs(show); // a meetup's host has a mic by their name, not a plectrum
 $('billing').textContent = show.title;
 const free = show.stream.mode === 'free';
 const online = show.stream.mode === 'ticket';
+const film = SHOW_INFO.film !== false; // a film stands in until there's a stream: a Demo's. Not where an artist sells for real (sp01b; server/live.js filmPlays)
 let byMinute = false; // the new show page, paid for as it plays (dg01f): known once this browser's ticket is, below (sp01)
 document.body.classList.toggle('no-comments', show.comments === false);
 document.body.dataset.rows = [5, 10].includes(show.chatRows) ? show.chatRows : 3; // the chat over the picture: the newest few, the artist's pick // tips stay; the words go // watching from home needs a Watch online ticket (or a venue ticket)
@@ -225,6 +226,13 @@ playerStart2();
 // and each 402 paid buys a token that outlasts the next payment: stop paying and the picture stops. hls.js puts the
 // newest token in every playlist request; the segments' links come with their own signature.
 let liveOn = false;
+let dropped = false; // it was on, and isn't: nothing to play until it's back, where no film stands in
+function liveIs(now, over) {
+  dropped = !film && !now && !over && (liveOn || dropped);
+  liveOn = now;
+  if (dropped && !playing) say(T.liveEnded, false, Infinity);
+  else if ((now || over) && $('status').textContent === T.liveEnded) say('');
+}
 let nightOver = false; // End night pressed (takeStage): the date line stops saying when it starts (session 51, the replay page)
 // ---- The player (viewer/player.js)
 playerStart3();
@@ -306,7 +314,7 @@ const setReplay = (r) => { replay = r; }; // the player (viewer/player.js) sets 
 let replaySynced = false; // the clip's replay starts from the top: where this pass's replay got to, asked once
 const replaying = () => stage === 'closed' && replay?.state === 'on' && !TICKET_VIEW && !CLOSING_VIEW;
 if (stage !== 'closed') fill().catch(() => {});
-liveOn = !!firstStage.live && (opened || !!MOD); // a sound check before the start time is live only for the mods
+liveIs(!!firstStage.live && (opened || !!MOD), nightOver); // a sound check before the start time is live only for the mods
 whenLine();
 priceLine();
 readyLive();
@@ -347,7 +355,8 @@ function render() {
   // One screen: the chat is open whenever the night is.
   $('chat').hidden = closed && !(after && replaying() && (replay.free || replay.bought || ticket)); // the replay's comments: for whoever paid (Rajesh, 30 Dec; server/rules.js chatIsHushed)
   // At home the set plays whenever you press play (the clip, on a loop); in the room it waits for Start show.
-  const live = replaying() || (AS === 'home' && !HOLD ? !closed && !confirmed && (opened || !!MOD) : stage === 'on' || (WATCH && liveOn)); // the new page plays the stream to a ticket holder from the moment it's on for everybody
+  const there = film || liveOn || (playing && body.classList.contains('live-video')); // a short gap in the stream: the player decides (playLive)
+  const live = replaying() || (there && (AS === 'home' && !HOLD ? !closed && !confirmed && (opened || !!MOD) : stage === 'on' || (WATCH && liveOn))); // the new page plays the stream to a ticket holder from the moment it's on for everybody
   const counting = AS === 'home' && !closed && !confirmed && !opened && !TICKET_VIEW && !MOD;
   $('countdown').hidden = !counting;
   body.classList.toggle('counting', counting);
@@ -560,7 +569,7 @@ async function tick() {
   shownAt = now.updated;
   tickEvery = TRY ? 1.5 : now.every || 2;
   const next = takeStage(now);
-  liveOn = !!now.live && (opened || !!MOD);
+  liveIs(!!now.live && (opened || !!MOD), nightOver);
   whenLine();
   priceLine();
   readyLive();
@@ -625,4 +634,4 @@ if (byMinute && !TRY) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ticketCame(); });
 }
 
-export { TRY, asDemo, testMoney, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, bare, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };
+export { TRY, asDemo, testMoney, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, bare, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, film, dropped, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };

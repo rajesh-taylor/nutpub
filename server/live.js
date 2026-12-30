@@ -129,6 +129,13 @@ export async function liveNow(page) {
   return live;
 }
 
+// A film stands in for a stream only where nothing is for real (sp01b): a Demo on an invited stage (onsale.js), and any other stage on
+// the test mint. Where an artist sells for real, nothing plays, sells or is paid for until their own stream is there.
+export const filmPlays = () => (stageDb()?.kept ? held() : mintTest());
+// The show's time has come, and its stream isn't there: no Watch online ticket is sold until it is.
+export const noStreamYet = async (show) => !filmPlays() && show.stream.mode !== 'off' && ['open', 'on'].includes(await stageNow(show)) && !(await liveNow(show.page));
+export const NOT_LIVE = { error: 'not_live', detail: 'The stream isn’t on just now. Try again in a minute.' };
+
 // Larix Grove: one link (or its QR) sets Larix up: where to stream, 720p, a keyframe every 4 s (Stream wants ≤ 8),
 // and Larix's own copy on the phone off, so a gig doesn't fill it. Scanned again: it replaces the one of that name.
 // Larix keeps any other connection ticked, and streams to every ticked one.

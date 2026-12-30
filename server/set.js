@@ -17,6 +17,7 @@ import { MIN_TIP } from './chat.js';
 import { tipFrom } from './gifts.js';
 import { noBadWords, caught, extraWords, NOT_WELCOME } from './wordlist.js';
 import { json, body, randomHex, now } from './http.js';
+import { filmPlays, NOT_LIVE } from './live.js';
 import { replayGig, replayPlaying, replayPieceOk, replayPieceSeen, replayPieceNext, replayPieceKeep } from './replay.js';
 
 const MAX_PIECE = 100_000; // the set loops; n counts pieces played, n % pieces() is the file
@@ -54,6 +55,7 @@ export function mountSet(route) {
     return null;
   };
   const piece = async (c) => {
+    if (!filmPlays()) return json(NOT_LIVE, 409); // a stage that sells for real: the artist's own stream or nothing (live.js)
     const n = Number(c.params.n);
     if (!Number.isInteger(n) || n < 0 || n > MAX_PIECE) return json({ error: 'bad_piece' }, 400);
     if (stageDb()?.id && n >= PRACTICE_PIECES) return json({ error: 'practice_over', detail: 'Practice sets stop after 20 minutes.' }, 410);

@@ -1,7 +1,7 @@
 // Before there's anything to play (session sp01, drawn in design/sp01): on the gig's photo, low and to the left, clear of a face.
 // At home the countdown; in the room when it starts and whether the doors are open; and at the venue only, who's on now. The words
 // and the sums: who.js. Looks: public/watch.css (.b4, .waiting).
-import { show, stage, opened, opensAt, skew, ukNow } from '../viewer.js';
+import { show, stage, opened, opensAt, skew, ukNow, dropped } from '../viewer.js';
 import { $, AS } from './base.js';
 import { el } from './nostr-sign-in.js';
 import { venueName } from './ticket.js';
@@ -44,10 +44,10 @@ function put({ big, small }) {
   part.top.hidden = true; part.small.hidden = !small;
 }
 export function waiting({ closed, live }) {
-  const words = closed ? null : waitingWords({ as: AS, show, stage, opened, live, now: ukNow(), opensAt, venue: venueName() });
+  const words = closed ? null : waitingWords({ as: AS, show, stage, opened, live, now: ukNow(), opensAt, venue: venueName(), dropped });
   document.body.classList.toggle('waiting', !!words);
   clearInterval(timer); timer = 0;
-  if (!words) { if (box) box.hidden = true; return; }
+  if (!words?.big && !words?.count) { if (box) box.hidden = true; return; }
   if (!box) build();
   box.hidden = false;
   if (!words.count) return put(words);

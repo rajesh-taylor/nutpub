@@ -2,7 +2,7 @@
 // somebody in the room and somebody at home, in every main phone's real window and on laptops' windows. In each: nothing wider than the
 // window, the words on the picture inside it, the ticket whole with its way back in sight, the comment box in sight on a phone, and one
 // amber press at most. Then a ticket to the room from the page to the bar: the QR, the word, let in, the drink, poured, gone.
-//   SITE=http://localhost:8791 node scripts/show-page.js       (ENGINES=webkit; SHOTS=<folder>; ONLY=pay|room|home|chat|card|goal|out|shut). Test sats only. No sound.
+//   SITE=http://localhost:8791 node scripts/show-page.js       (ENGINES=webkit; SHOTS=<folder>; ONLY=pay|room|home|chat|card|goal|out|shut|stream). Test sats only. No sound.
 import http from 'node:http';
 import net from 'node:net';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -68,6 +68,7 @@ async function run(engine) {
       if (big) ok(`${at}: the ticket and its way back, whole`, x.tall <= 1 && x.back && x.back.b <= h && (!x.qr || (x.qr.w >= 200 && x.qr.t >= 0)), JSON.stringify([x.tall, x.qr, x.back]));
     }
   };
+  const changed = (p, at, more) => p.route(at, async (r) => { try { const res = await r.fetch(); const was = await res.json(); await r.fulfill({ response: res, json: { ...was, ...more(was) } }); } catch {} }); // the site's own answer, with something changed. The page may have closed meanwhile
   const go = async (p, url) => { await p.goto(url); await p.locator('body.ready.watch').waitFor(); await nap(700); };
   const parts = {
     // The ticket page it opens on (Rajesh, 30 Dec): refunds with the price, never between the ways to pay and what reassures; in sight at every size.
@@ -119,7 +120,7 @@ async function run(engine) {
       const [n, minute] = await Promise.all([night({ stream: { mode: 'free' } }, 'on'), night({ stream: { mode: 'pay', perMinute: 60 } }, 'on')]);
       const TWO = [{ label: 'Encore', at: 15000 }, { label: 'New strings', at: 35000 }]; const LONGEST = [{ label: 'A brand new song nobody has ever heard before, played twice', at: 1_500_000 }, { label: 'And the whole band back in the van to Leigh for the weekend', at: 3_500_000 }];
       await Promise.all([['none', 0, TWO, 'Tip goals'], ['some', 5410, TWO, 'Tip goals'], ['first', 15000, TWO, 'Tip goals'], ['last', 35000, TWO, 'Tip goals'], ['thanks', 35000, TWO, 'Tip goals', 'Cheers all. The strings are on you, the next song is on me.'], ['one', 9000, TWO.slice(0, 1), 'Tip goal'], ['long', 1_400_000, LONGEST, 'Tip goals'], ['minute', 9000, TWO, 'Tip goals'], ['close', 21000, [{ label: 'Encore', at: 30000 }, TWO[1]], 'Tip goals'], ['small', 400, [{ label: 'Encore', at: 2000 }, TWO[1]], 'Tip goals']].map(async ([name, tipped, goals, title, thanks = '']) => {
-        const p = await open(); await p.route('**/api/tick?*', async (r) => { const res = await r.fetch().catch(() => null); if (!res) return; return r.fulfill({ response: res, json: { ...(await res.json()), tipped, goals, thanks } }); }); await go(p, (name === 'minute' ? minute : n).at('?new&as=home')); await p.locator('.g-title', { hasText: title }).waitFor(); await nap(300);
+        const p = await open(); await changed(p, '**/api/tick?*', () => ({ tipped, goals, thanks })); await go(p, (name === 'minute' ? minute : n).at('?new&as=home')); await p.locator('.g-title', { hasText: title }).waitFor(); await nap(300);
         for (const full of [false, true]) for (const [w, h] of [...PHONES, ...WIDE, ...(full ? [[844, 390]] : [])]) {
           const isFull = () => p.evaluate(() => document.body.classList.contains('full')); if (await isFull()) { await p.locator('#full').click(); await p.waitForFunction(() => !document.fullscreenElement && !document.body.classList.contains('full')); } // Chrome won't size a window that's full
           await p.setViewportSize({ width: w, height: h }); if (w < 760 && !full) await p.locator('#tabs [data-tab=goal]').click(); if (full) { await nap(200); if (!(await isFull())) await p.locator('#full').click(); } await nap(full ? 380 : 180); const at = `${engine} goal ${name} ${w}x${h}${full ? ' full' : ''}`;
@@ -174,7 +175,7 @@ async function run(engine) {
       await p.setViewportSize({ width: 1280, height: 700 }); await p.locator('.rp .btn').click(); await p.locator('.ad-num').waitFor(); const cost = Number((await p.locator('.rp .btn').innerText()).replace(/\D*([\d,]+) sats[^]*/, '$1').replace(/,/g, '')); const add = Number((await p.locator('.ad-num').innerText()).replace(/\D/g, '')); ok(`${engine} replay: Add sats offers enough for it`, add > cost && add <= cost + 110, `${add} for ${cost}`);
       await p.locator('.adds .btn.primary').click(); await p.waitForFunction((c) => Number(document.querySelector('.w-big').textContent.replace(/\D/g, '')) >= c, cost, { timeout: 30_000 }); await p.locator('.adds').waitFor({ state: 'hidden' }); await p.locator('body.playing').waitFor({ timeout: 20_000 }); await nap(1200); ok(`${engine} replay: the sats in, it's paid for once and plays by itself`, !(await p.locator('.rp').isVisible()) && pays.length === 1, `${pays.length} payments`);
       await p.locator('#feed li', { hasText: SAID[0] }).waitFor({ timeout: 15_000 }); ok(`${engine} replay: and the comments are there to read`, (await reads(p)).length === 3); await p.locator('#play').click(); await go(p, n.at('?new&as=home')); ok(`${engine} replay: theirs after a reload, nothing to pay`, await p.locator('.rp.low').isVisible());
-      await p.route('**/api/tick?*', async (r) => { const res = await r.fetch().catch(() => null); if (!res) return; const j = await res.json(); return r.fulfill({ response: res, json: { ...j, replay: { ...j.replay, state: 'gone' }, messages: [], goals: [] } }); }); await go(p, n.at('?new&as=home')); await p.locator('.after-gone').waitFor({ timeout: 15_000 }); ok(`${engine} replay: gone says so`, /^The replay has gone\s+Replays stay for 7 days\.$/i.test((await p.locator('.rp').innerText()).trim()) && !(await p.locator('#big-play').isVisible())); await each(p, 'replay-gone'); await twice();
+      await changed(p, '**/api/tick?*', (j) => ({ replay: { ...j.replay, state: 'gone' }, messages: [], goals: [] })); await go(p, n.at('?new&as=home')); await p.locator('.after-gone').waitFor({ timeout: 15_000 }); ok(`${engine} replay: gone says so`, /^The replay has gone\s+Replays stay for 7 days\.$/i.test((await p.locator('.rp').innerText()).trim()) && !(await p.locator('#big-play').isVisible())); await each(p, 'replay-gone'); await twice();
     },
     // A mint that can't be reached (Rajesh, 30 Dec: the card offered only to give the artist sats he didn't have): said, and nothing to press.
     async shut() {
@@ -182,6 +183,24 @@ async function run(engine) {
         const n = await night({ stream: { mode, ...(mode === 'pay' ? { perMinute: 60 } : {}) } }, 'on'); const { mint } = await n.api('GET', '/api/show'); const p = await open(); await p.route((u) => u.origin === new URL(mint.url).origin, (r) => r.abort());
         await p.goto(n.at('?new&as=home')); await p.locator('body.ready').waitFor(); const shown = () => p.locator('.w-purse .w-btns .btn:visible').allInnerTexts(); const first = await shown();
         ok(`${engine} shut ${mode}: before the wallet opens, nothing to give or move`, first.every((x) => x === 'Add sats'), first); await p.locator('.w-line', { hasText: 'didn’t open' }).waitFor({ timeout: 25_000 }); const then = await shown(); ok(`${engine} shut ${mode}: nothing to press`, !then.length, then);
+      }
+    },
+    // The artist sells for real, so no film stands in for the stream (sp01b): no Play till it's there, none while it's dropped, then Play again.
+    async stream() {
+      for (const mode of ['pay', 'free']) {
+        const n = await night({ stream: { mode, ...(mode === 'pay' ? { perMinute: 60 } : {}) } }, 'on');
+        for (const [w, h] of [[390, 664], [1280, 700]]) {
+          const at = `${engine} stream ${mode} ${w}`; const p = await open([w, h]); const asked = []; let live = false; p.on('request', (r) => { if (/\/api\/set|\.mp4/.test(r.url())) asked.push(r.url()); });
+          await p.route((u) => u.host === n.host && !/^\/(api|js|fonts)\//.test(u.pathname) && !/\.\w+$/.test(u.pathname), async (r) => { const res = await r.fetch().catch(() => null); if (res) await r.fulfill({ response: res, body: (await res.text()).replace(/(id="w-first"[^>]*>)[^<]*/, '$1{}') }); }); await changed(p, '**/api/show', () => ({ film: false })); await changed(p, '**/api/stage*', () => ({ live })); await changed(p, '**/api/tick?*', () => ({ live })); await p.route('**/api/live/token*', (r) => r.fulfill({ status: 409, json: { error: 'not_live' } }));
+          const play = p.locator('#play:visible, #big-play:visible').first(); const says = async () => (await p.locator('#status').textContent()).trim();
+          await go(p, n.at('?new&as=home')); await p.locator('.b4', { hasText: 'Starting now' }).waitFor(); ok(`${at}: not there: no Play`, !(await play.isVisible()));
+          if (mode === 'pay' && w > 760) { await p.locator('.w-purse .btn:visible', { hasText: 'Add sats' }).click(); await p.locator('.on-film.adds').waitFor(); ok(`${at}: Add sats open: no words behind it`, !(await p.locator('.b4').isVisible())); await p.locator('.of-shut:visible').first().click(); await p.locator('.b4').waitFor(); }
+          live = true; await play.waitFor(); ok(`${at}: there: Play, and no word on the picture`, !(await p.locator('.b4').isVisible()));
+          live = false; await play.waitFor({ state: 'hidden' }); ok(`${at}: dropped: said once, under the picture`, (await says()) === 'The stream has stopped.' && !(await p.locator('.b4').isVisible()), await says());
+          live = true; await play.waitFor(); ok(`${at}: back: Play, and the line gone`, !(await says())); ok(`${at}: no film asked for`, !asked.length, asked[0]);
+          if (mode === 'free' && w < 760) { await play.click(); await p.locator('body.playing').waitFor(); live = false; await p.locator('body.stopped').waitFor({ timeout: 25_000 }); ok(`${at}: dropped while it plays: stopped, and said`, !(await play.isVisible()) && (await says()) === 'The stream has stopped.', await says()); live = true; await play.waitFor(); }
+          await p.context().close();
+        }
       }
     },
     async room() {
@@ -199,7 +218,7 @@ async function run(engine) {
   };
   // A few at a time: with twenty pages at once Safari's engine gives up on some.
   const some = (names) => Promise.all(names.filter((k) => parts[k] && ONLY.test(k)).map((k) => parts[k]().catch(async (e) => { ok(`${engine} ${k}`, false, String(e.message).split('\n').slice(0, 2).join(' ')); if (SHOTS) for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: `${SHOTS}/${engine}-fail-${k}-${i}.png` }).catch(() => {}); })));
-  await some(['pay', 'home', 'chat']); await some(['card', 'room', 'replay']); await some(['goal', 'out', 'shut']);
+  await some(['pay', 'home', 'chat']); await some(['card', 'room', 'replay']); await some(['goal', 'out', 'shut']); await some(['stream']);
   const threw = oops.filter((x) => !/Failed to fetch mint/.test(x)); // 'shut' cuts the mint off
   ok(`${engine}: the page never threw`, !threw.length, [...new Set(threw)].slice(0, 3).join(' | ')); await browser.close();
 }

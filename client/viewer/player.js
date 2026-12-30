@@ -1,5 +1,5 @@
 // The gig page's player: the sound and picture bought 10 seconds at a time, live video, stop, volume and full screen.
-import { TRY, byMinute, liveSpentSoFar, resumeAt, liveOn, replaying, free, online, door, MOD, show, freeUntil, freeLeft, setReplay, replay, render, setFreeUntil, addSpent, meter, cues, clip, spentHere, pass, modH } from '../viewer.js';
+import { TRY, byMinute, liveSpentSoFar, resumeAt, liveOn, film, replaying, free, online, door, MOD, show, freeUntil, freeLeft, setReplay, replay, render, setFreeUntil, addSpent, meter, cues, clip, spentHere, pass, modH } from '../viewer.js';
 import { paidFetch, wallet, refusal, trouble, balance } from './wallet.js';
 import { cover, showTab, body } from './layout.js';
 import { replayLines } from './replay.js';
@@ -170,7 +170,7 @@ async function playLive(rp = false) {
       if (!reply) break;
       if (cut) { cut = false; say(''); }
       off = reply.off ? off + 1 : 0;
-      if (off >= 3) { stop(T.liveEnded); break; } // the artist has stopped
+      if (off >= 3) { stop(T.liveEnded, !film); render(); break; } // the artist has stopped: no Play left behind
       if (reply.url && !started) {
         started = true;
         hls = new Hls({ lowLatencyMode: false, xhrSetup: (xhr, url) => xhr.open('GET', withToken(url)) });
@@ -213,6 +213,7 @@ async function play() {
   if (replaying() && !(await buyReplay())) return;
   if (replaying() && replay.recorded) return playLive(true);
   if (liveOn && !replaying()) { if (counted() && freeLeft() <= 0 && (await noSats())) return; return playLive(); }
+  if (!film && !replaying()) return; // the stream has just gone: nothing in its place (sp01b)
   const ac = unlockAudio();
   // A demo's (dg01e2): both videos in the press itself, whichever press it was. Safari lets the second one start ten seconds on
   // only if a press has touched it.

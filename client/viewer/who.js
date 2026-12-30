@@ -20,10 +20,13 @@ export function whereTo({ as, show, stage, live, today, ticket, other, mod, fram
 
 // The words on the photo while there's nothing to play (null: there is). count: a countdown to opensAt goes in big's place.
 // now: UK "YYYY-MM-DDTHH:MM". opened: its time has come, or the artist pressed Start show.
-export function waitingWords({ as, show, stage, opened, live, now, opensAt, venue }) {
+// dropped: the stream was on, on this page, and isn't: no word on the picture (the line under it says so), and no Play (sp01b).
+export function waitingWords({ as, show, stage, opened, live, now, opensAt, venue, dropped = false }) {
   const off = show.stream.mode === 'off';
   if (off && stage === 'on') return { big: 'On stage now', small: venue ? `At ${venue} only.` : 'At the venue only.' };
   if (!off && live) return null;
+  if (dropped) return {};
+  if (as !== 'home' && stage === 'on') return { big: 'On stage now', small: '' }; // streamed too, and the stream isn't in yet
   if (as === 'home' && !off) return opensAt && !opened ? { count: true } : { big: opensAt ? 'Starting now' : 'Starting soon', small: '' };
   if (opened || !show.streams) return { big: 'Starting soon', small: '' };
   const today = !show.date || show.date === now.slice(0, 10);

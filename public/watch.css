@@ -545,7 +545,7 @@ dialog.ask::backdrop { background: rgb(5 9 20 / .75); }
 .cardbox.qr .ad-paper { display: flex; order: 1; } .cardbox.qr .ad-ways { order: 2; margin-top: -16px; } .cardbox.qr > .btn { display: none; }
 .w-under:has(> .adds) > .w-card { display: none !important; }
 /* On the player. It's never under 300 px tall there, or the code would be too small to scan: a small window's player grows for it. */
-.asking .player::after { inset: 0; background: rgb(4 7 14 / .5); } .asking :is(.big-play, .w-stopped, .bar, .live-badge, .ov-mark) { visibility: hidden; }
+.asking .player::after { inset: 0; background: rgb(4 7 14 / .5); } .asking :is(.big-play, .w-stopped, .bar, .live-badge, .ov-mark, .b4) { visibility: hidden; }
 .on-film { position: absolute; z-index: 5; inset: 0; display: grid; color: var(--cream); }
 .on-film h3 { font: 400 44px/1 var(--poster); letter-spacing: .045em; }
 .on-film.adds { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); container-type: size; overflow: hidden; }
