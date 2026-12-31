@@ -97,7 +97,9 @@ test('full screen: a laptop’s strip, a phone on its side, a wide film turned o
 });
 test('the comments hidden: the film alone, real full screen where the browser has it, and everything back at Stop', () => {
   const css = page('public/watch.css'), full = page('client/viewer/full.js'), player = page('client/viewer/player.js');
-  assert.match(css, /\.full\.hush:not\(\.stopped\) :is\(\.f-top, \.w-goal, \.say, \.say-thanks\) \{[^}]*visibility: hidden/);
+  assert.match(css, /\.full\.hush:not\(\.stopped\) :is\(\.w-goal, \.say, \.say-thanks\), \[data-look="lap"\]\.full\.hush:not\(\.stopped\) \.f-top \{[^}]*visibility: hidden/);
+  // On a phone the name and Live come and go with the buttons: a tap says it's live (Rajesh, 31 Dec, on his Pixel).
+  assert.match(css, /\.hush\.idle:not\(\.stopped\):is\(\[data-look="side"\], \[data-look="up"\]\) :is\(\.bar \.icon, \.f-top\) \{ opacity: 0; visibility: hidden;/);
   assert.match(css, /\.full\.hush:not\(\.stopped\) \.f-foot > \* \{ pointer-events: none; \}/);
   assert.doesNotMatch(css, /\.full\.hush(?!:not\(\.stopped\)|\.idle:not\(\.stopped\)| \.feed-hold)/); // stopped: nothing but the comments stays hidden
   assert.match(full, /if \(off\) \{[^\n]*realFull\(\(\) => hush\(false\)\);/);
@@ -118,16 +120,39 @@ test('a real gig’s page has none of it: no full screen of the new kind, no ten
 // ---- An iPhone (sp01): a page there can't fill the screen, one video can.
 test('hiding the comments on an iPhone opens Apple’s own full screen: a stream or a recording, never by the minute, never a clip; the way out brings them back', () => {
   const js = readFileSync('client/viewer/player.js', 'utf8'); const from = js.indexOf('function appleFull(back) {'); const code = js.slice(from, js.indexOf('\n}\n', from) + 2);
-  const press = ({ live = true, minute = false, replay = false, playing = true, video = {} } = {}) => {
+  const press = ({ live = true, minute = false, replay = false, playing = true, turned = false, video = {} } = {}) => {
     const did = []; let out;
     const v = { webkitEnterFullscreen: () => did.push('full'), addEventListener: (name, fn, o) => { assert.deepEqual([name, o], ['webkitendfullscreen', { once: true }]); out = fn; }, play: async () => { did.push('play'); }, ...video };
-    new Function('vids', 'playing', 'body', 'byMinute', 'replaying', `${code}; return appleFull;`)([v], playing, { classList: { contains: () => live } }, minute, () => replay)(() => did.push('comments'));
+    new Function('vids', 'playing', 'body', 'byMinute', 'replaying', `${code}; return appleFull;`)([v], playing, { classList: { contains: (k) => ({ 'live-video': live, turned })[k] } }, minute, () => replay)(() => did.push('comments'));
     return { did, out };
   };
   const one = press(); assert.deepEqual(one.did, ['full']); one.out(); assert.deepEqual(one.did, ['full', 'comments', 'play']);
   assert.deepEqual(press({ minute: true }).did, []); // what it has cost stays in sight
   assert.deepEqual(press({ minute: true, replay: true }).did, ['full']); // paid for whole: nothing counts
+  assert.deepEqual(press({ turned: true }).did, []); // held upright, the page has turned the film: Apple's own would stand it up again, half the size (Rajesh, 31 Dec)
   assert.deepEqual(press({ live: false }).did, []); assert.deepEqual(press({ playing: false }).did, []); assert.deepEqual(press({ video: { webkitEnterFullscreen: undefined } }).did, []);
   assert.doesNotThrow(() => press({ video: { webkitEnterFullscreen: () => { throw new Error('no picture yet'); } } }));
   assert.match(js, /if \(!doc\.requestFullscreen\) return appleFull\(back\);/); assert.match(readFileSync('client/viewer/full.js', 'utf8'), /realFull\(\(\) => hush\(false\)\)/);
+});
+test('the film turned on an upright phone fades in once it’s there, so the turn itself isn’t seen; a clip’s two films taking turns don’t', () => {
+  const css = readFileSync('public/watch.css', 'utf8');
+  assert.match(css, /\.turned \.player video \{ animation: f-turn [^}]*\}/); // on turning, never on .on, which changes every ten seconds
+  assert.match(css, /@keyframes f-turn \{ 0%, \d+% \{ opacity: 0; \} \}/); assert.doesNotMatch(css, /video\.on[^{]*\{[^}]*animation/);
+});
+
+// Mod, then Back (Rajesh, 31 Dec): the browser brings the page back as it was left. 85 seconds away on a real stream left it 104 behind, for good.
+test('back from another page, a live stream starts again from now: a payment on its way is waited for, nobody is made to pay who hadn’t said yes, a recording goes on from its place', async () => {
+  const js = readFileSync('client/viewer/player.js', 'utf8'); const from = js.indexOf('async function cameBack() {'); assert.ok(from > 0); const code = js.slice(from, js.indexOf('\n}\n', from) + 2);
+  const back = async ({ playing = true, live = true, replay = false, stopped = false } = {}) => {
+    const did = []; let run = 1;
+    const it = new Function('playing', 'body', 'replaying', 'owed', 'playLive', 'did', 'runs', `let hls = { destroy: () => did.push('old stream gone') }; ${code.replaceAll('run', 'runs.n')}; return cameBack;`);
+    const runs = { n: run };
+    await it(playing, { classList: { contains: (k) => k === 'live-video' && live } }, () => replay, { clear: async () => { did.push('waited'); if (stopped) runs.n += 1; } }, (...a) => did.push(['plays', ...a]), did, runs)();
+    return did;
+  };
+  assert.deepEqual(await back(), ['waited', 'old stream gone', ['plays', false, true]]);
+  for (const no of [{ playing: false }, { live: false }, { replay: true }]) assert.deepEqual(await back(no), []);
+  assert.deepEqual(await back({ stopped: true }), ['waited']); // Stop pressed while a payment was on its way
+  assert.match(js, /async function playLive\(rp = false, back = false\) \{[\s\S]{0,120}if \(!back && freeLeft\(\) <= 0\) agreed = true;/);
+  assert.match(js, /addEventListener\('pageshow', \(e\) => \{ if \(e\.persisted\) cameBack\(\); \}\);/);
 });

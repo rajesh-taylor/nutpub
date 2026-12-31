@@ -91,7 +91,10 @@ async function run(engine) {
         (async () => { const n = await night({ stream: { mode: 'ticket' }, online: { price: 9000, fiat: null } }, 'on'); const p = await open(); await p.goto(n.at('?new&as=home')); await p.waitForURL(/\/ticket\?as=home/); ok(`${engine}: one price, no ticket: the ticket page`, true); })(),
         // A phone in full screen, a goal set and nothing given yet: the buttons fade, the comments hidden (30 Dec: they never did).
         (async () => { const n = await night({ stream: { mode: 'free' }, goals: [{ label: 'Encore', at: 5000 }] }, 'on'); const ctx = await browser.newContext({ viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true }); const p = await ctx.newPage(); p.setDefaultTimeout(15_000);
-          await go(p, n.at('?new')); await p.locator('#big-play').tap(); await p.locator('body.playing').waitFor(); await p.locator('#full').tap(); await p.locator('.w-over').waitFor(); await p.locator('.f-talk').tap(); ok(`${engine}: a phone's buttons fade in full screen`, await p.locator('body.full.hush.idle').waitFor({ timeout: 6000 }).then(() => true, () => false)); await ctx.close(); })(),
+          await go(p, n.at('?new')); await p.locator('#big-play').tap(); await p.locator('body.playing').waitFor(); await p.locator('#full').tap(); await p.locator('.w-over').waitFor(); await p.locator('.f-talk').tap(); const seen = () => p.evaluate(() => { const b = document.querySelector('#live-badge'); const top = document.querySelector('.f-top'); return !b.hidden && getComputedStyle(top).visibility === 'visible' && Number(getComputedStyle(top).opacity) > 0.9; });
+          await p.waitForTimeout(700); ok(`${engine}: the comments hidden, Live stays with the buttons`, await seen());
+          ok(`${engine}: a phone's buttons fade in full screen`, await p.locator('body.full.hush.idle').waitFor({ timeout: 6000 }).then(() => true, () => false)); await p.waitForTimeout(900); ok(`${engine}: and Live with them`, !(await seen()));
+          await p.touchscreen.tap(200, 420); await p.waitForTimeout(700); ok(`${engine}: a tap brings Live back`, await seen()); await ctx.close(); })(),
       ]);
     },
     // Part 2: a fan's own words, and the mod's tools: each press lands on both pages, and each has its Undo.
@@ -202,6 +205,12 @@ async function run(engine) {
           await p.context().close();
         }
       }
+      // Mod, then Back (31 Dec): the page comes back as it was left, and the stream starts again from now. Stopped, it stays stopped.
+      const n = await night({ stream: { mode: 'free' } }, 'on'); const p = await open(); const starts = []; await changed(p, '**/api/stage*', () => ({ live: true })); await changed(p, '**/api/tick?*', () => ({ live: true }));
+      await p.route('**/api/live/token*', (r) => { starts.push(/start=1/.test(r.request().url())); return r.fulfill({ json: { url: 'https://stream.test/token/manifest/video.m3u8', every: 30 } }); }); await p.route('https://stream.test/**', () => {}); // a stream that never answers: only the asking is looked at
+      const back = async () => { await p.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))); await nap(600); }; const again = () => starts.filter(Boolean).length;
+      await go(p, n.at('?new&as=home')); await p.locator('#big-play:visible, #play:visible').first().click(); await p.locator('body.playing.live-video').waitFor(); await nap(500); const first = again(); await back(); ok(`${engine}: back from another page: the stream starts again from now`, first === 1 && again() === 2 && await p.locator('body.playing').count() === 1, `${first}, then ${again()}`);
+      await p.locator('#play').click(); await p.locator('body.stopped').waitFor(); await back(); ok(`${engine}: stopped before, stopped after`, again() === 2 && await p.locator('body.stopped').count() === 1, `${again()}`); await p.context().close();
     },
     async room() {
       const n = await night({ artist: LONG, stream: { mode: 'off' }, door: { on: true, reentry: 'stamp' }, drink: { mode: 'artist', reveal: 'door', until: '23:58' } }, '');

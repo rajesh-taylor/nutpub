@@ -38,6 +38,7 @@ const PHONE_UA = /iPhone|iPad|iPod|Android/i;
 export function stripeFields({ pk, account, demo = false }, { express = false, look = LOOK } = {}) {
   if (demo) return demoFields();
   let stripe = null, elements = null, xElements = null, onWallet = null;
+  let kind = 'card'; // what's picked in the form: a card, or the phone's own wallet
   const field = el('div', { className: 'card-field' });
   const wallet = express ? { field: el('div', { className: 'card-wallets' }), ready: null } : null;
   let walletSeen = null;
@@ -45,7 +46,9 @@ export function stripeFields({ pk, account, demo = false }, { express = false, l
   const ready = loadStripe().then((Stripe) => {
     stripe = Stripe(pk, { stripeAccount: account });
     elements = stripe.elements({ mode: 'payment', amount: 500, currency: 'gbp', appearance: look });
-    elements.create('payment', { layout: 'tabs', ...(express ? { wallets: { applePay: 'never', googlePay: 'never' } } : {}) }).mount(field);
+    const form = elements.create('payment', { layout: 'tabs', ...(express ? { wallets: { applePay: 'never', googlePay: 'never' } } : {}) });
+    form.on('change', (e) => { kind = e.value?.type || kind; });
+    form.mount(field);
     if (!express) return;
     xElements = stripe.elements({ mode: 'payment', amount: 500, currency: 'gbp', appearance: look });
     const x = xElements.create('expressCheckout', {
@@ -66,7 +69,8 @@ export function stripeFields({ pk, account, demo = false }, { express = false, l
   async function settle(group, pence, make, check, { tries = 4, made: onMade } = {}, failed = () => {}) {
     group.update({ amount: pence });
     const { error: wrong } = await group.submit();
-    if (wrong) { failed(); return { error: wrong.message }; }
+    // Apple's or Google's sheet closed without paying: Stripe's own words are about a card that was never typed (Rajesh, 31 Dec).
+    if (wrong) { failed(); return { error: group === elements && /^(apple|google)_pay$/.test(kind) ? 'Nothing was paid. Try again, or choose Card.' : wrong.message }; }
     const madeIt = await make().catch(() => ({}));
     // A word on the list or a link: the server's own words (messages.js, wordlist.js); nothing is charged.
     if (!madeIt.secret) { failed(); return { error: madeIt.detail || (/ /.test(madeIt.error || '') ? madeIt.error : 'That didn’t go through. Try again in a minute.'), refused: madeIt.error }; }

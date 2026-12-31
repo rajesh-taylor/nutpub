@@ -101,3 +101,24 @@ test('the ticket page: Apple Pay / Google Pay above the card form, not the bough
   assert.match(js, /wallets: \{ applePay: 'never', googlePay: 'never' \}/, 'the card form doesn’t show the wallets again');
   assert.doesNotMatch(js, /overflow: 'never'/, 'with maxRows 1 it stops Stripe’s ready');
 });
+
+// Rajesh, 31 Dec, on his iPhone: Apple's sheet closed without paying, and the card box said "Please fill in your card details."
+test('Apple Pay or Google Pay closed without paying: the box says nothing was paid, never to fill in a card; a card half typed still hears Stripe', async () => {
+  const had = { document: globalThis.document, window: globalThis.window };
+  const node = () => ({ append() {}, replaceChildren() {}, classList: { toggle() {}, add() {} }, style: {} });
+  let change; let made = 0;
+  const form = { mount() {}, on: (name, fn) => { if (name === 'change') change = fn; } };
+  const group = { create: () => form, update() {}, submit: async () => ({ error: { message: 'Please fill in your card details.' } }), getElement: () => form };
+  globalThis.window = { Stripe: () => ({ elements: () => group }) };
+  globalThis.document = { createElement: node, getElementById: () => node(), querySelector: () => null, addEventListener() {}, body: node(), head: { append: (s) => queueMicrotask(() => s.onload()) } };
+  try {
+    const { stripeFields } = await import('../client/cardtip.js');
+    const box = stripeFields({ pk: 'pk_test_x', account: 'acct_x' });
+    await box.ready;
+    const press = () => box.payWith(300, async () => { made += 1; return {}; }, async () => ({}));
+    assert.equal((await press()).error, 'Please fill in your card details.');
+    for (const type of ['apple_pay', 'google_pay']) { change({ value: { type } }); assert.equal((await press()).error, 'Nothing was paid. Try again, or choose Card.'); }
+    change({ value: { type: 'card' } }); assert.equal((await press()).error, 'Please fill in your card details.');
+    assert.equal(made, 0); // no payment was ever made at Stripe
+  } finally { Object.assign(globalThis, had); }
+});

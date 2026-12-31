@@ -145,9 +145,9 @@ function askTicket() {
   $('free-over').hidden = false;
 }
 let minutePrice = 0; // the price on the page when Play was pressed: never more, without another press
-async function playLive(rp = false) {
+async function playLive(rp = false, back = false) {
   minutePrice = show.stream.perMinute;
-  if (freeLeft() <= 0) agreed = true; // Play with the free part over (or none) is a yes, as before free minutes
+  if (!back && freeLeft() <= 0) agreed = true; // Play with the free part over (or none) is a yes, as before free minutes. Coming back isn't
   $('free-over').hidden = true;
   const v = vids[0];
   v.muted = muted;
@@ -188,6 +188,17 @@ async function playLive(rp = false) {
     }
     await new Promise((r) => setTimeout(r, Math.max(0, (reply?.every || 5) * 1000 - (Date.now() - at))));
   }
+}
+// Back from another page (Mod, then Back): the browser brings this one back as it was left, the film where it stopped. A live stream
+// starts again from now (Rajesh, 31 Dec). Nothing was asked for while the page was away, and a minute already paid for still counts.
+// A recording goes on from its place.
+async function cameBack() {
+  if (!playing || !body.classList.contains('live-video') || replaying()) return;
+  const mine = run;
+  await owed.clear();
+  if (mine !== run) return; // stopped meanwhile
+  hls?.destroy(); hls = null;
+  playLive(false, true);
 }
 // The replay's one payment (session 35): a 402 for the whole replay, before the first play. A ticket gets in free.
 let buyingIt = false; // a second press while it's being paid for does nothing
@@ -442,10 +453,11 @@ const leaveFull = () => {
 };
 
 // An iPhone gives it to one video alone, with Apple's own buttons: a stream or a recording, never by the minute, where what it has cost
-// stays in sight, and never a gig's clip, which is two videos taking turns. back: run on the way out, the film going on.
+// stays in sight, and never a gig's clip, which is two videos taking turns. Nor held upright with the film turned on its side (full.js):
+// Apple's own goes by how the phone is held, so it would stand the film up again, half the size. back: run on the way out, the film going on.
 function appleFull(back) {
   const v = vids[0];
-  if (!v.webkitEnterFullscreen || !playing || !body.classList.contains('live-video') || (byMinute && !replaying())) return;
+  if (!v.webkitEnterFullscreen || !playing || !body.classList.contains('live-video') || body.classList.contains('turned') || (byMinute && !replaying())) return;
   v.addEventListener('webkitendfullscreen', () => { back(); if (playing) v.play().catch(() => {}); }, { once: true });
   try { v.webkitEnterFullscreen(); } catch { /* no picture yet: Safari's bar stays */ }
 }
@@ -460,6 +472,7 @@ export function playerStart2() {
   next = resumeAt; // the next piece to buy (the set loops on the server: piece n is file n % pieces)
   vids = [$('vid-a'), $('vid-b')];
   for (const v of vids) { v.addEventListener('loadedmetadata', fit); v.addEventListener('resize', fit); }
+  addEventListener('pageshow', (e) => { if (e.persisted) cameBack(); });
   // The sound went quiet mid-set (Rajesh 19 Nov, Safari: no sound on gigs 2 and 4): any tap on the page brings it back.
   addEventListener('pointerdown', () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }, { capture: true });
 }
