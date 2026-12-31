@@ -66,7 +66,8 @@ test('the player keeps to it: the limit asked at every payment, the count and th
   assert.match(js, /addSpent\(piecePrice\);\n\s+if \(counted\(\)\) \{ liveFees \+= paid\.fee; feeKept\(\); \}/);
   assert.match(js, /meter\(\); walletIs\(have, true, most\); \/\/ both at once/);
   assert.match(js, /if \(e\.code === 'limit'\) \{ if \(await raised\(mine, startAt\)\) continue; break; \}/);
-  assert.match(page('client/viewer.js'), /byMinute = byTheMinute\(\{ show, ticket: mine\.ticket, mod: MOD \}\)/); // who that is: test/show-page.test.js
+  assert.match(page('client/viewer.js'), /byMinute = byTheMinute\(\{ show, ticket: mine\.ticket, mod: seesFree\(\) \}\)/); // who that is: test/show-page.test.js
+  assert.match(page('client/viewer.js'), /const seesFree = \(\) => !!\(MOD \|\| HOUSE\);/); // a mod, and the NutPub (np01)
 });
 
 // ---- Its words.

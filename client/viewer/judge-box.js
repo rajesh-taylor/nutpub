@@ -1,5 +1,5 @@
 // The judges' to-do box on a judge's stage: what to try on this gig, ticked off as it's done.
-import { judge, MOD, pass, tippedHere, show, door, stage, free, todoReady, words } from '../viewer.js';
+import { judge, seesFree, pass, tippedHere, show, door, stage, free, todoReady, words } from '../viewer.js';
 import { tab, showTab, body } from './layout.js';
 import { playAgainIn, fanStrip } from './replay.js';
 import { KEEP, $, sats, AS } from './base.js';
@@ -145,7 +145,7 @@ export function judgeBoxStart1() {
   // door and the drink come from the server. Never on a real gig, never in the artist's previews.
   // Show Time's phone frame is the judges' fan's phone (Rajesh 18 Nov): the judges' box shows there too.
   IN_SHOW = (() => { try { return top !== self && top.location.pathname === '/show'; } catch { return false; } })();
-  TODO = judge && (top === self || IN_SHOW) && !MOD;
+  TODO = judge && (top === self || IN_SHOW) && !seesFree();
   TODO_KEY = `nutpub-todo${KEEP}`;
   todo = { pass };
 }

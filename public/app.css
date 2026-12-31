@@ -1711,3 +1711,4 @@ body.viewer.wallet-card:not(.full) .player .live-badge { display: none; }
 .qf-ring rect { fill: none; stroke-width: 4; }
 .qf-track { stroke: rgb(28 22 17 / .12); }
 .qf-run { stroke: var(--qf-edge, var(--qf-ink)); stroke-linecap: round; stroke-dasharray: 0 9999; }
+.stream-stopped .big-play { display: none; } /* the NutPub stopped the stream (np01): nothing to press until it's put back */

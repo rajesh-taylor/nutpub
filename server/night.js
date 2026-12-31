@@ -3,7 +3,8 @@
 import { startReplay, endReplay, replayNow, replayFor as replayOf } from './replay.js';
 import { one, all, run, kv } from './db.js';
 import { current, showOf, calledOff, publicShow, opensAt, stageNow, pollEvery, gigOver, freeStatus, ukDate, ticketsOut } from './shows.js';
-import { liveNow, freeUntil } from './live.js';
+import { liveNow, freeUntil, isStopped } from './live.js';
+import { houseOf } from './house.js';
 import { json, body, now } from './http.js';
 import { modOf, modSeen } from './mods.js';
 import { chatSince, topTippers } from './messages.js';
@@ -24,11 +25,11 @@ export function mountNight(route, crew) {
   // clock, so every countdown ends at the same moment whatever the phone's own clock says.
   route('GET', '/api/stage', async (c) => {
     const { show, updated } = await current(c); // updated: an open ticket page asks for the news when it changes
-    const [stage, live, times, reached] = await Promise.all([stageNow(show), liveNow(show.page), kv.get('stageTimes', {}), kv.get('reachedAt')]);
+    const [stage, live, times, reached, stopped] = await Promise.all([stageNow(show), liveNow(show.page), kv.get('stageTimes', {}), kv.get('reachedAt'), isStopped()]);
     const replay = await replayFor(show, c);
     // When the artist's stream first reached us this gig (Stream records, and bills, from then): Show Time's clock.
     const reachedAt = reached ?? (live ? await kv.set('reachedAt', now()) : null);
-    return json({ stage, live, replay, opensAt: opensAt(show), freeUntil: await freeUntil(show, stage, live), now: Date.now(), times, reachedAt, updated });
+    return json({ stage, live, replay, opensAt: opensAt(show), freeUntil: await freeUntil(show, stage, live), now: Date.now(), times, reachedAt, updated, ...(stopped ? { stopped } : {}) }); // stopped: by the NutPub (np01). Said to everybody, never by whom
   });
   route('POST', '/api/admin/stage', crew, async (c) => {
     const stage = (await body(c))?.stage;
@@ -81,13 +82,13 @@ export function mountTick(route, crew) {
     const closed = stage === 'closed';
     const [ours, replay] = await Promise.all([closed && crew(c).then((no) => no === null), replayFor(show, c)]);
     const hush = chatIsHushed({ stage, crew: ours, replay });
-    const [stageAt, live, chat, door, top, mod] = await Promise.all([
+    const [stageAt, live, chat, door, top, mod, stopped, house] = await Promise.all([
       kv.get('stageAt'), liveNow(show.page), hush ? HUSHED : chatSince(c, Number(q.get('after')) || 0),
       q.get('door') ? heldBy(c.req.headers.get('X-Pass') || '', c) : null,
       q.get('top') && (!closed || ours) ? topTippers() : null,
-      q.get('mod') ? modOf(c) : undefined, // a mod's page asks: still a mod? (Remove signs them out at once, session 55b)
+      q.get('mod') ? modOf(c) : undefined, isStopped(), q.get('house') ? houseOf(c) : undefined, // a mod's page asks: still a mod? (Remove signs them out at once, session 55b)
     ]);
     if (mod) await modSeen(); // a mod is on: on a free stream, free comments open (session 55c)
-    return json({ stage, live, replay, opensAt: opensAt(show), freeUntil: await freeUntil(show, stage, live), now: Date.now(), every: pollEvery({ live, date: show.date, stageAt }), ...chat, ...(closed && !ours ? { pin: '' } : {}), updated, ...(q.get('shown') === updated ? {} : { show: publicShow(show) }), ...(door ? { door } : {}), ...(top ? { top, lightning: show.lightning || '' } : {}), ...(mod === undefined ? {} : { mod: !!mod }) }); // the TV page: the artist's own Lightning address under its QR (session 45)
+    return json({ stage, live, replay, opensAt: opensAt(show), freeUntil: await freeUntil(show, stage, live), now: Date.now(), every: pollEvery({ live, date: show.date, stageAt }), ...chat, ...(closed && !ours ? { pin: '' } : {}), updated, ...(q.get('shown') === updated ? {} : { show: publicShow(show) }), ...(door ? { door } : {}), ...(top ? { top, lightning: show.lightning || '' } : {}), ...(mod === undefined ? {} : { mod: !!mod }), ...(house === undefined ? {} : { house: !!house }), ...(stopped ? { stopped } : {}) }); // the TV page: the artist's own Lightning address under its QR (session 45)
   });
 }

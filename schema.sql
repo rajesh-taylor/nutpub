@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS messages (
   mod_icon TEXT,                   -- their icon then. Added 10 Nov: ALTER TABLE messages ADD COLUMN mod_icon TEXT;
   nostr TEXT,                      -- a guest's Nostr name then, if signed in. Added 12 Nov: nostr-migration.sql
   pence INTEGER NOT NULL DEFAULT 0 -- a card tip's pounds, in pence (session 62b). Added 25 Nov by db.js addColumns, on first use
+  , house INTEGER NOT NULL DEFAULT 0 -- 1: taken down by the NutPub (np01, landlord.js); nobody else can put it back
   , gift TEXT                      -- a gifted tip, or the line that says some were left: whose name they're on (as01c, addColumns)
 );
 -- Nostr sign-in for the chat (server/nostr.js): the phone's pass, its Nostr public key and profile name, for the night.
@@ -174,3 +175,12 @@ CREATE TABLE IF NOT EXISTS crew_keys (hash TEXT PRIMARY KEY, crew INTEGER NOT NU
 -- 7 days); checks: addresses looked up with it (a cap, so nobody walks the list of names); stage: the address it made.
 CREATE TABLE IF NOT EXISTS artist_invites (id INTEGER PRIMARY KEY, name TEXT NOT NULL, hold TEXT, invite TEXT UNIQUE,
   until INTEGER, checks INTEGER NOT NULL DEFAULT 0, stage TEXT, created TEXT NOT NULL, mint TEXT);
+-- The NutPub's own sign-in (np01, server/landlord.js), on thenutpub.com's D1 only (db.js makes them there). landlord_keys: its passkeys,
+-- the public key only. landlord_codes: the SHA-256 of each code that has made a first passkey, so it works once. landlord_in: a
+-- sign-in's SHA-256, the passkey behind it, which stage it's for ('*': the list), when it ends (ms), and when the passkey was last
+-- used. landlord_opens: a way into one gig, once, for a minute. landlord_log: each press: which gig, when, what. Never the comment.
+CREATE TABLE IF NOT EXISTS landlord_keys (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, pubkey TEXT NOT NULL, alg INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, used TEXT);
+CREATE TABLE IF NOT EXISTS landlord_codes (hash TEXT PRIMARY KEY, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS landlord_in (hash TEXT PRIMARY KEY, key TEXT NOT NULL, stage TEXT NOT NULL, until INTEGER NOT NULL, fresh INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS landlord_opens (hash TEXT PRIMARY KEY, key TEXT NOT NULL, stage TEXT NOT NULL, until INTEGER NOT NULL, ends INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS landlord_log (id INTEGER PRIMARY KEY, at TEXT NOT NULL, stage TEXT NOT NULL, gig TEXT NOT NULL, what TEXT NOT NULL);

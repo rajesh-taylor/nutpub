@@ -5,6 +5,7 @@
 // Signed in as mods are: a passkey mod's browser key or an old link's key (X-Mod), or a Nostr mod through the gig page's
 // pass, signed in with their npub (X-Pass). Signed out, the two ways in: Nostr Sign In (the chat's own) or the passkey.
 // Nothing here signs or encrypts anything new.
+import { houseLines } from './house-words.js';
 import { signIn, connect, connected, signer, extension, signOut } from './nostr.js';
 import { giver, pick } from './gifts.js';
 import { hostIs } from './badges.js';
@@ -104,7 +105,7 @@ function gigLine() {
 // What fans see now, under the player.
 function under() {
   const soon = gig.stage === 'doors';
-  const words = gig.stage === 'closed' ? 'The night is over: fans see Cheers.'
+  const words = gig.stopped ? 'The stream has stopped.' : gig.stage === 'closed' ? 'The night is over: fans see Cheers.'
     : soon ? `Fans see the countdown${gig.opensAt ? ` until ${clock(gig.opensAt)}` : ''}. You see the stream already.`
       : gig.live ? 'Live: fans see this now.' : 'Fans see this now.';
   $('under').textContent = words;
@@ -119,15 +120,17 @@ function draw(s) {
   pin(s.pin);
   gifts(s);
   $('say-form').hidden = !s.comments;
-  const now = JSON.stringify([s.lines, s.quiet]);
+  const now = JSON.stringify([s.lines, s.quiet, s.house]);
   if (now === drawn) return;
   drawn = now;
   const box = $('lines');
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40; // reading back up: don't jump
   box.replaceChildren(...(s.lines.length ? s.lines.map(line) : [el('li', 'none', s.comments ? 'No messages yet.' : 'Comments are off for this gig: tips only.')]));
   if (atEnd) box.scrollTop = box.scrollHeight;
-  $('quiet-row').hidden = !s.quiet.length;
-  $('quiet-text').textContent = s.quiet.length ? `Quiet tonight: ${s.quiet.map((q) => q.who).join(', ')}` : '';
+  const said = [...houseLines(s.house), ...(s.quiet.length ? [`Quiet tonight: ${s.quiet.map((q) => q.who).join(', ')}`] : [])];
+  $('quiet-row').hidden = !said.length;
+  $('quiet-text').textContent = said.join(' ');
+  $('undo').hidden = !s.quiet.length;
   const last = s.quiet.at(-1);
   $('undo').onclick = last ? () => act('DELETE', `/api/mod/quiet/${last.id}`, null, `${last.who} is back in the chat.`) : null;
 }

@@ -74,7 +74,7 @@ export async function checkCreate(r, want) {
   if (!ALGS[alg]) throw new Error('unsupported_alg');
   if (!auth.credentialId || b64u.enc(auth.credentialId) !== r.id) throw new Error('wrong_id');
   await crypto.subtle.importKey('spki', b64u.dec(r.publicKey), ALGS[alg].key, false, ['verify']); // a key that loads
-  return { id: r.id, publicKey: r.publicKey, alg, count: auth.count, synced: auth.synced };
+  return { id: r.id, publicKey: r.publicKey, alg, count: auth.count, synced: auth.synced, verified: auth.uv };
 }
 
 // A passkey check: its signature over the authenticator's data and the hash of the browser's record.

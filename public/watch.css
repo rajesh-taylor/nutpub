@@ -689,3 +689,21 @@ html.player-view body { padding: 0; background: #000; overflow: hidden; } html.p
 html.player-view :is(body > :not(main), main > :not(.w-lap), .w-lap > :not(.w-left), .w-left > :not(#player)) { display: none !important; }
 html.player-view #player { position: fixed; inset: 0; width: 100%; height: 100%; max-height: none; border-radius: 0; aspect-ratio: auto; box-shadow: none; }
 html.player-view #full { display: none; }
+
+/* The NutPub, looking in (np01, client/viewer/house.js): nothing to write or pay with, and three tools. */
+.housing :is(.w-say, #im-mod, .cardbox, .purse, .bottom, .w-purse, #tabs [data-tab="wallet"]) { display: none !important; }
+.housing .w-under { grid-template-columns: minmax(0, 1fr); } .housing .tabs { grid-template-columns: 1fr 1fr; } .housing.no-goal .tabs { grid-template-columns: 1fr; }
+.housing .mr > span { color: var(--soft); font-weight: 500; }
+.hs { flex: none; margin-left: auto; min-height: 44px; padding: 0 16px; border: 1px solid rgb(242 229 202 / .55); border-radius: 8px; background: none; color: var(--cream); font: 600 15px/1 var(--body); cursor: pointer; }
+.hs.sure { border-color: #ffb39c; background: #b3261e; color: #fff; }
+.hs[hidden], .hq[hidden] { display: none; }
+.w-who.asks > :not(.hq) { display: none; } /* the question has the line to itself */
+.hq { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; } .hq p { flex: 1; min-width: 0; margin: 0; font: 600 17px/1.3 var(--body); white-space: normal; overflow-wrap: anywhere; text-wrap: balance; } .hq .hs { margin: 0; }
+.hs:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+@media (max-width: 759px) { .hq { flex-wrap: wrap; } .hq p { flex: 1 1 100%; min-height: 44px; display: flex; align-items: center; } .hq .hs { flex: 1; } .housing .w-demo { display: none; } .housing .w-who { margin: 8px 16px; } }
+.hl { list-style: none; margin: 0; padding: 4px 14px; max-height: 40%; overflow-y: auto; border-bottom: 1px solid var(--edge); }
+.hl[hidden] { display: none; }
+.hl li { display: flex; align-items: center; gap: 12px; padding: 8px 0; font: 400 15px/1.4 var(--body); }
+.hl li + li { border-top: 1px solid var(--edge); }
+.hl span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .hl .linkish { flex: none; min-height: 36px; color: var(--cream); font-weight: 600; }
+.hd { margin: 0; padding: 9px 14px; border-bottom: 1px solid var(--edge); font: 600 15px/1.35 var(--body); color: #f0b27a; } .hd[hidden] { display: none; }

@@ -11,6 +11,7 @@ export let REAL_MINT_URL = '';
 export let DLEQ = true;
 export let DLEQ_OFF = false;
 export let ADMIN_KEY = '';
+export let LANDLORD_CODE = ''; // the NutPub's own sign-in's first code (np01, landlord.js): a Worker secret Rajesh sets himself, 32 characters or more
 export let VERSION = '0';
 // The NutPub's share of what fans pay, in percent (wrangler.jsonc FEE_PERCENT). Shown on Takings; not taken yet.
 export let FEE_PERCENT = 10; // 10% flat from 7 Dec (Rajesh), live from wn14a
@@ -61,6 +62,7 @@ export function configure(env) {
   DLEQ_OFF = env.DLEQ === '0';
   DLEQ = !(MINT_TEST && DLEQ_OFF);
   ADMIN_KEY = env.ADMIN_KEY || '';
+  LANDLORD_CODE = String(env.LANDLORD_CODE || '');
   VERSION = env.VERSION || '0';
   FEE_PERCENT = Number.isFinite(Number(env.FEE_PERCENT)) && env.FEE_PERCENT !== '' ? Math.min(Math.max(Number(env.FEE_PERCENT), 0), 50) : 10;
   ASSETS = env.ASSETS;

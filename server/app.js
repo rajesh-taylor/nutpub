@@ -24,6 +24,7 @@ import { mountGifts } from './gifts.js';
 import { mountRate } from './rate.js';
 import { mountMods } from './mods.js';
 import { mountChat } from './chat.js';
+import { mountLandlord } from './landlord.js';
 import { mountWallet } from './wallet.js';
 import { mountGoogleWallet } from './gwallet.js';
 import { mountPasskeys } from './passkey.js';
@@ -92,6 +93,7 @@ route('GET', '/crew', (c) => (stageDb().id ? Response.redirect(new URL('/', c.ur
 // forwards there (the browser keeps the #… on the way).
 route('GET', '/demo', (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : page('judge.html')(c)));
 route('GET', '/judge', (c) => Response.redirect(new URL(stageDb().id ? '/' : '/demo', c.url), 302));
+route('GET', '/landlord', (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : page('landlord.html')(c))); // the NutPub's own list (np01); nothing links to it
 route('GET', '/join', (c) => (stageDb().id ? Response.redirect(new URL('/', c.url), 302) : page('join.html')(c))); // an artist's invite (session 70)
 route('GET', '/menu', page('menu.html')); // Pub Menu: off every menu since session 45 (the Kitchen says it); kept for old links
 route('GET', '/kitchen', page('kitchen.html')); // The Kitchen (session 43): what the NutPub does, a tick chip each, from the Pub Menu
@@ -252,6 +254,7 @@ mountGifts(route, admin, crew, pass); // tips for the chat: set aside, left, tak
 mountRate(route);
 mountMods(route, admin, crew);
 mountChat(route, admin, crew); // a safer chat: Quiet, the artist's words, their Nostr mute list (session 55c)
+mountLandlord(route); // the NutPub's own sign-in: every gig, and three tools on its page (np01)
 mountWallet(route);
 mountGoogleWallet(route);
 mountPasskeys(route, pass);

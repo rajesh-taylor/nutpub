@@ -78,6 +78,7 @@ export const ADDED_COLUMNS = [['messages', 'pence', 'INTEGER NOT NULL DEFAULT 0'
   ['locked', 'pence', 'REAL'], ['locked', 'price', 'REAL'], ['locked', 'price_at', 'TEXT'], // kp01: what's kept with each payment
   ['locked', 'place', 'TEXT'], ['locked', 'gift', 'TEXT'], ['locked', 'gig', 'TEXT'],
   ['locked', 'fee', 'INTEGER'], ['locked', 'round', 'TEXT'], ['messages', 'gift', 'TEXT'], // as01c: tips for the chat
+  ['messages', 'house', 'INTEGER NOT NULL DEFAULT 0'], // np01: taken down by the NutPub
   ['card_tips', 'price', 'REAL']]; // sp01: the price when it was paid, for the goal
 // And a table Longy's D1 lacks (a stage runs schema.sql when it wakes): made here, so a deploy needs no step by hand.
 const ADDED_TABLES = ['CREATE TABLE IF NOT EXISTS gift_takers (round TEXT NOT NULL, pass TEXT NOT NULL, locked INTEGER NOT NULL UNIQUE, at TEXT NOT NULL, PRIMARY KEY (round, pass)) WITHOUT ROWID', // as01c
@@ -85,6 +86,12 @@ const ADDED_TABLES = ['CREATE TABLE IF NOT EXISTS gift_takers (round TEXT NOT NU
   'CREATE TABLE IF NOT EXISTS door_log (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL, who TEXT, seen INTEGER NOT NULL DEFAULT 0, seen_by TEXT) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS moves (id TEXT PRIMARY KEY, at TEXT NOT NULL, sats INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, gig TEXT) WITHOUT ROWID', // kp01
   'CREATE TABLE IF NOT EXISTS moving (one INTEGER PRIMARY KEY CHECK (one = 1), id TEXT NOT NULL, at INTEGER NOT NULL, gig TEXT, sats INTEGER NOT NULL, fee INTEGER NOT NULL, finger TEXT NOT NULL, parts TEXT)', // ms01a
+  // The NutPub's own sign-in (np01, landlord.js).
+  'CREATE TABLE IF NOT EXISTS landlord_keys (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL, pubkey TEXT NOT NULL, alg INTEGER NOT NULL, count INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, used TEXT)',
+  'CREATE TABLE IF NOT EXISTS landlord_codes (hash TEXT PRIMARY KEY, at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS landlord_in (hash TEXT PRIMARY KEY, key TEXT NOT NULL, stage TEXT NOT NULL, until INTEGER NOT NULL, fresh INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS landlord_opens (hash TEXT PRIMARY KEY, key TEXT NOT NULL, stage TEXT NOT NULL, until INTEGER NOT NULL, ends INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS landlord_log (id INTEGER PRIMARY KEY, at TEXT NOT NULL, stage TEXT NOT NULL, gig TEXT NOT NULL, what TEXT NOT NULL)',
   // Empty there (Longy's stage has no crew), but the nightly close and a new gig tidy it on every stage alike (wn14e).
   'CREATE TABLE IF NOT EXISTS crew (id INTEGER PRIMARY KEY, role TEXT NOT NULL, name TEXT NOT NULL, icon TEXT, invite TEXT UNIQUE, until INTEGER, who TEXT, npub TEXT, mod INTEGER, code TEXT, code_until INTEGER, created TEXT NOT NULL, tonight INTEGER)'];
 // And three indexes, asked every tick (as01c, sp01), once the table they're on is there.

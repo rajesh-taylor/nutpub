@@ -236,6 +236,8 @@ async function joinWith(c, artist, inv) {
 export async function checkArtist(c, b) {
   if (!(await challengeOk(b?.challenge))) return { no: old() };
   const k = await one(`SELECT k.id, k.name, k.pubkey AS publicKey, k.alg, k.count, COALESCE(k.artist, k.id) AS artist FROM artist_keys k WHERE k.id = ?`, String(b?.id || ''));
+  // The NutPub's own passkey (np01), picked by mistake: not a no_stage, which has the page tell the password manager to drop it.
+  if (!k && (await one('SELECT 1 AS x FROM landlord_keys WHERE id = ?', String(b?.id || '')))) return { no: json({ error: 'landlord', detail: 'That’s the NutPub’s own passkey. Pick another.' }, 409) };
   if (!k) return { no: json({ error: 'no_stage', detail: 'That passkey doesn’t open any gigs now: pick one with “The NutPub” in its name.' }, 404) };
   let auth;
   try { auth = await checkGet(b, k, { ...site(c), challenge: b.challenge }); } catch (e) { return { no: fail(e) }; }

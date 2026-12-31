@@ -418,7 +418,7 @@ body.board[data-room="night"] .grid { grid-template-columns: minmax(0, 1fr); gap
 .board .rate-line:empty { display: none; }
 /* Comments: Off / On / Tip while no mod, one press each. */
 .board .talk-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 10px 0 8px; padding-top: 14px; border-top: 1px solid rgb(239 227 200 / .14); }
-.board .talk-line .step-head { margin: 0; }
+.board .talk-line .step-head { margin: 0; } .board .talk-line .replay-sub { flex-basis: 100%; margin: 0; }
 .board .seg { display: inline-flex; border: 1px solid rgb(239 227 200 / .35); border-radius: 8px; overflow: hidden; }
 .board .seg label { position: relative; cursor: pointer; }
 .board .seg input { position: absolute; opacity: 0; pointer-events: none; }

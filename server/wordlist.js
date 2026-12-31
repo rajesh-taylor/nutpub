@@ -61,4 +61,5 @@ export const NOT_WELCOME = 'Word(s) used are on the naughty list.'; // Rajesh 23
 export const noBadWords = (text) => async (c) => (caught(await text(c), await extraWords())
   ? json({ error: 'not_welcome', detail: NOT_WELCOME }, 400) : null);
 // The artist's own words, as typed in Cellar: one per line or comma, 40 characters each, 100 at most.
-export const tidyWords = (input) => [...new Set(String(input || '').split(/[\n,;]+/).map((w) => w.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().toLowerCase().slice(0, 40)).filter((w) => plain(w)))].slice(0, 100);
+export const MOST_WORDS = 100;
+export const tidyWords = (input, most = MOST_WORDS) => [...new Set(String(input || '').split(/[\n,;]+/).map((w) => w.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().toLowerCase().slice(0, 40)).filter((w) => plain(w)))].slice(0, most);

@@ -50,6 +50,7 @@ const PAGES = [
   { file: 'privacy.html', at: 'site', path: '/privacy', phone: true }, // session 85b: the ticket page's footer
   { file: 'support.html', at: 'site', path: '/support', phone: true },
   { file: 'join.html', at: 'site', path: '/join', phone: true },
+  { file: 'landlord.html', at: 'site', path: '/landlord', phone: true }, // the NutPub's own (np01)
   { file: 'join.html', at: 'site', path: '/join#back', phone: true, as: 'Sign in, from a menu' }, // fm01
   { file: 'meetups.html', at: 'site', path: '/meetups', phone: true }, // fm01: Free meetups; what its buttons do is scripts/meetups.js
   { file: 'try.html', at: 'site', path: '/try/bakers', phone: true }, // dg01a: opens this profile's own demo, on to its ticket page

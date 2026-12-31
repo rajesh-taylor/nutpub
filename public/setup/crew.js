@@ -205,11 +205,20 @@ export function crewStart1() {
   frontDoor = `${location.protocol}//${location.host.split('.').slice(1).join('.')}`; // thenutpub.com, from <id>.thenutpub.com
   $('chat-words-save').onclick = async () => {
     try {
-      const { words } = await api('PUT', '/api/admin/chat-words', { words: $('chat-words').value });
+      // A long list pasted in: told apart as the server does (wordlist.js), and only its start sent, so it's never too big to send.
+      const typed = [...new Set($('chat-words').value.split(/[\n,;]+/).map((w) => w.trim().toLowerCase().slice(0, 40)).filter(Boolean))];
+      const { words, ...more } = await api('PUT', '/api/admin/chat-words', { words: typed.slice(0, 200).join('\n') });
+      const over = typed.length > 200 ? typed.length - words.length : more.over;
       $('chat-words').value = words.join('\n');
-      $('chat-words-say').textContent = `✓ Saved: ${many(words.length, 'word', 'words')}.`;
+      $('chat-words-say').textContent = over ? `✓ Saved: the first ${words.length}. ${words.length} is the most, so ${many(over, 'word wasn’t', 'words weren’t')} saved.` : `✓ Saved: ${many(words.length, 'word', 'words')}.`;
     } catch (e) { $('chat-words-say').textContent = e.detail || 'Not saved: try again.'; }
   };
+  // A browser takes seconds over thousands of pasted lines, one by one: a long list is put in whole.
+  $('chat-words').addEventListener('paste', (e) => {
+    const list = e.clipboardData?.getData('text/plain') || '', box = e.target;
+    if (list.split('\n').length < 200) return;
+    e.preventDefault(); box.setRangeText(list, box.selectionStart, box.selectionEnd, 'end'); box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   $('chat-words').addEventListener('input', () => { $('chat-words-say').textContent = 'Not saved yet.'; }); // the ✓ stays until the next change (Rajesh 23 Nov)
   $('mute-use').onclick = async () => {
     try { const m = await api('PUT', '/api/admin/mute-list', { npub: $('mute-npub').value }); muteLine(m); await findMute(m); } catch (e) { muteSay(e.detail || e.message); }

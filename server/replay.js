@@ -10,7 +10,7 @@ import { closesAt } from './stages.js';
 import { json } from './http.js';
 import { cashuGate, gigNow } from './gate.js';
 import { artistKey } from './takings.js';
-import { recordings, signToken, filmPlays } from './live.js';
+import { recordings, signToken, filmPlays, isStopped } from './live.js';
 
 const DAY = 86_400_000;
 const KEEP = 7 * DAY;
@@ -46,7 +46,7 @@ export async function recordingDeleted(created) {
 // Null: no replay (none set, turned off, or a new gig has started).
 export async function replayNow(show = null) {
   const r = await kv.get('replay', null);
-  if (!r) return null;
+  if (!r || (await isStopped())) return null; // stopped (np01): the replay too, until it's put back
   show ??= (await currentShow()).show;
   const { sats, pence } = await replayPrice(show);
   const left = Date.parse(r.until) - Date.now();

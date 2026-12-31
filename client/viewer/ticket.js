@@ -4,7 +4,7 @@ import { seedFor, keepSeed, seedText, userIdOf, keepSealed, toOpen, signedTicket
 import { passkeysWork, makePasskey, checkPasskey, tidyPasskeys, handleOf, keepHandle } from '../passkey.js';
 import { nightOf, nightWords, todayWord, SHOW_AT } from '../ticketview.js';
 import { shortY } from '../../server/blind.js';
-import { asDemo, show, colours, pass, judge, judgeGig, door, skew, stage, ukNow, online, MOD, free, spentHere, tippedHere, ticketHere, render, gonePass } from '../viewer.js';
+import { asDemo, show, colours, pass, judge, judgeGig, door, skew, stage, ukNow, online, MOD, seesFree, free, spentHere, tippedHere, ticketHere, render, gonePass } from '../viewer.js';
 import { tab, showTab } from './layout.js';
 import { WATCH, KEEP, AS, TICKET_VIEW, $, say } from './base.js';
 import { reads } from './money.js';
@@ -81,8 +81,8 @@ function ticketTab({ room, ticket, closed, s, confirmed }) {
   $('tt-online-k').textContent = 'Watching online';
   // Paid (session 82, Rajesh): the player working says it, so no "Paid" card; the wallet comes up (a judge's to-do or
   // the meter keep the card, without the words).
-  const paid = online && !!ticket && !MOD;
-  $('tt-online-k').hidden = !!(online && !ticket && !MOD) || paid; // session 56 (Rajesh): the Watch online button says it already
+  const paid = online && !!ticket && !seesFree();
+  $('tt-online-k').hidden = !!(online && !ticket && !seesFree()) || paid; // session 56 (Rajesh): the Watch online button says it already
   $('tt-online-line').hidden = paid;
   $('tt-online-line').textContent = MOD ? 'You watch free: you’re a mod.'
     : online ? (ticket ? 'Paid: the whole show plays here.' : 'One price for the whole show.')

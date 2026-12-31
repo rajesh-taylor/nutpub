@@ -1,6 +1,6 @@
 // The gig page's live chat: the stretch goal, links, the mod bar, the pinned line, the messages and sending one.
 import { ask } from '../ask.js';
-import { TRY, demoCard, cardTipsOn, tipped, MOD, show, opened, stage, modH, free, tippedHere, tick, pass } from '../viewer.js';
+import { TRY, demoCard, cardTipsOn, tipped, HOUSE, MOD, show, opened, stage, modH, free, tippedHere, tick, pass } from '../viewer.js';
 import { paidFetch, refusal, trouble, balance } from './wallet.js';
 import { body } from './layout.js';
 import { byCard } from './card.js';
@@ -146,7 +146,7 @@ function watchChat(r) {
   const draw = (m, text = m.text) => {
     const li = line(m, m.mod ? withLinks(text) : [text]); // only a mod's links are links
     li.dataset.id = m.id;
-    if (MOD) modLine(li, m);
+    if (MOD || HOUSE) modLine(li, m);
     return li;
   };
   const others = [];

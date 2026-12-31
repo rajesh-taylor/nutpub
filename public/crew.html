@@ -80,7 +80,7 @@
     const args = new URLSearchParams(location.hash.slice(1));
     const [stage, code] = String(args.get('i') || '').split('.');
     const into = args.get('in'); // "I'm a mod" on a gig page (55b): straight back to that gig
-    if (into) document.getElementById('back-role').textContent = 'Moderator';
+    if (into) { $('back-role').textContent = 'Moderator'; $('alpha').textContent = 'Mods join by an artist’s invite.'; }
     const WORDS = {
       producer: { role: 'Show producer', head: (a) => `${a}’s gigs`, say: (a) => `You run the nights. ${a} keeps the takings.` },
       mod: { role: 'Moderator', head: (a) => `${a}’s chat`, say: () => 'You look after the chat at the gigs.' },

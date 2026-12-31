@@ -17,7 +17,8 @@ import { MIN_TIP } from './chat.js';
 import { tipFrom } from './gifts.js';
 import { noBadWords, caught, extraWords, NOT_WELCOME } from './wordlist.js';
 import { json, body, randomHex, now } from './http.js';
-import { filmPlays, NOT_LIVE } from './live.js';
+import { filmPlays, isStopped, NOT_LIVE, STOPPED } from './live.js';
+import { houseOf } from './house.js';
 import { replayGig, replayPlaying, replayPieceOk, replayPieceSeen, replayPieceNext, replayPieceKeep } from './replay.js';
 
 const MAX_PIECE = 100_000; // the set loops; n counts pieces played, n % pieces() is the file
@@ -55,6 +56,7 @@ export function mountSet(route) {
     return null;
   };
   const piece = async (c) => {
+    if (await isStopped()) return json(STOPPED, 409); // np01
     if (!filmPlays()) return json(NOT_LIVE, 409); // a stage that sells for real: the artist's own stream or nothing (live.js)
     const n = Number(c.params.n);
     if (!Number.isInteger(n) || n < 0 || n > MAX_PIECE) return json({ error: 'bad_piece' }, 400);
@@ -101,7 +103,7 @@ export function mountSet(route) {
       }
       if (stream.mode === 'free' && !(await freeStatus(await showOf(c))).covered) return json({ error: 'unpaid_stream', detail: 'This free stream hasn’t been paid for yet.' }, 409); // session 35
       // A ticket plays the set; so does a mod's page (session 55e: mods watch free, as they do a live stream).
-      if ((await free(c)) || (await hasTicket(c.pass)) || (await hasPaid(c.pass, c.piece)) || (await modOf(c))) return send(c, 'audio');
+      if ((await free(c)) || (await hasTicket(c.pass)) || (await hasPaid(c.pass, c.piece)) || (await modOf(c)) || (await houseOf(c))) return send(c, 'audio');
       if (stream.mode === 'ticket') return json({ error: 'ticket_needed', detail: 'Buy Watch online first: one price for the whole show.' }, 403);
       if (!stream.perMinute) return json({ error: 'not_ready', detail: 'No price a minute set yet.' }, 409);
       return null;
@@ -117,7 +119,7 @@ export function mountSet(route) {
       if (!(await replayPieceSeen(c.pass, c.piece))) return json({ error: 'not_paid', detail: 'Play the sound first.' }, 403);
       return send(c, 'video');
     }
-    if (!(await free(c)) && !(await hasTicket(c.pass)) && !(await hasPaid(c.pass, c.piece)) && !(await modOf(c))) {
+    if (!(await free(c)) && !(await hasTicket(c.pass)) && !(await hasPaid(c.pass, c.piece)) && !(await modOf(c)) && !(await houseOf(c))) {
       return json({ error: 'not_paid', detail: 'Pay for these 10 seconds first.' }, 403);
     }
     return send(c, 'video');

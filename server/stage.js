@@ -20,6 +20,7 @@ import { currentShow, stageNow } from './shows.js';
 import { inviteInfo, joinCrew, crewCode } from './crew.js';
 import { Counts, keepHeld } from './limits.js';
 import { holdFree } from './onsale.js';
+import { look } from './landlord.js';
 
 // The stage's own id and setup key, in its kv table. Never 'stage': that's the gig's doors/open/on/closed.
 const SELF = 'stage-self';
@@ -106,6 +107,11 @@ export class Stage extends DurableObject {
       return { gig: list?.only ? list.at : null, artist: show.artist || '', venue: String(show.venue || '').split(',')[0].trim(), state,
         ...(crew ? { crew: crew.code, role: crew.role } : { code: await makeHandoff(), ...(db.kept && !list && (await landsOn(show)).to === '/my-ticket' ? { path: TICKET_IN } : {}) }) };
     });
+  }
+  // How it is, for the NutPub's own list (landlord.js, np01).
+  async look() {
+    const db = this.ready();
+    return db ? withStage(db, async () => { await holdFree(); return look(); }) : null;
   }
   // An invite from Cellar (session 55), from thenutpub.com/crew: what it's for, then, with the invitee's passkey, spent.
   async invite(code) {

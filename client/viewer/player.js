@@ -1,5 +1,5 @@
 // The gig page's player: the sound and picture bought 10 seconds at a time, live video, stop, volume and full screen.
-import { TRY, byMinute, liveSpentSoFar, resumeAt, liveOn, film, replaying, free, online, door, MOD, show, freeUntil, freeLeft, setReplay, replay, render, setFreeUntil, addSpent, meter, cues, clip, spentHere, pass, modH } from '../viewer.js';
+import { TRY, byMinute, liveSpentSoFar, resumeAt, liveOn, film, replaying, free, online, door, seesFree, show, freeUntil, freeLeft, setReplay, replay, render, setFreeUntil, addSpent, meter, cues, clip, spentHere, pass, modH } from '../viewer.js';
 import { paidFetch, wallet, refusal, trouble, balance } from './wallet.js';
 import { cover, showTab, body } from './layout.js';
 import { replayLines } from './replay.js';
@@ -84,7 +84,7 @@ const withToken = (url) => (replaying()
   ? url.replace(/^(https:\/\/[^/]+\/)[\w-]+\.[\w-]+\.[\w-]+(\/)/, `$1${liveToken}$2`) // the recording: every link carries the token
   : url.replace(/^(https:\/\/[^/]+\/)[^/]+(\/manifest\/)/, `$1${liveToken}$2`));
 // The viewer's limit for the night, kept in this browser. Tickets and free shows pay nothing, so have none.
-const pays = () => !free && !online && !door.ticket && !MOD; // a mod watches free
+const pays = () => !free && !online && !door.ticket && !seesFree(); // a mod watches free, and so does the NutPub
 const budget = () => Number($('budget').value) || 0;
 const setBudget = (n) => { $('budget').value = n; $('budget').oninput(); limitIs(n); }; // Change, on the new page's wallet card
 // The new page by the minute (dg01f): the limit counts all that has left the wallet to watch, the mint's fee too.
@@ -113,6 +113,7 @@ async function renew(mine, first, rp = false) {
     setReplay({ ...replay, state: (await res.json().catch(() => ({}))).error === 'deleted' ? 'deleted' : 'gone' });
     stop(' '); render(); return null;
   }
+  if (why === 'stopped') { stop(T.liveEnded); render(); return null; } // by the NutPub (np01): nothing taken, and Play comes back when it's put back
   if (!rp && why === 'not_live') return { off: true };
   if (why === 'free_over') { setFreeUntil((await res.json()).freeUntil || freeUntil); freeOver(); return null; }
   if (!res.ok) { stop(await refusal(res)); return null; }
@@ -136,7 +137,7 @@ function freeOver() {
 }
 // A Watch online gig, no ticket yet (Rajesh 15 Nov: Play did nothing, then "No price a minute set yet"): Play asks for
 // the ticket on the picture itself, one tap to buy, and the set starts once it's paid.
-const needsTicket = () => AS === 'home' && online && !door.ticket && !MOD;
+const needsTicket = () => AS === 'home' && online && !door.ticket && !seesFree();
 function askTicket() {
   $('free-over').dataset.for = 'ticket';
   $('free-over').querySelector('b').textContent = `Watch ${show.artist || 'the show'} online`;
@@ -396,7 +397,7 @@ function stop(why, stays = false, ended = false) { // stays: the line is there u
 }
 // The venue's page with no ticket yet: the video comes with the venue ticket, or with watching online (the other page).
 // A free stream plays on the venue's page too, unless the door's checking tickets (session 36): then Play waits for one.
-const needsVenue = () => AS === 'room' && !door.ticket && !MOD && (!free || !!show.door?.on);
+const needsVenue = () => AS === 'room' && !door.ticket && !seesFree() && (!free || !!show.door?.on);
 const toggle = () => (playing ? stop() : replaying() ? play() : needsTicket() ? askTicket()
   : needsVenue() ? (showTab('ticket'), say(free ? 'At the venue? Venue ticket first. At home? Watch online instead: free.' : 'A venue ticket plays the show here. Or watch online.')) : play());
 let sideways; // set in playerStart3()

@@ -194,7 +194,8 @@ test('the wallet card is there however the ticket was paid: nothing hides it', (
   const js = page('client/viewer/watch.js'), css = page('public/watch.css');
   assert.match(js, /w-purse/);
   assert.doesNotMatch(js, /purse\.hidden/);
-  assert.doesNotMatch(css.replace(/@media \(max-width: 759px\)[\s\S]*?\n\}\n/, ''), /w-purse[^{]*\{[^}]*display: none/); // a phone has it on its own tab
+  const fans = css.replace(/^\.housing .*$/gm, ''); // the NutPub, looking in (np01), pays for nothing and has none
+  assert.doesNotMatch(fans.replace(/@media \(max-width: 759px\)[\s\S]*?\n\}\n/, ''), /w-purse[^{]*\{[^}]*display: none/); // a phone has it on its own tab
 });
 test('a comment glides under 2 px a frame, never backwards, and stops', () => {
   for (const [rise, fps] of [[40, 60], [70, 60], [400, 60], [70, 30], [70, 120]]) {

@@ -3,6 +3,7 @@
 // phones change to the picture), End night.
 import { ask, whyNot } from './ask.js'; // session 56: the site's own sheet, not the browser's boxes
 import { stayAwake } from './awake.js';
+import { STOPPED } from './house-words.js';
 const $ = (id) => document.getElementById(id);
 let key = null;
 try { key = localStorage.getItem('nutpub-admin'); } catch {}
@@ -112,6 +113,13 @@ function steps() {
 
 // What the artist needs to know before going out: is the stream reaching us, and can viewers see it yet.
 function signal() {
+  if (now.stopped) { // by the NutPub (np01): on a film too, and nothing here can start it again
+    $('signal').classList.remove('on');
+    $('signal-head').textContent = STOPPED.head;
+    $('signal-text').textContent = STOPPED.text;
+    preview();
+    return;
+  }
   const before = now.stage === 'doors';
   if (EXAMPLE && !now.live) {
     $('signal').classList.toggle('on', now.stage !== 'closed' && !before);

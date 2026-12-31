@@ -1,7 +1,7 @@
 // The mod's tools on the new show page (session sp01, drawn in design/sp01): one row over the comments, and two presses on a comment
 // that's pressed, each with an Undo in its place. The artist's own mods only; the main one also pins (server/mods.js, chat.js).
 // While the two presses are open the chat waits, so nothing slides under the mod's finger. Looks: public/watch.css (.mr, .acts).
-import { MOD, modH, pass, show, opened, stage } from '../viewer.js';
+import { HOUSE, MOD, modH, pass, show, opened, stage } from '../viewer.js';
 import { $, AS, NOSTR_MOD } from './base.js';
 import { el } from './nostr-sign-in.js';
 import { comments } from './watch.js';
@@ -12,14 +12,18 @@ import { signOut } from '../nostr.js';
 
 const OPEN_FOR = 20_000; // then the chat goes on without a press
 const btn = (textContent, onclick, className = 'btn') => el('button', { type: 'button', className, textContent, onclick });
+// The NutPub has the same two presses on a comment (np01), at addresses of its own, and house.js hears of each.
+const at = () => (HOUSE ? '/api/landlord' : '/api/mod'); // asked at each press: this file is read before the page knows who's looking
+let heard = () => {}; let tell = note; // the NutPub has no comment box to read a note under
+export const onPress = (fn, say) => { heard = fn; tell = say; };
 // Asked of the server: its answer, or null, and why is said under the comment box.
-async function ask(method, path, data) {
+export async function ask(method, path, data) {
   try {
     const r = await fetch(path, { method, headers: { ...modH(), 'Content-Type': 'application/json' }, ...(data ? { body: JSON.stringify(data) } : {}) });
     const out = await r.json().catch(() => ({}));
-    if (r.ok) return out;
-    note(out.detail || 'That didn’t work. Press again.');
-  } catch { note('No signal. Press again.'); }
+    if (r.ok) { if (out.unwritten) tell('Done, but it wasn’t written down.'); heard(path); return out; }
+    tell(out.detail || 'That didn’t work. Press again.');
+  } catch { tell('No signal. Press again.'); }
   return null;
 }
 
@@ -86,8 +90,8 @@ function open(li, m) {
   close();
   if (again || !li.dataset.id) return;
   acts = el('span', { className: 'acts' },
-    btn('Take down', () => took(li, 'Taken down.', async () => !!(await ask('DELETE', `/api/mod/messages/${m.id}`)) && (() => ask('POST', `/api/mod/messages/${m.id}/back`))), ''),
-    ...(m.mod || m.cue ? [] : [btn('Quiet tonight', () => took(li, `${m.who} is quiet tonight.`, async () => { const r = await ask('POST', '/api/mod/quiet', { message: m.id }); return r && (() => ask('DELETE', `/api/mod/quiet/${r.hushed}`)); }), '')]));
+    btn('Take down', () => took(li, 'Taken down.', async () => !!(await ask('DELETE', `${at()}/messages/${m.id}`)) && (() => ask('POST', `${at()}/messages/${m.id}/back`))), ''),
+    ...(m.mod || m.cue ? [] : [btn('Quiet tonight', () => took(li, `${m.who} is quiet tonight.`, async () => { const r = await ask('POST', `${at()}/quiet`, { message: m.id }); return r && (() => ask('DELETE', `${at()}/quiet/${r.hushed}`)); }), '')]));
   li.lastElementChild.append(acts);
   comments.wait(true);
   li.scrollIntoView({ block: 'nearest' });

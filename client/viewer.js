@@ -5,7 +5,7 @@ import { seedText, userIdOf, opens, blindFor } from './ticket.js';
 import { linkOf, passHere, takeLink, isTicket } from './two-tickets.js';
 import { keptMe } from './kept-ticket.js';
 import { warm, openSealed } from './passkey.js';
-import { WATCH, ask, PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW } from './viewer/base.js';
+import { WATCH, ask, PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW, FRONT, STAGE_ID } from './viewer/base.js';
 import { rate, inFiat, fiat, reads, moneyStart1, moneyStart2 } from './viewer/money.js';
 import { todoTip, todoDraw, todoMark, judgeBoxStart1, judgeBoxStart2, judgeBoxStart3, judgeBoxStart4 } from './viewer/judge-box.js';
 import { liveFees, unlockAudio, playing, readyLive, pays, stop, play, nextPiece, playerStart1, playerStart2, playerStart3 } from './viewer/player.js';
@@ -30,11 +30,31 @@ import { hostIs } from './badges.js';
 
 // ---- Settings, words and formats (viewer/base.js)
 
+// The NutPub, looking in (np01, server/landlord.js): opened from its own list (…#landlord=<code>), the code taken out of the address and
+// traded once for this gig's sign-in, kept for this tab. It watches free, as a mod does, and is never one. Its tools: viewer/house.js.
+const HOUSE_KEY = 'nutpub-house';
+let HOUSE = null; // { token, stopped, down, quiet }
+if (top === self) {
+  const code = new URLSearchParams(location.hash.slice(1)).get('landlord');
+  let token = '';
+  if (code) {
+    history.replaceState(null, '', location.pathname + location.search);
+    token = (await fetch('/api/landlord/gig', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }).then((r) => r.json()).catch(() => ({}))).token || '';
+    try { sessionStorage.setItem(HOUSE_KEY, token); } catch {}
+    if (!token) { location.replace(STAGE_ID ? `${FRONT}/landlord` : '/landlord'); await new Promise(() => {}); } // run out, or used: back to the list for another
+  } else { try { token = sessionStorage.getItem(HOUSE_KEY) || ''; } catch {} }
+  if (token) {
+    const r = await fetch('/api/landlord/gig', { headers: { 'X-Landlord': token } }).catch(() => null);
+    if (r?.ok) HOUSE = { token, ...(await r.json()) };
+    else if (r?.status === 403) { try { sessionStorage.removeItem(HOUSE_KEY); } catch {} }
+  }
+}
 // A moderator's link (…#mod=<key>): kept in this browser, then taken out of the address bar so it isn't passed on by
 // mistake. The key only moderates: the stream before it opens (free), links, delete, slow mode.
 let MOD_KEY = null;
 try {
   MOD_KEY = new URLSearchParams(location.hash.slice(1)).get('mod') || localStorage.getItem('nutpub-mod');
+  if (HOUSE) MOD_KEY = null; // the NutPub's tools are its own
   if (MOD_KEY) localStorage.setItem('nutpub-mod', MOD_KEY);
 } catch {}
 // Session 55b: a moderator's invite from the artist's Cellar opens here (…#invite=<code>), kept for this tab only, and
@@ -52,7 +72,8 @@ if (MOD_KEY && (top === self || PLAYER)) {
   if (r?.ok) MOD = await r.json();
   else if (r?.status === 403) { try { localStorage.removeItem('nutpub-mod'); } catch {} MOD_KEY = null; }
 }
-const modH = () => (MOD ? { 'X-Pass': pass, ...(MOD_KEY ? { 'X-Mod': MOD_KEY } : {}) } : {});
+const modH = () => (HOUSE ? { 'X-Pass': pass, 'X-Landlord': HOUSE.token } : MOD ? { 'X-Pass': pass, ...(MOD_KEY ? { 'X-Mod': MOD_KEY } : {}) } : {});
+const seesFree = () => !!(MOD || HOUSE); // nothing to pay, before its start time too, and no page of a fan's to be sent to
 // ---- Settings, words and formats (viewer/base.js)
 // ---- ₿ / £ / $ / € (viewer/money.js)
 moneyStart1();
@@ -92,7 +113,7 @@ const moveTo = (to) => {
 };
 if (AS === 'room' && homeOnly) await moveTo(`${location.pathname}?as=home${TICKET_VIEW ? '&view=ticket' : PLAYER ? '&view=player' : ''}`);
 // A free room only night (wn15) has nothing to play or tip: fans belong on the ticket page, all night (a mod stays, for the chat).
-if (isFree(show) && !MOD && !PLAYER) await moveTo('/ticket');
+if (isFree(show) && !seesFree() && !PLAYER) await moveTo('/ticket');
 if (AS === 'home' && TICKET_VIEW && !homeOnly) await moveTo(`${location.pathname}?view=ticket`);
 // Free shows: no price and no "This set" (there's nothing to count).
 // Free, then paid: the price says how long is left free; it's redrawn on every tick.
@@ -166,7 +187,7 @@ const stageAsked = ask('/api/stage', { headers: { 'X-Pass': pass } }).then((r) =
 // A Nostr mod's browser: this pass signed in with their npub. Asked only where one has been before (NOSTR_MOD).
 let nostrModHere = false;
 try { nostrModHere = !!localStorage.getItem(NOSTR_MOD); } catch {}
-if (!MOD && nostrModHere && (top === self || PLAYER)) {
+if (!MOD && !HOUSE && nostrModHere && (top === self || PLAYER)) {
   const r = await fetch('/api/mod/me', { headers: { 'X-Pass': pass } }).catch(() => null);
   if (r?.ok) MOD = await r.json();
   else if (r?.status === 403) { try { localStorage.removeItem(NOSTR_MOD); } catch {} }
@@ -179,13 +200,13 @@ spentHere += liveSpentSoFar;
 const otherKeep = AS === 'home' ? '' : '-home';
 const otherTicket = async () => { const p = passHere(otherKeep); return !!p && isTicket(p, ask, otherKeep ? null : keptMe(p)); };
 const belongs = async (mine, s) => {
-  const about = { as: AS, show, ticket: !!mine.ticket, mod: MOD };
+  const about = { as: AS, show, ticket: !!mine.ticket, mod: seesFree() };
   return whereTo({ ...about, stage: s.stage, live: !!s.live, today: ukNow().slice(0, 10), other: otherCounts(about) && await otherTicket(), framed: top !== self });
 };
 const goTo = (to) => moveTo(to === 'ticket' ? `/ticket${AS === 'home' ? '?as=home' : ''}` : `${location.pathname}${to === 'home' ? '?as=home' : ''}`);
 if (doorAsked) {
   const [mine, now] = await Promise.all([doorAsked, stageAsked]);
-  byMinute = byTheMinute({ show, ticket: mine.ticket, mod: MOD });
+  byMinute = byTheMinute({ show, ticket: mine.ticket, mod: seesFree() });
   const to = TRY || PLAYER || CLOSING_VIEW ? '' : await belongs(mine, now);
   if (to) await goTo(to);
 }
@@ -227,11 +248,14 @@ playerStart2();
 // newest token in every playlist request; the segments' links come with their own signature.
 let liveOn = false;
 let dropped = false; // it was on, and isn't: nothing to play until it's back, where no film stands in
-function liveIs(now, over) {
-  dropped = !film && !now && !over && (liveOn || dropped);
+let stopped = false; // stopped by the NutPub (np01): nothing plays, a film neither, until it's put back
+function liveIs(now, over, off = false) {
+  const was = stopped;
+  stopped = !!off && show.stream.mode !== 'off';
+  dropped = !now && !over && (stopped || (!film && (liveOn || dropped)));
   liveOn = now;
-  if (dropped && !playing) say(T.liveEnded, false, Infinity);
-  else if ((now || over) && $('status').textContent === T.liveEnded) say('');
+  if (dropped && (!playing || stopped)) say(T.liveEnded, false, Infinity);
+  else if ((now || over || (was && !stopped)) && $('status').textContent === T.liveEnded) say('');
 }
 let nightOver = false; // End night pressed (takeStage): the date line stops saying when it starts (session 51, the replay page)
 // ---- The player (viewer/player.js)
@@ -264,7 +288,7 @@ function whenLine() {
   else line = [day, show.streams && `starts ${show.streams} ${zone}`];
   // Each part stays whole on a narrow phone: the line breaks between parts, never inside "show starts 21:30".
   const text = line.filter(Boolean).map((x) => String(x).replace(/ /g, '\u00a0')).join(' · ');
-  const live = !nightOver && (liveOn || stage === 'on');
+  const live = !nightOver && !stopped && (liveOn || stage === 'on');
   $('when').classList.toggle('is-live', live);
   $('when').classList.toggle('on-air', live && liveOn);
   if (live) { if ($('when').textContent !== 'Live') $('when').textContent = 'Live'; return; }
@@ -314,7 +338,7 @@ const setReplay = (r) => { replay = r; }; // the player (viewer/player.js) sets 
 let replaySynced = false; // the clip's replay starts from the top: where this pass's replay got to, asked once
 const replaying = () => stage === 'closed' && replay?.state === 'on' && !TICKET_VIEW && !CLOSING_VIEW;
 if (stage !== 'closed') fill().catch(() => {});
-liveIs(!!firstStage.live && (opened || !!MOD), nightOver); // a sound check before the start time is live only for the mods
+liveIs(!!firstStage.live && (opened || seesFree()), nightOver, firstStage.stopped); // a sound check before the start time is live only for the mods
 whenLine();
 priceLine();
 readyLive();
@@ -355,9 +379,9 @@ function render() {
   // One screen: the chat is open whenever the night is.
   $('chat').hidden = closed && !(after && replaying() && (replay.free || replay.bought || ticket)); // the replay's comments: for whoever paid (Rajesh, 30 Dec; server/rules.js chatIsHushed)
   // At home the set plays whenever you press play (the clip, on a loop); in the room it waits for Start show.
-  const there = film || liveOn || (playing && body.classList.contains('live-video')); // a short gap in the stream: the player decides (playLive)
-  const live = replaying() || (there && (AS === 'home' && !HOLD ? !closed && !confirmed && (opened || !!MOD) : stage === 'on' || (WATCH && liveOn))); // the new page plays the stream to a ticket holder from the moment it's on for everybody
-  const counting = AS === 'home' && !closed && !confirmed && !opened && !TICKET_VIEW && !MOD;
+  const there = !stopped && (film || liveOn || (playing && body.classList.contains('live-video'))); // a short gap in the stream: the player decides (playLive)
+  const live = replaying() || (there && (AS === 'home' && !HOLD ? !closed && !confirmed && (opened || seesFree()) : stage === 'on' || (WATCH && liveOn))); // the new page plays the stream to a ticket holder from the moment it's on for everybody
+  const counting = AS === 'home' && !closed && !confirmed && !opened && !TICKET_VIEW && !seesFree();
   $('countdown').hidden = !counting;
   body.classList.toggle('counting', counting);
   if (WATCH) { waiting({ closed, live }); atDoor({ held: room && ticket && doorCheck && door.ticketKind === 'room' && !closed }); } else countdown();
@@ -367,11 +391,12 @@ function render() {
   $('doors-sign').hidden = noStream ? closed : (AS === 'home' && !HOLD) || stage !== 'doors';
   body.classList.toggle('hold-doors', HOLD);
   $('doors-sign').textContent = !noStream || stage === 'doors' ? 'Doors · chat open' : 'On stage now · at the venue only';
-  $('live-badge').hidden = stage !== 'on' && !liveOn;
+  $('live-badge').hidden = stopped || (stage !== 'on' && !liveOn);
+  body.classList.toggle('stream-stopped', stopped); // no Play at all (np01)
   $('budget-box').hidden = !liveOn || !pays();
   $('live-badge').classList.toggle('on-air', liveOn); // the live light: glows while the artist's stream comes in
   // At home the whole ticket is a button beside the tips (board 2); the ticket box stays for the phone.
-  $('whole').hidden = AS !== 'home' || !online || !show.online?.price || ticket || been || !!MOD; // a mod watches free (session 57)
+  $('whole').hidden = AS !== 'home' || !online || !show.online?.price || ticket || been || stopped || seesFree(); // a mod watches free (session 57)
   $('whole').textContent = `Watch online · ${sats(show.online?.price)}`;
   $('whole-card').hidden = true; // the old placeholder, never shown since card tickets work (83): only Pay by card's spot
   $('price-box').hidden = !pays();
@@ -558,7 +583,7 @@ function nextTick() {
 async function tick() {
   // The phone only needs its door state while the door hasn't scanned it, or, with a Bar collab, until its drink's poured.
   const waiting = (show.door?.on && door.ticketKind === 'room' && !door.checkedAt) || (!!door.bar && !!door.checkedAt && !door.drink?.poured);
-  const now = await fetch(`/api/tick?after=${lastMsg}${shownAt ? `&shown=${encodeURIComponent(shownAt)}` : ''}${waiting ? '&door=1' : ''}${MOD ? '&mod=1' : ''}`,
+  const now = await fetch(`/api/tick?after=${lastMsg}${shownAt ? `&shown=${encodeURIComponent(shownAt)}` : ''}${waiting ? '&door=1' : ''}${MOD ? '&mod=1' : ''}${HOUSE ? '&house=1' : ''}`,
     { headers: { 'X-Pass': pass, ...modH() } }).then((r) => r.json());
   if (MOD && now.mod === false) { // removed by the artist (or the 12 words' lock-out): signed out at once
     try { localStorage.removeItem('nutpub-mod'); localStorage.removeItem(NOSTR_MOD); sessionStorage.removeItem('nutpub-mod-again'); } catch {}
@@ -569,7 +594,9 @@ async function tick() {
   shownAt = now.updated;
   tickEvery = TRY ? 1.5 : now.every || 2;
   const next = takeStage(now);
-  liveIs(!!now.live && (opened || !!MOD), nightOver);
+  liveIs(!!now.live && (opened || seesFree()), nightOver, now.stopped);
+  if (HOUSE && now.house === false) { try { sessionStorage.removeItem(HOUSE_KEY); } catch {} location.replace(STAGE_ID ? `${FRONT}/landlord` : '/landlord'); return; } // twelve hours are up, or signed out: back to its list
+  if (HOUSE) houseSees?.(now.stopped);
   whenLine();
   priceLine();
   readyLive();
@@ -609,6 +636,8 @@ async function tick() {
   chat(now);
 }
 render();
+let houseSees = null;
+if (HOUSE) import('./viewer/house.js').then((h) => { houseSees = h.sees; h.start(); }); // never awaited: it uses this page
 cardStart2();
 tidyKeys();
 if (!TICKET_VIEW && !PLAYER) resumePaying(); // a payment the signal cut off: sent again (paying.js)
@@ -634,4 +663,4 @@ if (byMinute && !TRY) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ticketCame(); });
 }
 
-export { TRY, asDemo, testMoney, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, bare, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, film, dropped, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };
+export { HOUSE, HOUSE_KEY, seesFree, stopped, TRY, asDemo, testMoney, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, bare, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, film, dropped, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };

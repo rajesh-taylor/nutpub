@@ -13,6 +13,7 @@ import { cashuGate } from './gate.js';
 import { artistKey } from './takings.js';
 import { hasTicket } from './tickets.js';
 import { modOf } from './mods.js';
+import { houseOf } from './house.js';
 import { json } from './http.js';
 import { closesAt } from './stages.js';
 import { sitDown, half, heldUp, BUSY } from './limits.js';
@@ -102,9 +103,38 @@ async function practiceCap(uid, input, live) {
 export async function stopPractice() {
   const from = await kv.get('onAirFrom');
   if (!stageDb()?.id || !from || seconds() - from < PRACTICE_MINUTES * 60 - 30) return;
-  for (const r of await all("SELECT value FROM kv WHERE key LIKE 'live:%'")) {
-    try { await enable(JSON.parse(r.value), false); } catch (e) { console.log(`practice stop: ${String(e.message || e).slice(0, 120)}`); }
-  }
+  await inputsAre(false);
+}
+
+// ---- Stopped by the NutPub (np01, landlord.js): nothing of this stage's plays, sells or is paid for until it's put back: the stream, a
+// film in its place, the replay. It outlasts the gig, so a new one doesn't lift it. The stream itself is switched off at Stream too,
+// and if Stream can't say it has, it's asked again. off: it has.
+export const isStopped = async () => !!(await kv.get('houseStop'));
+export const STOPPED = { error: 'stopped', detail: 'The stream has stopped.' };
+const inputs = async () => (await all("SELECT value FROM kv WHERE key LIKE 'live:%'")).map((r) => JSON.parse(r.value)).filter(Boolean);
+async function inputsAre(on) {
+  if (!ACCOUNT || !TOKEN) return true;
+  let done = true;
+  for (const uid of await inputs()) await enable(uid, on).catch((e) => { if (e.status !== 404) { done = false; console.log(`stream ${on ? 'on' : 'off'}: ${String(e.message || e).slice(0, 120)}`); } });
+  return done;
+}
+const askedOff = new Map(); // per stage: when Stream was last asked
+async function switchOff() {
+  const id = stageDb()?.id ?? '';
+  if (Date.now() - (askedOff.get(id) || 0) < 10_000) return;
+  askedOff.set(id, Date.now());
+  if (await inputsAre(false)) await run("UPDATE kv SET value = json_set(value, '$.off', json('true')) WHERE key = 'houseStop'"); // put back meanwhile: nothing to say it to
+}
+// True if it changed anything.
+export async function stopStream(on) {
+  const id = stageDb()?.id ?? '';
+  if (on === (await isStopped())) return false;
+  if (on) { await kv.set('houseStop', { at: new Date().toISOString() }); askedOff.delete(id); await switchOff(); return true; }
+  await run("DELETE FROM kv WHERE key = 'houseStop'");
+  const from = await kv.get('onAirFrom');
+  if (!(id && from && seconds() - from >= PRACTICE_MINUTES * 60)) await inputsAre(true); // a practice stream whose time ran out stays off, as it would have
+  for (const k of onAir.keys()) if (k.startsWith(`${id}/`)) onAir.delete(k); // seen again at once
+  return true;
 }
 
 // Is the artist streaming right now? Stream's word on the input, asked at most every 10 s per Worker: every phone
@@ -113,6 +143,8 @@ const ON_AIR = ['connected', 'reconnected'];
 const onAir = new Map(); // per stage: { live, at }
 export async function liveNow(page) {
   if (!page || !ACCOUNT || !TOKEN || held()) return false; // held to free tickets (onsale.js): a film plays, never a stream
+  const stop = await kv.get('houseStop');
+  if (stop) { if (!stop.off) await switchOff(); return false; }
   const seen = onAir.get(`${stageDb()?.id ?? ''}/${page}`);
   if (seen && Date.now() - seen.at < 10_000) return seen.live;
   let live = false;
@@ -133,8 +165,12 @@ export async function liveNow(page) {
 // the test mint. Where an artist sells for real, nothing plays, sells or is paid for until their own stream is there.
 export const filmPlays = () => (stageDb()?.kept ? held() : mintTest());
 // The show's time has come, and its stream isn't there: no Watch online ticket is sold until it is.
-export const noStreamYet = async (show) => !filmPlays() && show.stream.mode !== 'off' && ['open', 'on'].includes(await stageNow(show)) && !(await liveNow(show.page));
+// Why not, or null. Stopped (np01): none at all, whatever the time.
 export const NOT_LIVE = { error: 'not_live', detail: 'The stream isn’t on just now. Try again in a minute.' };
+export async function noStreamYet(show) {
+  if (await isStopped()) return STOPPED;
+  return !filmPlays() && show.stream.mode !== 'off' && ['open', 'on'].includes(await stageNow(show)) && !(await liveNow(show.page)) ? NOT_LIVE : null;
+}
 
 // Larix Grove: one link (or its QR) sets Larix up: where to stream, 720p, a keyframe every 4 s (Stream wants ≤ 8),
 // and Larix's own copy on the phone off, so a gig doesn't fill it. Scanned again: it replaces the one of that name.
@@ -261,12 +297,13 @@ export function mountLive(route, admin, pass, crew = admin) { // crew: the artis
   route('GET', '/api/live/token', pass,
     async (c) => {
       const show = await showOf(c);
+      if (await isStopped()) return json(STOPPED, 409); // np01
       if (!show.live.playback || !(await liveNow(show.page))) return json({ error: 'not_live' }, 409); // never charged for nothing
       const stage = await stageNow(show);
       if (stage === 'closed') return json({ error: 'closed', detail: 'The show has ended.' }, 409);
       if (show.stream.mode === 'off') return json({ error: 'not_streamed', detail: 'This gig isn’t streamed.' }, 409);
       // A moderator watches from before the start time, free, and takes none of the viewers' places.
-      if (await modOf(c)) return json({ url: await liveLink(show, seconds() + FREE_FOR), every: 30 });
+      if ((await modOf(c)) || (await houseOf(c))) return json({ url: await liveLink(show, seconds() + FREE_FOR), every: 30 }); // and so does the NutPub (np01)
       // Before the start time the artist may be streaming (a sound check): nobody watches it, so nobody pays for it.
       if (stage === 'doors') return json({ error: 'soon', detail: 'The stream hasn’t started yet.' }, 409);
       if (show.stream.mode === 'off') return json({ error: 'not_streamed', detail: 'This gig isn’t streamed.' }, 409);
@@ -313,6 +350,7 @@ export function mountLive(route, admin, pass, crew = admin) { // crew: the artis
     const { show } = await current(c);
     if (!show.page) return json({ error: 'Give the artist a name first: the stream is made for their page.' }, 400);
     const forRole = async (out) => (c.producer && (await c.producer) ? { ...out, show: { ...out.show, lightning: '', splits: [] } } : out);
+    if (await isStopped()) return json({ ...STOPPED, detail: 'The NutPub stopped your stream. Write to support@refueler.io.' }, 409);
     if (held()) return json({ ...(await forRole(await current(c))), demo: true }); // a Demo's stream is a film: nothing is made (fr01)
     try {
       const input = await liveInput(show.page);

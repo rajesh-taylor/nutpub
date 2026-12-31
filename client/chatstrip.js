@@ -5,6 +5,7 @@
 import { refreshMuteList } from './mute.js';
 import { giver, pick } from './gifts.js';
 import { hostIs } from './badges.js';
+import { houseLines } from './house-words.js';
 
 const $ = (id) => document.getElementById(id);
 let key = null;
@@ -39,11 +40,11 @@ function draw(s) {
   if (now === drawn) return;
   drawn = now;
   $('chat-lines').replaceChildren(...(s.lines.length ? s.lines.map(line) : [el('li', 'none', 'No messages yet.')]));
-  const bits = [];
+  const bits = houseLines(s.house);
   if (s.quiet.length) bits.push(`Quiet tonight: ${s.quiet.map((q) => q.who).join(', ')}`);
   if (s.muted) bits.push(`Muted on Nostr: ${s.muted}`);
   $('chat-quiet').hidden = !bits.length;
-  $('chat-quiet-text').textContent = bits.join(' · ');
+  $('chat-quiet-text').textContent = bits.join(bits.some((b) => b.endsWith('.')) ? ' ' : ' · ');
   const last = s.quiet.at(-1);
   $('chat-undo').hidden = !last;
   $('chat-undo').onclick = last ? () => act('DELETE', `/api/admin/quiet/${last.id}`, null, `${last.who} is back in the chat.`) : null;

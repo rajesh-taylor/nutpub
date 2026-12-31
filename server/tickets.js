@@ -12,7 +12,7 @@ import { dayToCome } from './rules.js';
 import { settleCards } from './cardticket.js';
 import { tryNow } from './setlist.js';
 import { demoGig } from './onsale.js';
-import { noStreamYet, NOT_LIVE } from './live.js';
+import { noStreamYet } from './live.js';
 import { roomFull, keepPlace, myPlace, ticketSql, settlePlaces, mountPlaces, ROOM_LEFT } from './places.js';
 import { takeTicket, ticketBack, holdPlace, half, heldUp, BUSY } from './limits.js';
 
@@ -96,7 +96,8 @@ export function mountTickets(route, pass) {
     if (await hasTicket(c.pass)) return inNow(c);
     if (calledOff(await current(c))) return json({ error: 'called', detail: FREE_WORDS.changed }, 409);
     if (nightIsOver(show, await stageNow(show), ukTime())) return json({ error: 'over', detail: FREE_WORDS.over }, 409);
-    if (kind === 'home' && (await noStreamYet(show))) return json(NOT_LIVE, 409); // sp01b
+    const off = kind === 'home' && (await noStreamYet(show)); // sp01b
+    if (off) return json(off, 409);
     const no = await keepPlace(c, { show, kind, blind: blindOf(c) });
     if (no) return no;
     c.place = await myPlace(c.pass, kind);
