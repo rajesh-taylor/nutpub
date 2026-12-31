@@ -458,7 +458,20 @@ const leaveFull = () => {
 function appleFull(back) {
   const v = vids[0];
   if (!v.webkitEnterFullscreen || !playing || !body.classList.contains('live-video') || body.classList.contains('turned') || (byMinute && !replaying())) return;
-  v.addEventListener('webkitendfullscreen', () => { back(); if (playing) v.play().catch(() => {}); }, { once: true });
+  // Safari stops the film by itself as this closes, a moment before it says so or a moment after (Rajesh's iPhone, 31 Dec): it's set
+  // going again until that's over. Stopped in there with Apple's own button, or refused: stopped here too, with Play.
+  let since = 0;
+  const paused = () => { since = Date.now(); }, played = () => { since = 0; };
+  v.addEventListener('pause', paused); v.addEventListener('play', played);
+  v.addEventListener('webkitendfullscreen', () => {
+    v.removeEventListener('pause', paused); v.removeEventListener('play', played);
+    back();
+    if (!playing) return;
+    if (since && Date.now() - since > 1500) { stop(''); return; }
+    const on = () => { if (playing) v.play().catch(() => {}); };
+    v.addEventListener('pause', on); on();
+    setTimeout(() => { v.removeEventListener('pause', on); if (playing && v.paused) stop(''); }, 2500);
+  }, { once: true });
   try { v.webkitEnterFullscreen(); } catch { /* no picture yet: Safari's bar stays */ }
 }
 

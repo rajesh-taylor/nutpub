@@ -122,7 +122,7 @@ test('hiding the comments on an iPhone opens Apple’s own full screen: a stream
   const js = readFileSync('client/viewer/player.js', 'utf8'); const from = js.indexOf('function appleFull(back) {'); const code = js.slice(from, js.indexOf('\n}\n', from) + 2);
   const press = ({ live = true, minute = false, replay = false, playing = true, turned = false, video = {} } = {}) => {
     const did = []; let out;
-    const v = { webkitEnterFullscreen: () => did.push('full'), addEventListener: (name, fn, o) => { assert.deepEqual([name, o], ['webkitendfullscreen', { once: true }]); out = fn; }, play: async () => { did.push('play'); }, ...video };
+    const v = { webkitEnterFullscreen: () => did.push('full'), addEventListener: (name, fn) => { if (name === 'webkitendfullscreen') out = fn; }, removeEventListener() {}, play: async () => { did.push('play'); }, ...video };
     new Function('vids', 'playing', 'body', 'byMinute', 'replaying', `${code}; return appleFull;`)([v], playing, { classList: { contains: (k) => ({ 'live-video': live, turned })[k] } }, minute, () => replay)(() => did.push('comments'));
     return { did, out };
   };
@@ -133,6 +133,31 @@ test('hiding the comments on an iPhone opens Apple’s own full screen: a stream
   assert.deepEqual(press({ live: false }).did, []); assert.deepEqual(press({ playing: false }).did, []); assert.deepEqual(press({ video: { webkitEnterFullscreen: undefined } }).did, []);
   assert.doesNotThrow(() => press({ video: { webkitEnterFullscreen: () => { throw new Error('no picture yet'); } } }));
   assert.match(js, /if \(!doc\.requestFullscreen\) return appleFull\(back\);/); assert.match(readFileSync('client/viewer/full.js', 'utf8'), /realFull\(\(\) => hush\(false\)\)/);
+});
+test('closed with its X, the show goes on: Safari stops the film by itself as it closes, before it says so or after (Rajesh, 31 Dec)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const js = readFileSync('client/viewer/player.js', 'utf8'); const from = js.indexOf('function appleFull(back) {'); const code = js.slice(from, js.indexOf('\n}\n', from) + 2);
+  const later = async (ms) => { t.mock.timers.tick(ms); await null; await null; };
+  const show = (refuses = () => false) => { // an iPhone's one video, in Apple's full screen
+    const v = new EventTarget(); const did = []; const at = { playing: true }; v.paused = false;
+    v.pause = () => { if (!v.paused) { v.paused = true; v.dispatchEvent(new Event('pause')); } };
+    v.play = async () => { if (refuses()) throw new Error('NotAllowedError'); if (v.paused) { v.paused = false; v.dispatchEvent(new Event('play')); } };
+    v.webkitEnterFullscreen = () => {};
+    const stop = (why) => { at.playing = false; did.push(`stop${why}`); v.pause(); };
+    new Function('vids', 'at', 'body', 'byMinute', 'replaying', 'stop', `${code.replace(/\bplaying\b/g, 'at.playing')}; return appleFull;`)([v], at, { classList: { contains: (k) => k === 'live-video' } }, false, () => false, stop)(() => did.push('comments'));
+    return { v, did, at, x: () => v.dispatchEvent(new Event('webkitendfullscreen')) };
+  };
+  const before = show(); before.v.pause(); await later(600); before.x(); await later(5000);
+  assert.deepEqual([before.v.paused, before.at.playing, before.did], [false, true, ['comments']], 'stopped just before it says so');
+  const after = show(); after.x(); await later(50); after.v.pause(); await later(400); after.v.pause(); await later(5000);
+  assert.deepEqual([after.v.paused, after.at.playing], [false, true], 'stopped after, twice');
+  const theirs = show(); theirs.v.pause(); await later(9000); theirs.x(); await later(5000);
+  assert.deepEqual([theirs.v.paused, theirs.did], [true, ['comments', 'stop']], 'paused in there by the fan: stopped here, with Play');
+  const twice = show(); twice.v.pause(); await later(9000); await twice.v.play(); await later(9000); twice.v.pause(); twice.x(); await later(5000);
+  assert.deepEqual([twice.v.paused, twice.at.playing], [false, true], 'paused, played again, then the X');
+  const no = show(() => true); no.v.pause(); no.x(); await later(5000);
+  assert.deepEqual([no.v.paused, no.did], [true, ['comments', 'stop']], 'Safari won’t start it: never a still picture that says it’s playing');
+  const own = show(); own.x(); await later(5000); own.v.pause(); await later(5000); assert.equal(own.v.paused, true, 'long after, a pause is a pause');
 });
 test('the film turned on an upright phone fades in once it’s there, so the turn itself isn’t seen; a clip’s two films taking turns don’t', () => {
   const css = readFileSync('public/watch.css', 'utf8');
