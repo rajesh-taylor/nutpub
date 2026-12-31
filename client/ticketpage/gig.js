@@ -85,14 +85,16 @@ export function gigStart() {
     try { await navigator.clipboard.writeText(PAGE); say('Link copied.'); } catch { say(PAGE); }
   };
   $('tp-cal').hidden = !!OFF || !icsOf({ show: DATED, kind, url: PAGE });
-  $('tp-cal').onclick = () => {
-    const a = Object.assign(document.createElement('a'), {
-      href: URL.createObjectURL(new Blob([icsOf({ show: DATED, kind, url: PAGE })], { type: 'text/calendar' })),
-      download: `${(show.artist || 'gig').toLowerCase().replace(/\W+/g, '-')}-${show.date}.ics`,
-    });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  };
+  $('tp-cal').onclick = () => toCalendar();
+}
+// k: watching online's own, from By the minute (ww01): the page's address is where it is.
+export function toCalendar(k = kind) {
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([icsOf({ show: DATED, kind: k, url: PAGE })], { type: 'text/calendar' })),
+    download: `${(show.artist || 'gig').toLowerCase().replace(/\W+/g, '-')}-${show.date}.ics`,
+  });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
 // The UK flag gets equal room on both sides (Rajesh, session 86: in Chrome it touched the word after it). Every line

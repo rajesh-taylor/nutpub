@@ -240,10 +240,10 @@ test('Move sats out, on every page a fan or a judge reads: the old words are gon
   assert.match(readFileSync('public/index.html', 'utf8'), /id="take-home" hidden>Move sats out<\/a>/);
 });
 
-test('under the goal’s line: 1k from four digits up, and never rounded up to a goal that isn’t met', () => {
-  const said = [[0, '0'], [300, '300'], [999, '999'], [1000, '1k'], [1100, '1.1k'], [4990, '4.9k'], [5000, '5k'], [7840, '7.8k'], [12_000, '12k'], [12_500, '12.5k'], [130_000, '130k'], [999_999, '999.9k'], [1_400_000, '1.4M'], [9_000_000, '9M']];
+test('under the goal’s line: 1K from four digits up, and never rounded up to a goal that isn’t met', () => {
+  const said = [[0, '0'], [300, '300'], [999, '999'], [1000, '1K'], [1100, '1.1K'], [4990, '4.9K'], [5000, '5K'], [7840, '7.8K'], [12_000, '12K'], [12_500, '12.5K'], [130_000, '130K'], [999_999, '999.9K'], [1_400_000, '1.4M'], [9_000_000, '9M']];
   for (const [n, words] of said) assert.equal(short(n), words);
-  assert.equal(costs(5000, '£1.90'), '£1.90 / 5k sats'); assert.equal(costs(5000, ''), '5k sats');
+  assert.equal(costs(5000, '£1.90'), '£1.90 / 5K sats'); assert.equal(costs(5000, ''), '5K sats');
   // The card (Rajesh, 30 Dec): both goals listed with their amounts, and under the line the only words that change while the show's on.
   const both = [{ label: 'Encore', at: 5000 }, { label: 'New strings', at: 12000 }]; const line = (tipped, state, goals = both) => soFar(goalStep(state, tipped, goals), raised(tipped, ''));
   assert.deepEqual([line(300, 0), line(5000, 0), line(5100, 1), line(12000, 1), line(12000, null), line(4000, null, both.slice(0, 1))],
@@ -251,5 +251,5 @@ test('under the goal’s line: 1k from four digits up, and never rounded up to a
   assert.deepEqual([cardTitle(1), cardTitle(2)], ['Tip goal', 'Tip goals']);
   // What's raised, to the sat and in pounds; in full screen, what it's out of (Rajesh, 30 Dec).
   assert.equal(raised(300, '£0.11'), '£0.11 / 300 sats'); assert.equal(raised(7840, '£2.98'), '£2.98 / 7,840 sats'); assert.equal(raised(7840, ''), '7,840 sats');
-  assert.deepEqual([outOf(300, 5000), outOf(7840, 12000), outOf(40, 500), outOf(12340, 12345), outOf(900, 12300)], ['300 of 5k sats', '7,840 of 12k sats', '40 of 500 sats', '12,340 of 12,345 sats', '900 of 12.3k sats']);
+  assert.deepEqual([outOf(300, 5000), outOf(7840, 12000), outOf(40, 500), outOf(12340, 12345), outOf(900, 12300)], ['300 of 5K sats', '7,840 of 12K sats', '40 of 500 sats', '12,340 of 12,345 sats', '900 of 12.3K sats']);
 });

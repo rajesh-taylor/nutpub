@@ -11,8 +11,9 @@ test('the choice shows only when the room and a Watch online ticket are both sol
   assert.equal(bothKinds({ ticket: { on: false }, stream: { mode: 'ticket' } }), false, 'Online only');
 });
 
-test('chips: Room, Online, 18+, Replay 7 days, each only when true', () => {
-  assert.deepEqual(chipsOf({ ticket: { on: true }, stream: { mode: 'ticket' }, age: 18, replay: { mode: 'on' } }), ['Room', 'Online', '18+', 'Replay 7 days']);
+test('chips: Room, Online, 18+, Replay 7 days, each only when true; two tickets say In the room and Watch online themselves (Rajesh, 31 Dec)', () => {
+  assert.deepEqual(chipsOf({ ticket: { on: true }, stream: { mode: 'ticket' }, age: 18, replay: { mode: 'on' } }), ['18+', 'Replay 7 days']);
+  assert.deepEqual(chipsOf({ ticket: { on: true }, stream: { mode: 'pay' } }), ['Room', 'Online']);
   assert.deepEqual(chipsOf({ ticket: { on: true }, stream: { mode: 'off' }, age: null, replay: { mode: 'off' } }), ['Room']);
   assert.deepEqual(chipsOf({ ticket: { on: false }, stream: { mode: 'free' } }), ['Online']);
 });

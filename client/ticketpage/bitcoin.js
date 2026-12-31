@@ -1,10 +1,10 @@
 // Pay in Bitcoin (ticketpage.js): this browser's own wallet, filled by an invoice for the price, then the ticket's 402.
-import { satsText, waysOf, feeLine, btcRefusal, btcLine } from '../ticketview.js';
+import { satsText, feeLine, btcRefusal, btcLine } from '../ticketview.js';
 import { W } from '../viewer/received.js';
 import { payments, NOTHING } from '../paying.js';
 import { blindFor } from '../ticket.js';
 import { DEMO_PAY } from '../demo.js';
-import { $, say, healthP, info, show, DEMO, kind, KEEP, sats, cardOk, payable, pass, ensurePass, myDoor, door, setDoor, setOver, pickKind } from './base.js';
+import { $, say, healthP, info, show, DEMO, kind, KEEP, sats, pass, ensurePass, myDoor, door, setDoor, setOver, pickKind, waysHere } from './base.js';
 import { passHere } from '../two-tickets.js';
 import { qrArtSrc } from '../qr-art.js';
 import { invoices } from '../topping.js';
@@ -65,7 +65,7 @@ export function bitcoinStart() {
     const mine = ++paying;
     price = dearer[KEEP] || sats;
     setView('btc');
-    $('btc-back').hidden = !waysOf({ show, kind, cardOk, payable, door }).card;
+    $('btc-back').hidden = !waysHere().card;
     $('btc-line').textContent = DEMO || info.asDemo ? DEMO_PAY.sats : btcLine(price); // a demo's: nothing to open, copy or scan (ticket.css .tp-try)
     $('btc-fee').textContent = '';
     $('btc-error').hidden = true;
@@ -88,6 +88,7 @@ export function bitcoinStart() {
       }
       const asks = (await probe.json().catch(() => ({}))).amount;
       if (asks > price) throw Object.assign(new Error(W.dearer(satsText(asks))), { code: 'dearer', asks });
+      if (asks < price) { price = asks; if (!DEMO && !info.asDemo) $('btc-line').textContent = btcLine(price); } // a minute paid for meanwhile comes off (ww01)
       const wallet = await open();
       // One kept from before is the ticket: nothing more to pay in. A top-up paid while the page was away is counted first.
       const waits = pays().list().some((e) => e.what === 'ticket' && !e.gone);

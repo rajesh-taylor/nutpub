@@ -1,11 +1,12 @@
 // Who the new show page is for (session sp01), as rules alone: no page and no server in here, so test/show-page.test.js runs them.
 // Somebody with a ticket, to the room or to watch online, never pays by the minute; nor does a mod.
 import { clock, dayLong } from '../ticketview.js';
+import { sellsBoth, sellsWhole } from '../ways.js';
 
 export const byTheMinute = ({ show, ticket, mod }) => show.stream.mode === 'pay' && !ticket && !mod;
 
 // Whether it's worth asking about this browser's other pass (the room's and watching online's are two).
-export const otherCounts = ({ as, show, ticket, mod }) => !ticket && !mod && (as === 'home' ? ['ticket', 'pay'].includes(show.stream.mode) : show.stream.mode === 'ticket');
+export const otherCounts = ({ as, show, ticket, mod }) => !ticket && !mod && (as === 'home' ? ['ticket', 'pay'].includes(show.stream.mode) : sellsWhole(show));
 
 // The page they belong on: 'ticket', 'room' (the gig's plain link), 'home' (watching online), or '' for here.
 // stage: the server's word. other: this browser's other pass holds a ticket. framed: Show Time's and the Mod page's pictures of it.
@@ -13,7 +14,9 @@ export function whereTo({ as, show, stage, live, today, ticket, other, mod, fram
   if (stage === 'closed') return ''; // the goodbye and the replay are here
   if (ticket) return !framed && stage === 'doors' && !live && show.date && show.date !== today ? 'ticket' : ''; // bought ahead: the ticket is the page until the day
   if (mod) return '';
-  if (as === 'home') return other ? 'room' : show.stream.mode === 'ticket' ? 'ticket' : '';
+  const both = sellsBoth(show); // two prices to choose from (ww01): they come first, and By the minute opens this page once it's on
+  if (as === 'home') return other ? 'room' : show.stream.mode === 'ticket' || (both && stage === 'doors') ? 'ticket' : '';
+  if (both && !other) return 'ticket';
   if (other || (stage !== 'doors' && ['free', 'pay'].includes(show.stream.mode))) return 'home'; // nothing to buy first: it plays at once
   return show.ticket.on ? 'ticket' : '';
 }

@@ -126,6 +126,12 @@ dialog.wsheet .err:empty { display: none; }
 .board .sats-box .lock:has(input:focus-visible) { outline: 2px solid var(--amber); outline-offset: -2px; }
 .board .home-choices { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .board .home-choices .choice { margin-bottom: 0; align-items: center; min-height: 44px; }
+/* Two ways to watch (ww01): Paid or Free + Tips, then the two ticks. */
+.board .ways { align-items: stretch; } .board .ways > .seg { align-self: flex-start; margin: 0 0 6px; } .board .ways [hidden] { display: none !important; }
+.board .ways .choice input[type=checkbox] { width: 20px; height: 20px; } .board .ways .choice:has(input:disabled) { cursor: default; }
+.board .ways-in { margin: 0 0 6px; } .board .ways-in .price-row { margin-left: 0; padding-left: 0; flex-wrap: wrap; } .board .ways-in .field { margin-bottom: 6px; }
+.board .ways-line { margin: 0 0 8px; font-size: 15px; color: var(--cream); } .board .ways-line input.inline-sats { margin: 0 4px !important; width: 4.6em !important; min-height: 44px; } .board .ways-line input.inline-sats:first-child { margin-left: 0 !important; } .board .ways-line input.few { width: 3.4em !important; }
+.board .ways-sum { margin: 4px 0 8px; color: var(--cream); } .board .ways-sum:empty { display: none; }
 .board .ticket-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(18em, 1fr)); margin-bottom: 10px; } /* one kind: full width */
 .board .step-head { margin: 0 0 10px; font: 600 15px/1.3 var(--body); letter-spacing: 0; color: var(--cream); }
 .board .door-step { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgb(239 227 200 / .14); }

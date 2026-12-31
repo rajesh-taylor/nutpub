@@ -1,5 +1,6 @@
 // The bought ticket (ticketpage.js): the card, the door QR, the night, the ticket kept for no signal, and Payment received.
 import { dayLong, dayShort, timesLine, supportLine, atClock, walletsFor, ticketSteps, chatPress, NO_SIGNAL_TICKET, nightWords, insideWords, todayWord, SHOW_AT } from '../ticketview.js';
+import { wholeHeard } from '../ways.js';
 import { received, W } from '../viewer/received.js';
 import { doorLink } from '../ticket.js';
 import { passkeysWork } from '../passkey.js';
@@ -175,6 +176,7 @@ export function boughtStart() {
 // ---- Payment received, by card or in Bitcoin.
 const landed = async (line, small = '') => {
   setDoor(await myDoor());
+  if (kind === 'home') wholeHeard('-home');
   render();
   // No Done (Rajesh 8 Dec): Save my ticket is the one press. On a laptop the ticket is beside it, not below (tp04).
   received({ line: PHONE.matches ? line : line.replace(/ (Your ticket is|Both are) below\.$/, ''), small, stay: true, done: false });

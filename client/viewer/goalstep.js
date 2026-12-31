@@ -17,16 +17,16 @@ export const goalTitle = (count, met) => (count > 1 && met > 0 ? 'Stretch goal' 
 export const cheerFor = (label) => `${CHEERS} ${String(label).trim().replace(/[.!?…]+$/, '')} it is.`;
 
 // What's been raised, to the sat so everybody's tip shows, in pounds too: £2.98 / 7,840 sats. And in full screen, where nothing stands
-// under the line, what it's out of: 7,840 of 12k sats (Rajesh, 30 Dec). pounds: '' while there's no rate.
+// under the line, what it's out of: 7,840 of 12K sats (Rajesh, 30 Dec). pounds: '' while there's no rate.
 export const raised = (n, pounds) => `${pounds && `${pounds} / `}${Number(n).toLocaleString('en-GB')} sats`;
 export const outOf = (n, at) => `${Number(n).toLocaleString('en-GB')} of ${at < 1000 || at % 100 ? Number(at).toLocaleString('en-GB') : short(at)} sats`; // a goal that isn't a round one in full: 12,340 of 12.3k would look met
-// The fan's card lists both goals, each with what it comes to: £1.90 / 5k sats. Under the line, the only words that change while the
+// The fan's card lists both goals, each with what it comes to: £1.90 / 5K sats. Under the line, the only words that change while the
 // show's on (Rajesh, 30 Dec): what's in so far, tips and paid minutes. Cheers! for a moment when a goal is met, and for good at the last.
 export const cardTitle = (count) => (count > 1 ? 'Tip goals' : 'Tip goal');
 export const costs = (at, pounds) => `${pounds && `${pounds} / `}${short(at)} sats`;
 export const soFar = (s, words, cheering = s.now.length > 0) => (s.last || cheering ? `${CHEERS} ${words}` : `${words} so far`);
 // 1k from four digits up, 7.8k, 1.4M. Never rounded up: 4,990 of 5,000 isn't there yet.
 export function short(n) {
-  const [by, sign] = n < 1000 ? [1, ''] : n < 1e6 ? [1000, 'k'] : [1e6, 'M'];
+  const [by, sign] = n < 1000 ? [1, ''] : n < 1e6 ? [1000, 'K'] : [1e6, 'M'];
   return `${Math.floor((n / by) * 10 + 1e-9) / 10}${sign}`;
 }

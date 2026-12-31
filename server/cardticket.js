@@ -30,14 +30,17 @@ import { startCard, holdPlace, heldUp, BUSY } from './limits.js';
 import { gigKey, signedSql, signedFor, hasTicket } from './tickets.js';
 import { roomFull, placeOf, keepPlace, settlePlaces, ROOM_LEFT } from './places.js';
 import { FREE_WORDS, nightIsOver, ukTime } from '../client/ticketview.js';
+import { sellsWhole, sellsBoth, penceLeft } from '../client/ways.js';
+import { towards } from './whole.js';
 
 // A card ticket's price in pence, from the £ price the artist set in Plan gig; null where there's no card ticket.
 // room: the venue ticket (its one price); home: the Watch online ticket. £1 to £500.
 const okPence = (p) => (Number.isInteger(p) && p >= 100 && p <= 50000 ? p : null);
 const penceOf = (fiat) => (fiat ? Math.round(Number(fiat) * 100) : null);
-export function cardTicketPence(show, kind) {
+// paid: the sats of this browser's minutes, where they count towards the whole show (ww01): the same share of the pounds comes off.
+export function cardTicketPence(show, kind, paid = 0) {
   if (kind === 'room') return show.ticket?.on ? okPence(penceOf(show.ticket.fiat)) : null;
-  if (kind === 'home') return show.stream?.mode === 'ticket' ? okPence(penceOf(show.online?.fiat)) : null;
+  if (kind === 'home') return sellsWhole(show) ? okPence(penceLeft(show, penceOf(show.online?.fiat), paid)) : null;
   return null;
 }
 // For the fan's page (/api/show): the two prices.
@@ -179,10 +182,12 @@ export function mountCardTickets(route, pass) {
     const kind = KIND(b.as);
     const blind = String(b.blind || '').toLowerCase();
     const { show, path } = await current(c);
-    const pence = cardTicketPence(show, kind);
+    const pence = cardTicketPence(show, kind, kind === 'home' ? await towards(show, c.pass) : 0);
     const account = await payAccount();
+    if (kind === 'home' && (await hasTicket(c.pass))) return json({ error: 'have_one', detail: 'You already have a ticket.' }, 409); // before its price: the minutes may have paid for all of it
     if (!pence || !account || !(await cardTipsOn())) return json({ error: 'not_ready', detail: 'No ticket by card on this gig.' }, 409);
     if (b.pence && pence > Number(b.pence)) return json({ error: 'dearer', detail: FREE_WORDS.changed }, 409); // never more than the price the page showed (fx04)
+    if (kind === 'home' && b.pence && pence < Number(b.pence) && sellsBoth(show)) return json({ error: 'cheaper', detail: `It’s £${(pence / 100).toFixed(2).replace(/\.00$/, '')} now. Press again.` }, 409); // a minute paid for meanwhile came off (ww01)
     if (await hasTicket(c.pass)) return json({ error: 'have_one', detail: 'You already have a ticket.' }, 409);
     // Session 83: a card ticket refunded in full leaves its row (Takings keeps the refund), keyed by this browser: a
     // second one couldn't be kept, so it isn't sold here (the money would be taken with no ticket to give).

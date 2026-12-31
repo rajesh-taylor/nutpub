@@ -1,6 +1,7 @@
 // The ticket page's settings, before anything is drawn (ticketpage.js): the gig as the server filled it in, this browser's
 // pass, and what it holds. Every other part reads these; nothing here draws but the no-signal line.
-import { kindOf, priceOf, isFree, nightIsOver, ukTime, bothKinds, placeOf, nightOf } from '../ticketview.js';
+import { kindOf, priceOf, isFree, nightIsOver, ukTime, bothKinds, cardsOf, placeOf, nightOf, waysOf } from '../ticketview.js';
+import { sellsBoth, wholeLeft, penceLeft } from '../ways.js';
 import { shortY } from '../../server/blind.js';
 import { toOpen, signedTicket, standIn } from '../ticket.js';
 import { linkOf, passHere, takeLink, isTicket } from '../two-tickets.js';
@@ -72,7 +73,17 @@ let AS = new URLSearchParams(location.search).get('as') === 'home' ? 'home' : 'r
 let kind = kindOf(show, AS);
 const keepOf = (k) => (k === 'home' ? '-home' : '');
 let KEEP = keepOf(kind);
-let { pence, sats } = priceOf(show, kind);
+// The whole show or by the minute, on one gig (ww01). What this browser has paid for minutes tonight comes off the whole show's price;
+// under £1 left, no card (server/cardticket.js okPence).
+const WAYS = sellsBoth(show);
+let paid = 0;
+const priceHere = (k) => {
+  const p = priceOf(show, k);
+  if (k !== 'home' || !paid) return p;
+  const left = penceLeft(show, p.pence, paid);
+  return { pence: left < 100 ? 0 : left, sats: wholeLeft(show, paid) };
+};
+let { pence, sats } = priceHere(kind);
 // A free ticket (wn15): one press, and not a word about money on the page. over: the night has been.
 const FREE = kind === 'room' && isFree(show);
 let over = !LOOK && nightIsOver(show, firstStage.stage, ukTime());
@@ -86,11 +97,17 @@ if (DEMO && MINUTE && !(() => { try { return sessionStorage.getItem(DEMO_WATCHED
 const DEMO_CARD = !!info.demoCard && !PREVIEW; // dg01b: Pay by Card there is one press, no form; and on an invited stage's Demo gig (fr01)
 // In the room and Watch online, on a gig that sells both (tp07): two cards, each with its own two pays (dg01e2).
 const BOTH = bothKinds(show);
+const CARDS = cardsOf(show); // the tickets drawn side by side: those two, or Watch online alone with its two prices (ww01)
 // Postponed, cancelled or moved (mo36a; server/plans.js). OFF: nothing to get, and nothing to show at the door.
 const called = info.called || null;
 const OFF = ['postponed', 'cancelled'].includes(called?.state) ? called.state : '';
 const cardOk = !!(stripeInfo && cardInfo && cardInfo[kind]);
 const payable = PREVIEW || !!info.artistKey; // Plan gig's own phone always shows the price
+// The ways to pay for one kind of ticket at what's left to pay here: no card under £1 (ww01).
+const waysHere = (k = kind) => {
+  const p = priceHere(k);
+  return waysOf({ show: { ...show, [k === 'home' ? 'online' : 'ticket']: { price: p.sats, fiat: p.pence / 100 } }, kind: k, cardOk: !!(stripeInfo && cardInfo?.[k]), payable, door: k === kind ? door : {} });
+};
 // A Bar collab's drink is a surprise (Rajesh, session 85): no word of it on this page until the door lets the fan in
 // (session 85c, nightOf): then, as the artist chose, at once or when they tell the room.
 const place = placeOf(show);
@@ -157,16 +174,32 @@ async function myDoor() {
 }
 let door = await myDoor();
 const setDoor = (d) => { door = d; };
+// The minutes this browser has paid for, under Watch online's own pass: asked before a price is said, and again before it's paid.
+async function askPaid() {
+  if (!WAYS || PREVIEW) return;
+  const p = kind === 'home' ? pass : passHere('-home');
+  const d = p ? await fetch('/api/door/me', { headers: { 'X-Pass': p }, signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : {};
+  if (!d) return; // no answer: as it was, and the server has the last word
+  paid = d.paid || 0;
+  if (kind === 'home') { ({ pence, sats } = priceHere('home')); if (d.ticket && !door.ticket) door = await myDoor(); }
+}
+await askPaid();
+// The show is on (doors or not): By the minute can be watched now. On a gig that sells both, watching online's own address plays by
+// the minute then, so a page that's about to sell the whole show keeps to /ticket, a reload too.
+let on = ['open', 'on'].includes(firstStage.stage);
+const setOn = (is) => { on = is; };
+const tonight = () => WAYS && on;
 // Which of the two tickets (dg01e2): its price, its pass and what this browser already holds of it. The address says which one
 // too, so a reload comes back to it. Its own ticket here already: the page shows that, and nothing is paid twice.
 async function pickKind(k) {
   if (!BOTH || k === kind) return;
   AS = kind = k;
   KEEP = keepOf(k);
-  ({ pence, sats } = priceOf(show, k));
-  history.replaceState(null, '', `${location.pathname}${k === 'home' ? `?as=home${NEW}` : NEW.replace('&', '?')}`);
+  history.replaceState(null, '', `${tonight() ? '/ticket' : location.pathname}${k === 'home' ? `?as=home${NEW}` : NEW.replace('&', '?')}`);
   pass = passHere(KEEP);
   door = await myDoor();
+  await askPaid();
+  ({ pence, sats } = priceHere(k));
 }
 
-export { $, body, PREVIEW, SAVED, HELD, LOOK, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, NEW, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, MINUTE, SHOW_AT, YOURS, over, setOver, BOTH, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor, pickKind, forgetDemo };
+export { waysHere, $, body, PREVIEW, SAVED, HELD, LOOK, PHONE, SIDEWAYS, onPhone, say, wait, offline, ask, post, ukNow, first, healthP, info, firstStage, show, stripeInfo, cardInfo, refunds, walletCards, path, NEW, AS, kind, KEEP, pence, sats, FREE, DEMO, DEMO_CARD, MINUTE, SHOW_AT, YOURS, over, setOver, BOTH, CARDS, WAYS, paid, askPaid, priceHere, on, setOn, called, OFF, cardOk, payable, place, artist, skew, setSkew, linked, asked, pass, setPass, dropPass, ensurePass, myDoor, door, setDoor, pickKind, forgetDemo };

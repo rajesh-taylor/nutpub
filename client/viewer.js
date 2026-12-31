@@ -19,9 +19,10 @@ import { wallet, balance, fill, paidFetch, refusal, trouble, walletStart, resume
 import { body, tab, showTab, layoutStart1, layoutStart2, layoutStart3 } from './viewer/layout.js';
 import { cardHere, cardTicketBox, refundSaid, refundLine, cardStart1, cardStart2 } from './viewer/card.js';
 import { countdown } from './viewer/countdown.js';
-import { tippedIs, countIs, noteOut } from './viewer/watch.js';
+import { tippedIs, countIs, noteOut, wholeSays } from './viewer/watch.js';
 import { again } from './viewer/again.js';
 import { byTheMinute, otherCounts, whereTo } from './viewer/who.js';
+import { sellsBoth, wholeLeft, wholeHeard } from './ways.js';
 import { waiting } from './viewer/waiting.js';
 import { atDoor } from './viewer/atdoor.js';
 import { forgetHere } from './demo.js';
@@ -111,7 +112,8 @@ const moveTo = (to) => {
   location.replace(`${path}${along ? `?${along}` : ''}${linkOf(location.hash) ? location.hash : ''}`);
   return new Promise(() => {});
 };
-if (AS === 'room' && homeOnly) await moveTo(`${location.pathname}?as=home${TICKET_VIEW ? '&view=ticket' : PLAYER ? '&view=player' : ''}`);
+const pricesFirst = WATCH && !TICKET_VIEW && !PLAYER && !CLOSING_VIEW && sellsBoth(show); // the ticket page, unless they've bought (ww01): known below
+if (AS === 'room' && homeOnly && !pricesFirst) await moveTo(`${location.pathname}?as=home${TICKET_VIEW ? '&view=ticket' : PLAYER ? '&view=player' : ''}`);
 // A free room only night (wn15) has nothing to play or tip: fans belong on the ticket page, all night (a mod stays, for the chat).
 if (isFree(show) && !seesFree() && !PLAYER) await moveTo('/ticket');
 if (AS === 'home' && TICKET_VIEW && !homeOnly) await moveTo(`${location.pathname}?view=ticket`);
@@ -169,7 +171,9 @@ async function getPass(fresh = false) {
 }
 let pass = await getPass();
 let spentHere = 0;
-const addSpent = (n) => { spentHere += n; }; // the player (viewer/player.js) adds to it
+const addSpent = (n) => { spentHere += n; toward += n; }; // the player (viewer/player.js) adds to it
+let toward = 0; // of it, what counts towards the whole show, on a gig that sells both ways (ww01)
+const wholeToPay = () => wholeLeft(show, toward);
 let tippedHere = 0; // this browser's tips, all of them (the server keeps the total)
 let ticketHere = 0; // what this browser's ticket cost: it counts as support too
 let resumeAt = 0; // this pass's first unpaid piece
@@ -207,7 +211,8 @@ const goTo = (to) => moveTo(to === 'ticket' ? `/ticket${AS === 'home' ? '?as=hom
 if (doorAsked) {
   const [mine, now] = await Promise.all([doorAsked, stageAsked]);
   byMinute = byTheMinute({ show, ticket: mine.ticket, mod: seesFree() });
-  const to = TRY || PLAYER || CLOSING_VIEW ? '' : await belongs(mine, now);
+  toward = mine.paid || 0;
+  const to = TRY || PLAYER || CLOSING_VIEW ? '' : (await belongs(mine, now)) || (AS === 'room' && homeOnly && pricesFirst ? 'home' : '');
   if (to) await goTo(to);
 }
 // ---- The player (viewer/player.js)
@@ -646,14 +651,27 @@ $('w-standing')?.remove(); // the server's picture of this page, there until now
 document.body.classList.add('ready'); // the page shows once it knows what to show (no flash of Doors before the ticket)
 tick().catch(() => {}).finally(nextTick);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick().catch(() => {}).finally(nextTick); });
+// Both ways on sale (ww01): the minutes have come to the whole show's price, or it was bought in another tab. Whoever watches is a
+// ticket's holder from here on: nothing stops, and nothing more is paid. This browser's other tabs hear it too.
+function wholeIsTheirs() {
+  if (!byMinute) return;
+  byMinute = false;
+  door = { ...door, ticket: true, ticketKind: 'home' };
+  wholeSays();
+  render();
+  wholeHeard(KEEP);
+}
+// The minutes may have come to it: the server's word.
+const wholeYet = async () => { if (sellsBoth(show) && (await myDoor()).ticket) wholeIsTheirs(); };
 // A ticket that came in another tab while this one counts by the minute (sp01): nothing more is paid here, and the page is the ticket's.
 if (byMinute && !TRY) {
   let asking = false;
   const ticketCame = async () => {
-    if (asking || document.body.dataset.gone) return;
+    if (asking || document.body.dataset.gone || !byMinute) return;
     asking = true;
     try {
       const mine = await fetch('/api/door/me', { headers: { 'X-Pass': pass } }).then((r) => r.json());
+      if (mine.ticket && sellsBoth(show)) { asking = false; return wholeIsTheirs(); }
       const to = mine.ticket ? 'here' : await belongs(mine, { stage: opened ? 'on' : 'doors', live: liveOn });
       if (to) { document.body.dataset.gone = '1'; if (playing) stop(''); if (to === 'here') location.reload(); else goTo(to); }
     } catch {}
@@ -663,4 +681,4 @@ if (byMinute && !TRY) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ticketCame(); });
 }
 
-export { HOUSE, HOUSE_KEY, seesFree, stopped, TRY, asDemo, testMoney, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, bare, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, film, dropped, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };
+export { toward, wholeToPay, wholeIsTheirs, wholeYet, HOUSE, HOUSE_KEY, seesFree, stopped, TRY, asDemo, testMoney, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, bare, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, film, dropped, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };

@@ -4,6 +4,7 @@
 import { shotOf } from '../client/ticketview.js';
 import { DEMO_WORDS } from '../client/demo.js';
 import { longName } from '../client/viewer/who.js';
+import { sellsBoth } from '../client/ways.js';
 
 const safe = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -11,6 +12,7 @@ const safe = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
 export function staysHere({ info, stage, as, query }) {
   if (stage === 'closed' || query.has('view')) return false; // the goodbye, or the replay; the Mod page's frame has only the picture
   if (info.demo || query.has('live')) return true; // live: from their own ticket
+  if (sellsBoth(info.show)) return as === 'home' && stage !== 'doors'; // its prices come first (ww01)
   return ['free', 'pay'].includes(info.show.stream?.mode) && (as === 'home' || stage !== 'doors');
 }
 

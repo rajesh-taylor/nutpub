@@ -3,6 +3,7 @@ import { satsFrom } from '/js/money.js';
 import { ask } from '/js/ask.js';
 import { $, show, form, applyNight, read, languageChoices, refresh, markDirty, status, saved, api, dirty } from './main.js';
 import { calledNow } from './plans.js';
+import { waysFrom, wayKept, tickOf, KEPT } from './ways.js';
 
 // ---- Prices: £ beside sats. Typing £ fills the sats from the rate (CoinGecko, kept 30 minutes on the server), unless
 // the lock is on: then the sats are the artist's own figure (some give 5–10% off for bitcoin). Typing in the sats turns
@@ -62,7 +63,7 @@ async function didItHappen({ was, sold }) {
 function priceNo(path, text) {
   const old = document.getElementById('price-no');
   old?.remove();
-  const box = path && (form.querySelector(`[data-path="${path}"]:checked`) || form.querySelector(`[data-path="${path}"]`));
+  const box = path && (tickOf(path) || form.querySelector(`[data-path="${path}"]:checked`) || form.querySelector(`[data-path="${path}"]`));
   if (!box) return;
   const p = Object.assign(document.createElement('p'), { id: 'price-no', className: 'price-no', textContent: text });
   const row = box.closest('.price-row');
@@ -92,9 +93,10 @@ export function pricesStart() {
   form.addEventListener('input', (e) => {
     if (e.target.type === 'file' || ['mod-name', 'pin-text', 'chat-words', 'mute-npub', 'refund-days'].includes(e.target.id) || e.target.name === 'refunds' || e.target.closest('.mod-row, #chat-tips')) return; // saved on their own, not with the form
     if (e.target.name === 'night') applyNight(e.target.value);
+    waysFrom(e.target); // the whole show, by the minute, or both (ww01)
     // Comments need a tip: on by default for a free stream, off for the others (session 55c); the artist may change it.
     const modeNow = form.querySelector('[data-path="stream.mode"]:checked')?.value;
-    if (modeNow && modeNow !== show.stream.mode && show.stream.mode !== 'off') form.querySelector('[data-path="tipWords"]').checked = modeNow === 'free';
+    if (modeNow && (modeNow === 'free') !== (show.stream.mode === 'free') && show.stream.mode !== 'off') form.querySelector('[data-path="tipWords"]').checked = modeNow === 'free';
     if (e.target.id === 'drink-on') for (const r of form.querySelectorAll('[name="drink"]')) r.checked = r.value === (e.target.checked ? 'artist' : 'off');
     if (e.target.id === 'drink-on' && e.target.checked) $('door-on').checked = true; // Bar collab: the bar scans the door QR
     if (e.target.id === 'replay-on') for (const r of form.querySelectorAll('[name="replay"]')) r.checked = r.value === (e.target.checked ? 'on' : 'off');
@@ -122,8 +124,9 @@ export function pricesStart() {
         res = await didItHappen(err.happened);
         if (!res) return;
       }
+      const kept = wayKept(show, res.show);
       saved(res, edits !== at);
-      priceNo(null);
+      priceNo(kept, KEPT);
       // A new date after the gig has just cleared it: the page starts again for the next one.
       if (!$('next-gig').hidden && !(await api('GET', '/api/admin/sold')).over) location.reload();
     } catch (err) { status(`Not saved: ${err.message}`, 'bad'); priceNo(err.dearer, `Not saved: ${err.message}`); }

@@ -283,7 +283,7 @@ async function walk(browser, engine, demo, size, stage) {
       const page = await f.locator('body').innerText();
       need(/Quince Rooms/.test(page), `${when}: their place isn’t on their page`);
       if (!D.two) need(/FREE/i.test(page) && !/£|sats/.test(page), `${when}: their page has a price`);
-      else need(/£25/.test(page) && /65,000 sats/.test(page) && !/£60|£10|156,000|26,000|FREE/.test(page) && /£6\b/.test(page) === shown && /Watch online/i.test(page) === shown, `${when}: their prices: ${page.slice(0, 300)}`);
+      else need(/£25/.test(page) && (shown ? /65K sats/ : /65,000 sats/).test(page) && !/£60|£10|156(K|,000)|26(K|,000)|FREE/.test(page) && /£6\b/.test(page) === shown && /Watch online/i.test(page) === shown, `${when}: their prices: ${page.slice(0, 300)}`);
       need(!/Bakers|Ravens|Longy|Fickle|Peggy|Ceremony|loaf|Pudding|Perch|Test mint/i.test(page), `${when}: the demo’s words are still on their page`);
       for (const id of ['tp-share', 'tp-cal', 'tp-open']) need(!(await f.locator(`#${id}`).isVisible()), `${when}: #${id} on their page`);
       const pictured = await f.locator('body').evaluate(async () => { const i = [...document.querySelectorAll('.tp-hero img')].find((x) => x.offsetWidth); await i?.decode().catch(() => {}); return i ? [i.currentSrc.slice(0, 15), i.naturalWidth] : []; });

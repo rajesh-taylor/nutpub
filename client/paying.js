@@ -151,7 +151,7 @@ export function payments({ name, wallet, pass = () => '', headers = () => ({}), 
   const tipIn = (e, plainly = false) => Object.assign(Response.json({ tipped: e.sats }), { paidWith: e.token, plain: plainly });
   async function answered(e, res) {
     if (res.ok) {
-      if (res.headers.get('X-Paid')) { cross(e); res.paidWith = e.token; res.fee = e.fee || 0; return res; }
+      if (res.headers.get('X-Paid')) { cross(e); res.paidWith = e.token; res.sats = e.sats; res.fee = e.fee || 0; return res; }
       // Let in without it. A minute's waits for the next minute; anything else came through before, or is the artist's.
       if (!forPlay(e) && !artists(e)) await giveLate(e);
       return res;

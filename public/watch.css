@@ -578,7 +578,7 @@ dialog.ask::backdrop { background: rgb(5 9 20 / .75); }
 .f-low { position: absolute; z-index: 4; left: 50%; bottom: 14px; display: grid; gap: 4px; justify-items: center; padding: 7px 15px 8px; border: 0; border-radius: 13px; background: var(--amber); color: var(--ink); font: 500 13px/1 var(--body); white-space: nowrap; transform: translateX(-50%); } .f-low[hidden] { display: none; } .f-low b { font-weight: 600; font-size: 16px; }
 .full .f-low { bottom: auto; top: 16px; }
 .full.asking :is(.w-over, .received) { visibility: hidden; } /* the card has the whole screen */
-.c-low { font-weight: 600; color: var(--cream); }
+.c-low, .c-yours { font-weight: 600; color: var(--cream); }
 .big-play.next { border-color: var(--amber); background: rgb(217 149 58 / .18); } .big-play.next svg { fill: var(--amber); }
 /* What's left after Stop: two choices, then five seconds to change your mind. */
 .w-btns > [hidden] { display: none; }

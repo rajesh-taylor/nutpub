@@ -19,6 +19,8 @@ import { noBadWords, caught, extraWords, NOT_WELCOME } from './wordlist.js';
 import { json, body, randomHex, now } from './http.js';
 import { filmPlays, isStopped, NOT_LIVE, STOPPED } from './live.js';
 import { houseOf } from './house.js';
+import { nextPrice } from '../client/ways.js';
+import { wholeHere, wholeSql, towards, paying } from './whole.js';
 import { replayGig, replayPlaying, replayPieceOk, replayPieceSeen, replayPieceNext, replayPieceKeep } from './replay.js';
 
 const MAX_PIECE = 100_000; // the set loops; n counts pieces played, n % pieces() is the file
@@ -106,10 +108,11 @@ export function mountSet(route) {
       if ((await free(c)) || (await hasTicket(c.pass)) || (await hasPaid(c.pass, c.piece)) || (await modOf(c)) || (await houseOf(c))) return send(c, 'audio');
       if (stream.mode === 'ticket') return json({ error: 'ticket_needed', detail: 'Buy Watch online first: one price for the whole show.' }, 403);
       if (!stream.perMinute) return json({ error: 'not_ready', detail: 'No price a minute set yet.' }, 409);
-      return null;
+      const whole = await wholeHere(await showOf(c), c.pass); // both ways on sale (ww01), as a live minute's
+      return whole === 'in' ? send(c, 'audio') : whole ? paying() : null;
     },
-    cashuGate(async (c) => piecePrice(await showOf(c)), async (c) => `${(await showOf(c)).title || 'The set'}: 10 seconds`, { lockTo: artistKey, kind: 'piece', place: () => 'home',
-      grant: (c, sats) => [sql('INSERT OR IGNORE INTO paid (pass, piece, sats, at) VALUES (?, ?, ?, ?)', c.pass, c.piece, sats, now())] }),
+    cashuGate(async (c) => { const show = await showOf(c); return nextPrice(show, piecePrice(show), await towards(show, c.pass)); }, async (c) => `${(await showOf(c)).title || 'The set'}: 10 seconds`, { lockTo: artistKey, kind: 'piece', place: () => 'home',
+      grant: async (c, sats) => [sql('INSERT OR IGNORE INTO paid (pass, piece, sats, at) VALUES (?, ?, ?, ?)', c.pass, c.piece, sats, now()), ...(await wholeSql(await showOf(c), c.pass))] }),
     async (c) => send(c, 'audio'));
 
   // The picture for piece n: only for a pass that paid for that piece's sound.

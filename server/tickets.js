@@ -14,6 +14,8 @@ import { tryNow } from './setlist.js';
 import { demoGig } from './onsale.js';
 import { noStreamYet } from './live.js';
 import { roomFull, keepPlace, myPlace, ticketSql, settlePlaces, mountPlaces, ROOM_LEFT } from './places.js';
+import { sellsWhole, sellsBoth } from '../client/ways.js';
+import { wholeHere, paidSoFar } from './whole.js';
 import { takeTicket, ticketBack, holdPlace, half, heldUp, BUSY } from './limits.js';
 
 // A Bar collab's drink (session 85c): poured once per ticket, by the ticket's fingerprint (Y, as the door's list), so
@@ -75,7 +77,7 @@ export function mountTickets(route, pass) {
   const home = (c) => c.url.searchParams.get('as') === 'home';
   const ticketOn = async (c) => {
     const show = await showOf(c);
-    if (home(c)) return show.stream.mode === 'ticket' && show.online.price ? null : json({ error: 'not_ready', detail: 'No Watch online ticket on this show.' }, 409);
+    if (home(c)) return sellsWhole(show) && show.online.price ? null : json({ error: 'not_ready', detail: 'No Watch online ticket on this show.' }, 409);
     if (isFree(show)) return json({ error: 'free', detail: 'This ticket is free: get it on the gig page.' }, 409);
     return show.ticket.on && show.ticket.price ? null : json({ error: 'not_ready', detail: 'No ticket price set yet.' }, 409);
   };
@@ -93,7 +95,7 @@ export function mountTickets(route, pass) {
     if (c.place) return null;
     if (await settlePlaces({ pass: c.pass }) && await hasTicket(c.pass)) return inNow(c); // paid, and the phone never heard
     try { await settleCards(c.pass); } catch (e) { return json({ error: 'stripe', detail: e.message }, 502); } // nor by card
-    if (await hasTicket(c.pass)) return inNow(c);
+    if (await hasTicket(c.pass) || (kind === 'home' && (await wholeHere(show, c.pass)) === 'in')) return inNow(c); // or the minutes have paid for it (ww01)
     if (calledOff(await current(c))) return json({ error: 'called', detail: FREE_WORDS.changed }, 409);
     if (nightIsOver(show, await stageNow(show), ukTime())) return json({ error: 'over', detail: FREE_WORDS.over }, 409);
     const off = kind === 'home' && (await noStreamYet(show)); // sp01b
@@ -156,7 +158,9 @@ export function mountTickets(route, pass) {
     // The venue ticket's own door code (session 85): the wallet card's serial, asked by this browser's pass only.
     if (held.ticketKind === 'room') held.code = (await one('SELECT code FROM tickets WHERE pass = ?', c.pass))?.code ?? null;
     const passkeyIds = held.passkey ? (await all('SELECT id FROM passkeys WHERE pass = ? ORDER BY created', c.pass)).map((r) => r.id) : [];
-    return json({ ...held, passkeyIds, soldOut: await roomFull(await showOf(c), c.pass) });
+    const show = await showOf(c);
+    // paid: the minutes, where they count towards the whole show (ww01), so the ticket page can say what's left.
+    return json({ ...held, passkeyIds, soldOut: await roomFull(show, c.pass), ...(sellsBoth(show) ? { paid: await paidSoFar(c.pass) } : {}) });
   });
 
   // Gig 3 (17 Nov): the fan's page as a QR, in Show Time's Judges line, so the judge's phone becomes the fan. A plain link

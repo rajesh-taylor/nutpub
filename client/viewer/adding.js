@@ -40,15 +40,16 @@ export function paperOf({ eye, onclick = () => {} }) {
 
 // player, under: where it opens. wallet: topup, topupDone, paste. minutes: watching is paid for by the minute (else only tips are).
 // rate(): "150 sats a minute". cost(): a minute, the mint's charge in it. fees(): is there one. toEnd(): minutes. cash(sats): "£0.58",
-// or ''. left(): minutes in the wallet while it's low, or null. test: the test mint pays its own invoices, so its sats go in on a press
+// or ''. minutes(): watching is paid for by the minute, just now. most(): never more than this for minutes (what's left to the whole
+// show's price, ww01). left(): minutes in the wallet while it's low, or null. test: the test mint pays its own invoices, so its sats go in on a press
 // and the invoice on show is only that. phone(): this screen is a phone's. inTab(): the Wallet tab, out of full screen.
 // landed(sats, held): they're in the wallet. moved(): it opened, or shut.
-export function adder({ player, under, eye, wallet, minutes: byMinute, rate, cost, fees, toEnd, cash, left, test, mint, phone, inTab, landed, moved = () => {}, paste: paste_ = (text) => wallet.paste(text) }) {
-  let minutes = byMinute; let S = stepOf(minutes); let need = 0; // need: sats for one thing, the replay, whatever the night costs a minute
+export function adder({ player, under, eye, wallet, minutes: byMinute, most = () => Infinity, rate, cost, fees, toEnd, cash, left, test, mint, phone, inTab, landed, moved = () => {}, paste: paste_ = (text) => wallet.paste(text) }) {
+  let minutes = byMinute(); let S = stepOf(minutes); let need = 0; // need: sats for one thing, the replay, whatever the night costs a minute
   const TIPS = 5000;
   let box = null; let keep = null; let done = null; let held = false; let kind = 'end'; let custom = S.first; let end = 0; let request = ''; let said = null; let adding = false;
   const units = () => (kind === 'custom' ? custom : minutes ? end : need || TIPS);
-  const worth = () => (minutes ? units() * cost() : units());
+  const worth = () => (minutes ? Math.min(units() * cost(), Math.max(1, most())) : units());
   const leftWords = (m) => (m < 1 ? 'Under a minute left' : `About ${m} minute${m === 1 ? '' : 's'} left`);
   const why = () => (minutes ? (left() != null ? leftWords(left()) : rate()) : 'Add sats to tip');
   // The test mint's own, asked for past the wallet: only to be looked at.
@@ -207,7 +208,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, rate, cos
     open(words = '', { hold = false, need: wants = 0 } = {}) {
       if (box && !words) { shut(); return Promise.resolve(0); } // pressed again
       if (box) { held ||= hold; if (said) said.textContent = words; return new Promise((ok) => { const was = done; done = (s) => { was?.(s); ok(s); }; }); }
-      need = wants; minutes = byMinute && !need; S = stepOf(minutes);
+      need = wants; minutes = byMinute() && !need; S = stepOf(minutes);
       held = hold; kind = 'end'; custom = S.first; end = minutes ? toEnd() : 0;
       const p = new Promise((ok) => { done = ok; });
       if (!phone()) { onFilm(words || why()); document.body.classList.add('asking'); } else if (words) { onPicture(words); document.body.classList.add('asking'); } else inCard();

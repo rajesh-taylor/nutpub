@@ -2,6 +2,8 @@
 // door-phones.js, tickets.js, bar.js, messages.js, night.js), so a test can try each rule thousands of times
 // (test/rules.test.js). Three things are never decided here: one ticket, one entry; the last place in the room; one drink a
 // ticket. Two phones may ask at the same moment, so each is one statement in the database (door-list.js, tickets.js, bar.js).
+import { sellsWhole, sellsMinutes } from '../client/ways.js';
+
 export const ASLEEP_MS = 12 * 3_600_000;
 export const IDLE_MS = 12 * 60_000; // the phone's own lock is at 10 minutes: two minutes' grace for a slow clock
 export const AGAIN_MS = 30_000; // a second scan of a ticket just let in shows Come in again (the doorman's double scan)
@@ -85,9 +87,13 @@ export const pricesOf = ({ stream, ticket, online, tip, replay }) => ({ stream, 
 // stream sold another way are more too. Turning the stream off, or free, isn't. The first that is, so Plan gig can say so
 // beside it, or false.
 export function dearer(was, show) {
-  const price = PRICES.find(([a, b]) => up(was[a][b], show[a][b]));
+  const price = PRICES.find(([a, b]) => up(was[a][b], show[a][b]) && !(a === 'online' && !sellsWhole(was) && sellsWhole(show))); // the whole show, only now on sale: nobody was asked its price before (ww01)
   if (price) return price.join('.');
   if (was.ticket.on && was.ticket.free && show.ticket.on && !show.ticket.free) return 'ticket.free';
-  if (was.stream.mode !== 'off' && was.stream.mode !== show.stream.mode && !['off', 'free'].includes(show.stream.mode)) return 'stream.mode';
+  // The two ways to watch online (ww01): one may be added, never taken away. A free stream turned paid is more too.
+  if (!['off', 'free'].includes(show.stream.mode)) {
+    if (was.stream.mode === 'free' || (sellsMinutes(was) && !sellsMinutes(show))) return 'stream.mode';
+    if (sellsWhole(was) && !sellsWhole(show)) return sellsMinutes(was) ? 'stream.whole' : 'stream.mode';
+  }
   return was.stream.mode === 'pay' && show.stream.mode === 'pay' && (was.stream.freeMinutes || 0) > (show.stream.freeMinutes || 0) && 'stream.freeMinutes';
 }

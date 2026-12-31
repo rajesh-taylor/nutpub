@@ -14,12 +14,16 @@ export function amount(n, unit = 'btc', per = 0) {
   return v < 1 ? `${(v * 100).toFixed(1).replace(/\.0$/, '')}${COIN[unit]}` : `${SIGN[unit]}${v.toFixed(2)}`;
 }
 // Its words, in parts. read: how the page reads its amounts now.
-export const countWords = ({ perMinute, spent, fees, limit, read = plain, sats = true }) => ({
+// most: both ways are on sale (ww01), and that's the whole show's price: the artist's own sats never go past it. charge: the mint takes
+// its own on top.
+export const countWords = ({ perMinute, spent, fees, limit, most = 0, charge = 0, read = plain, sats = true }) => ({
   rate: `${read(perMinute)}${sats ? ' sats' : ''} a minute`,
   far: `${read(spent)} so far${fees ? ' with fees' : ''}`,
-  stops: `Stops by itself at ${read(limit)}`,
+  stops: most ? `Never more than ${read(most)}${charge ? ' + fees' : ''}` : `Stops by itself at ${read(limit)}`,
   film: `${read(spent)}${sats ? ' sats' : ''} so far`, // on the film in full screen, the comments hidden or not
 });
+// The minutes have come to the whole show's price, or it was bought in another tab.
+export const YOURS = { rate: 'Nothing more to pay', stops: 'The whole show is yours.' };
 // What was typed as a new limit: a whole number of sats, or null.
 export function limitFrom(text) {
   const n = Number(String(text ?? '').replace(/[\s,.]/g, ''));

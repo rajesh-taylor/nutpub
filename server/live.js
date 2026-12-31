@@ -18,6 +18,8 @@ import { json } from './http.js';
 import { closesAt } from './stages.js';
 import { sitDown, half, heldUp, BUSY } from './limits.js';
 import { recordingDeleted } from './replay.js';
+import { nextPrice, sellsBoth } from '../client/ways.js';
+import { wholeHere, wholeSql, towards, paying } from './whole.js';
 
 let ACCOUNT = '';
 let TOKEN = '';
@@ -313,7 +315,7 @@ export function mountLive(route, admin, pass, crew = admin) { // crew: the artis
       if (show.stream.mode === 'pay' && !ticketed && !show.stream.perMinute) return json({ error: 'not_ready', detail: 'No price a minute set yet.' }, 409);
       const refused = await takeSeat(c, show, ticketed); // before any payment: nobody pays for a seat they can't have
       if (refused) return refused;
-      if (show.stream.mode === 'free' || ticketed) return json({ url: await liveLink(show, seconds() + FREE_FOR), every: 30 });
+      if (show.stream.mode === 'free' || ticketed) return json({ url: await liveLink(show, seconds() + FREE_FOR), every: 30, ...(ticketed && sellsBoth(show) ? { whole: true } : {}) }); // whole: a page still counting by the minute hears it (ww01)
       // The free minutes: a token that runs out when they do. After them, a viewer who hasn't said yes to paying
       // (X-Free-Only) is told so instead of being asked for a payment their page would make by itself.
       const freeEnd = await freeUntil(show, stage, true);
@@ -326,15 +328,18 @@ export function mountLive(route, admin, pass, crew = admin) { // crew: the artis
       const last = await one('SELECT until, sats FROM live_paid WHERE pass = ?', c.pass);
       const left = last ? last.until - SLACK - seconds() : 0;
       if (left > 0) return json({ url: await liveLink(show, last.until), every: left, spent: last.sats });
+      const whole = await wholeHere(show, c.pass); // both ways on sale (ww01): theirs already, or being paid for just now
+      if (whole === 'in') return json({ url: await liveLink(show, seconds() + FREE_FOR), every: 30, whole: true });
+      if (whole) return paying();
       return null;
     },
-    cashuGate(async (c) => (await showOf(c)).stream.perMinute, async (c) => `${(await showOf(c)).title || 'The show'}: a minute live`,
+    cashuGate(async (c) => { const show = await showOf(c); return nextPrice(show, show.stream.perMinute, await towards(show, c.pass)); }, async (c) => `${(await showOf(c)).title || 'The show'}: a minute live`,
       { lockTo: artistKey, kind: 'piece', place: () => 'home',
-        grant: (c, sats) => [sql(`INSERT INTO live_paid (pass, until, sats) VALUES (?, ?, ?)
-          ON CONFLICT(pass) DO UPDATE SET until = excluded.until, sats = sats + excluded.sats`, c.pass, seconds() + MINUTE + SLACK, sats)] }),
+        grant: async (c, sats) => [sql(`INSERT INTO live_paid (pass, until, sats) VALUES (?, ?, ?)
+          ON CONFLICT(pass) DO UPDATE SET until = excluded.until, sats = sats + excluded.sats`, c.pass, seconds() + MINUTE + SLACK, sats), ...(await wholeSql(await showOf(c), c.pass))] }),
     async (c) => {
       const { sats, until } = await one('SELECT sats, until FROM live_paid WHERE pass = ?', c.pass);
-      return json({ url: await liveLink(await showOf(c), until), every: MINUTE, spent: sats, paid: c.paid });
+      return json({ url: await liveLink(await showOf(c), until), every: MINUTE, spent: sats, paid: c.paid, ...((await hasTicket(c.pass)) ? { whole: true } : {}) });
     });
 
   // The artist's own look at the stream on Show Time, before and during the show: no seat, no charge. Renewed every

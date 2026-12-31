@@ -19,6 +19,9 @@ export function endsAt({ starts, ends, opensAt, now, demo = false }) {
 const LEAST = 10; // minutes: fewer isn't worth a trip to the wallet
 // Whole minutes to that end, less the ones already in the wallet (left), never short; no end set, an hour.
 export const toTheEnd = ({ now, ends, left = 0 }) => Math.max(LEAST, (ends ? Math.ceil((ends - now) / 60_000) : 60) - left);
+// Both ways on sale (ww01): the sats from here to the whole show's price, the mint's charge on each payment in them. Past it nothing is
+// paid. left: what's still to pay. price: of one payment, a minute's or ten seconds'.
+export const restOf = (left, price, charge = 0) => (left > 0 && price ? left + Math.ceil(left / price) * charge : 0);
 export const minutesLeft = (have, cost) => (cost ? Math.floor(have / cost) : 0);
 export const lowAt = (have, cost) => minutesLeft(have, cost) <= 2;
 // Custom: minutes where watching is paid for, sats where only tips are.

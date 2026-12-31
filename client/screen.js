@@ -62,7 +62,7 @@ function draw(fresh, top) {
 
 // The stretch goals, fed by tonight's tips: the gig page's track (viewer.js goal()), wide. One track from 0 to the
 // last goal, a mic at each, amber once met, the goal's name and amount under it; the artist's thanks once all are met.
-const short = (n) => (n < 1000 ? String(n) : n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`);
+const short = (n) => (n < 1000 ? String(n) : n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}K` : `${+(n / 1e6).toFixed(1)}M`);
 const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
 let goalsKey = '';
 function goals(tipped, all, thanks) {

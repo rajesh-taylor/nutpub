@@ -8,10 +8,11 @@ import { drawArtists, artistsStart } from './artists.js';
 import { drawPlans, plansStart, plansSay } from './plans.js';
 import { timesSay, timesStart } from './times.js';
 import { drawTips } from './tips.js';
+import { waysSay, waysBack } from './ways.js';
 
 const LANGS = { en: 'English', de: 'Deutsch', es: 'Español*', fr: 'Français*', pt: 'Português*' };
 const PROBLEMS = {
-  capacity: 'Max. capacity (a free ticket needs it)', artist: 'artist (in Cellar)', venue: 'venue', 'stream.perMinute': 'price a minute', 'goal.amount': 'goal', 'ticket.price': 'ticket price', 'online.price': 'Watch online price', streamEnds: 'Ends', 'free.viewers': 'the most viewers at once (Free to watch)', unpaid: 'pay for the free stream (Free to watch)',
+  capacity: 'Max. capacity (a free ticket needs it)', artist: 'artist (in Cellar)', venue: 'venue', 'stream.perMinute': 'price a minute', 'goal.amount': 'goal', 'ticket.price': 'ticket price', 'online.price': 'price of the whole show', streamEnds: 'Ends', 'free.viewers': 'the most viewers at once (Free to watch)', unpaid: 'pay for the free stream (Free to watch)',
   date: 'date', 'date.past': 'a date that hasn\u2019t passed', 'drink.times': 'a date, Doors and Ends (Bar collab)', lastOrders: 'Ends', 'doors.late': 'Doors before Starts',
 };
 
@@ -208,6 +209,7 @@ function applyNight(kind) {
   $('ticket-on').checked = kind !== 'stream';
   const mode = kind === 'room' ? 'off' : show.stream.mode !== 'off' ? show.stream.mode : lastMode;
   form.querySelector(`[data-path="stream.mode"][value="${mode}"]`).checked = true;
+  if (show.stream.mode === 'off') waysBack(mode);
   if (show.stream.mode === 'off' && mode !== 'off') {
     const talk = lastTalk || { comments: !show.meetup, tipWords: mode === 'free' };
     for (const k of ['comments', 'tipWords']) form.querySelector(`[data-path="${k}"]`).checked = talk[k];
@@ -228,6 +230,7 @@ function refresh() {
     const v = get(show, path);
     el.hidden = want ? String(v) !== want : !v;
   }
+  waysSay(minutesOf(show));
   timesSay();
   // A free ticket (wn15): no price, no rate, no Bar collab, no chat page to comment on; a max. capacity instead. Free or
   // paid is fixed once the first ticket is out (the server holds to it too).
@@ -416,7 +419,7 @@ function saved(res, typing = false) {
   if (!typing) dirty = false;
   // The phone beside the form is the ticket page (session 85): it reloads when anything it shows changes.
   const s = res.show;
-  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.ticket?.free && [s.capacity, s.description], s.online, s.stream?.mode, s.drink?.mode, s.poster, s.door?.on, s.meetup, s.age, res.called ?? null]);
+  const kind = JSON.stringify([s.artist, s.venue, s.town, s.date, s.doors, s.streams, s.lastOrders, s.ticket, s.ticket?.free && [s.capacity, s.description], s.online, s.stream, s.drink?.mode, s.poster, s.door?.on, s.meetup, s.age, res.called ?? null]);
   if (phoneKind && kind !== phoneKind) $('preview-frame').contentWindow?.location.reload();
   phoneKind = kind;
   const at = res.updated ? new Date(res.updated).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';

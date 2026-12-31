@@ -1,5 +1,6 @@
 // The gig page's player: the sound and picture bought 10 seconds at a time, live video, stop, volume and full screen.
-import { TRY, byMinute, liveSpentSoFar, resumeAt, liveOn, film, replaying, free, online, door, seesFree, show, freeUntil, freeLeft, setReplay, replay, render, setFreeUntil, addSpent, meter, cues, clip, spentHere, pass, modH } from '../viewer.js';
+import { toward, wholeToPay, wholeIsTheirs, wholeYet, TRY, byMinute, liveSpentSoFar, resumeAt, liveOn, film, replaying, free, online, door, seesFree, show, freeUntil, freeLeft, setReplay, replay, render, setFreeUntil, addSpent, meter, cues, clip, spentHere, pass, modH } from '../viewer.js';
+import { sellsBoth, nextPrice } from '../ways.js';
 import { paidFetch, wallet, refusal, trouble, balance } from './wallet.js';
 import { cover, showTab, body } from './layout.js';
 import { replayLines } from './replay.js';
@@ -89,10 +90,17 @@ const budget = () => Number($('budget').value) || 0;
 const setBudget = (n) => { $('budget').value = n; $('budget').oninput(); limitIs(n); }; // Change, on the new page's wallet card
 // The new page by the minute (dg01f): the limit counts all that has left the wallet to watch, the mint's fee too.
 const counted = () => byMinute && pays();
+// Both ways on sale (ww01): the minutes stop at the whole show's price by themselves, so there's no other limit until the fan sets a
+// lower one. The mint's charge doesn't count towards it: it went to the mint.
+const cap = () => (sellsBoth(show) && show.online?.price) || 0;
+const limitKey = () => `nutpub-${cap() ? 'most' : 'budget'}${KEEP}`;
+const capped = () => !!cap() && budget() >= cap();
+const roomFor = (spent) => (capped() ? Infinity : budget() - spent - liveFees);
+const BEING_PAID = 'Your ticket is being paid for.'; // in another tab: nothing is charged meanwhile
 const buying = () => counted() && owed.busy(); // the balance waits, so it never falls before the count says why (watch.js)
-const room = () => budget() - spentHere - liveFees;
+const room = () => roomFor(spentHere);
 // Nobody has said where it should stop: once the mint's charge is known, there's room for it (watch.js).
-export const limitWith = (charge) => { try { if (!localStorage.getItem(`nutpub-budget${KEEP}`)) $('budget').value = limitOf(show.stream.perMinute, charge); } catch {} };
+export const limitWith = (charge) => { try { if (!localStorage.getItem(limitKey())) $('budget').value = cap() || limitOf(show.stream.perMinute, charge); } catch {} };
 const feeKept = () => { try { localStorage.setItem(`nutpub-fees${KEEP}`, liveFees); } catch {} };
 // No signal: the line under the picture says what it means for the video and the sats (Rajesh, 25 Dec). It stays until Play.
 const isCut = (e) => e.code === 'waiting' || e.code === 'nothing';
@@ -101,11 +109,11 @@ let SCREEN; // set in playerStart3()
 // One token: free for a ticket or a free show, otherwise a 402. Returns its reply, or null with the picture stopped.
 async function renew(mine, first, rp = false) {
   if (!rp && pays() && !agreed && freeUntil && freeLeft() <= 0) { freeOver(); return null; } // nobody starts paying without saying so
-  if (!rp && pays() && agreed && liveSpent + liveFees + show.stream.perMinute > budget()) { if (counted()) stop('', false, 'limit'); else stop(T.budget(liveSpent + liveFees)); return null; }
-  const res = await owed.pay(() => paidFetch({ what: rp ? 'replay' : 'minute', url: rp ? '/api/replay/token' : `/api/live/token${first ? '?start=1' : ''}`, most: rp ? 0 : minutePrice, extra: rp ? {} : { 'X-Screen': SCREEN, ...(pays() && !agreed ? { 'X-Free-Only': '1' } : {}) }, ...(!rp && pays() ? { room: () => budget() - liveSpent - liveFees } : {}) }), async (paid) => {
+  if (!rp && pays() && agreed && roomFor(liveSpent) < nextPrice(show, show.stream.perMinute, toward)) { if (counted()) stop('', false, 'limit'); else stop(T.budget(liveSpent + liveFees)); return null; }
+  const res = await owed.pay(() => paidFetch({ what: rp ? 'replay' : 'minute', url: rp ? '/api/replay/token' : `/api/live/token${first ? '?start=1' : ''}`, most: rp ? 0 : minutePrice, extra: rp ? {} : { 'X-Screen': SCREEN, ...(pays() && !agreed ? { 'X-Free-Only': '1' } : {}) }, ...(!rp && pays() ? { room: () => roomFor(liveSpent) } : {}) }), async (paid) => {
     liveFees += wallet.lastFee;
     feeKept();
-    if (mine !== run && !rp) { const { spent } = await paid.clone().json().catch(() => ({})); if (spent != null) { addSpent(spent - liveSpent); liveSpent = spent; meter(); balance(); } } // stopped while it was on its way: counted all the same
+    if (mine !== run && !rp) { const { spent, whole } = await paid.clone().json().catch(() => ({})); if (spent != null) { addSpent(spent - liveSpent); liveSpent = spent; meter(); balance(); } if (whole) wholeIsTheirs(); } // stopped while it was on its way: counted all the same
   });
   if (mine !== run) return null; // paused while it was on its way
   const why = res.status === 409 ? (await res.clone().json()).error : '';
@@ -115,6 +123,7 @@ async function renew(mine, first, rp = false) {
   }
   if (why === 'stopped') { stop(T.liveEnded); render(); return null; } // by the NutPub (np01): nothing taken, and Play comes back when it's put back
   if (!rp && why === 'not_live') return { off: true };
+  if (why === 'paying') return { paying: true, every: 3 };
   if (why === 'free_over') { setFreeUntil((await res.json()).freeUntil || freeUntil); freeOver(); return null; }
   if (!res.ok) { stop(await refusal(res)); return null; }
   const reply = await res.json();
@@ -122,6 +131,7 @@ async function renew(mine, first, rp = false) {
   else {
     if (reply.freeUntil) setFreeUntil(reply.freeUntil);
     if (reply.spent != null) { addSpent(reply.spent - liveSpent); liveSpent = reply.spent; meter(); balance(); }
+    if (reply.whole) wholeIsTheirs();
   }
   liveToken = new URL(reply.url).pathname.split('/')[1];
   return reply;
@@ -162,6 +172,7 @@ async function playLive(rp = false, back = false) {
   let started = false;
   let off = 0;
   let cut = false; // the last question had no answer: no signal
+  let held = false; // the whole show is being paid for, in another tab (ww01)
   const paying = () => !rp && pays();
   while (playing && mine === run) {
     const at = Date.now();
@@ -169,13 +180,14 @@ async function playLive(rp = false, back = false) {
     try {
       reply = await renew(mine, !started, rp);
       if (!reply) break;
-      if (cut) { cut = false; say(''); }
+      if (cut || (held && !reply.paying)) { cut = held = false; say(''); }
+      if (reply.paying && !held) { held = true; say(BEING_PAID, false, Infinity); }
       off = reply.off ? off + 1 : 0;
       if (off >= 3) { stop(T.liveEnded, !film); render(); break; } // the artist has stopped: no Play left behind
       if (reply.url && !started) {
         started = true;
         hls = new Hls({ lowLatencyMode: false, xhrSetup: (xhr, url) => xhr.open('GET', withToken(url)) });
-        hls.on(Hls.Events.ERROR, (_, e) => { if (e.fatal && mine === run) stop(cut ? cutLine(paying()) : T.liveLost, cut); });
+        hls.on(Hls.Events.ERROR, (_, e) => { if (e.fatal && mine === run) stop(cut ? cutLine(paying()) : held ? BEING_PAID : T.liveLost, cut || held); });
         hls.loadSource(reply.url);
         hls.attachMedia(v);
         v.play().then(() => v.classList.add('on')).catch(() => say(T.tapVideo));
@@ -244,6 +256,7 @@ async function play() {
   const out = master;
   let startAt = ac.currentTime + 0.4;
   const piecePrice = Math.ceil(show.stream.perMinute / 6); // as minutePrice
+  let told = false;
 
   while (playing && mine === run) {
     const wait = (startAt - ac.currentTime - BUY_AHEAD) * 1000;
@@ -254,11 +267,12 @@ async function play() {
     let res;
     try {
       res = await owed.pay(() => paidFetch({ what: 'piece', url: `/api/set/audio/${next}`, most: piecePrice, ...(counted() ? { room } : {}) }), async (paid) => {
-        addSpent(piecePrice);
+        addSpent(paid.sats ?? piecePrice); // the last one costs what's left to the whole show (ww01)
         if (counted()) { liveFees += paid.fee; feeKept(); }
         if (!counted()) { meter(); return void balance(); }
         const have = await wallet.balance(); const most = await wallet.most();
         meter(); walletIs(have, true, most); // both at once
+        if (cap() && (paid.sats < piecePrice || !wholeToPay())) await wholeYet().catch(() => {});
       });
     } catch (e) {
       if (counted()) balance().catch(() => {}); // whatever became of it, the card says what's left
@@ -268,7 +282,13 @@ async function play() {
       if (isCut(e)) stop(cutLine(pays()), true); else stop(/insufficient|not enough|balance/i.test(e.message) ? T.empty : e.message);
       break;
     }
+    if (res.status === 409 && mine === run && (await res.clone().json().catch(() => ({}))).error === 'paying') { // the whole show, in another tab (ww01)
+      say(BEING_PAID, false, Infinity); told = true;
+      await new Promise((r) => setTimeout(r, 2000)); continue;
+    }
+    if (told) { told = false; if (mine === run) say(''); }
     if (!res.ok) { if (mine === run) stop(await refusal(res)); break; }
+    if (counted() && cap() && !res.paidWith) await wholeYet().catch(() => {}); // nothing was asked for: it's theirs, or these ten seconds are paid for already
     const buf = await ac.decodeAudioData(await res.arrayBuffer());
     if (!playing || mine !== run) break; // stopped while it was on its way: don't start it
     if (startAt < ac.currentTime) startAt = ac.currentTime + 0.05; // fell behind (slow network): start now
@@ -494,9 +514,9 @@ export function playerStart2() {
 // Run by the main file where this code was, so everything happens in the same order as before.
 export function playerStart3() {
   liveSpent = liveSpentSoFar;
-  try { $('budget').value = localStorage.getItem(`nutpub-budget${KEEP}`) || ''; } catch {}
-  $('budget').value ||= limitOf(show.stream.perMinute);
-  $('budget').oninput = () => { try { localStorage.setItem(`nutpub-budget${KEEP}`, $('budget').value); } catch {} };
+  try { $('budget').value = localStorage.getItem(limitKey()) || ''; } catch {}
+  $('budget').value ||= cap() || limitOf(show.stream.perMinute);
+  $('budget').oninput = () => { try { localStorage.setItem(limitKey(), $('budget').value); } catch {} };
   SCREEN = Math.random().toString(36).slice(2); // this page, this time: a ticket opens one screen at a time
   $('keep-watching').onclick = () => {
     $('free-over').hidden = true;
@@ -559,4 +579,4 @@ export function playerStart3() {
   });
 }
 
-export { liveFees, budget, setBudget, buying, unlockAudio, playing, readyLive, pays, stop, stoppedAt, next, play, nextPiece, leaveFull };
+export { capped, liveFees, budget, setBudget, buying, unlockAudio, playing, readyLive, pays, stop, stoppedAt, next, play, nextPiece, leaveFull };

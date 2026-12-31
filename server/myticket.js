@@ -9,13 +9,15 @@ import { json, body, now } from './http.js';
 import { currentShow, saveShow, notOpen, calledOff, gigOver, ticketsOut, nextGig } from './shows.js';
 import { plansFor } from './plans.js';
 import { isFree } from '../client/ticketview.js';
+import { sellsBoth } from '../client/ways.js';
 
 export const QUESTIONS = ['who', 'name', 'when', 'price', 'pic'];
 const TYPED = ['artist', 'description', 'meetup', 'age', 'date', 'streams', 'doors', 'lastOrders', 'venue', 'town', 'postcode', 'capacity', 'happened', 'newDate']; // the last two: what the page was told about the old date (shows.js saveShow)
 const KIND = {
   room: (s) => ({ ticket: { ...s.ticket, on: true }, stream: { ...s.stream, mode: 'off' } }),
-  both: (s) => ({ ticket: { ...s.ticket, on: true, free: false }, stream: { ...s.stream, mode: 'ticket' } }),
-  home: (s) => ({ ticket: { ...s.ticket, on: false, free: false }, stream: { ...s.stream, mode: 'ticket' } }),
+  // Both ways to watch, picked on Plan gig (ww01): they stay.
+  both: (s) => ({ ticket: { ...s.ticket, on: true, free: false }, stream: { ...s.stream, mode: sellsBoth(s) ? 'pay' : 'ticket' } }),
+  home: (s) => ({ ticket: { ...s.ticket, on: false, free: false }, stream: { ...s.stream, mode: sellsBoth(s) ? 'pay' : 'ticket' } }),
 };
 const answer = (s) => ({ ...s, draft: notOpen(s), called: plansFor(s.called) });
 

@@ -436,7 +436,9 @@ body.tp {
 
 /* The two tickets of a gig that sells both (dg01e2; drawn in dg01e, Rajesh's picks), brown card with a tear and its notches.
    A phone: one light row each, the price beside "Bitcoin" and "Card", so the photo keeps its room; a phone held sideways too.
-   A laptop: the whole words, and the page's own QR beside the two, outside them. Never amber: neither is more right. */
+   A laptop: the whole words, and the page's own QR beside the two, outside them. Never amber: neither is more right.
+   Calmer since ww01 (Rajesh, 31 Dec): every button its name and its price, one tear down the page so Bitcoin and Card line up on both, and
+   a QR as tall as the two. .tc-two: watching online sold both ways, By the minute on the left and the whole show on the stub. */
 .tp-cards { display: grid; gap: 12px; }
 .tp-cards[hidden], .tc-pays[hidden], .tc [hidden] { display: none; }
 .tp-both .tp-home, .tp-both #tp-buy > .tp-box-top { display: none !important; }
@@ -446,9 +448,9 @@ body.tp {
 .tc::before { top: -10px; clip-path: inset(9px 0 0 0); } .tc::after { bottom: -10px; clip-path: inset(0 0 9px 0); }
 .tc-face { min-width: 0; padding: 14px 8px 13px 16px; }
 .tc h2.bb { margin: 0 0 5px; font-size: 25px; line-height: 1; letter-spacing: .04em; white-space: nowrap; }
-.tc .tc-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; }
-.tc-price b.bb { font-size: 33px; line-height: 1; letter-spacing: .02em; }
-.tc-price span { font: 500 14px/1 var(--body); color: #d5ccb9; white-space: nowrap; }
+.tc :is(.tc-price, .tw-each) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 7px; margin: 0; }
+:is(.tc-price, .tw-each) b.bb { font-size: 33px; line-height: 1; letter-spacing: .02em; }
+:is(.tc-price, .tw-each) span { font: 500 13px/1 var(--body); color: #d5ccb9; white-space: nowrap; }
 .tc .tc-line { display: none; }
 .tc-pays { box-sizing: border-box; width: var(--notch); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: 1.14fr 1fr; gap: 8px; align-items: center; padding: 0 12px; border-left: 1.5px dashed rgb(242 229 202 / .28); }
 .tc-pays:has([hidden]) { grid-template-columns: minmax(0, 1fr); }
@@ -458,39 +460,66 @@ body.tp {
 .tc .tp-pay.busy span { display: none; } .tc .tp-pay.busy small { display: block; font-size: 14px; color: var(--paper); } /* Paying… */
 .tc.out { color: var(--smoke); } .tc.out::before, .tc.out::after { display: none; }
 .tc.out .tc-price b.bb { font-size: 27px; }
+.tc-two { grid-template: "name whole" auto "min whole" 1fr / minmax(0, 1fr) auto; }
+.tc-two > h2.bb { grid-area: name; margin: 0; padding: 14px 8px 0 16px; }
+.tw { min-width: 0; display: grid; align-content: end; gap: 6px; }
+.tw-min { grid-area: min; padding: 6px 12px 13px 16px; }
+.tw-whole { grid-area: whole; box-sizing: border-box; width: var(--notch); padding: 14px 12px 13px; border-left: 1.5px dashed rgb(242 229 202 / .28); }
+.tw-what { margin: 0; font: 400 14px/1.3 var(--body); color: var(--smoke); }
+.tw .tc-pays { width: auto; padding: 0; border: 0; }
+.tw .tp-pay { width: 100%; }
 @media (min-width: 761px) {
-  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-row { display: grid; grid-template-columns: minmax(0, 1fr) 186px; gap: 36px; align-items: start; background: none; border: 0; border-radius: 0; }
-  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open { padding: 12px 0 0; border: 0; justify-content: flex-start; font-size: 16px; text-align: center; }
-  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open img { width: 186px; height: 186px; }
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-row { display: grid; grid-template-columns: minmax(0, 1fr) 288px; gap: 32px; align-items: start; background: none; border: 0; border-radius: 0; }
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open { padding: 0; border: 0; justify-content: flex-start; font-size: 16px; text-align: center; }
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open img { width: 288px; height: 288px; }
   .tp.tp-both[data-view="buy"] #tp-open::before, .tp.tp-both[data-view="buy"] #tp-open::after { display: none; }
   .tp-both:not(.tp-side) .tp-cards { gap: 16px; grid-auto-rows: 1fr; } /* the two tickets the same size */
-  .tp-both:not(.tp-side) :is(#tp-buy, .tc) { --notch: 400px; }
-  .tp-both:not(.tp-side) .tc { grid-template-columns: minmax(0, 1fr) auto; border-radius: 14px; }
+  .tp-both:not(.tp-side) :is(#tp-buy, .tc) { --notch: 356px; }
+  .tp-both:not(.tp-side) .tc { border-radius: 14px; }
   .tp-both:not(.tp-side) .tc::before, .tp-both:not(.tp-side) .tc::after { right: calc(var(--notch) - 11px); width: 22px; height: 22px; } .tp-both:not(.tp-side) .tc::before { top: -12px; clip-path: inset(11px 0 0 0); } .tp-both:not(.tp-side) .tc::after { bottom: -12px; clip-path: inset(0 0 11px 0); }
   .tp-both:not(.tp-side) .tc-face { display: grid; align-content: center; gap: 10px; padding: 18px 26px; }
   .tp-both:not(.tp-side) .tc h2.bb { margin: 0; font-size: 40px; }
   .tp-both:not(.tp-side) .tc-price b.bb { font-size: 44px; }
   .tp-both:not(.tp-side) .tc .tc-line { display: block; font-size: 16px; line-height: 1.3; color: var(--smoke); }
-  .tp-both:not(.tp-side) .tc-pays { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: row; gap: 14px; padding: 18px 24px 18px 26px; }
-  .tp-both:not(.tp-side) .tc-pays { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .tp-both:not(.tp-side) .tc-pays:has([hidden]) { grid-template-columns: minmax(0, 1fr); }
-  .tp-both:not(.tp-side) .tc .tp-pay { min-height: 72px; gap: 3px; font-size: 19px; line-height: 1.25; } .tp-both:not(.tp-side) .tc .tp-pay small { display: block; font-size: 17px; color: #d5ccb9; white-space: nowrap; }
-  .tp-both:not(.tp-side) .tc:not(.out) .tc-price { display: none; } /* it's in the buttons; a sold-out room says only that */
+  .tp-both:not(.tp-side) .tc-pays { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: row; gap: 14px; padding: 18px 24px 18px 26px; } .tp-both:not(.tp-side) .tc-pays:has([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .tp-both:not(.tp-side) .tc .tp-pay { min-height: 68px; gap: 3px; font-size: 19px; line-height: 1.25; } .tp-both:not(.tp-side) .tc .tp-pay small { display: block; font-size: 17px; color: #d5ccb9; white-space: nowrap; }
+  .tp-both:not(.tp-side) .tc:not(.out) :is(.tc-price, .tw-each) { display: none; } /* it's in the buttons; a sold-out room says only that */
   .tp-both:not(.tp-side) .tc.out .tc-line { display: none; }
   .tp-both:not(.tp-side) .tc .tp-pay.busy span { display: block; }
+  .tp-both:not(.tp-side) .tc-two { grid-template: "name min whole" minmax(0, 1fr) / auto minmax(0, 1fr) auto; }
+  .tp-both:not(.tp-side) .tc-two > h2.bb { align-self: center; padding: 0 0 0 26px; }
+  .tp-both:not(.tp-side) .tw { align-content: center; gap: 8px; }
+  .tp-both:not(.tp-side) .tw-min { padding: 14px 26px 16px 30px; } .tp-both:not(.tp-side) .tw-whole { padding: 14px 24px 16px 26px; }
+  .tp-both:not(.tp-side) .tw-what { font-size: 16px; }
+  .tp-both:not(.tp-side) .tw .tc-pays { padding: 0; }
+}
+@media (min-width: 1181px) {
+  .tp-both:not(.tp-side) .tp-cards { grid-auto-rows: minmax(136px, 1fr); } /* the two and the gap between them: as tall as the QR */
+  .tp-both:not(.tp-side, .tp-sleeve, .tp-one) .tp-hero { height: calc(100vh - 372px); min-height: 250px; max-height: 55vh; }
 }
 /* A laptop's narrower window: the pays closer, and the photo lower, so both tickets are in sight. */
 @media (min-width: 761px) and (max-width: 1180px) {
-  .tp-both:not(.tp-side, .tp-sleeve) .tp-hero { height: min(55vh, calc(100vh - 395px)); min-height: 270px; }
-  .tp-both:not(.tp-side) :is(#tp-buy, .tc) { --notch: 330px; }
+  .tp-both:not(.tp-side, .tp-sleeve) .tp-hero { height: min(55vh, calc(100vh - 400px)); min-height: 250px; } .tp-both.tp-ways:not(.tp-side, .tp-sleeve, .tp-one) .tp-hero { height: calc(100vh - 432px); min-height: 230px; max-height: 55vh; }
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-row { grid-template-columns: minmax(0, 1fr) 256px; gap: 24px; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open img { width: 256px; height: 256px; }
+  .tp-both:not(.tp-side) :is(#tp-buy, .tc) { --notch: 276px; }
   .tp-both:not(.tp-side) .tc-face { gap: 6px; padding: 16px 12px 16px 22px; }
-  .tp-both:not(.tp-side) .tc h2.bb { font-size: 34px; } .tp-both:not(.tp-side) .tc-price b.bb { font-size: 38px; } .tp-both:not(.tp-side) .tc .tc-line { font-size: 15px; }
+  .tp-both:not(.tp-side) .tc h2.bb { font-size: 34px; } .tp-both:not(.tp-side) .tc-price b.bb { font-size: 38px; } .tp-both:not(.tp-side) .tc .tc-line, .tp-both:not(.tp-side) .tw-what { font-size: 15px; }
   .tp-both:not(.tp-side) .tc-pays { gap: 10px; padding: 16px; }
+  .tp-both:not(.tp-side) .tc .tp-pay { font-size: 17px; } .tp-both:not(.tp-side) .tc .tp-pay small { font-size: 15.5px; }
+  .tp-both:not(.tp-side) .tc-two > h2.bb { padding: 0 0 0 22px; }
+  .tp-both:not(.tp-side) .tw-min { padding: 14px 16px 16px 18px; } .tp-both:not(.tp-side) .tw-whole { padding: 14px 16px 16px; }
+}
+@media (min-width: 761px) and (max-width: 1060px) { /* no room for the name beside its button: under it */
+  .tp-both.tp-ways:not(.tp-side) .tp-cards { grid-auto-rows: auto; }
+  .tp-both:not(.tp-side) .tc-two { grid-template: "name whole" auto "min whole" 1fr / minmax(0, 1fr) auto; }
+  .tp-both:not(.tp-side) .tc-two > h2.bb { padding: 14px 8px 0 22px; } .tp-both:not(.tp-side) .tw { align-content: end; } .tp-both:not(.tp-side) .tw-min { padding: 6px 16px 16px 22px; }
 }
 @media (min-width: 761px) and (max-width: 940px) {
-  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-row { grid-template-columns: minmax(0, 1fr) 150px; gap: 24px; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open img { width: 150px; height: 150px; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open { font-size: 15px; }
-  .tp-both:not(.tp-side) :is(#tp-buy, .tc) { --notch: 298px; }
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-row { grid-template-columns: minmax(0, 1fr) 226px; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open img { width: 226px; height: 226px; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open { font-size: 15px; }
+  .tp-both:not(.tp-side) :is(#tp-buy, .tc) { --notch: 258px; }
 }
-@media (max-width: 400px) { .tc { --notch: 158px; } .tc-face { padding-left: 14px; padding-right: 4px; } .tc h2.bb { font-size: 23px; } .tc-price span { font-size: 13px; } .tc .tc-price { gap: 2px 7px; } .tc-pays { padding: 0 10px; gap: 6px; } .tc .tp-pay { font-size: 15px; } }
+@media (min-width: 761px) and (max-width: 830px) { .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-row { grid-template-columns: minmax(0, 1fr) 190px; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-open img { width: 190px; height: 190px; } }
+@media (max-width: 400px) { .tc { --notch: 158px; } .tc-face, .tc-two > h2.bb, .tw-min { padding-left: 14px; } .tc-face { padding-right: 4px; } .tc h2.bb { font-size: 23px; } .tc-pays { padding: 0 10px; gap: 6px; } .tw-whole { padding: 14px 10px 13px; } .tc .tp-pay { font-size: 15px; } }
 
 @media (max-width: 760px) {
   .tp-tags { grid-area: 4 / 1 / 5 / 3; width: auto; margin: 14px 0 0; }
@@ -687,6 +716,10 @@ body.tp {
   .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-buy { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--notch) - 26px); justify-content: normal; }
   .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-buy > * { grid-column: 1 / -1; }
   .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-buy > #tp-refund { grid-area: 2 / 1; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-buy > .tp-after { grid-area: 2 / 2; }
+}
+/* The QR is bigger now (ww01): in a narrow window the two notes go one under the other, as on a phone, so neither runs to four lines. */
+@media (min-width: 761px) and (max-width: 1000px) {
+  .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-buy > #tp-refund { grid-area: 3 / 1 / 4 / -1; } .tp.tp-both[data-view="buy"]:not(.tp-side) #tp-buy > .tp-after { grid-area: 2 / 1 / 3 / -1; }
 }
 @media (max-width: 760px) {
   .tp[data-view="buy"] .tp-box-top { display: contents; }

@@ -72,6 +72,6 @@ export function goalCard(tipped, goals, thanks) {
   $$('.g-thanks').textContent = thanks || '';
   $$('.g-thanks').hidden = !(s.last && thanks);
   level(tab.querySelector('.mini'), s.along);
-  tab.querySelector('span').textContent = `Goal ${money ? pounds(tipped) : tipped < 1000 ? tipped : tipped < 1e6 ? `${+(tipped / 1000).toFixed(tipped < 1e4 ? 1 : 0)}k` : `${+(tipped / 1e6).toFixed(1)}M`}`;
+  tab.querySelector('span').textContent = `Goal ${money ? pounds(tipped) : tipped < 1000 ? tipped : tipped < 1e6 ? `${+(tipped / 1000).toFixed(tipped < 1e4 ? 1 : 0)}K` : `${+(tipped / 1e6).toFixed(1)}M`}`;
   return s.now.filter((g) => g !== s.list.at(-1));
 }

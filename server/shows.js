@@ -10,6 +10,8 @@ import { giftsBack, giftsWait } from './gifts.js';
 import { settlePlaces } from './places.js';
 import { demoGig } from './onsale.js';
 import { dearer, pricesOf } from './rules.js';
+import { sellsWhole, sellsMinutes } from '../client/ways.js';
+import { waysOut, stillNobody } from './whole.js';
 import { EXPECT_MAX, expectOf, nightIsOver, ukTime } from '../client/ticketview.js';
 
 export const LANGUAGES = ['en', 'de', 'es', 'fr', 'pt'];
@@ -74,7 +76,7 @@ export const blank = () => ({
   // clean() makes it true for a free stream, false otherwise.
   chatRows: 5,                          // over the picture, the newest 3, 5 or 10 lines of the chat (Rajesh 14 Nov; 5 from 19 Nov: at 3, lines went by while typing)
   // A new gig starts as Room only (tp09, Rajesh 23 Dec).
-  stream: { mode: 'off', perMinute: null, freeMinutes: null }, // freeMinutes: Pay as you watch only, the first minutes free (10 Nov). Watching from home: 'ticket' (a Watch online ticket), 'pay' (sats a minute), 'free' (tips only) or 'off' (no stream)
+  stream: { mode: 'off', perMinute: null, freeMinutes: null, whole: false }, // whole (ww01): by the minute, and the whole show at one price as well (online.price). freeMinutes: Pay as you watch only, the first minutes free (10 Nov). Watching from home: 'ticket' (a Watch online ticket), 'pay' (sats a minute), 'free' (tips only) or 'off' (no stream)
   replay: { mode: 'off', price: null, fiat: null, locked: false }, // after End night the gig page plays the recording (sessions 34-35): 'off' or 'on', one price for the whole replay (sats; fiat: £, which fills the sats unless locked), never below the minimum for the show's length
   free: { viewers: null },              // a free stream (tips only): the most viewers at once, which the artist pays for up front (session 35)
   online: { price: null, fiat: null, locked: false }, // the Watch online ticket, in sats; fiat: £ by card, which fills the sats unless locked
@@ -143,6 +145,7 @@ export function clean(input = {}) {
       mode: ['ticket', 'pay', 'free', 'off'].includes(input.stream?.mode) ? input.stream.mode : 'pay',
       perMinute: sats(input.stream?.perMinute) ?? sats(input.stream?.price * 6), // `price`: per 10 s, in shows saved before 3 Nov
       freeMinutes: Number.isInteger(Number(input.stream?.freeMinutes)) && Number(input.stream.freeMinutes) >= 1 ? Math.min(30, Number(input.stream.freeMinutes)) : null, // 30 at most: it's on our Stream bill
+      whole: input.stream?.mode === 'pay' && on(input.stream?.whole), // both ways at once (client/ways.js)
     },
     // A paid stream only: a free stream with tips has no replay. Shows saved by session 34 ('25', '50', 'own': a price
     // a minute) come back as 'on' at the minimum.
@@ -210,7 +213,7 @@ export function clean(input = {}) {
   if (show.goal.on && !show.goal.amount) problems.push('goal.amount');
   if (show.ticket.on && !show.ticket.free && !show.ticket.price) problems.push('ticket.price');
   if (show.ticket.free && !show.capacity) problems.push('capacity');
-  if (show.stream.mode === 'ticket' && !show.online.price) problems.push('online.price');
+  if (sellsWhole(show) && !show.online.price) problems.push('online.price');
   // A Bar collab's drink is good from Doors (or the start) until its own time or Ends: the bar needs both (85c).
   if (show.drink.mode === 'artist' && show.ticket.on && !(show.date && (show.doors || show.streams) && (show.drink.until || show.lastOrders))) problems.push('drink.times');
   if (show.doors && show.streams && show.doors > show.streams && !(show.doors >= '18:00' && show.streams < '06:00')) problems.push('doors.late');
@@ -321,7 +324,8 @@ async function neverDearer(was, show) {
   const typing = typed && Date.now() - typed.at < TYPING_MS;
   const before = typing ? typed.prices : pricesOf(was);
   const up = dearer(before, show);
-  if (up) throw Object.assign(new Error('prices can’t go up while the show is on.'), { extra: { dearer: up } });
+  const off = (up === 'stream.mode' && before.stream.mode !== 'free') || up === 'stream.whole'; // a way to watch taken off sale (ww01)
+  if (up) throw Object.assign(new Error(off ? 'it stays on sale while the show is on.' : 'prices can’t go up while the show is on.'), { extra: { dearer: up } });
   if (!typing && dearer(show, before)) await kv.set('pricesOn', { at: Date.now(), prices: before });
 }
 
@@ -367,6 +371,14 @@ export async function saveShow(input, { keep = false, here = false } = {}) {
   }
   // A new date ends the last gig's replay: the page is the next gig's now (Finish gig alone keeps it, session 34).
   if (show.date && show.date !== was.show.date && (await kv.get('replay', null))) await endReplay();
+  // Neither way to watch online comes off sale once somebody has it (ww01): what's missing is put back. The other may be added.
+  const out = await waysOut(was.show);
+  const keeps = { whole: out.whole && sellsWhole(was.show), minutes: out.minutes && sellsMinutes(was.show) };
+  if ((keeps.whole && !sellsWhole(show)) || (keeps.minutes && !sellsMinutes(show))) {
+    const minutes = keeps.minutes || sellsMinutes(show), whole = keeps.whole || sellsWhole(show);
+    input = { ...input, stream: { ...input.stream, mode: minutes ? 'pay' : 'ticket', whole: minutes && whole } };
+    ({ show, problems } = clean(input));
+  }
   // Once a ticket has sold the name and the address are fixed until New night: posters and saved links depend on them.
   if (off || (await ticketsOut(was.show))) {
     const before = (await currentShow()).show;
@@ -381,8 +393,11 @@ export async function saveShow(input, { keep = false, here = false } = {}) {
   // since we looked: asked again from the start, and now it's fixed. (The other way round: tickets.js, door/free.)
   const flips = show.ticket.free !== was.show.ticket.free, shuts = was.show.ticket.on && !show.ticket.on;
   const anyway = !(flips || shuts) || demoGig(was.show);
-  const { meta } = await run(`INSERT INTO shows (id, settings, updated) SELECT 'current', ?, ? WHERE ? OR NOT EXISTS (SELECT 1 FROM tickets WHERE kind = 'room' OR ?)
-             ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated = excluded.updated`, JSON.stringify(show), now(), anyway ? 1 : 0, flips ? 1 : 0);
+  // The same for a way to watch online: only if still nobody has it.
+  const demo = demoGig(was.show);
+  const nobody = await stillNobody({ whole: !demo && sellsWhole(was.show) && !sellsWhole(show), minutes: !demo && sellsMinutes(was.show) && !sellsMinutes(show) });
+  const { meta } = await run(`INSERT INTO shows (id, settings, updated) SELECT 'current', ?, ? WHERE (? OR NOT EXISTS (SELECT 1 FROM tickets WHERE kind = 'room' OR ?)) AND ${nobody.text}
+             ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated = excluded.updated`, JSON.stringify(show), now(), anyway ? 1 : 0, flips ? 1 : 0, ...nobody.values);
   if (!meta.changes) return saveShow(asked, { keep, here });
   // Begun on Your ticket, given a price or a stream and saved on Plan gig: Plan gig's from here. A free one stays held.
   if (!here && notOpen(was) && !show.ticket.free) await run("DELETE FROM kv WHERE key = 'making'");

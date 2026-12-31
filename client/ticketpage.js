@@ -5,16 +5,17 @@
 // Paying in Bitcoin fills this browser's own wallet from any Lightning or Cashu wallet with the price, then pays the
 // ticket's 402 from it at once; nothing waits on the fan but their own wallet. Paying by card is session 80's: Stripe's
 // own form, the money straight to the artist's Stripe, the NutPub asking Stripe before giving the ticket.
-import { clock, UK, priceOf, pounds, satsText, homeLine, viewOf, waysOf, FREE_WORDS, nightIsOver, ukTime, calledNotice } from './ticketview.js';
+import { sellsWhole } from './ways.js';
+import { clock, UK, priceOf, pounds, satsText, homeLine, viewOf, FREE_WORDS, nightIsOver, ukTime, calledNotice } from './ticketview.js';
 import { passkeysWork } from './passkey.js';
 import { DEMO_WORDS } from './demo.js';
-import { $, body, PREVIEW, HELD, LOOK, PHONE, SIDEWAYS, onPhone, wait, ukNow, first, info, show, path, kind, pence, sats, FREE, DEMO, MINUTE, over, setOver, BOTH, called, OFF, cardOk, payable, skew, setSkew, linked, door, NEW } from './ticketpage/base.js';
+import { $, body, PREVIEW, HELD, LOOK, PHONE, SIDEWAYS, onPhone, wait, ukNow, first, info, show, path, kind, pence, sats, FREE, DEMO, MINUTE, over, setOver, BOTH, CARDS, WAYS, on, setOn, askPaid, called, OFF, cardOk, payable, skew, setSkew, linked, door, waysHere, NEW } from './ticketpage/base.js';
 import { priceText, gigStart, flagStart } from './ticketpage/gig.js';
 import { drawFree, getFree, freeStart } from './ticketpage/free.js';
 import { bought, doorQr, keepTicket, boughtStart, receivedStart } from './ticketpage/bought.js';
 import { resumeCard, cardStart } from './ticketpage/card.js';
 import { bitcoinStart, resumeBitcoin } from './ticketpage/bitcoin.js';
-import { drawCards, cardsStart } from './ticketpage/cards.js';
+import { drawCards, cardsStart, paidLine } from './ticketpage/cards.js';
 import { keepStart } from './ticketpage/keep.js';
 import { twoStart } from './ticketpage/two.js';
 
@@ -41,7 +42,7 @@ function drawHome() {
   $('tp-open').classList.toggle('none', out && !home);
   $('tp-open-words').hidden = out || FREE; // free: #tp-scanme says it. Sold out: the line beside the QR says it (Rajesh, 85b)
   if (!home) return;
-  if (show.stream.mode === 'ticket') {
+  if (sellsWhole(show)) {
     const a = Object.assign(document.createElement('a'), { href: `${location.pathname}?as=home${NEW}`, textContent: 'watch online' });
     const [before, after] = home.split(/watch online/i);
     p.replaceChildren(before, before ? a : Object.assign(a, { textContent: 'Watch online' }), after);
@@ -80,7 +81,7 @@ function fitHero() {
   hero.style.height = '';
   if (!PHONE.matches || view !== 'buy' || !looksIn()) return;
   const full = hero.offsetHeight;
-  const below = $(BOTH ? 'tp-cards' : 'tp-pays').getBoundingClientRect().bottom - hero.getBoundingClientRect().bottom;
+  const below = $(CARDS.length ? 'tp-cards' : 'tp-pays').getBoundingClientRect().bottom - hero.getBoundingClientRect().bottom;
   // The layout's height, not innerHeight (session 85b: in a phone-size window innerHeight said 686 for a 659 screen).
   const fits = Math.round(document.documentElement.clientHeight - 14 - hero.offsetTop - below);
   hero.style.height = `${Math.max(140, Math.min(fits, full))}px`;
@@ -107,18 +108,18 @@ function render() {
   if (OFF) { $('tp-notice').append(document.querySelector('.tp-facts')); $('nt-kind').hidden = v !== 'bought'; $('nt-kind').textContent = info.asDemo ? DEMO_WORDS[kind === 'room' ? 'kind' : 'kindHome'] : kind === 'room' ? 'Your ticket · the room' : 'Your ticket · watch online'; setTimeout(keepTicket, 0); return setView('called'); }
   setTimeout(keepTicket, 0);
   if (v === 'bought') { bought(); setView('bought'); return doorQr(); } // the code with the ticket, not at the next second
-  const ways = waysOf({ show, kind, cardOk, payable, door });
+  const ways = waysHere();
   $('pay-btc').hidden = !ways.bitcoin || v !== 'buy';
   $('pay-card').hidden = !ways.card || v !== 'buy';
   $('tp-pays').classList.toggle('one', FREE || ways.bitcoin !== ways.card);
   $('get-free').hidden = !FREE || v !== 'buy';
-  $('tp-pays').hidden = BOTH || v !== 'buy';
+  $('tp-pays').hidden = !!CARDS.length || v !== 'buy';
   $('tp-after').hidden = v !== 'buy';
   $('tp-refund').hidden = FREE || !!info.demo || v !== 'buy';
   $('tp-gets').hidden = $('tp-pounds').parentElement.hidden = v === 'none';
   const state = FREE && v === 'notyet' ? FREE_WORDS.notyet : v === 'soldout' ? 'Sold out.' : v === 'notyet' ? 'Tickets aren’t on sale yet.'
     : v === 'none' ? (show.stream?.mode === 'free' ? `Free to watch online${show.streams ? ` from ${clock(show.streams)} ${UK}` : ''}, on this page.` : show.stream?.mode === 'pay' ? `Watch online${show.streams ? ` from ${clock(show.streams)} ${UK}` : ''}, by the minute, on this page.` : 'Tickets aren’t on sale yet.')
-      : door.refunded || '';
+      : door.refunded || (v === 'buy' ? paidLine() : '');
   $('tp-state').textContent = state;
   $('tp-state').hidden = !state;
   $('tp-sats').textContent = $('tp-sats-top').textContent = pence && sats && ways.bitcoin ? satsText(sats) : ''; // no "or" (Rajesh, 25 Dec): the two pays say it
@@ -130,7 +131,7 @@ function render() {
   if (v === 'soldout') { $('tp-pounds').textContent = $('tp-price-top').textContent = FREE ? FREE_WORDS.full : 'Sold out'; $('tp-sats').textContent = $('tp-sats-top').textContent = ''; $('tp-state').hidden = true; }
   else if (v === 'over') $('tp-pounds').textContent = $('tp-price-top').textContent = door.night?.inAt ? FREE_WORDS.cheers : FREE_WORDS.over; // as Sold out: one big word
   else if (FREE) $('tp-pounds').textContent = $('tp-price-top').textContent = priceText; // a place came free again
-  const two = BOTH && v === 'buy';
+  const two = CARDS.length > 0 && v === 'buy';
   body.classList.toggle('tp-both', two); // the two tickets in the box's place (ticket.css)
   drawCards(two, roomOut);
   setView(v);
@@ -183,7 +184,9 @@ async function watchStage() {
     // A free ticket's link stays this page all night (server/app.js ticketFirst): only its end changes it.
     const is = nightIsOver(show, s?.stage, ukTime(Date.now() + skew));
     if (s && is !== over && !['card', 'btc'].includes(view)) { setOver(is); render(); } // paying: the server's answer says it
-    if (FREE) {} else if (s?.stage && s.stage !== 'doors' && location.pathname === path && !['card', 'btc'].includes(view)) return location.reload();
+    // Both ways to watch are sold (ww01): the prices stay, and By the minute can be watched now; a ticket's holder goes to the show.
+    if (s?.stage && WAYS && view !== 'bought') { const is = ['open', 'on'].includes(s.stage); if (is !== on) { setOn(is); if (is && kind === 'home' && location.pathname === path) history.replaceState(null, '', `/ticket?as=home${NEW}`); if (view === 'buy') render(); } }
+    else if (FREE) {} else if (s?.stage && s.stage !== 'doors' && location.pathname === path && !['card', 'btc'].includes(view)) return location.reload();
     // Sold out: the artist may add tickets (Max. capacity in Plan gig); Pay comes back on this page, with a word.
     if (view === 'soldout' || (view === 'buy' && roomOut)) {
       const o = await fetch('/api/show/sold-out').then((r) => r.json()).catch(() => null);

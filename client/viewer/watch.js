@@ -2,7 +2,8 @@
 // out again. A laptop: the picture, the name, the goal beside the wallet, and the chat down the right. A phone: the picture, the
 // name, then Chat, Goal, Wallet and ••• in tabs. The older page's own parts stay on it, hidden, until it goes (sp01). Before there's
 // anything to play: waiting.js. A ticket to the room: atdoor.js. Looks: public/watch.css, in place of app.css.
-import { TRY, replay, testMoney, byMinute, demoCard, cardTipsOn, show, health, colours, opensAt, opened, skew, liveOn, film, freeLeft, tipped } from '../viewer.js';
+import { sellsBoth, nextPrice } from '../ways.js';
+import { toward, wholeToPay, TRY, replay, testMoney, byMinute, demoCard, cardTipsOn, show, health, colours, opensAt, opened, skew, liveOn, film, freeLeft, tipped } from '../viewer.js';
 import { $, AS, KEEP } from './base.js';
 import { wallet, balance, paidFetch, refusal, trouble } from './wallet.js';
 import { inFiat, fiat, cash, SYMBOL, unit, rate, turnTo } from './money.js';
@@ -16,12 +17,12 @@ import { glide } from './glide.js';
 import { WHISTLE, PIN } from './pints.js';
 import { walletHas, drawTaps } from './tiprow.js';
 import { fullStart, purseIs, filmSays } from './full.js';
-import { budget, setBudget, buying, playing, goOn, limitWith, leaveFull } from './player.js';
-import { amount, countWords, limitFrom } from './count.js';
+import { capped, budget, setBudget, buying, playing, goOn, limitWith, leaveFull } from './player.js';
+import { YOURS as ALL, amount, countWords, limitFrom } from './count.js';
 import { moveOut, CASHU_ME } from './moveout.js';
 import { intoView, MIN_TIP } from './tips.js';
 import { DEMO_WORDS as W } from '../demo.js';
-import { costOf, endsAt, toTheEnd, minutesLeft, lowAt } from '../topping.js';
+import { costOf, restOf, endsAt, toTheEnd, minutesLeft, lowAt } from '../topping.js';
 import { adder } from './adding.js';
 import { leftover } from './leftover.js';
 
@@ -34,7 +35,10 @@ let spare = 0; // what of them can go anywhere: less the mint's charge (client/w
 let charge = 0; // the mint's, on each payment: in every sum of what a minute costs (Rajesh, 28 Dec)
 const minute = () => costOf(show.stream.perMinute, charge, liveOn);
 const freeNow = () => (byMinute && (liveOn || !opened || !film) ? freeLeft() : 0); // seconds of the first minutes, free on some nights: Infinity until they start. Of the stream alone, never of a film
-export const canPay = () => have === null || freeNow() > 0 || have >= (liveOn ? minute() : minute() / 6); // the next payment
+const once = () => (liveOn ? show.stream.perMinute : Math.ceil(show.stream.perMinute / 6)); // one payment, without it
+const nextCost = () => nextPrice(show, once(), toward) + charge; // the last one is what's left to the whole show (ww01)
+const restNow = () => (sellsBoth(show) && show.online?.price ? restOf(wholeToPay(), once(), charge) : Infinity); // from here to all of it
+export const canPay = () => have === null || freeNow() > 0 || have >= nextCost();
 let REAL = true; // Move sats out moves them. Longy's demo only shows it: its test sats are nobody's
 let ended = false; let theirs = false; // the night's over and this page is its replay (again.js); nothing left to pay for
 let ready = false; // sats just added and the film not on yet: Play is the next press, and nothing else is amber
@@ -111,7 +115,7 @@ export function walletShut(text) {
 }
 const rateIs = () => `${plain(show.stream.perMinute)} sats a minute`;
 const OUT = 'Your sats ran out';
-const lowNow = () => byMinute && playing && !over && freeNow() <= 0 && have !== null && lowAt(have, minute());
+const lowNow = () => byMinute && playing && !over && freeNow() <= 0 && have !== null && have < restNow() && lowAt(have, minute());
 const leftIs = () => { const m = minutesLeft(have, minute()); return m < 1 ? 'Under a minute left' : `About ${m} minute${m === 1 ? '' : 's'} left`; };
 function drawWallet() {
   if (!part.big || have === null) return;
@@ -164,24 +168,37 @@ function counts() {
 }
 function change(open) {
   part.form.hidden = !open; part.limit.hidden = open;
-  if (open) { part.box.value = budget(); part.box.focus({ preventScroll: true }); part.box.select(); } else part.change.focus({ preventScroll: true });
+  if (open) { part.box.value = capped() ? show.online.price : budget(); part.box.focus({ preventScroll: true }); part.box.select(); } else part.change.focus({ preventScroll: true });
 }
 export function countIs(spent = count.spent, fees = count.fees) {
   count = { spent, fees };
   if (!part.count || !budget()) return;
-  const w = countWords({ perMinute: show.stream.perMinute, spent, fees, limit: budget(), sats: !inFiat(), read: (n) => amount(n, inFiat() ? unit : 'btc', rate?.[unit]) });
+  const w = countWords({ perMinute: show.stream.perMinute, spent, fees, limit: budget(), most: capped() ? show.online.price : 0, charge, sats: !inFiat(), read: (n) => amount(n, inFiat() ? unit : 'btc', rate?.[unit]) });
   const [sum, ...far] = w.far.split(' ');
   const gift = freeNow(); // the first minutes free: said where what it has cost will be
   part.rate.textContent = w.rate; part.far.replaceChildren(...(gift > 0 && !spent ? [el('strong', { textContent: gift === Infinity ? `First ${show.stream.freeMinutes} minutes free` : `Free for ${Math.ceil(gift / 60)} more min` })] : [el('strong', { textContent: sum }), ` ${far.join(' ')}`])); part.stops.textContent = w.stops;
   const low = lowNow();
-  if (low && have <= budget() - spent) part.stops.textContent = leftIs(); // the sats end before the limit does
+  if (low && (capped() || have <= budget() - spent)) part.stops.textContent = leftIs(); // the sats end before the limit does
   part.stops.classList.toggle('c-low', low); part.change.hidden = low;
   part.low.hidden = !low || adds.on;
   part.low.firstElementChild.textContent = low ? leftIs() : '';
-  part.meter.style.width = spent ? `max(8px, ${Math.min(100, (spent / budget()) * 100)}%)` : '0';
+  const [is, of] = capped() ? [toward, show.online.price] : [spent, budget()];
+  part.meter.style.width = is ? `max(8px, ${Math.min(100, (is / of) * 100)}%)` : '0';
   filmSays(!ended && (spent || document.body.classList.contains('playing')) ? w.film : '');
 }
 export const limitIs = () => countIs();
+// The whole show is theirs (ww01; viewer.js wholeIsTheirs): said where the limit was, the line full. From now on sats are only for tips.
+export function wholeSays() {
+  if (!part.count) return;
+  adds.shut();
+  part.rate.textContent = ALL.rate; part.stops.textContent = ALL.stops;
+  part.stops.className = 'c-yours'; part.meter.style.width = '100%';
+  part.form.hidden = part.change.hidden = part.low.hidden = true; part.limit.hidden = false;
+  filmSays('');
+  if (over) word.replaceChildren();
+  ready = !playing && !ended; $('big-play').classList.toggle('next', ready);
+  drawWallet();
+}
 
 // Move sats out, for real (moveout.js): Cashu.me opens in the press itself, or a phone blocks it, and gets the note once it's made. Until
 // it has been taken there, this page waits: the same note again, or copied for another wallet, and a demo's way on by hand.
@@ -233,8 +250,8 @@ async function sendOut() {
 // ---- Add sats (as01b): the card's own file is adding.js. From here, from the low button, from Play and from the comment box.
 const NOT_PHONE = matchMedia('(min-width: 760px) and (min-height: 541px), (min-width: 760px) and (pointer: fine)');
 const addsStart = (under) => adder({
-  player: $('player'), under, eye: colours?.eye, wallet, paste: (text) => (out ? out.back(text, () => wallet.paste(text)) : wallet.paste(text)), minutes: byMinute, test: health.mint.test, mint: health.mint.url,
-  rate: rateIs, cost: minute, fees: () => !!charge, cash: (n) => cash(n),
+  player: $('player'), under, eye: colours?.eye, wallet, paste: (text) => (out ? out.back(text, () => wallet.paste(text)) : wallet.paste(text)), minutes: () => byMinute && restNow() > (have || 0), test: health.mint.test, mint: health.mint.url,
+  rate: rateIs, cost: minute, most: () => restNow() - (have || 0), fees: () => !!charge, cash: (n) => cash(n),
   toEnd: () => { const now = Date.now() + skew; return toTheEnd({ now, ends: endsAt({ starts: show.streams, ends: show.lastOrders, opensAt, now, demo: !!TRY }), left: minutesLeft(have || 0, minute()) }); },
   left: () => (lowNow() ? minutesLeft(have, minute()) : null),
   phone: () => !NOT_PHONE.matches,
@@ -248,7 +265,7 @@ export const addFor = (price) => addSats(`${plain(price)} sats to watch it again
 // pressed, the film goes on by itself.
 async function landed(sats, hold) {
   await balance().catch(() => {});
-  if (byMinute) setBudget(Math.max(budget(), count.spent + (have || 0)));
+  if (byMinute && !capped()) setBudget(Math.max(budget(), count.spent + (have || 0)));
   if (ended && hold && walletHolds(replay?.price)) await goOn(); // Watch was pressed for the replay (again.js)
   ready = byMinute && !ended && !(hold && await goOn()) && !playing;
   $('big-play').classList.toggle('next', ready);

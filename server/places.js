@@ -14,6 +14,8 @@ import { artistKey } from './takings.js';
 import { gigKey, hasTicket, signedSql, signedFor } from './tickets.js';
 import { holdPlace, half, heldUp, BUSY } from './limits.js';
 import { ticketSplit } from './shows.js';
+import { wholeLeft } from '../client/ways.js';
+import { towards } from './whole.js';
 
 export const ASKED_MS = 2 * 60_000; // from asking the price
 export const PAYING_MS = 5 * 60_000; // from naming the coins; then the mint is asked
@@ -52,7 +54,7 @@ export async function keepPlace(c, { show, kind, blind = null }) {
     if (await roomFull(show, c.pass)) return soldOut();
     if (show.capacity && (await holdPlace(c, Date.now() + ASKED_MS, half(show.capacity))).share) { await heldUp(c, 'places'); return json({ error: 'busy', detail: BUSY.card(60_000) }, 429); }
   }
-  const sats = (kind === 'home' ? show.online.price : ticketSplit(show).artist) || NEVER;
+  const sats = (kind === 'home' ? wholeLeft(show, await towards(show, c.pass)) : ticketSplit(show).artist) || NEVER; // less what the minutes have paid (ww01)
   return (await takePlace(c, { show, kind, sats, blind: kind === 'room' ? blind : null })) ? null : soldOut();
 }
 const NEVER = 1e12; // a gig sold by card only: no payment in sats is ever enough

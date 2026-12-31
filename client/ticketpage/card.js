@@ -1,8 +1,8 @@
 // Pay by Card (ticketpage.js): Stripe's own form, the money straight to the artist's Stripe.
-import { pounds, waysOf } from '../ticketview.js';
+import { pounds } from '../ticketview.js';
 import { blindFor } from '../ticket.js';
 import { DEMO_PAY } from '../demo.js';
-import { $, say, wait, post, stripeInfo, show, kind, KEEP, DEMO, DEMO_CARD, BOTH, pence, cardOk, payable, artist, pass, ensurePass, myDoor, door, setDoor, setOver } from './base.js';
+import { $, say, wait, post, stripeInfo, show, kind, KEEP, DEMO, DEMO_CARD, CARDS, askPaid, pence, artist, pass, ensurePass, myDoor, door, setDoor, setOver, waysHere } from './base.js';
 import { cardButton } from './cards.js';
 import { refund } from './gig.js';
 import { landed, ticketWords } from './bought.js';
@@ -54,11 +54,19 @@ async function payTicket(pay) {
       (id) => post('/api/card-ticket/check', { id }, cardHeaders()),
       { tries: 8, made: (id) => { try { localStorage.setItem(cardKey(), JSON.stringify({ id, at: Date.now() })); } catch {} } });
     cardBusy(false);
+    if (!out.in && out.refused === 'cheaper') { await lessNow(); return; }
     if (!out.in) { $('card-note').textContent = out.error || 'That didn’t go through. Try again in a minute.'; return; }
     try { localStorage.removeItem(cardKey()); } catch {}
     $('card-note').textContent = '';
     await landed(ticketWords(pounds(out.pence || pence)));
   } finally { cardPaying = false; cardBusy(false); }
+}
+// Another tab paid for a minute meanwhile (ww01): there's less to pay, and it's said before it's paid.
+async function lessNow() {
+  await askPaid();
+  if (door.ticket || pence < 100) return render(); // the minutes have paid for all of it, or there's too little left for a card
+  card.amount(pence, { ticket: true });
+  $('card-note').textContent = `It’s ${pounds(pence)} now. Press again.`;
 }
 // Paid, then the tab closed before the page heard (Stripe's note landed it): said once, on the next visit.
 async function resumeCard() {
@@ -76,7 +84,7 @@ async function resumeCard() {
 // test card. No form, no number, and Stripe's own script never loads.
 // The button that was pressed says it's paying: the page's own two, or the pressed ticket's (cards.js).
 function paying() {
-  const pressed = BOTH ? cardButton('card') : $('pay-card');
+  const pressed = CARDS.length ? cardButton('card') : $('pay-card');
   const all = document.querySelectorAll('.tp-pay');
   const small = pressed.querySelector('small');
   const was = small.textContent;
@@ -99,6 +107,7 @@ async function payDemo() {
     if (out.in) return await landed(ticketWords(pounds(out.pence || pence)));
     if (out.error === 'have_one') { setDoor(await myDoor()); return render(); }
     if (out.error === 'sold_out') { door.soldOut = true; return render(); }
+    if (out.error === 'cheaper') { await askPaid(); render(); }
     if (out.error === 'over') { setOver(true); return render(); }
     say(out.detail || 'That didn’t go through. Try again in a minute.');
   } catch { say('No signal. Press again.'); } finally { cardPaying = false; busy(); }
@@ -116,7 +125,7 @@ export function cardStart() {
     setView('card');
     $('card-go').textContent = `Pay ${pounds(pence)}`;
     $('card-words').textContent = `The money goes straight to ${artist}, through Stripe. ${refund}`;
-    $('card-back').textContent = waysOf({ show, kind, cardOk, payable, door }).bitcoin ? '← Pay in Bitcoin instead' : '← Back';
+    $('card-back').textContent = waysHere().bitcoin ? '← Pay in Bitcoin instead' : '← Back';
     $('pay-card').setAttribute('aria-pressed', 'false');
     if (cardShown) { card.amount(pence, { ticket: true }); return; } // the form stays; the other ticket's price in it
     $('card-note').textContent = 'Opening Stripe’s card form…';
@@ -130,7 +139,7 @@ export function cardStart() {
     $('tp-card').classList.remove('opening');
   };
   $('card-go').onclick = () => payTicket((...a) => card.payWith(...a));
-  $('card-back').onclick = () => { if (waysOf({ show, kind, cardOk, payable, door }).bitcoin) $('pay-btc').onclick(); else render(); };
+  $('card-back').onclick = () => { if (waysHere().bitcoin) $('pay-btc').onclick(); else render(); };
 }
 
 export { resumeCard };

@@ -6,6 +6,7 @@
 //   2. SITE=http://localhost:8791 npm run two-tabs        ENGINES=webkit: one engine. ONLY='pasted': one check. SHOTS=<folder>: a picture of each page when one fails.
 // Playwright as scripts/pages.js finds it. Localhost only. No sound.
 import http from 'node:http';
+import net from 'node:net';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -14,6 +15,7 @@ import { getDecodedToken } from '@cashu/cashu-ts';
 import { mint, MINT } from '../test/mint-kit.js';
 import { quiet } from './quiet.js';
 
+net.setDefaultAutoSelectFamilyAttemptTimeout(3000); // this Mac can be slow to answer itself (scripts/show-page.js)
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const SITE = new URL(process.env.SITE || 'http://localhost:8791'); const PORT = Number(process.env.MINT_PORT) || 8799;
 if (!/^(localhost|127\.0\.0\.1)$/.test(SITE.hostname)) { console.log(`✕ localhost only, not ${SITE.host}`); process.exit(1); }
@@ -97,6 +99,15 @@ async function engineRun(engine) {
     const was = (await post(host, '/api/show', null, key, 'GET')).show; const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
     const put = await post(host, '/api/admin/show', { ...was, date: day, doors: '00:01', streams: '00:02', starts: '', lastOrders: '23:59', stream: { ...was.stream, mode: 'free' }, comments: true, tipWords: false }, key, 'PUT'); eq(put.status, 200, `the night (${put.detail || put.error})`);
     return { host, key, p, api: (method, path, body) => post(host, path, body, key, method), at: (path) => `http://${host}${path}` };
+  };
+  // A night on its own stage with both ways to watch on sale (ww01), its film on.
+  const bothOf = async (f, { whole, perMinute }) => {
+    const st = await stageOf(f); const day = (n = 0) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+    await f.open(st.at('/takings'), null); for (let i = 0; i < 40 && !(await st.api('GET', '/api/show')).artistKey; i += 1) await nap(250);
+    await st.api('POST', '/api/admin/stage', { stage: 'doors' }); const { show, path } = await st.api('GET', '/api/show'); const it = { ...show, stream: { ...show.stream, mode: 'pay', whole: true, perMinute, freeMinutes: null }, online: { ...show.online, price: whole, fiat: null }, ticket: { ...show.ticket, on: true, free: false, price: 5000 } };
+    for (const x of [{ ...show, date: day(5) }, { ...it, date: day(5) }, { ...it, date: day() }]) { const put = await st.api('PUT', '/api/admin/show', x); eq(put.status, 200, `the night (${put.detail || put.error})`); }
+    for (const stage of ['open', 'on']) await st.api('POST', '/api/admin/stage', { stage });
+    return { ...st, path, taken: async () => { const { locked } = await st.api('GET', '/api/admin/takings'); return ['piece', 'ticket'].reduce((n, k) => n + (locked[k]?.waiting || 0) + (locked[k]?.collected || 0), 0); } };
   };
   const mine = new Map(); // whose window it is, for a picture when a check fails
   const checks = {
@@ -184,6 +195,45 @@ async function engineRun(engine) {
       const shut = async (p) => { if (await p.locator('.big-tk').isVisible()) await p.locator('.big-tk .btn').first().click(); };
       const free = async (p, what) => { await p.locator('body.ready').waitFor(); await nap(1200); await shut(p); eq(await p.locator('.w-count:visible').count(), 0, `${what}: no count`); asked = 0; await g.go(p, '#big-play'); await p.locator('body.playing').waitFor(); await nap(2500); eq([asked, await p.locator('.adds:visible').count()], [0, 0], `${what}: asked for sats`); };
       await a.waitForURL((u) => !/as=home/.test(u.search), { timeout: 15_000 }); await free(a, 'the tab that was playing'); await a.reload(); await free(a, 'reloaded'); await free(await g.open(st.at(`${path}?new&as=home`)), '?as=home'); await g.end(); await f.end();
+    },
+    // ww01: both ways to watch on sale. The minutes come to the whole show's price and stop there by themselves, in however many tabs.
+    'both ways on sale, two tabs by the minute: at the whole show’s price nothing more is paid, neither stops, and it’s theirs after a reload': async (fan) => {
+      await Promise.all([1000, 412].map(async (size) => {
+        const f = await fan(`ways${size}`, size); const st = await bothOf(f, { whole: 35, perMinute: 60 }); const g = await fan(`waysfan${size}`, size); let asked = 0; let adds_ = 0; g.ctx.on('response', (r) => { if (/\/api\/(set|live)\//.test(r.url()) && r.status() === 402) asked += 1; });
+        // The gig's link opens on the prices; By the minute is the way in to the picture.
+        const a = await g.open(st.at(`${st.path}?new`), '#tw-go:visible'); eq(new URL(a.url()).pathname, '/ticket', `${size}: the link`); eq((await a.locator('#tw-go').textContent()).includes('Watch now'), true, `${size}: Watch now`); await g.go(a, '#tw-go'); await a.locator('body.ready.watch').waitFor(); const url = a.url();
+        if (g.phone) await g.go(a, '#tabs [data-tab="wallet"]'); await a.locator('.c-stop span', { hasText: /^Never more than 35 \+ fees$/ }).waitFor();
+        await g.go(a, '#big-play'); const put = await a.locator('.on-film .btn.primary small, .ad-worth').first().textContent().then(num); eq(put, 39, `${size}: To the end is only what’s left, with the mint’s charge`); await g.go(a, '.on-film .btn.primary'); await a.locator('body.playing').waitFor();
+        await a.waitForFunction(() => /[1-9]/.test(document.querySelector('.w-count b').textContent)); const b = await g.open(url);
+        for (const p of [a, b]) await p.evaluate(() => { window.stops = 0; window.asks = 0; new MutationObserver(() => { if (window.on && !document.body.classList.contains('playing')) window.stops += 1; window.on = document.body.classList.contains('playing'); if (document.querySelector('.adds:not(.opening)')) window.asks += 1; }).observe(document.body, { attributes: true, childList: true, subtree: true }); });
+        await g.go(b, '#big-play'); if (!(await b.locator('.adds:visible').count())) await b.locator('body.playing').waitFor();
+        await Promise.all([a, b].map((p) => p.locator('.c-yours', { hasText: 'The whole show is yours.' }).waitFor({ state: 'attached', timeout: 60_000 }))); eq(await a.locator('.w-count p').first().textContent().then((t) => t.startsWith('Nothing more to pay')), true, `${size}: nothing more`);
+        asked = 0; await nap(12_000); eq([asked, await a.evaluate(() => [document.body.classList.contains('playing'), window.stops])], [0, [true, 0]], `${size}: asked for nothing more, and it plays on`); eq(await st.taken(), 35, `${size}: what the artist has`);
+        await a.reload(); await a.locator('body.ready').waitFor(); await nap(600); eq(await a.locator('.w-count').count(), 0, `${size}: reloaded, no count`); await g.go(a, '#big-play'); await a.locator('body.playing').waitFor(); await nap(2500); eq([asked, await a.locator('.adds:visible').count()], [0, 0], `${size}: reloaded, nothing asked for`);
+        const c = await g.open(st.at(`${st.path}?new`), 'body.ready.watch'); eq(new URL(c.url()).search.includes('as=home'), true, `${size}: the gig’s link plays it now`); eq(await st.taken(), 35, `${size}: still`); await g.end(); await f.end();
+      }));
+    },
+    'the whole show bought in another tab while it plays by the minute: what’s been paid comes off, it never stops, and nothing is paid twice': async (fan) => {
+      await Promise.all([[1280, 0], [850, 1]].map(async ([size, ahead]) => { // the second is bought in the middle of ten seconds being paid for
+        const f = await fan(`rest${size}`, size); const st = await bothOf(f, { whole: 500, perMinute: 60 }); const g = await fan(`restfan${size}`, size); let asked = 0; g.ctx.on('response', (r) => { if (/\/api\/(set|live)\//.test(r.url()) && r.status() === 402) asked += 1; });
+        const a = await g.open(st.at(`${st.path}?new&as=home`)); await g.go(a, '#big-play'); await g.go(a, '.ad-keys [data-k="custom"]'); eq(await adds(a) <= 550, true, `${size}: never more than the whole show`); await g.go(a, '.on-film .btn.primary'); await a.locator('body.playing').waitFor(); await a.waitForFunction(() => Number(document.querySelector('.w-count b').textContent.replace(/\D/g, '')) > 20, null, { timeout: 40_000 });
+        await a.evaluate(() => { window.stops = 0; new MutationObserver(() => { if (!document.body.classList.contains('playing')) window.stops += 1; }).observe(document.body, { attributes: true }); });
+        const b = await g.open(st.at('/ticket?new&as=home'), '.tp-pay:visible'); const off = num(await b.locator('#tp-state').textContent()); eq(/taken off/.test(await b.locator('#tp-state').textContent()) && off >= 20 && off < 100, true, `${size}: ${off} taken off`);
+        if (ahead) { let went = false; const at = async (when) => { if (went || when !== 'asked') return; went = true; b.evaluate(() => [...document.querySelectorAll('.tc-home .tp-pay, #tp-cards .tp-pay')].filter((e) => e.offsetWidth && /Bitcoin/.test(e.textContent)).at(-1).click()).catch(() => {}); await nap(700); }; holds.set(g.tag, at); for (let i = 0; i < 60 && !went; i += 1) await nap(250); holds.delete(g.tag); } else await b.locator('#tp-cards .tp-pay:visible', { hasText: 'Bitcoin' }).last().click();
+        await b.locator('#tp-bought:not([hidden])').waitFor({ timeout: 40_000 }); await a.locator('.c-yours').waitFor({ state: 'attached', timeout: 15_000 }); await nap(1000); asked = 0; await nap(12_000);
+        eq([asked, await a.evaluate(() => [document.body.classList.contains('playing'), window.stops]), await a.locator('.adds:visible').count()], [0, [true, 0], 0], `${size}: it plays on, and asks for nothing`); eq(await st.taken(), 500, `${size}: what the artist has, minutes and all`); await g.end(); await f.end();
+      }));
+    },
+    // A live stream on this laptop answers as the server does (test/two-ways.test.js), one minute after another: only the page is looked at.
+    'both ways on sale, live: it waits while the whole show is being paid for, and at its price nothing more is asked': async (fan) => {
+      await Promise.all([850, 412].map(async (size) => {
+        const f = await fan(`live${size}`, size); const st = await bothOf(f, { whole: 300, perMinute: 150 }); const g = await fan(`livefan${size}`, size); let n = 0; const url = 'https://stream.test/token/manifest/video.m3u8';
+        const said = [{ url, every: 3, spent: 150 }, null, { url, every: 3, spent: 300, whole: true }, { url, every: 3, whole: true }]; await g.ctx.route('https://stream.test/**', () => {}); // a stream that never answers
+        await g.ctx.route('**/api/live/token*', (r) => { const x = said[Math.min(n, said.length - 1)]; n += 1; return r.fulfill(x ? { json: x } : { status: 409, json: { error: 'paying' } }); }); for (const path of ['stage*', 'tick?*']) await g.ctx.route(`**/api/${path}`, async (r) => { const a = await r.fetch().catch(() => null); if (a) await r.fulfill({ response: a, json: { ...(await a.json()), live: true } }); });
+        const p = await g.open(st.at(`${st.path}?new&as=home`)); await p.waitForFunction(() => document.querySelector('#play').disabled === false); await nap(3500); await g.go(p, '#big-play'); eq(await p.locator('.on-film .btn.primary small, .ad-worth').first().textContent().then(num), 302, `${size}: To the end`); await g.go(p, '.on-film .btn.primary'); await p.locator('body.playing.live-video').waitFor();
+        const count = (words) => p.waitForFunction((w) => document.querySelector('.w-count').textContent.includes(w), words, { timeout: 12_000 }); const says = () => p.locator('#status').textContent(); await count('150 so far'); await count('Never more than 300'); await p.waitForFunction(() => document.querySelector('#status').textContent === 'Your ticket is being paid for.'); eq(await p.locator('body.playing').count(), 1, `${size}: waits, and never stops`);
+        await count('The whole show is yours.'); eq([await says(), await p.locator('body.playing').count(), await p.locator('.adds:visible').count()], ['', 1, 0], `${size}: the line gone, still playing`); const was = n; await nap(4000); eq([n > was, await p.locator('body.playing').count()], [true, 1], `${size}: it goes on asking for the picture`); await g.end(); await f.end();
+      }));
     },
     // Tips for the chat (session as01c), on one gig from start to finish.
     'tips for the chat: set aside in two tabs, the page shut half way; left by two at once; one a fan; the rest back, once': async (fan) => {

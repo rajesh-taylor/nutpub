@@ -1,6 +1,7 @@
 // The ticket page's words and choices (session 85, board tp01), kept apart from the page so the tests can run them:
 // what kind of ticket the page sells, what this browser sees (buy, bought, sold out, not on sale yet), and how the
 // gig's date, times and place read. No DOM, no fetch.
+import { sellsWhole, sellsBoth } from './ways.js';
 
 // The venue's name once only (session 84): "The Fickle Pickle, 7 West Road" + town "Westcliff-on-Sea". A gig saved
 // before session 85 has no town: the last part of the address is the town then ("The Bell, 1 High Street, Bath").
@@ -97,7 +98,7 @@ export const whenShort = (show) => [dayShort(show.date), show.doors ? `Doors ${c
 // Watch online where both are sold. null: nothing to buy (a free stream, pay as you watch).
 export function kindOf(show, asked = 'room') {
   const room = !!show?.ticket?.on;
-  const home = show?.stream?.mode === 'ticket';
+  const home = sellsWhole(show); // by the minute as well, or not (ww01)
   if (asked === 'home' && home) return 'home';
   if (room) return 'room';
   return home ? 'home' : null;
@@ -197,7 +198,7 @@ export function homeLine(show, kind, where = 'page', soldOut = false) {
   // Bought (Rajesh, tp04): on the ticket with its facts, as something it includes, not a parting "Can't come?".
   if (where === 'bought') return 'Includes watching online, on this page.';
   const start = soldOut ? 'Watch online' : 'Or watch online';
-  if (show.stream.mode === 'ticket') return `${start}${from}.`;
+  if (sellsWhole(show)) return `${start}${from}.`;
   const how = show.stream.mode === 'pay' ? ' by the minute,' : '';
   return `${start}${from}${how} ${where === 'qr' ? 'with this QR' : 'on this page'}.`;
 }
@@ -366,11 +367,15 @@ export function posterPhoto(show = {}, photos = {}, photo = '') {
 export const btcLine = (n) => `Pay ${satsText(n)} from your Cashu or Lightning wallet.`;
 
 // ---- tp07 (Rajesh's call b, 8 Dec; ds03 §2–5): a Room + Watch online gig asks which ticket first, then how to pay.
-// Only when both are sold: a room ticket and one price for the whole stream (by the minute is paid on the gig page).
-export const bothKinds = (show = {}) => !!show.ticket?.on && show.stream?.mode === 'ticket';
+// Only when both are sold: a room ticket and one price for the whole stream (by the minute alone is paid on the gig page).
+export const bothKinds = (show = {}) => !!show.ticket?.on && sellsWhole(show);
+// The tickets the page draws side by side, each with its own presses: the two, or Watch online alone when it has two prices (ww01).
+export const cardsOf = (show = {}) => (bothKinds(show) ? ['room', 'home'] : sellsBoth(show) ? ['home'] : []);
 // The hairline chips under the photo, never on it: what fans need to know before buying, four at most.
+// Not Room and Online where the tickets are drawn: they say their own names (Rajesh, 31 Dec).
 export function chipsOf(show = {}) {
-  return [show.ticket?.on && 'Room', show.stream?.mode && show.stream.mode !== 'off' && 'Online', show.age === 18 && '18+',
+  const named = cardsOf(show).length > 0;
+  return [!named && show.ticket?.on && 'Room', !named && show.stream?.mode && show.stream.mode !== 'off' && 'Online', show.age === 18 && '18+',
     show.replay?.mode === 'on' && 'Replay 7 days'].filter(Boolean);
 }
 // Add to calendar: the night as a small .ics file the fan's own calendar opens. Times are UK times (TZID), the place
