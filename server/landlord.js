@@ -59,14 +59,15 @@ export async function look() {
   const live = near && (await liveNow(show.page));
   const stream = !stopped && (live || (going && show.stream.mode !== 'off' && filmPlays()));
   const chat = show.comments !== false && !isFree(show) && stage !== 'closed' && (going || show.date === ukDate());
-  return { artist: show.artist || '', venue: String(show.venue || '').split(',')[0].trim(), date: show.date || '', path, home: show.stream.mode !== 'off', stream, chat, stopped, on: stream || chat };
+  return { artist: show.artist || '', venue: String(show.venue || '').split(',')[0].trim(), date: show.date || '', path, home: show.stream.mode !== 'off', stream, live: live && !stopped, chat, stopped, on: stream || chat };
 }
 const stagesNow = async (c) => {
   const rows = await all('SELECT id, kind FROM stages ORDER BY created DESC');
   const asked = await Promise.all(rows.map(({ id, kind }) => stageStub(c.env, id).look().catch(() => ({ away: true })).then((s) => s && { stage: id, practice: kind === 'demo', ...s })));
   return [...asked.filter(Boolean), { stage: '', practice: false, ...(await look()) }];
 };
-const order = (g) => (g.on ? 0 : g.stopped ? 1 : g.away ? 4 : g.practice ? 3 : 2);
+// A practice gig's film plays round the clock, so it isn't on now unless somebody is really streaming there.
+const order = (g) => (g.on && (!g.practice || g.live) ? 0 : g.stopped ? 1 : g.away ? 4 : g.practice ? 3 : 2);
 const byNext = (a, b) => order(a) - order(b) || (a.date || '9').localeCompare(b.date || '9') || a.artist.localeCompare(b.artist);
 
 export function mountLandlord(route) {

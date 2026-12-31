@@ -13,7 +13,7 @@ const NAME = 'The NutPub · every gig'; // what the password manager lists it as
 let me = null; // { token, until }
 try { me = JSON.parse(sessionStorage.getItem(KEPT)); } catch {}
 const keep = (x) => { me = x; try { if (x) sessionStorage.setItem(KEPT, JSON.stringify(x)); else sessionStorage.removeItem(KEPT); } catch {} };
-const said = (id, text = '') => { $(id).textContent = text; };
+const said = (id, text = '', ok = false) => { $(id).textContent = text; $(id).classList.toggle('ok', ok); };
 
 // Asked of the server: its answer. A no is thrown, with its code. A sign-in that has ended goes back to Sign in.
 async function ask(method, path, data) {
@@ -96,10 +96,20 @@ const row = (g) => {
   const chips = [g.stopped && ['Stopped', 'off'], g.stream && ['Stream on'], g.chat && ['Chat on']].filter(Boolean).map(([textContent, className = '']) => el('em', { textContent, className }));
   return el('li', {}, el('span', {}, el('b', { textContent: g.artist || (g.away ? 'No answer' : 'No name yet') }), el('i', { textContent: [g.venue, g.date && dayShort(g.date), g.stage || 'thenutpub.com'].filter(Boolean).join(' · ') }), ...(chips.length ? [el('div', {}, ...chips)] : [])), ...(g.away ? [] : [go]));
 };
+// Practice gigs, folded: their film plays round the clock, and there are dozens. One somebody is really streaming on is on now, with the rest.
+let unfolded = false;
+const up = (g) => g.on && (!g.practice || g.live);
+const fold = (list) => {
+  const head = el('summary', { textContent: `Practice · ${list.length}` });
+  const d = el('details', { open: unfolded || !!$('find').value.trim() }, head, el('ul', {}, ...list.map(row)));
+  head.onclick = () => { unfolded = !d.open; };
+  return d;
+};
 function draw() {
   const found = gigs.filter(wanted($('find').value, location.host));
-  const parts = [['On now', (g) => g.on], ['Stopped', (g) => !g.on && g.stopped], ['The rest', (g) => !g.on && !g.stopped && !g.practice], ['Practice', (g) => !g.on && !g.stopped && g.practice]];
-  $('gigs').replaceChildren(...parts.flatMap(([name, is]) => { const list = found.filter(is); return list.length ? [el('h2', { textContent: name }), el('ul', {}, ...list.map(row))] : []; }), ...(found.length ? [] : [el('p', { textContent: gigs.length ? 'No gig by that name.' : 'Getting the gigs…' })]));
+  const parts = [['On now', up], ['Stopped', (g) => !up(g) && g.stopped], ['The rest', (g) => !up(g) && !g.stopped && !g.practice]];
+  const practice = found.filter((g) => !up(g) && !g.stopped && g.practice);
+  $('gigs').replaceChildren(...parts.flatMap(([name, is]) => { const list = found.filter(is); return list.length ? [el('h2', { textContent: name }), el('ul', {}, ...list.map(row))] : []; }), ...(practice.length ? [fold(practice)] : []), ...(found.length ? [] : [el('p', { textContent: gigs.length ? 'No gig by that name.' : 'Getting the gigs…' })]));
 }
 async function load() {
   clearTimeout(timer);
@@ -117,41 +127,42 @@ $('log').ontoggle = async () => {
   if (!$('log').open) return;
   try { const { log } = await ask('GET', '/log'); $('log-list').replaceChildren(...(log.length ? log.map((x) => el('li', {}, el('span', {}, el('b', { textContent: x.what }), el('i', { textContent: [x.gig, when(x.at)].filter(Boolean).join(' · ') })))) : [el('li', { textContent: 'Nothing yet.' })])); } catch (e) { said('said', e.message); }
 };
-let freshUntil = 0;
+// Added and removed only just after a passkey was used. Later than that there's one button, which says so before any sheet opens: the sheet
+// to sign in and the sheet to save a new one look alike (Rajesh, 31 Dec).
+let stale = 0;
+const kindOf = (k) => (k.kind === 'key' ? 'Security key' : 'Passkey');
 async function keys() {
-  const out = await ask('GET', '/keys');
-  ids = out.keys.map((k) => k.id); freshUntil = out.freshUntil;
+  const out = await ask('GET', '/keys'); const left = out.freshUntil - 20_000 - Date.now(), fresh = left > 0;
+  ids = out.keys.map((k) => k.id);
+  clearTimeout(stale); if (fresh) stale = setTimeout(() => keys().catch(() => {}), left + 200);
+  $('adds').hidden = !fresh; $('again').hidden = fresh;
   $('until').textContent = `Signed in until ${new Date(out.until).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: 'numeric', minute: '2-digit', hour12: true })}.`;
+  // Where it's kept, if that's known; if not, its kind, and a number once there are two.
+  const named = (k) => { if (k.name && !/^(Passkey|Security key) \d+$/.test(k.name)) return k.name; const like = out.keys.filter((x) => x.kind === k.kind); return `${kindOf(k)}${like.length > 1 ? ` ${like.indexOf(k) + 1}` : ''}`; };
   $('key-list').replaceChildren(...out.keys.map((k) => {
-    const off = el('button', { type: 'button', className: 'btn', textContent: 'Remove', ariaLabel: `Remove ${k.name}` });
+    const off = el('button', { type: 'button', className: 'btn', textContent: 'Remove', ariaLabel: `Remove ${named(k)}` });
     let sure = false;
     off.onclick = press(off, 'keys-said', async () => {
-      if (!(await again())) return;
       if (!sure) { sure = true; off.textContent = 'Remove it?'; setTimeout(() => { sure = false; off.textContent = 'Remove'; }, 5000); return; }
       await ask('DELETE', `/keys/${k.id}`); await keys();
     });
-    return el('li', {}, el('span', {}, el('b', { textContent: k.name || (k.kind === 'key' ? 'Security key' : 'Passkey') }), el('i', { textContent: [k.mine && 'This one', k.used ? `Used ${when(k.used)}` : `Added ${when(k.created)}`].filter(Boolean).join(' · ') })), ...(out.keys.length > 1 ? [off] : []));
+    return el('li', {}, el('span', {}, el('b', { textContent: named(k) }), el('i', { textContent: [k.mine && 'This one', k.used ? `Used ${when(k.used)}` : `Added ${when(k.created)}`].filter(Boolean).join(' · ') })), ...(out.keys.length > 1 && fresh ? [off] : []));
   }));
 }
 $('keys').ontoggle = () => { if ($('keys').open) keys().catch((e) => said('keys-said', e.message)); };
-// Added and removed only just after a passkey was used: asked for first, and then the press again (each sheet wants its own press).
-async function again() {
-  if (Date.now() < freshUntil - 20_000) return true;
-  if (await signIn()) { await keys(); said('keys-said', 'Now press it again.'); }
-  return false;
-}
+$('use').onclick = press($('use'), 'keys-said', async () => { if (await signIn()) await keys(); });
 const add = (button, kind) => press(button, 'keys-said', async () => {
-  if (!(await again())) return;
   const cred = await make(kind);
   if (!cred) return;
-  await ask('POST', '/keys', cred); await keys(); said('keys-said', 'Added. Sign out, then sign in with it once.');
+  try { await ask('POST', '/keys', cred); } finally { await keys(); }
+  said('keys-said', 'Added. Sign out, then sign in with it once.', true);
 });
 $('add-passkey').onclick = add($('add-passkey'), 'passkey'); $('add-key').onclick = add($('add-key'), 'key');
 
 // ---- Which of the three this is.
 function show() {
-  $('all').hidden = !me; $('in').hidden = !!me || !ids.length; $('first').hidden = !!me || !!ids.length;
-  if (me) { draw(); load(); keys().catch(() => {}); } else { clearTimeout(timer); gigs = []; $('gigs').replaceChildren(); $('log').open = $('keys').open = false; }
+  $('all').hidden = $('me').hidden = !me; $('in').hidden = !!me || !ids.length; $('first').hidden = !!me || !!ids.length;
+  if (me) { draw(); load(); keys().catch(() => {}); } else { clearTimeout(timer); clearTimeout(stale); unfolded = false; gigs = []; $('gigs').replaceChildren(); $('log').open = $('keys').open = false; }
 }
 if (me && !(me.until > Date.now())) keep(null);
 if (!passkeysWork()) { $('in').hidden = false; $('go').hidden = $('lost').hidden = true; said('in-said', 'This browser can’t use passkeys. Open it in Safari, Chrome or Firefox.'); } else {

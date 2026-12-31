@@ -201,6 +201,16 @@ test('the list: every stage, the ones on now first', async () => {
   assert.equal(JSON.stringify(gigs).includes('STREAMKEY'), false);
 });
 
+test('the list: a practice gig’s film, round the clock, never comes before a real gig; somebody really streaming there does', async () => {
+  k.front.prepare("UPDATE stages SET kind = 'demo' WHERE id = ?").run(STAGE);
+  await night();
+  await withStage(d1Stage(k.env.DB), () => people(gig({ artist: 'Longy', date: day(3) })));
+  const { me } = await landlord(); const seen = async () => (await front('GET', '/gigs', null, me)).gigs.map((g) => [g.stage, g.practice, g.on, g.live]);
+  assert.deepEqual(await seen(), [['', false, false, false], [STAGE, true, true, false]]);
+  air.on = true; clocked(); later(60_000); // Stream's answer is kept for a moment
+  assert.deepEqual(await seen(), [[STAGE, true, true, true], ['', false, false, false]]);
+});
+
 // ---- What it sees and does at a gig.
 const night = (over = {}, stage = 'on') => k.on(async () => {
   await people(gig({ artist: 'Kat', page: 'kat', date: day(), streams: '00:01', lastOrders: '23:59', ticket: { free: false, price: 1000 }, comments: true, tipWords: false, live: { server: 's', key: 'STREAMKEY', playback: `https://customer.example/${UID}/manifest/video.m3u8` }, ...over, stream: { mode: 'free', viewers: 10, ...over.stream } }));

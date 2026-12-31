@@ -12,7 +12,7 @@
 .ll .btn.primary { min-height: 56px; border: 0; background: #d9953a; color: #1a1408; font-size: 18px; }
 .ll .btn:disabled { opacity: .5; cursor: default; }
 .ll .link { justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--cream); font: 500 16px var(--plex); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.ll .said { margin: 0; font-size: 16px; font-weight: 600; color: #f0a48c; } .ll .said:empty { display: none; }
+.ll .said { margin: 0; font-size: 16px; font-weight: 600; color: #f0a48c; } .ll .said.ok { color: #8cc49a; } .ll .said:empty { display: none; }
 .ll h2 { margin: 30px 0 10px; font: 600 16px/1.3 var(--plex); color: var(--smoke); }
 /* The gigs, and what's under them: a darker card, a hairline between. */
 .ll ul, .ll ol { list-style: none; margin: 0; padding: 0 20px; border: 1px solid var(--hair); border-radius: 16px; background: rgb(0 0 0 / .24); }
@@ -22,10 +22,15 @@
 .ll li b { display: block; font: 600 19px/1.3 var(--plex); overflow-wrap: anywhere; } .ll li i { font: 400 16px/1.4 var(--plex); font-style: normal; color: var(--smoke); }
 .ll li em { display: inline-block; margin: 6px 10px 0 0; font: 600 15px/1 var(--plex); font-style: normal; color: #8cc49a; } .ll li em.off { color: #f0a48c; }
 .ll li .btn { flex: none; }
-.ll details { margin-top: 26px; } .ll details + details { margin-top: 10px; }
+.ll details { margin-top: 26px; }
+/* What you've done and Your passkeys, side by side above the gigs; the one that's open has the width. */
+.ll .tools { display: flex; flex-wrap: wrap; gap: 0 32px; margin: -6px 0 14px; } .ll .tools details { margin: 0; } .ll .tools details[open] { flex: 1 1 100%; margin-bottom: 14px; }
+.ll #log-list { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; } /* 200 lines never push the gigs away */
+.ll #said:not(:empty) { margin-top: 14px; }
 .ll summary { min-height: 44px; display: flex; align-items: center; gap: 10px; font: 600 17px/1.4 var(--plex); cursor: pointer; list-style: none; } .ll summary::-webkit-details-marker { display: none; }
 .ll summary::before { content: ""; width: 8px; height: 8px; border: solid var(--smoke); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; } .ll details[open] > summary::before { transform: rotate(45deg); }
 .ll .two { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0; }
-.ll .foot { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: center; margin: 30px 0 0; font-size: 16px; color: var(--smoke); }
+.ll .foot { display: flex; align-items: center; gap: 16px; margin: 0; font-size: 16px; color: var(--smoke); }
+@media (max-width: 599px) { .ll #until { display: none; } .ll .tools { gap: 0 24px; } }
 @media (max-width: 480px) { .ll main { padding-top: 24px; } .ll h1 { font-size: 48px; } .ll ul, .ll ol { padding: 0 16px; } .ll li { gap: 12px; } }
 @media (prefers-reduced-motion: reduce) { .ll summary::before { transition: none; } }

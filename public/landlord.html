@@ -16,7 +16,7 @@
 </head>
 <!-- The NutPub's own page (np01, server/landlord.js): a passkey used for nothing else, then every gig in one list. Nothing links here. -->
 <body class="ll">
-  <header class="top"><a class="mark" href="/" aria-label="The NutPub">THE NUTPU<i>₿</i></a></header>
+  <header class="top"><a class="mark" href="/" aria-label="The NutPub">THE NUTPU<i>₿</i></a><p class="foot" id="me" hidden><span id="until"></span> <button type="button" class="link" id="out">Sign out</button></p></header>
   <main>
 
     <section class="in" id="in" hidden>
@@ -38,14 +38,16 @@
 
     <div id="all" hidden>
       <h1>Every gig</h1>
+      <div class="tools">
+        <details id="log" name="tools"><summary>What you’ve done</summary><ol id="log-list"></ol></details>
+        <details id="keys" name="tools"><summary>Your passkeys</summary><ul id="key-list"></ul>
+          <div class="two" id="again" hidden><button type="button" class="btn" id="use">Sign in again to change these</button></div>
+          <div class="two" id="adds" hidden><button type="button" class="btn" id="add-passkey">Add a passkey</button><button type="button" class="btn" id="add-key">Add a security key</button></div>
+          <p class="said" id="keys-said" role="status"></p></details>
+      </div>
       <input type="search" id="find" placeholder="A name, or paste a gig’s link" aria-label="Find a gig: a name, or its link" autocomplete="off" spellcheck="false">
-      <div id="gigs" aria-live="off"></div>
       <p class="said" id="said" role="status"></p>
-      <details id="log"><summary>What you’ve done</summary><ol id="log-list"></ol></details>
-      <details id="keys"><summary>Your passkeys</summary><ul id="key-list"></ul>
-        <div class="two"><button type="button" class="btn" id="add-passkey">Add a passkey</button><button type="button" class="btn" id="add-key">Add a security key</button></div>
-        <p class="said" id="keys-said" role="status"></p></details>
-      <p class="foot"><span id="until"></span> <button type="button" class="link" id="out">Sign out</button></p>
+      <div id="gigs" aria-live="off"></div>
     </div>
   </main>
 </body>
