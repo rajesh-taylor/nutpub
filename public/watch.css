@@ -322,7 +322,7 @@ body:not(.full) .w-say:has(> .cardbox) { min-height: 0; overflow: hidden auto; }
 /* ---- Full screen (dg01e4; drawn in dg01e, pictures 5, 6 and 9): the film, and over it the comments up the right side, the goal's
    line and one row to write and tip on. Set out by client/viewer/full.js: data-look is lap, side (a phone on its side) or up. */
 .w-over, .f-talk, .f-tip, .f-back { display: none; }
-.full { overflow: hidden; }
+body { --lift: 0px; } .full { overflow: hidden; } .full:not(.hush):has(.f-low:not([hidden])) { --lift: 48px; } /* sats nearly out: room for Add sats over the comment box */
 .full .player { position: fixed; z-index: 20; inset: 0; width: 100%; height: 100%; max-height: none; border-radius: 0; aspect-ratio: auto; background-color: #000; }
 .turned .player { inset: 0 auto auto 100vw; width: 100dvh; height: 100vw; transform: rotate(90deg); transform-origin: 0 0; } /* a wide film on an upright phone */
 .turned .player video { animation: f-turn .3s; } @keyframes f-turn { 0%, 40% { opacity: 0; } } /* an iPhone moves the film a moment after the page: out of sight until it's there */
@@ -376,12 +376,12 @@ body:not(.full) .w-say:has(> .cardbox) { min-height: 0; overflow: hidden auto; }
 /* Said over the row: a line about the tip, or the short thank-you. The comments move up for it. */
 .full :is(.say-thanks, .status, .received) { position: absolute; right: 0; bottom: 58px; width: max-content; max-width: 100%; margin: 0; padding: 9px 14px; border: 1px solid rgb(242 229 202 / .3); border-radius: 12px; background: #131c31; font-size: 15px; line-height: 1.3; }
 .full :is(.say-thanks, .status) .linkish { padding: 8px 4px; margin: -8px 0; color: var(--cream); font-weight: 600; }
-.full :is(.say-thanks, .status) { z-index: 3; } :is(.tipping, .full.gifted) :is(.say-thanks, .status) { bottom: 106px; }
-.full .received { left: auto; top: auto; right: var(--row-r); bottom: var(--said); max-width: 400px; text-wrap: balance; padding: 9px 12px; border-color: rgb(140 196 154 / .5); }
+.full :is(.say-thanks, .status) { z-index: 3; bottom: calc(58px + var(--lift)); } :is(.tipping, .full.gifted) :is(.say-thanks, .status) { bottom: calc(106px + var(--lift, 0px)); }
+.full .received { left: auto; top: auto; right: var(--row-r); bottom: calc(var(--said) + var(--lift)); max-width: 400px; text-wrap: balance; padding: 9px 12px; border-color: rgb(140 196 154 / .5); }
 .received.quick :is(b, .btn) { display: none; }
 .full .cardbox { position: absolute; z-index: 2; right: 0; bottom: 0; width: min(340px, 100%); border: 1px solid var(--edge); border-radius: 16px; box-shadow: 0 12px 34px rgb(0 0 0 / .6); }
 
-.full:has(.w-over .received:not([hidden])) .feed-hold { bottom: calc(var(--said) + var(--thanks, 60px) + 10px) !important; }
+.full:has(.w-over .received:not([hidden])) .feed-hold { bottom: calc(var(--said) + var(--lift) + var(--thanks, 60px) + 10px) !important; }
 
 /* A laptop: a strip under the film, black where the film leaves room for it, over the film's foot where it doesn't. */
 [data-look="lap"] { --row-r: 20px; --said: 178px; }
@@ -419,9 +419,9 @@ body:not(.full) .w-say:has(> .cardbox) { min-height: 0; overflow: hidden auto; }
 [data-look="side"] .w-goal { position: absolute; left: 84px; right: 52.6%; bottom: 14px; }
 .tight .g-top { gap: 8px; } .tight :is(.g-name, .g-sum) { font-size: 17px !important; letter-spacing: .02em !important; }
 [data-look="side"] .w-say { position: absolute; left: 54.3%; right: 18px; bottom: 16px; }
-[data-look="side"] .feed-hold { top: 15%; bottom: 80px; width: min(250px, 34%); }
-[data-look="side"]:is(.tipping, .gifted) .feed-hold { bottom: 132px; }
-[data-look="side"]:has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: 130px; } [data-look="side"]:is(.tipping, .gifted):has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: 178px; }
+[data-look="side"] .feed-hold { top: 15%; bottom: calc(80px + var(--lift)); width: min(250px, 34%); }
+[data-look="side"]:is(.tipping, .gifted) .feed-hold { bottom: calc(132px + var(--lift)); }
+[data-look="side"]:has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: calc(130px + var(--lift)); } [data-look="side"]:is(.tipping, .gifted):has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: calc(178px + var(--lift)); }
 [data-look="side"] .taps button { padding: 0 13px; }
 
 [data-look="up"] { --row-r: 16px; --said: 78px; }
@@ -430,9 +430,9 @@ body:not(.full) .w-say:has(> .cardbox) { min-height: 0; overflow: hidden auto; }
 [data-look="up"] #play { display: none; }
 [data-look="up"] .w-goal { position: absolute; left: 16px; right: 16px; bottom: 82px; transition: bottom .5s cubic-bezier(.33, 0, .2, 1); } [data-look="up"]:is(.tipping, .gifted) .w-goal { bottom: 134px; }
 [data-look="up"] .w-say { position: absolute; left: 16px; right: 16px; bottom: 20px; }
-[data-look="up"] .feed-hold { right: 14px; top: 15%; bottom: 170px; width: 41%; } [data-look="up"]:is(.tipping, .gifted) .feed-hold { bottom: 224px; }
-[data-look="up"] :is(.say-thanks, .status) { bottom: 130px; } [data-look="up"]:is(.tipping, .gifted) :is(.say-thanks, .status) { bottom: 182px; }
-[data-look="up"]:has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: 206px; } [data-look="up"]:is(.tipping, .gifted):has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: 258px; }
+[data-look="up"] .feed-hold { right: 14px; top: 15%; bottom: calc(170px + var(--lift)); width: 41%; } [data-look="up"]:is(.tipping, .gifted) .feed-hold { bottom: calc(224px + var(--lift)); }
+[data-look="up"] :is(.say-thanks, .status) { bottom: calc(130px + var(--lift)); } [data-look="up"]:is(.tipping, .gifted) :is(.say-thanks, .status) { bottom: calc(182px + var(--lift)); }
+[data-look="up"]:has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: calc(206px + var(--lift)); } [data-look="up"]:is(.tipping, .gifted):has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: calc(258px + var(--lift)); }
 [data-look="up"] .feed-box { mask: linear-gradient(transparent 3%, rgb(0 0 0 / .72) 15%, #000 27%); }
 [data-look="up"] .feed { gap: 12px; } [data-look="up"] .fx { font-size: 15.5px; } [data-look="up"] .n1 { justify-content: flex-start; gap: 8px; } [data-look="up"] .tp { font-size: 13.5px; }
 .stopped:is(.full, .turned) .player::after { background: rgb(4 7 14 / .62); }
@@ -568,8 +568,12 @@ dialog.ask::backdrop { background: rgb(5 9 20 / .75); }
 }
 @media (prefers-reduced-motion: reduce) { .ad-code { transition: none; } .opening { display: none; } }
 /* About two minutes left: on the picture, at every size. And Play, when it's the next press. */
-.f-low { position: absolute; z-index: 4; left: 50%; bottom: 14px; display: grid; gap: 4px; justify-items: center; padding: 7px 15px 8px; border: 0; border-radius: 13px; background: var(--amber); color: var(--ink); font: 500 13px/1 var(--body); white-space: nowrap; transform: translateX(-50%); } .f-low[hidden] { display: none; } .f-low b { font-weight: 600; font-size: 16px; }
-.full .f-low { bottom: auto; top: 16px; }
+.f-low { position: absolute; z-index: 4; right: 68px; bottom: 18px; display: flex; align-items: center; gap: 7px; height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: var(--amber); color: var(--ink); font: 500 15px/1 var(--body); white-space: nowrap; } .f-low[hidden] { display: none; } .f-low span { white-space: pre; } .f-low span::after { content: ' ·'; } .f-low b { font-weight: 600; }
+.f-low i { font-style: normal; } @media (max-width: 999px) { body:not(.full) .f-low { padding: 0 13px; gap: 5px; font-size: 14px; } body:not(.full) .f-low i { display: none; } } @media (max-width: 389px) { body:not(.full) .f-low { padding: 0 11px; font-size: 13.5px; } } @media (max-width: 759px) { body:not(.full) .f-low { right: 62px; bottom: 14px; } }
+/* Full screen (Rajesh, 1 Jan): over the comment box, never on it, where somebody typing sees it; what's said there moves up for it (--lift, above). The comments hidden: the middle of the foot. */
+.full:not(.hush) .f-low { right: var(--row-r); bottom: 74px; } [data-look="up"]:not(.hush) .f-low { right: 16px; bottom: 150px; }
+.full:is(.tipping, .gifted):not(.hush) .f-low { bottom: 122px; } [data-look="lap"].tipping:not(.hush) .f-low { right: 124px; } [data-look="up"]:is(.tipping, .gifted):not(.hush) .f-low { bottom: 202px; }
+.full.hush:not(.stopped) .f-low { right: auto; left: 50%; transform: translateX(-50%); } .full.hush:not(.stopped):is([data-look="side"], [data-look="up"]) .f-low { bottom: 16px; }
 .full.asking :is(.w-over, .received) { visibility: hidden; } /* the card has the whole screen */
 .c-low, .c-yours { font-weight: 600; color: var(--cream); }
 .big-play.next { border-color: var(--amber); background: rgb(217 149 58 / .18); } .big-play.next svg { fill: var(--amber); }

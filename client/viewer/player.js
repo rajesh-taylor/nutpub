@@ -1,5 +1,5 @@
 // The gig page's player: the sound and picture bought 10 seconds at a time, live video, stop, volume and full screen.
-import { toward, wholeToPay, wholeIsTheirs, wholeYet, TRY, byMinute, liveSpentSoFar, resumeAt, liveOn, film, replaying, free, online, door, seesFree, show, freeUntil, freeLeft, setReplay, replay, render, setFreeUntil, addSpent, meter, cues, clip, spentHere, pass, modH } from '../viewer.js';
+import { toward, wholeToPay, wholeIsTheirs, wholeYet, TRY, byMinute, liveSpentSoFar, resumeAt, liveOn, film, replaying, free, online, door, seesFree, show, freeUntil, freeLeft, setReplay, replay, render, tick, otherKeep, setFreeUntil, addSpent, meter, cues, clip, spentHere, pass, modH } from '../viewer.js';
 import { sellsBoth, nextPrice } from '../ways.js';
 import { paidFetch, wallet, refusal, trouble, balance } from './wallet.js';
 import { cover, showTab, body } from './layout.js';
@@ -14,6 +14,7 @@ import { el } from './nostr-sign-in.js';
 import { stopIs, limitIs, noSats, walletIs, canPay } from './watch.js';
 import { fullIs, busyFull } from './full.js';
 import { till } from './till.js';
+import { kept, oneAtATime, NOTHING } from '../paying.js';
 import { limitOf } from '../topping.js';
 
 let agreed = false;   // said yes to paying: tapped Keep watching, or pressed Play once the free part was over
@@ -80,7 +81,8 @@ let Hls = null;
 let hls = null;
 let liveToken = '';
 let liveSpent; // set in playerStart3()
-const readyLive = () => { if (liveOn && !Hls) import('hls.js').then((m) => { Hls = m.default; }).catch(() => {}); };
+const getHls = () => (Hls ? Promise.resolve() : import('hls.js').then((m) => { Hls = m.default; }).catch(() => {}));
+const readyLive = () => { if (liveOn || (replaying() && replay.recorded)) getHls(); }; // a recording too: on a page opened after the night it was paid for, and never played (ty01b)
 const withToken = (url) => (replaying()
   ? url.replace(/^(https:\/\/[^/]+\/)[\w-]+\.[\w-]+\.[\w-]+(\/)/, `$1${liveToken}$2`) // the recording: every link carries the token
   : url.replace(/^(https:\/\/[^/]+\/)[^/]+(\/manifest\/)/, `$1${liveToken}$2`));
@@ -192,6 +194,7 @@ async function playLive(rp = false, back = false) {
         hls.on(Hls.Events.ERROR, (_, e) => { if (e.fatal && mine === run) stop(cut ? cutLine(paying()) : held ? BEING_PAID : T.liveLost, cut || held); });
         hls.loadSource(reply.url);
         hls.attachMedia(v);
+        v.onended = rp ? () => { if (mine === run) stop('', false, 'through'); } : null; // the recording's end: the last screen again (ty01b)
         v.play().then(() => v.classList.add('on')).catch((e) => (rp ? say(T.tapVideo) : refused(e, mine)));
       }
     } catch (e) {
@@ -223,10 +226,16 @@ async function buyReplay() {
   buyingIt = true;
   try { return await payReplay(); } finally { buyingIt = false; }
 }
+// One at a time over both of this browser's sides, as the plain link may be going by the other one's pass (viewer.js, ty01b), and not while
+// a payment for it is on its way from over there.
+const replayLock = oneAtATime('nutpub-replay');
+const onItsWay = () => kept(`nutpub${otherKeep}`).some((e) => e.what === 'replay' && e.pass === pass);
 async function payReplay() {
   say('');
   let res;
-  try { res = await paidFetch({ what: 'replay', url: '/api/replay/buy', most: replay.price }); } catch (e) { trouble(e); return false; }
+  try {
+    res = await replayLock(() => (onItsWay() ? Promise.reject(Object.assign(new Error(W.safe), { code: 'waiting' })) : paidFetch({ what: 'replay', url: '/api/replay/buy', most: replay.price, note: { of: replay.start } })));
+  } catch (e) { trouble(e); return false; }
   if (!res.ok) { say(await refusal(res)); return false; }
   const b = await res.json();
   setReplay({ ...replay, bought: true });
@@ -237,12 +246,13 @@ async function payReplay() {
 }
 async function play() {
   letGo(); // in the press itself, before anything is waited for: Add sats may come first, and then the film starts by itself
+  if (replaying() && replay.recorded) { await getHls(); if (!Hls) return say(NOTHING); if (!Hls.isSupported()) return say(T.noLive); } // before anybody pays for what won't play
   if (replaying() && !(await buyReplay())) return;
   if (replaying() && replay.recorded) return playLive(true);
   if (liveOn && !replaying()) { if (counted() && freeLeft() <= 0 && (await noSats())) return; return playLive(); }
   if (!film && !replaying()) return; // the stream has just gone: nothing in its place (sp01b)
   const ac = unlockAudio();
-  if (counted() && (await noSats())) return; // nothing to pay with: the card says so, and Add sats is the next press
+  if (!replaying() && counted() && (await noSats())) return; // nothing to pay with: the card says so, and Add sats is the next press. The replay is theirs by now (ty01b)
   if (TRY && next >= clip) next = 0; // it had come to its end: from the top
   turn = vids[0].classList.contains('on') ? 1 : 0; // the picture it stopped on stays until the new one moves
   const mine = ++run;
@@ -258,12 +268,14 @@ async function play() {
   let startAt = ac.currentTime + 0.4;
   const piecePrice = Math.ceil(show.stream.perMinute / 6); // as minutePrice
   let told = false;
+  const from = next;
 
   while (playing && mine === run) {
     const wait = (startAt - ac.currentTime - BUY_AHEAD) * 1000;
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     if (!playing || mine !== run) break;
-    if (TRY && next >= clip) { setTimeout(() => { if (mine === run) stop('', false, true); }, Math.max(0, (startAt - ac.currentTime) * 1000)); break; } // a demo's plays once
+    const end = TRY ? next >= clip : inReplay && next > from && next % clip === 0 && 'through'; // a demo's plays once, and a replay once a press
+    if (end) { setTimeout(() => { if (mine === run) stop('', false, end); }, Math.max(0, (startAt - ac.currentTime) * 1000)); break; }
 
     let res;
     try {
@@ -289,7 +301,7 @@ async function play() {
     }
     if (told) { told = false; if (mine === run) say(''); }
     if (!res.ok) { if (mine === run) stop(await refusal(res)); break; }
-    if (counted() && cap() && !res.paidWith) await wholeYet().catch(() => {}); // nothing was asked for: it's theirs, or these ten seconds are paid for already
+    if (!inReplay && counted() && cap() && !res.paidWith) await wholeYet().catch(() => {}); // nothing was asked for: it's theirs, or these ten seconds are paid for already
     const buf = await ac.decodeAudioData(await res.arrayBuffer());
     if (!playing || mine !== run) break; // stopped while it was on its way: don't start it
     if (startAt < ac.currentTime) startAt = ac.currentTime + 0.05; // fell behind (slow network): start now
@@ -391,7 +403,7 @@ function level() {
 }
 const owed = till(); // ten seconds, or a minute, being paid for now
 let heard = []; // the pieces put on the clock in this run, and when each starts
-function stop(why, stays = false, ended = false) { // stays: the line is there until Play. ended: it came to its own end, to the fan's 'limit', or their sats are 'empty'
+function stop(why, stays = false, ended = false) { // stays: the line is there until Play. ended: it came to its own end (a replay's is 'through'), to the fan's 'limit', or their sats are 'empty'
   run += 1;
   const wasLive = document.body.classList.contains('live-video');
   // Play goes on from the ten seconds they were hearing, not from the next to be bought: a ticket covers them, or they're paid for (server/set.js).
@@ -403,7 +415,7 @@ function stop(why, stays = false, ended = false) { // stays: the line is there u
     sources = [];
     master = null;
   }
-  for (const v of vids) { v.pause(); if (!WATCH || wasLive || ended === true) v.classList.remove('on'); } // the new page dims the picture it stopped on; the film's own end is black, so the photo
+  for (const v of vids) { v.pause(); if (!WATCH || wasLive || ended === true || ended === 'through') v.classList.remove('on'); } // the new page dims the picture it stopped on; the film's own end is black, so the photo
   if (hls) { hls.destroy(); hls = null; }
   vids[0].muted = true;
   controls(false);
@@ -413,9 +425,10 @@ function stop(why, stays = false, ended = false) { // stays: the line is there u
   const line = why || (!pays() ? '' : wasLive ? T.paused : T.stopped);
   const at = run;
   const still = pays() && !why && owed.busy();
-  const now = (text, how) => { say(WATCH && !why ? '' : text, false, stays || how === 'stopping' ? Infinity : 0); if (WATCH) stopIs(why === T.noSound ? null : how, !pays(), inReplay && replaying()); };
-  now(still ? T.stopping : line, still ? 'stopping' : ended === 'limit' || ended === 'empty' ? ended : ended || why ? 'end' : 'stopped');
+  const now = (text, how) => { say(WATCH && !why ? '' : text, false, stays || how === 'stopping' ? Infinity : 0); if (WATCH) stopIs(why === T.noSound ? null : how, !pays() || (inReplay && replaying()), inReplay && replaying()); };
+  now(still ? T.stopping : line, still ? 'stopping' : ['limit', 'empty', 'through'].includes(ended) ? ended : ended || why ? 'end' : 'stopped');
   if (still) owed.clear().then(() => { if (at === run) now(line, 'stopped'); });
+  if (ended === 'through') tick().catch(() => {}); // how many times through: asked now, so the last screen says it at once
   if (why && why !== T.noSound) TRY?.cut();
   else if (!why) TRY?.stopped();
 }
@@ -587,4 +600,4 @@ export function playerStart3() {
   });
 }
 
-export { capped, liveFees, budget, setBudget, buying, unlockAudio, playing, readyLive, pays, stop, stoppedAt, next, play, nextPiece, leaveFull };
+export { inReplay, capped, liveFees, budget, setBudget, buying, unlockAudio, playing, readyLive, pays, stop, stoppedAt, next, play, nextPiece, leaveFull };

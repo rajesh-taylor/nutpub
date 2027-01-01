@@ -44,7 +44,7 @@ const nextCost = () => nextPrice(show, once(), toward) + charge; // the last one
 const restNow = () => (sellsBoth(show) && show.online?.price ? restOf(wholeToPay(), once(), charge) : Infinity); // from here to all of it
 export const canPay = () => have === null || freeNow() > 0 || have >= nextCost();
 let REAL = true; // Move sats out moves them. Longy's demo only shows it: its test sats are nobody's
-let ended = false; let theirs = false; // the night's over and this page is its replay (again.js); nothing left to pay for
+let ended = false; let theirs = false; // the night's over and this page is its replay (again.js): it's paid for, so no sats run out on it; nothing left to pay for
 let ready = false; // sats just added and the film not on yet: Play is the next press, and nothing else is amber
 let adds; let remains; // Add sats, and what's left after Stop: set in watchStart(), once the page's own facts are here
 const part = {}; // the wallet card's own pieces
@@ -146,8 +146,10 @@ export function walletShut(text) {
 }
 const rateIs = () => `${plain(show.stream.perMinute)} sats a minute`;
 const OUT = 'Your sats ran out';
-const lowNow = () => byMinute && playing && !over && freeNow() <= 0 && have !== null && have < restNow() && lowAt(have, minute());
+const lowNow = () => byMinute && !ended && playing && !over && freeNow() <= 0 && have !== null && have < restNow() && lowAt(have, minute());
 const leftIs = () => { const m = minutesLeft(have, minute()); return m < 1 ? 'Under a minute left' : `About ${m} minute${m === 1 ? '' : 's'} left`; };
+// On the picture, where it's narrow, the word in <i> goes (watch.css): "1 minute left", "Under a minute".
+const lowWords = (t) => (t.startsWith('About ') ? [el('i', { textContent: 'About ' }), t.slice(6)] : [t.replace(/ left$/, ''), el('i', { textContent: ' left' })]);
 function drawWallet() {
   hasCard();
   if (!part.big || have === null) return wordIs();
@@ -220,7 +222,7 @@ export function countIs(spent = count.spent, fees = count.fees) {
   if (low && (capped() || have <= budget() - spent)) part.stops.textContent = leftIs(); // the sats end before the limit does
   part.stops.classList.toggle('c-low', low); part.change.hidden = low;
   part.low.hidden = !low || adds.on;
-  part.low.firstElementChild.textContent = low ? leftIs() : '';
+  if (low) part.low.firstElementChild.replaceChildren(...lowWords(leftIs()));
   const [is, of] = capped() ? [toward, show.online.price] : [spent, budget()];
   part.meter.style.width = is ? `max(8px, ${Math.min(100, (is / of) * 100)}%)` : '0';
   filmSays(!ended && (spent || document.body.classList.contains('playing')) ? w.film : '');

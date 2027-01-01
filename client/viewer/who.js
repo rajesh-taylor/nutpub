@@ -52,11 +52,18 @@ export const longName = (name) => String(name || '').length > 18;
 
 // ---- After End night, with a replay (again.js): the button's words and the line beside it.
 const pounds = (pence) => `£${(pence / 100).toFixed(2).replace(/\.00$/, '')}`;
-// mine: a ticket's, or paid for. seen: they watched the show. Its last day is the UK's.
+// mine: a ticket's, or paid for. seen: they watched the show. Its last day is the UK's. r.price, r.pence: what's left to pay, as the
+// minutes come off it (ty01b). r.through: how many times through they've been: the limit is twice, and only said after the first.
 export function replayWords({ replay: r, mine, seen = true, artist = '' }) {
   if (!r) return null;
   if (r.state !== 'on') return { small: r.state === 'deleted' ? `${artist || 'The artist'} took the replay down.` : 'The replay has gone.' };
-  const until = `Until ${new Date(r.until).toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'long' })}`;
+  if (mine && r.through >= 2) return { mine: true, small: 'You’ve watched it twice through.' };
+  const day = new Date(r.until).toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'long' });
+  const until = `Until ${day}`;
   const press = seen ? 'Watch it again' : 'Watch it';
-  return mine ? { mine: true, press, cost: '', small: until } : { press, cost: ` · ${r.price.toLocaleString('en-GB')} sats${r.pence ? ` · ${pounds(r.pence)}` : ''}`, small: `${until}. No refunds.` };
+  return mine ? { mine: true, press, cost: '', small: r.through ? `Once more, until ${day}.` : until } : { press, cost: ` · ${r.price.toLocaleString('en-GB')} sats${r.pence ? ` · ${pounds(r.pence)}` : ''}`, small: `${until}. No refunds.` };
 }
+// The gig's plain link, opened afterwards by somebody with sats left on this side: what they paid to watch is on the other (ty01b). a, b: the
+// replay as this side's pass and the other's have it. Is the other's the one to go by? It's theirs there, or there's less left to pay.
+const theirs = (r) => !!(r.free || r.bought);
+export const lendsTo = (a, b) => a?.state === 'on' && b?.state === 'on' && !theirs(a) && (theirs(b) || b.price < a.price);

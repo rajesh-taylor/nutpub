@@ -168,7 +168,8 @@ export function payments({ name, wallet, pass = () => '', headers = () => ({}), 
   }
   // What it was for has gone. The coins were locked to the artist when they were made: nobody else can ever have them.
   async function giveLate(e) {
-    const res = await get(`/api/late?what=${e.what}`, { method: 'POST', headers: { 'X-Cashu': e.token } }).catch(() => null);
+    // A minute says whose it was and when, and a replay which night's: it counts towards that replay, or buys it (ty01b).
+    const res = await get(`/api/late?what=${e.what}`, { method: 'POST', headers: { 'X-Cashu': e.token, ...(e.pass && (forPlay(e) || e.what === 'replay') ? { 'X-Pass': e.pass, 'X-At': String(e.at), 'X-Of': e.of ?? '-' } : {}) } }).catch(() => null);
     if (!res || res.status >= 500 || res.status === 429) return null; // no answer yet
     const why = res.ok ? '' : (await res.json().catch(() => ({}))).error;
     if (!res.ok && why !== 'reused') return false;

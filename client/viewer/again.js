@@ -6,7 +6,7 @@ import { $, AS, KEEP } from './base.js';
 import { el } from './nostr-sign-in.js';
 import { replayWords } from './who.js';
 import { cameIn, thanksFor, pictureIs, amberIs, WITHIN_FULL } from './finished.js';
-import { nightKey, markSaw, sawOn } from '../left.js';
+import { KEEPS, nightKey, markSaw, sawOn } from '../left.js';
 import { addFor, walletHolds, endedIs, restIs, choose, wordIs } from './watch.js';
 import { play, letGo, playing } from './player.js';
 import { cover } from './layout.js';
@@ -17,7 +17,7 @@ let over = false; let box = null; let was = ''; let shown = false; let turned = 
 
 // This browser has watched tonight: kept, for whoever opens the page again afterwards.
 export function saw() { if (!TRY) markSaw(KEEP, nightKey(show)); }
-const watched = () => sawOn(KEEP, nightKey(show)) || spentHere > 0 || tippedHere > 0;
+const watched = () => KEEPS.some((keep) => sawOn(keep, nightKey(show))) || spentHere > 0 || tippedHere > 0;
 export const thanks = () => { const came = cameIn({ as: AS, door, checks: !!show.door?.on }); return thanksFor({ came, watched: watched() || !!TRY }); };
 
 const mine = () => !!(replay?.free || replay?.bought || door.ticket);

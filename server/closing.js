@@ -20,7 +20,7 @@ import { doorPresses } from './door-open.js';
 export const KEEP_DAYS = 7; // after a gig that happened
 export const KEEP_LONG = 30; // after a cancelled one, or one nobody said happened: its date gone, tickets out, End night never pressed and nobody let in (board room, 20 Dec)
 // Every table that points at a pass: a pass still named in one of them stays.
-const PASS_TABLES = ['paid', 'live_paid', 'replay_free', 'replay_bought', 'replay_pieces', 'watchers', 'tips', 'tickets', 'card_tickets', 'blinded', 'places', 'drinks', 'messages', 'nostr', 'passkeys', 'gift_takers'];
+const PASS_TABLES = ['paid', 'live_paid', 'replay_free', 'replay_bought', 'replay_pieces', 'replay_minutes', 'watchers', 'tips', 'tickets', 'card_tickets', 'blinded', 'places', 'drinks', 'messages', 'nostr', 'passkeys', 'gift_takers'];
 const DAY = 86_400_000;
 
 // The night's records, all at once (the gig ended 7 days ago).

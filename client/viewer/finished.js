@@ -7,12 +7,12 @@ export const thanksFor = ({ came, watched }) => (came ? 'Thanks for coming' : wa
 
 // What's on the picture while nothing plays: 'end' the last screen; 'thanks' over Play, as the show is still on; 'stopped' how it
 // stopped; 'wait' the night's over and somebody is still paying; '' nothing.
-// how: as watch.js stopIs has it, null while it plays. half: a replay stopped halfway. sats: some are left, or on their way out.
+// how: as watch.js stopIs has it, null while it plays ('through': a replay came to its own end). half: a replay stopped halfway. sats: some are left, or on their way out.
 // done: 'moved', 'tipped', or 'out' (they ran out, and Add sats was closed). enough: there's enough to go on. paying: something's
 // still being paid for. shown: the last screen is there already, so a tip from it doesn't take it away.
 export function pictureIs({ closed, playing = false, how = null, half = false, sats = false, done = '', enough = false, paying = false, shown = false }) {
   if (playing) return '';
-  if (closed) return half && how ? 'stopped' : shown || !paying ? 'end' : 'wait';
+  if (closed) return half && how && how !== 'through' ? 'stopped' : shown || !paying ? 'end' : 'wait';
   if (!how) return '';
   if (how === 'stopping' || paying || !done) return 'stopped';
   return (done === 'out' ? enough : sats) ? 'stopped' : 'thanks';

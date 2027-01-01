@@ -43,10 +43,12 @@ CREATE TABLE IF NOT EXISTS live_paid (pass TEXT PRIMARY KEY, until INTEGER NOT N
 -- until it's deleted, 7 days on. replay_free: the passes that held a ticket at End night (they watch free).
 -- replay_bought: who has bought it (sats 0: a ticket's free way in), with the seconds of recording handed out so far
 -- (twice through at most) and when the current token runs out; replay_pieces: a clip's 10-second pieces played.
--- Live payments don't count. Deleted with the replay. Added: replay-migration.sql
+-- replay_minutes (ty01b): what a pass paid by the minute that night, once Finish gig has cleared the night's own rows, and the whole
+-- price it was last asked (asked): never more for it after that. Deleted with the replay. Added: replay-migration.sql, server/db.js
 CREATE TABLE IF NOT EXISTS replay_free (pass TEXT PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS replay_bought (pass TEXT PRIMARY KEY, sats INTEGER NOT NULL, watched INTEGER NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS replay_pieces (pass TEXT NOT NULL, piece INTEGER NOT NULL, sats INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY (pass, piece));
+CREATE TABLE IF NOT EXISTS replay_minutes (pass TEXT PRIMARY KEY, sats INTEGER NOT NULL, asked INTEGER) WITHOUT ROWID;
 -- Who is watching the live picture right now: one row per pass, and which screen holds it. The viewer limit counts these.
 CREATE TABLE IF NOT EXISTS watchers (pass TEXT PRIMARY KEY, screen TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS watchers_until ON watchers (until);

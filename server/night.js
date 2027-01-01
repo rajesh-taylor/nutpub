@@ -1,6 +1,6 @@
 // The night itself: Show Time's stage buttons (doors, open, on, closed), and the gig page's one regular question (the tick):
 // the stage, the live light, the replay, the chat and what this phone holds.
-import { startReplay, endReplay, replayNow, replayFor as replayOf } from './replay.js';
+import { startReplay, pauseReplay, replayNow, replayFor as replayOf } from './replay.js';
 import { one, all, run, kv } from './db.js';
 import { current, showOf, calledOff, publicShow, opensAt, stageNow, pollEvery, gigOver, freeStatus, ukDate, ticketsOut } from './shows.js';
 import { liveNow, freeUntil, isStopped } from './live.js';
@@ -58,8 +58,8 @@ export function mountNight(route, crew) {
     if (stage === 'closed') { const { date } = (await current(c)).show; if (!(await kv.get('endedAt'))) await kv.set('endedAt', date && date < ukDate() ? midnightAfter(date) : now()); }
     else await run("DELETE FROM kv WHERE key = 'endedAt'");
     const out = await kv.set('stage', stage);
-    // End night starts the replay (if the gig has one, replay.js); opening the night again ends it.
-    if (stage === 'closed') { await startReplay(); await stopCardPayments(); } else await endReplay();
+    // End night starts the replay (if the gig has one, replay.js); opening the night again stops it, and a new gig's ends the last one's.
+    if (stage === 'closed') { await startReplay(); await stopCardPayments(); } else await pauseReplay();
     return json({ stage: out });
   });
 

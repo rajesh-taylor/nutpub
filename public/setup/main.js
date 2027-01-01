@@ -304,7 +304,7 @@ function replayCard() {
   $('replay-min').textContent = replayWarn && on ? replayWarn : !on ? '' : !mins ? 'Fill in Ends above: the lowest price goes by the show\u2019s length.'
     : min ? `${pounds(min)} is the lowest for ${lengthOf(mins)}.` : '';
   $('replay-note').textContent = !on ? 'Off: after End night the page says Cheers, as now.'
-    : 'Ticket holders watch free. Everyone else pays once. Each fan can watch it twice through.';
+    : `Ticket holders watch free. Everyone else pays once${mode === 'pay' ? ', less what they paid by the minute' : ''}. Each fan can watch it twice through.`;
 }
 // The show's length in minutes (shows.js showMinutes): past midnight counts.
 function minutesOf(s) {

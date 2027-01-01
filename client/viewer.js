@@ -2,13 +2,14 @@
 // a 402, paid in the same request from this browser's own wallet); its picture comes with it. Stop paying and it
 // stops at once. "Free, with tips" shows play without a 402. The tip button is a 402 of its own.
 import { seedText, userIdOf, opens, blindFor } from './ticket.js';
+import { kept } from './paying.js';
 import { linkOf, passHere, takeLink, isTicket } from './two-tickets.js';
 import { keptMe } from './kept-ticket.js';
 import { warm, openSealed } from './passkey.js';
 import { WATCH, ask, PLAYER, $, AS, TICKET_VIEW, T, sats, KEEP, NOSTR_MOD, TOP_UP, say, CLOSING_VIEW, FRONT, STAGE_ID } from './viewer/base.js';
 import { rate, inFiat, fiat, reads, moneyStart1, moneyStart2 } from './viewer/money.js';
 import { todoTip, todoDraw, todoMark, judgeBoxStart1, judgeBoxStart2, judgeBoxStart3, judgeBoxStart4 } from './viewer/judge-box.js';
-import { liveFees, unlockAudio, playing, readyLive, pays, stop, play, nextPiece, playerStart1, playerStart2, playerStart3 } from './viewer/player.js';
+import { inReplay, liveFees, unlockAudio, playing, readyLive, pays, stop, play, nextPiece, playerStart1, playerStart2, playerStart3 } from './viewer/player.js';
 import { nutzapButton, tip, tipsStart1, tipsStart2 } from './viewer/tips.js';
 import { qrOpen, myDoor, split, receipt, walletLinks, WALLET_CARDS, HOLD, PASSKEYS, keepSkipped, keepTried, GIG3, doorWord, shortDay, venueName, doorQr, ticketTab, withTicket, pint, tidyKeys, ticketStart1, ticketStart2, ticketStart3, ticketStart4 } from './viewer/ticket.js';
 import { sayBox, ownLine, lastMsg, chat, chatStart1, chatStart2 } from './viewer/chat.js';
@@ -21,7 +22,7 @@ import { cardHere, cardTicketBox, refundSaid, refundLine, cardStart1, cardStart2
 import { countdown } from './viewer/countdown.js';
 import { tippedIs, countIs, noteOut, wholeSays } from './viewer/watch.js';
 import { again } from './viewer/again.js';
-import { byTheMinute, otherCounts, whereTo } from './viewer/who.js';
+import { byTheMinute, otherCounts, whereTo, lendsTo } from './viewer/who.js';
 import { nightKey, stakeIn } from './left.js';
 import { sellsBoth, wholeLeft, wholeHeard } from './ways.js';
 import { waiting } from './viewer/waiting.js';
@@ -188,7 +189,8 @@ const gonePass = me.status === 403 ? pass : null; // the server doesn't know it:
 if (me.status === 403) { pass = await getPass(true); doorAsked = doorHere(); }
 // Session 73: the stage asked now, beside the questions below, not after them (one round trip less before the page
 // knows doors, open or on). The pass is final here; nothing below changes it before firstStage.
-const stageAsked = ask('/api/stage', { headers: { 'X-Pass': pass } }).then((r) => r.json()).catch(() => ({}));
+const stageFor = (p) => ask('/api/stage', { headers: { 'X-Pass': p } }).then((r) => r.json()).catch(() => ({}));
+let stageAsked = stageFor(pass);
 // A Nostr mod's browser: this pass signed in with their npub. Asked only where one has been before (NOSTR_MOD).
 let nostrModHere = false;
 try { nostrModHere = !!localStorage.getItem(NOSTR_MOD); } catch {}
@@ -206,7 +208,7 @@ const otherKeep = AS === 'home' ? '' : '-home';
 const otherTicket = async () => { const p = passHere(otherKeep); return !!p && isTicket(p, ask, otherKeep ? null : keptMe(p)); };
 const belongs = async (mine, s) => {
   const about = { as: AS, show, ticket: !!mine.ticket, mod: seesFree() };
-  const [here, there] = [KEEP, otherKeep].map((k) => stakeIn(k, nightKey(show)));
+  const [here, there] = [KEEP, otherKeep].map((k) => (kept(`nutpub${k}`).some((e) => e.what === 'replay') ? 3 : stakeIn(k, nightKey(show)))); // a payment for the replay with no answer yet: it's finished there first
   return whereTo({ ...about, here, there, stage: s.stage, live: !!s.live, today: ukNow().slice(0, 10), other: otherCounts(about) && await otherTicket(), framed: top !== self });
 };
 const goTo = (to) => moveTo(to === 'ticket' ? `/ticket${AS === 'home' ? '?as=home' : ''}` : `${location.pathname}${to === 'home' ? '?as=home' : ''}`);
@@ -216,6 +218,16 @@ if (doorAsked) {
   toward = mine.paid || 0;
   const to = TRY || PLAYER || CLOSING_VIEW ? '' : (await belongs(mine, now)) || (AS === 'room' && homeOnly && pricesFirst ? 'home' : '');
   if (to) await goTo(to);
+  // The night's over, and sats are left on this side, but what was paid to watch is on the other one: the replay goes by that pass (ty01b).
+  const p = WATCH && !TRY && !PLAYER && !CLOSING_VIEW && !seesFree() && now.stage === 'closed' && now.replay ? passHere(otherKeep) : null;
+  const there = p && p !== pass ? await stageFor(p) : null;
+  if (lendsTo(now.replay, there?.replay)) {
+    pass = p;
+    [doorAsked, stageAsked] = [doorHere(), there];
+    ({ spent: spentHere = 0, next: resumeAt = 0, live: liveSpentSoFar = 0, tipped: tippedHere = 0 } = await ask('/api/pass/me', { headers: { 'X-Pass': pass } }).then((r) => r.json()).catch(() => ({})));
+    spentHere += liveSpentSoFar;
+    toward = (await doorAsked)?.paid || 0;
+  }
 }
 // ---- The player (viewer/player.js)
 playerStart1();
@@ -615,7 +627,8 @@ async function tick() {
     if (door.drink?.poured && !pouredBefore) pint(); // the bar just poured it: this phone found its pour in the list
   }
   replay = now.replay || null;
-  if (stage === 'closed' && playing && !replaying()) stop(''); // the night is over: nobody goes on paying for a hidden player
+  if (stage === 'closed' && playing && !(replaying() && inReplay)) stop(''); // the night is over: nobody goes on paying for a hidden player
+  if (!replaying()) replaySynced = false; // opened again: asked again after the next End night
   if (replaying() && !replay.recorded && !replaySynced) { // the clip's replay: from the top, live pieces don't count
     replaySynced = true;
     const m = await fetch('/api/pass/me', { headers: { 'X-Pass': pass } }).then((r) => r.json()).catch(() => null);
@@ -674,7 +687,7 @@ if (byMinute && !TRY) {
     try {
       const mine = await fetch('/api/door/me', { headers: { 'X-Pass': pass } }).then((r) => r.json());
       if (mine.ticket && sellsBoth(show)) { asking = false; return wholeIsTheirs(); }
-      const to = mine.ticket ? 'here' : await belongs(mine, { stage: opened ? 'on' : 'doors', live: liveOn });
+      const to = mine.ticket ? 'here' : await belongs(mine, { stage: nightOver ? 'closed' : opened ? 'on' : 'doors', live: liveOn }); // over: the last screen stays, where it went to the ticket page, Ended (ty01b)
       if (to) { document.body.dataset.gone = '1'; if (playing) stop(''); if (to === 'here') location.reload(); else goTo(to); }
     } catch {}
     asking = false;
@@ -683,4 +696,4 @@ if (byMinute && !TRY) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ticketCame(); });
 }
 
-export { toward, wholeToPay, wholeIsTheirs, wholeYet, HOUSE, HOUSE_KEY, seesFree, stopped, TRY, asDemo, testMoney, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, bare, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, film, dropped, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };
+export { otherKeep, toward, wholeToPay, wholeIsTheirs, wholeYet, HOUSE, HOUSE_KEY, seesFree, stopped, TRY, asDemo, testMoney, byMinute, demoCard, health, show, pass, modH, colours, showPhoto, showPhotos, showShelf, photoRoles, pictures, bare, meter, tick, render, door, setDoor, nightOver, ukNow, cardTipsOn, cardTicketsOn, refundPolicy, opensAt, skew, replay, replaying, tipped, MOD, opened, stage, free, tippedHere, judge, todoReady, words, me, INVITE, noInvite, liveSpentSoFar, resumeAt, liveOn, film, dropped, online, freeUntil, freeLeft, setReplay, setFreeUntil, addSpent, cues, clip, judgeGig, spentHere, ticketHere, gonePass, zapTo };

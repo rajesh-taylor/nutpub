@@ -22,7 +22,7 @@ const W = {
   venue: (amount, drink = false, artist = '') => drink ? `Venue ticket, ${amount}, with a drink on ${artist || 'the artist'}. Both are below.` : `Venue ticket, ${amount}. Your ticket is below.`,
   drink: (amount) => `Your drink, ${amount}. It’s on your ticket below.`,
   online: (amount) => `Watch online, ${amount}. The whole show plays here.`,
-  replay: (amount, until) => `Replay, ${amount}. Watch it twice through${until ? `, until ${until}` : ''}.`,
+  replay: (amount, until) => `Replay, ${amount}. It’s yours${until ? ` until ${until}` : ''}.`,
   laterTicket: (amount, kind, drink = false) => `Your ${amount} ${kind === 'home' ? 'Watch online' : 'venue'} ticket${drink ? ' and drink' : ''} came through after you left.`,
   laterReplay: (amount) => `Your ${amount} replay came through after you left. Press play.`,
   late: (amount, artist) => `Your ${amount} reached ${artist || 'the artist'} too late to play. Nothing more is charged.`,

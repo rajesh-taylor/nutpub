@@ -21,7 +21,7 @@ import { filmPlays, isStopped, NOT_LIVE, STOPPED } from './live.js';
 import { houseOf } from './house.js';
 import { nextPrice } from '../client/ways.js';
 import { wholeHere, wholeSql, towards, paying } from './whole.js';
-import { replayGig, replayPlaying, replayPieceOk, replayPieceSeen, replayPieceNext, replayPieceKeep } from './replay.js';
+import { lateMinute, lateReplay, replayGig, replayPlaying, replayPieceOk, replayPieceSeen, replayPieceNext, replayPieceKeep } from './replay.js';
 
 const MAX_PIECE = 100_000; // the set loops; n counts pieces played, n % pieces() is the file
 
@@ -97,10 +97,11 @@ export function mountSet(route) {
       const replay = await replayPlaying(c);
       if (replay) {
         if (replay.recorded) return json({ error: 'replay_recorded', detail: 'The replay is the night’s recording.' }, 409);
-        const ok = await replayPieceOk(c.pass, c.piece, await pieces(c));
+        const ok = await replayPieceOk(replay, c.pass, c.piece, await pieces(c));
+        if (ok === 'over') return json({ error: 'show_over', detail: 'The show’s over.' }, 403);
         if (ok === 'unpaid') return json({ error: 'replay_unpaid', detail: 'Buy the replay first.' }, 403);
         if (ok === 'watched') return json({ error: 'watched', detail: 'You’ve watched it twice through.' }, 409);
-        await replayPieceKeep(c.pass, c.piece);
+        await replayPieceKeep(c.pass, c.piece, await pieces(c));
         return send(c, 'audio');
       }
       if (stream.mode === 'free' && !(await freeStatus(await showOf(c))).covered) return json({ error: 'unpaid_stream', detail: 'This free stream hasn’t been paid for yet.' }, 409); // session 35
@@ -182,11 +183,13 @@ export function mountSet(route) {
 
   // Paid, but the signal went before it got here, and what it was for has gone since (session fx04): a minute of a show
   // that has ended, a replay past its days. The sats were locked to the artist when the fan's wallet made them, so nobody
-  // else can ever have them: kept here for the artist to collect, and the fan's page says where they went.
+  // else can ever have them: kept here for the artist to collect, and the fan's page says where they went. A minute says whose it was
+  // and when (X-Pass, X-At), and a replay which night's (X-Of): it counts towards that replay, or buys it (ty01b).
   route('POST', '/api/late',
     async (c) => { c.what = { minute: 'piece', piece: 'piece', replay: 'replay', tip: 'tip', ticket: 'ticket' }[c.url.searchParams.get('what')]; return c.what && c.req.headers.get('X-Cashu') ? null : json({ error: 'bad_payment' }, 400); },
     cashuGate(() => null, () => '', { lockTo: artistKey, kind: (c) => c.what,
-      place: (c) => (c.what === 'piece' || c.what === 'replay' ? 'home' : null), gig: (c) => (c.what === 'replay' ? replayGig() : gigNow()) }), // no pass is sent, so a tip can't say
+      place: (c) => (c.what === 'piece' || c.what === 'replay' ? 'home' : null), gig: (c) => (c.what === 'replay' ? replayGig() : gigNow()), // no pass is sent with a tip, so it can't say
+      grant: (c, sats) => { const h = (k) => c.req.headers.get(k); return c.what === 'piece' ? lateMinute(h('X-Pass'), Number(h('X-At')), sats) : c.what === 'replay' ? lateReplay(h('X-Pass'), h('X-Of'), sats) : []; } }),
     async (c) => json({ late: true, sats: c.paid }));
   return pass;
 }
