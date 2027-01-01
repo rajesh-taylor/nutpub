@@ -151,7 +151,7 @@ async function engineRun(engine) {
     },
     'the QR, read off the screen at every size; another before it runs out; the old one paid at the last moment': async (fan) => {
       await Promise.all([1280, 1000, 850, 768].map(async (size) => {
-        const f = await fan(`qr${size}`, size, { real: true }); const p = await f.show(); await f.go(p, '#big-play'); await p.locator('.ad-paper[href]').waitFor(); const put = await adds(p);
+        const f = await fan(`qr${size}`, size, { real: true }); const p = await f.show(); await f.go(p, '#big-play'); await p.locator('.ad-paper[href]').waitFor(); await f.go(p, '.ad-keys [data-k="end"]'); const put = await adds(p); // To the end, pressed again: the QR is still there to read (fz01a)
         const first = invoice(await f.scan(p, '.ad-half').catch((e) => { throw new Error(`${size}: ${e.message}`); })); eq(`lightning:${first}`, await p.locator('.ad-paper').getAttribute('href'), `${size}: the QR and the link`);
         await p.waitForFunction((was) => { const h = document.querySelector('.ad-paper')?.getAttribute('href'); return h && h !== was; }, `lightning:${first}`, { timeout: 20_000 });
         const second = invoice(await f.scan(p, '.ad-half')); eq(second !== first, true, `${size}: another`); eq(await f.have(p), 0, `${size}: an unpaid QR`);
@@ -160,7 +160,7 @@ async function engineRun(engine) {
       }));
     },
     'a phone: To the end, the QR for another phone, and paid while the page was away': async (fan) => {
-      const f = await fan('phone', 412, { real: true }); const p = await f.show(); await f.go(p, '#big-play'); await f.go(p, '.on-film .btn:not(.primary)'); const card = p.locator('.cardbox.adds'); await card.waitFor(); const put = await adds(p);
+      const f = await fan('phone', 412, { real: true }); const p = await f.show(); await f.go(p, '#big-play'); await f.go(p, '.on-film .btn:not(.primary)'); const card = p.locator('.cardbox.adds'); await card.waitFor(); await p.locator('.adds .btn.primary[href]').waitFor(); await f.go(p, '.ad-keys [data-k="custom"]'); const put = await adds(p); // pressed again: Open my wallet still opens it
       await f.go(p, '.adds button:has-text("QR")'); await p.locator('.adds .ad-paper[href]').waitFor(); const r = invoice(await f.scan(p, '.adds .ad-paper')); eq(`lightning:${r}`, await p.locator('.adds .btn.primary').getAttribute('href'), 'Open my wallet');
       const url = p.url(); await p.close(); eq(m.scan(r), true, 'paid'); const again = await f.open(url); await f.is(again, put); eq(await again.evaluate(() => document.body.classList.contains('playing')), false, 'nothing plays by itself'); await f.end();
     },

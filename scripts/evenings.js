@@ -38,7 +38,8 @@ export function evenings({ m, bothOf, nap, num, mintUrl, count, seed }) {
     const shows = () => f.ctx.pages().filter((p) => !p.isClosed() && p.url().startsWith(st.at('/')) && !/wallet\.html|\/ticket/.test(p.url()));
     const pages = () => f.ctx.pages().filter((p) => !p.isClosed() && p.url().startsWith(st.at('/')));
     const tap = async (p, sel, hasText) => { const b = p.locator(sel, hasText ? { hasText } : {}).locator('visible=true').first(); try { await (f.phone ? b.tap({ timeout: 700 }) : b.click({ timeout: 700 })); return true; } catch { return false; } };
-    const open = async (url) => { const p = await f.ctx.newPage(); p.on('pageerror', (e) => f.oops.push(e.message)); await p.goto(url, { waitUntil: 'domcontentloaded' }).catch(() => {}); return p; };
+    // A page opened with the signal cut says so in the browser's own words; a reload opens it.
+    const open = async (url) => { const p = await f.ctx.newPage(); p.on('pageerror', (e) => { if (!/Importing a module script failed|dynamically imported module/.test(e.message)) f.oops.push(e.message); }); await p.goto(url, { waitUntil: 'domcontentloaded' }).catch(() => {}); return p; };
     const token = async () => { for (const p of pages()) { const n = await p.evaluate((k) => localStorage.getItem(k), NOTE).catch(() => null); if (n) return JSON.parse(n); } return null; };
     const tab = (p, name) => (f.phone ? tap(p, `#tabs [data-tab="${name}"]`) : true);
     const act = {

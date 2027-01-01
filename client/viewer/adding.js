@@ -21,19 +21,19 @@ export const TOO_MUCH = 'Too much at once. Try less.';
 const offWhy = (e) => (e && !/fetch|network|load failed|timed? ?out|abort|connection|mint said 5/i.test(`${e.name} ${e.message}`) ? TOO_MUCH : NO_SIGNAL); // the mint's own no, or nobody there
 
 // The NutPub's QR on the ticket's paper, on the player and on the ticket page (ticketpage/bitcoin.js): it stands still, and only turns
-// when there's another invoice to show. put(null): no signal.
+// when there's another invoice to show. turn(): another amount was pressed, so the one on show, or turning in, is never uncovered or opened
+// under it. put(null): no signal.
 export function paperOf({ eye, onclick = () => {} }) {
   const code = el('span', { className: 'ad-code' });
   const paper = el('a', { className: 'ad-paper', ariaLabel: 'Open my wallet', onclick }, code,
     el('span', { className: 'ad-under' }, el('span', {}, 'Scan with ', el('span', { className: 'wide', textContent: 'your ' }), 'Bitcoin wallet'), el('span', { className: 'ad-sign' }, 'THE NUTPU', el('i', { textContent: '₿' }))));
   let on = ''; let t = 0;
-  const turn = () => paper.classList.add('turning');
+  const turn = () => { clearTimeout(t); paper.removeAttribute('href'); paper.classList.add('turning'); };
   return { paper, turn, put(request) {
-    clearTimeout(t);
-    if (!request) { on = ''; paper.removeAttribute('href'); turn(); return; }
+    if (!request) { on = ''; turn(); return; }
     const draw = () => { code.innerHTML = qrArt(`LIGHTNING:${request.toUpperCase()}`, { eye, peanut: true, level: 'M', quiet: 2 }); paper.classList.remove('turning'); };
-    paper.href = `lightning:${request}`;
-    if (on && on !== request) { turn(); t = setTimeout(draw, 380); } else draw();
+    turn(); paper.href = `lightning:${request}`;
+    if (on && on !== request) t = setTimeout(draw, 380); else draw();
     on = request;
   } };
 }

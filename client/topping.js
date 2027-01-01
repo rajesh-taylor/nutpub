@@ -82,7 +82,8 @@ export function invoices({ wallet, show, landed, away = () => document.hidden, n
     }
   }
   return {
-    ask(sats) { if (sats === want) return; want = sats; pressed = now(); if (!going) { going = true; asking(); looking(); } poke(); },
+    // Pressed back to what's on show: shown again at once, as the press took it away.
+    ask(sats) { if (on && on.sats === sats && !ending(on)) { want = sats; show(on); return; } if (sats === want) return; want = sats; pressed = now(); if (!going) { going = true; asking(); looking(); } poke(); },
     poke, close() { open = false; poke(); },
   };
 }

@@ -55,6 +55,27 @@ test('opened before the page knows what a minute costs: the amount, its invoice 
   }
 });
 
+// The QR fades on a press and comes back with the amount's own invoice. Found by the weekly check's first try, 1 Jan: an older one came back under a newer
+// amount, and pressed back to where it was, none came back at all.
+test('the QR on show is always the amount’s own: + pressed as one turns in, + then −, and the same key twice', async () => {
+  for (const phone of [false, true]) for (const testMint of [true, false]) {
+    const at = `${phone ? 'a phone' : 'a laptop'}, ${testMint ? 'the test mint' : 'a real one'}`;
+    const pg = page(); const b = world = browser({ set: { ppk: 100 } }); hurry();
+    const t = await card(b, pg, { per: 150, ends: Date.now() + 60 * 60_000, whole: 0, toward: 0, live: true, minutes: true }, { phone, test: testMint }); await until(() => t.charge); await t.see();
+    t.run(() => t.ad.open()); const key = (x) => t.run(() => [...t.box().querySelectorAll('button')].find((e) => e.textContent.startsWith(x)).press());
+    const faded = () => !!t.box().querySelector('.turning'); const links = () => [...t.box().querySelectorAll('a')].map((a) => a.href); // the QR's, and on a phone Open my wallet
+    const same = () => t.asks()?.amount === t.says().sats && !faded() && links().every((x) => x === `lightning:${t.asks().request}`);
+    assert.ok(await until(same), `${at}: opened`);
+    key('To the end'); assert.ok(await until(same, 1500), `${at}: To the end again: the QR comes back`);
+    key('Custom'); assert.ok(await until(same, 1500), `${at}: Custom`);
+    key('+'); key('−'); assert.ok(await until(same, 1500), `${at}: + then −: the QR comes back`);
+    key('+'); assert.ok(await until(() => t.asks()?.amount === t.says().sats), `${at}: + and its own invoice`); // it's turning in now
+    b.m.slow = 400; key('+'); let wrong = 0; for (const end = Date.now() + 600; Date.now() < end; await nap(5)) if (!faded() && t.asks() && t.asks().amount !== t.says().sats) wrong += 1;
+    assert.equal(wrong, 0, `${at}: + as it turns in: an older QR under the newer amount, ${wrong} looks`); b.m.slow = 0; assert.ok(await until(same, 1500), `${at}: and then its own`);
+    t.close(); calm();
+  }
+});
+
 // ---- Random evenings. The presses: Add sats (the card's, the low one, Play with nothing to pay with, a tip's or the replay's own amount), again to shut it, To the end, Custom,
 // minus, plus, Add test sats, the QR scanned (the one on show, an older one, one that has run out), Open my wallet, Copy, Paste sats and its box, ✕; back from the wallet app.
 // Around them: no signal, answers lost, the mint slow or down, minutes paid for, the stream heard of late, tabs opened, closed and reloaded, time going by.
@@ -100,7 +121,9 @@ async function evening(s) {
     else if (what === 'close' || what === 'reload') { t.player.remove(); t.under.remove(); t.close(); if (what === 'reload') await open(); }
     else if (what === 'cut') t.cut = 'before'; else if (what === 'lost') t.cut = 'after'; else if (what === 'signal') { t.cut = ''; pg.say('focus'); }
     else if (what === 'slow') b.m.slow = 60; else if (what === 'down') b.m.away = true; else if (what === 'up') { b.m.away = false; b.m.slow = 0; }
-    else if (what === 'wait') await nap(120); else if (what === 'later') { await nap(300); pg.say('focus'); }
+    else if (what === 'wait') { await nap(120); // with a signal, the QR never stays faded: it's the amount's own, or it says why not
+      const fine = () => !t.box() || t.box().inert || !t.box().querySelector('.turning') || !!t.box().querySelector('.ad-off')?.textContent || /No signal|Too much/.test(t.box().textContent);
+      if (!t.cut && !b.m.away && !b.m.slow && t.w) assert.ok(await until(fine, 1500), 'wait: the QR stayed faded'); } else if (what === 'later') { await nap(300); pg.say('focus'); }
     await nap(d.to(25)); await right(what);
   }
   // The signal's back, and every page is opened afresh: all of it is here.
