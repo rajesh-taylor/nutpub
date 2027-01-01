@@ -282,8 +282,8 @@ test('the tries are gone: no ?look= switch, no tries stylesheet, Stripe in the w
   assert.doesNotMatch(css, /data-look/);
   // palette C, before (and after for Payment received and Saved), as named colours
   for (const v of ['--brown: #1c1611', '--panel: #2a2119', '--raised: #352a20', '--paper: #f2e5ca', '--smoke: #b8b0a1', '--gold: #cfa765', '--after: #17241d']) assert.ok(css.includes(v), v);
-  // no navy left on the ticket page
-  assert.doesNotMatch(css, /var\(--navy|#050914|#111c33|#1a2848/);
+  // no navy left on the ticket page, but for the one line over it that's about last time (ty01b)
+  assert.doesNotMatch(css.replace(/^\.ty-left \{.*$/m, ''), /var\(--navy|#050914|#111c33|#1a2848/);
   // the button set: 52px, two-line pays 64px, radius 10; Stripe's reserve 152px on a laptop
   assert.match(css, /--btn: 52px; --btn-tall: 64px; --r: 10px;/);
   assert.match(css, /@media \(min-width: 761px\) \{ \.tp-card-spot \{ min-height: 152px; \} \}/);

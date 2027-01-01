@@ -376,15 +376,15 @@ async function minute(browser, engine, size, stage) {
     await limit(100); await go('#big-play'); await spent(c.spent + 1); await go('#play');
     await p.waitForFunction(() => /nothing more is charged/i.test(document.querySelector('.w-stopped').innerText)); c = await sums('stopped');
     await p.waitForTimeout(1500); need((await sums('later')).spent === c.spent, 'charged after Stop'); await looks('stopped');
-    if (size === 'window') { await p.waitForTimeout(11_000); need(await p.locator('.w-btns .btn:has-text("Give to")').isVisible().catch(() => false), 'it left with sats still in the wallet (Rajesh, 29 Dec)'); }
+    if (size === 'window') { await p.waitForTimeout(11_000); need(await p.locator('.w-btns .btn:has-text("Tip the rest")').isVisible().catch(() => false), 'it left with sats still in the wallet (Rajesh, 29 Dec)'); }
     const [theirs] = await Promise.all([ctx.waitForEvent('page'), go('.w-btns .btn.primary')]);
     await p.locator('.w-out').waitFor(); const note = (await p.locator('.w-out a').getAttribute('href')).split('#token=')[1];
     await theirs.waitForURL(/^https:\/\/wallet\.cashu\.me\/#token=cashu/); await theirs.close(); await looks('out');
-    need((await card()).left === 0 && new RegExp(`${c.left.toLocaleString('en-GB')} sats are on their way`).test(await p.locator('.w-line').innerText()), 'the wallet isn’t empty, or doesn’t say where its sats went');
+    need((await card()).left === 0 && new RegExp(`${c.left.toLocaleString('en-GB')} sats are on their way`).test(await p.locator('.w-line:not(.ty-7)').innerText()), 'the wallet isn’t empty, or doesn’t say where its sats went');
     if (phone) {
       const other = await browser.newContext(); const w = await other.newPage(); await opens(w, `${new URL(p.url()).origin}/wallet.html`, '#receive');
       await w.locator('#receive').click(); await w.locator('#paste-token').fill(note); await w.locator('#paste-go').click(); await w.locator('#status', { hasText: 'added' }).waitFor({ timeout: 30000 }); await other.close();
-      await p.locator('.w-line', { hasText: 'moved to your own wallet' }).waitFor();
+      await p.locator('.w-line:not(.ty-7)', { hasText: 'moved to your own wallet' }).waitFor();
     } else await go('.w-out .linkish');
     // His three phones (the page with its paper ticket, the show, the mod's); then theirs, at their own price.
     const phones = async (name, names, words) => {

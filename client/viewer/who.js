@@ -9,9 +9,14 @@ export const byTheMinute = ({ show, ticket, mod }) => show.stream.mode === 'pay'
 export const otherCounts = ({ as, show, ticket, mod }) => !ticket && !mod && (as === 'home' ? ['ticket', 'pay'].includes(show.stream.mode) : sellsWhole(show));
 
 // The page they belong on: 'ticket', 'room' (the gig's plain link), 'home' (watching online), or '' for here.
+// Once the night's over, the goodbye, the replay and what's left are on the side they watched from: here, there: what this browser has on
+// this side and on the other (left.js stakeIn). Sats first, then the ticket (its replay is free), then having watched.
 // stage: the server's word. other: this browser's other pass holds a ticket. framed: Show Time's and the Mod page's pictures of it.
-export function whereTo({ as, show, stage, live, today, ticket, other, mod, framed }) {
-  if (stage === 'closed') return ''; // the goodbye and the replay are here
+export function whereTo({ as, show, stage, live, today, ticket, other, mod, framed, here = 0, there = 0 }) {
+  if (stage === 'closed') {
+    if (ticket || mod || framed || show.stream.mode === 'off' || (as === 'home' && !show.ticket.on)) return '';
+    return there > here || (other && here < 2) ? (as === 'home' ? 'room' : 'home') : '';
+  }
   if (ticket) return !framed && stage === 'doors' && !live && show.date && show.date !== today ? 'ticket' : ''; // bought ahead: the ticket is the page until the day
   if (mod) return '';
   const both = sellsBoth(show); // two prices to choose from (ww01): they come first, and By the minute opens this page once it's on
@@ -45,14 +50,13 @@ export function countParts(left) {
 // A name too long for one line beside its place gets lines of its own (watch.css .w-who.long; the server draws it so too).
 export const longName = (name) => String(name || '').length > 18;
 
-// ---- After End night, with a replay (again.js).
+// ---- After End night, with a replay (again.js): the button's words and the line beside it.
 const pounds = (pence) => `£${(pence / 100).toFixed(2).replace(/\.00$/, '')}`;
-// What the picture says. mine: a ticket's, or paid for. Its last day is the UK's.
-export function replayWords({ replay: r, mine, artist = '' }) {
+// mine: a ticket's, or paid for. seen: they watched the show. Its last day is the UK's.
+export function replayWords({ replay: r, mine, seen = true, artist = '' }) {
   if (!r) return null;
-  if (r.state !== 'on') return { gone: true, title: 'The replay has gone', small: r.state === 'deleted' ? `${artist || 'The artist'} took it down.` : 'Replays stay for 7 days.' };
-  const until = dayLong(new Date(r.until).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }));
-  if (mine) return { mine: true, small: `Yours to watch twice, until ${until}.` };
-  // UK reg 37 (session 83): digital content keeps 14 days to cancel unless the fan agrees it starts at once.
-  return { title: 'Watch it again', press: `Watch · ${r.price.toLocaleString('en-GB')} sats`, cash: r.pence ? ` · ${pounds(r.pence)}` : '', small: `Twice through, until ${until}. It starts at once, so you can’t cancel it.` };
+  if (r.state !== 'on') return { small: r.state === 'deleted' ? `${artist || 'The artist'} took the replay down.` : 'The replay has gone.' };
+  const until = `Until ${new Date(r.until).toLocaleDateString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'long' })}`;
+  const press = seen ? 'Watch it again' : 'Watch it';
+  return mine ? { mine: true, press, cost: '', small: until } : { press, cost: ` · ${r.price.toLocaleString('en-GB')} sats${r.pence ? ` · ${pounds(r.pence)}` : ''}`, small: `${until}. No refunds.` };
 }

@@ -61,6 +61,8 @@ export async function modCount(at = Date.now()) {
 // A link in a message: http(s), www., or a bare name.tld. Guests may not post one; mods may.
 const LINK = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|uk|me|app|xyz|link|ly|gg|tv|fm|shop|store|info|biz|music|band|live|events?)\b(?:\/\S*)?/i;
 export const hasLink = (text) => LINK.test(String(text || ''));
+// The artist's pinned line once the night's over (ty01b): only one with a link in it. words: this gig has comments at all.
+export const pinStays = ({ words, pin }) => (words && hasLink(pin) ? pin : '');
 
 // Slow mode: one message every 30 s per guest instead of every 10 s. Mods are never slowed. A mod turns it on or off;
 // since session 55c a busy chat also turns it on by itself (BUSY free guest messages in a minute), and it goes off

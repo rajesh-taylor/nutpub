@@ -155,6 +155,7 @@ function askTicket() {
   $('keep-watching').textContent = `Watch online · ${reads(show.online?.price || 0)}`;
   $('free-over').hidden = false;
 }
+let inReplay = false; // what's playing, or played last, is the replay (again.js)
 let minutePrice = 0; // the price on the page when Play was pressed: never more, without another press
 async function playLive(rp = false, back = false) {
   minutePrice = show.stream.perMinute;
@@ -165,6 +166,7 @@ async function playLive(rp = false, back = false) {
   v.volume = volume;
   if (!Hls?.isSupported()) return say(T.noLive);
   const mine = ++run;
+  inReplay = rp;
   v.play().catch(() => {}); // in the tap itself, or the sound stays off; the picture comes once it's paid for
   document.body.classList.add('live-video');
   controls(true);
@@ -190,7 +192,7 @@ async function playLive(rp = false, back = false) {
         hls.on(Hls.Events.ERROR, (_, e) => { if (e.fatal && mine === run) stop(cut ? cutLine(paying()) : held ? BEING_PAID : T.liveLost, cut || held); });
         hls.loadSource(reply.url);
         hls.attachMedia(v);
-        v.play().then(() => v.classList.add('on')).catch(() => say(T.tapVideo));
+        v.play().then(() => v.classList.add('on')).catch((e) => (rp ? say(T.tapVideo) : refused(e, mine)));
       }
     } catch (e) {
       if (/insufficient|not enough|balance/i.test(e.message)) { if (counted()) stop('', false, 'empty'); else stop(T.empty); break; }
@@ -234,18 +236,17 @@ async function payReplay() {
   return true;
 }
 async function play() {
+  letGo(); // in the press itself, before anything is waited for: Add sats may come first, and then the film starts by itself
   if (replaying() && !(await buyReplay())) return;
   if (replaying() && replay.recorded) return playLive(true);
   if (liveOn && !replaying()) { if (counted() && freeLeft() <= 0 && (await noSats())) return; return playLive(); }
   if (!film && !replaying()) return; // the stream has just gone: nothing in its place (sp01b)
   const ac = unlockAudio();
-  // A demo's (dg01e2): both videos in the press itself, whichever press it was. Safari lets the second one start ten seconds on
-  // only if a press has touched it.
-  if (TRY) for (const v of vids) { v.play().catch(() => {}); v.pause(); }
   if (counted() && (await noSats())) return; // nothing to pay with: the card says so, and Add sats is the next press
   if (TRY && next >= clip) next = 0; // it had come to its end: from the top
   turn = vids[0].classList.contains('on') ? 1 : 0; // the picture it stopped on stays until the new one moves
   const mine = ++run;
+  inReplay = replaying();
   startingAs(true);
   controls(true);
   watchSound(ac);
@@ -322,11 +323,14 @@ async function refilled(mine, startAt) {
   }
   return playing && mine === run;
 }
-// A press that plays later, once sats are in (again.js): the sound and both videos are let go now, or Safari wants another press.
+// Safari lets a video start by itself only if a press has touched it: once its sats are in, or ten seconds on, when the second one takes
+// over. So every press on Play touches both, and the sound. Without it a fan paid, and heard it, with no picture (Rajesh, 1 Jan, Safari).
 export function letGo() {
   unlockAudio();
   for (const v of vids) { v.play().catch(() => {}); v.pause(); }
 }
+// The browser won't start the picture without a press: nobody pays for one they can't see. It stops, and Play is the next press.
+const refused = (e, mine) => { if (mine !== run) return; if (pays() && e?.name === 'NotAllowedError') stop(); else say(T.tapVideo); };
 // After Add sats, by itself, but only where the browser lets the sound start without a press (an iPhone back from its wallet app may
 // not): true if it's on, or Play is the next press (watch.js).
 export async function goOn() {
@@ -369,7 +373,7 @@ async function picture(n, startAt, mine) {
         v.classList.add('on');
         other.classList.remove('on');
         started(mine);
-      }).catch(() => { if (mine === run) say(T.tapVideo); started(mine); }); // stopped in that very moment: nothing to tap
+      }).catch((e) => { refused(e, mine); started(mine); }); // stopped in that very moment: nothing to tap
     };
     const ms = (startAt - ctx.currentTime) * 1000;
     if (ms > 0) setTimeout(go, ms); else go();
@@ -409,7 +413,7 @@ function stop(why, stays = false, ended = false) { // stays: the line is there u
   const line = why || (!pays() ? '' : wasLive ? T.paused : T.stopped);
   const at = run;
   const still = pays() && !why && owed.busy();
-  const now = (text, how) => { say(WATCH && !why ? '' : text, false, stays || how === 'stopping' ? Infinity : 0); if (WATCH) stopIs(why === T.noSound ? null : how, !pays()); };
+  const now = (text, how) => { say(WATCH && !why ? '' : text, false, stays || how === 'stopping' ? Infinity : 0); if (WATCH) stopIs(why === T.noSound ? null : how, !pays(), inReplay && replaying()); };
   now(still ? T.stopping : line, still ? 'stopping' : ended === 'limit' || ended === 'empty' ? ended : ended || why ? 'end' : 'stopped');
   if (still) owed.clear().then(() => { if (at === run) now(line, 'stopped'); });
   if (why && why !== T.noSound) TRY?.cut();
@@ -544,20 +548,24 @@ export function playerStart3() {
   $('ov-btc').onclick = () => { unlockAudio(); ownForm($('own-form').hidden); };
   sideways.addEventListener('change', () => { sidewaysOut = false; layout(); });
   layout();
+  let opening = false;
   $('full').onclick = () => {
     if (sideways.matches && !wantFull) { sidewaysOut = !sidewaysOut; layout(); return; }
     wantFull = !document.body.classList.contains('full');
     if (!wantFull && sideways.matches) sidewaysOut = true; // one press and it's out, on a phone held sideways too
     const doc = document.documentElement;
     const asked = wantFull && (doc.requestFullscreen || doc.webkitRequestFullscreen)?.call(doc);
-    asked?.catch?.(() => {});
+    // Pressed out while it was still opening (a double click): it's shut as soon as it's open, or the browser would stay full with the small page in it.
+    opening = !!asked?.then;
+    const open = () => { opening = false; if (!wantFull && document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
+    asked?.then?.(open, open);
     if (!wantFull && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     layout();
     // A wide film on a phone held upright: turned on its side. Android turns the whole page; an iPhone can't, so it's drawn that way (full.js).
     if (WATCH && wantFull && innerWidth < innerHeight && document.body.dataset.shape !== 'tall' && matchMedia('(pointer: coarse)').matches) asked?.then?.(() => screen.orientation?.lock?.('landscape'))?.catch?.(() => {});
   };
   document.addEventListener('fullscreenchange', () => {
-    if (!document.fullscreenElement && wantFull) { wantFull = false; layout(); } // left with Esc or the back gesture
+    if (!document.fullscreenElement && wantFull && !opening) { wantFull = false; layout(); } // left with Esc or the back gesture
   });
   // Esc goes back where the browser has no real full screen (the page alone fills the window).
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && wantFull && !document.fullscreenElement) { wantFull = false; layout(); } });

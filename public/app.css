@@ -102,6 +102,7 @@ body.setup .wordmark, body.setup .tag { text-align: center; }
 .big small { font-size: .35em; color: var(--cream); letter-spacing: .1em; }
 .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin: 20px 0; }
 body.wallet .buttons { gap: 10px; }
+body.wallet .more-left { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; margin: 18px 0 0; }
 body.wallet .buttons .btn { padding-left: 12px; padding-right: 12px; }
 /* Cream, not grey: venues are dark rooms. */
 .notes { text-align: left; color: var(--cream); font-size: 16px; padding-left: 1.2em; margin: 28px 0 0; }

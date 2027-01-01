@@ -6,7 +6,7 @@ import { current, showOf, calledOff, publicShow, opensAt, stageNow, pollEvery, g
 import { liveNow, freeUntil, isStopped } from './live.js';
 import { houseOf } from './house.js';
 import { json, body, now } from './http.js';
-import { modOf, modSeen } from './mods.js';
+import { modOf, modSeen, pinned, pinStays } from './mods.js';
 import { chatSince, topTippers } from './messages.js';
 import { heldBy } from './tickets.js';
 import { counts } from './door-list.js';
@@ -73,7 +73,8 @@ export function mountTick(route, crew) {
   // After End night (pr01, session 75) the night's chat, pin, tips total, goals' progress and top tippers (with the
   // artist's Lightning address) go to the artist and their producer only (the setup key: Cellar's goal bar), never to a
   // stranger, for the 7 days the night is kept. Show Time reads the chat from /api/admin/chat. Sp01: a fan with a ticket, or who bought
-  // the replay, reads the chat and the goal beside it; never the pinned line, nor the top tippers.
+  // the replay, reads the chat and the goal beside it; never the top tippers. The pinned line stays for everybody when it has a link in
+  // it (ty01b): one without was about the night, and goes with it (mods.js pinStays).
   const HUSHED = { messages: [], deleted: [], tipped: 0, goals: [], thanks: '', pin: '', slow: false };
   route('GET', '/api/tick', async (c) => {
     const q = c.url.searchParams;
@@ -89,6 +90,6 @@ export function mountTick(route, crew) {
       q.get('mod') ? modOf(c) : undefined, isStopped(), q.get('house') ? houseOf(c) : undefined, // a mod's page asks: still a mod? (Remove signs them out at once, session 55b)
     ]);
     if (mod) await modSeen(); // a mod is on: on a free stream, free comments open (session 55c)
-    return json({ stage, live, replay, opensAt: opensAt(show), freeUntil: await freeUntil(show, stage, live), now: Date.now(), every: pollEvery({ live, date: show.date, stageAt }), ...chat, ...(closed && !ours ? { pin: '' } : {}), updated, ...(q.get('shown') === updated ? {} : { show: publicShow(show) }), ...(door ? { door } : {}), ...(top ? { top, lightning: show.lightning || '' } : {}), ...(mod === undefined ? {} : { mod: !!mod }), ...(house === undefined ? {} : { house: !!house }), ...(stopped ? { stopped } : {}) }); // the TV page: the artist's own Lightning address under its QR (session 45)
+    return json({ stage, live, replay, opensAt: opensAt(show), freeUntil: await freeUntil(show, stage, live), now: Date.now(), every: pollEvery({ live, date: show.date, stageAt }), ...chat, ...(closed && !ours ? { pin: pinStays({ words: show.comments !== false, pin: await pinned() }) } : {}), updated, ...(q.get('shown') === updated ? {} : { show: publicShow(show) }), ...(door ? { door } : {}), ...(top ? { top, lightning: show.lightning || '' } : {}), ...(mod === undefined ? {} : { mod: !!mod }), ...(house === undefined ? {} : { house: !!house }), ...(stopped ? { stopped } : {}) }); // the TV page: the artist's own Lightning address under its QR (session 45)
   });
 }

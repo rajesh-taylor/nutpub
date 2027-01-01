@@ -1,6 +1,7 @@
 // Full screen on the new show page (dg01e4; drawn in dg01e, pictures 5, 6 and 9): the film fills the screen, the comments float up
 // its right side, one press hides them, and the goal's line is along the foot beside the comment row. They're the page's own
-// parts, moved over the picture and back again, so nothing written is lost on the way. Looks: public/watch.css.
+// parts, moved over the picture and back again, so nothing written is lost on the way. The wallet never comes: a full screen may be a TV,
+// with a room looking at it (Rajesh, 31 Dec). Looks: public/watch.css.
 import { $ } from './base.js';
 import { el } from './nostr-sign-in.js';
 import { comments } from './watch.js';
@@ -59,16 +60,7 @@ export function fullIs(now) {
   over.hidden = !on;
   for (const [part, to] of parts()) goes(part, on ? to : null);
   fit();
-  purseIs(b.classList.contains('stopped'));
   comments.settle();
-}
-// Stopped in full screen with sats in the wallet: the wallet comes over the film too, so moving them is one press away.
-let had = false;
-export function purseIs(stopped, has = had) {
-  had = stopped && has;
-  const out = on && had;
-  goes(document.querySelector('.w-purse'), out ? over : null);
-  b.classList.toggle('purse-out', out);
 }
 // The strip stays while somebody's using it (player.js wake).
 export const busyFull = () => on && (b.classList.contains('stopped') || (!b.classList.contains('hush') && (b.classList.contains('tipping') || !!$('say-text').value || !!over.querySelector('.cardbox, .f-foot:hover'))));

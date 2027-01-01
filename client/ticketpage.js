@@ -18,6 +18,7 @@ import { bitcoinStart, resumeBitcoin } from './ticketpage/bitcoin.js';
 import { drawCards, cardsStart, paidLine } from './ticketpage/cards.js';
 import { keepStart } from './ticketpage/keep.js';
 import { twoStart } from './ticketpage/two.js';
+import { leftStart } from './ticketpage/left.js';
 
 // The gig, this browser's pass and what it holds (ticketpage/base.js), then the picture and the facts (ticketpage/gig.js), are
 // there before this file runs. Each part below starts at the very spot its lines stood in when it was one file (se27).
@@ -149,6 +150,7 @@ freeStart();
 keepStart(); // the ticket in a passkey
 twoStart(); // somebody's ticket link on a phone that has a ticket
 
+leftStart(fitHero);
 render();
 if (!PREVIEW) { resumeCard(); resumeBitcoin(); }
 // Opened by the scan on a laptop's page (tp09): that was the asking. Once only: the address forgets it, so a reload, a

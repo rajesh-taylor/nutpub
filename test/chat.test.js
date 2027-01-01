@@ -327,3 +327,22 @@ test('the replay: a ticket or the replay bought reads the comments, a stranger o
   await db(async () => kv.set('replay', { ...(await kv.get('replay')), until: new Date(Date.now() - 1000).toISOString() })); // its days are up
   for (const p of [ticket, bought]) assert.deepEqual((await reads(p)).messages, []);
 });
+
+// ty01b: a link stays up after the show, for whoever opens the page: a stranger too, with a replay on or none. Without one it was about the night.
+test('after End night the pinned line stays when it has a link in it, for a stranger too; one without goes', async () => {
+  const p = await newPass();
+  const pinIs = async (text) => db(() => kv.set('pin', text));
+  const reads = async (who) => fan('GET', '/api/tick?after=0', null, who);
+  for (const replay of [{ mode: 'on', price: 500, fiat: null }, { mode: 'off' }]) {
+    await setShow({ stream: { mode: 'ticket' }, online: { price: 9000, fiat: null }, replay });
+    await db(async () => { await kv.set('stage', 'closed'); await kv.set('replay', { start: '', ended: new Date().toISOString(), until: new Date(Date.now() + 5 * 864e5).toISOString(), recorded: false, deleted: replay.mode === 'off' ? 'x' : null }); });
+    for (const who of [{ 'X-Pass': p }, {}]) {
+      await pinIs('Next gig: longy.com/tour'); assert.equal((await reads(who)).pin, 'Next gig: longy.com/tour');
+      await pinIs('Merch by the bar'); assert.equal((await reads(who)).pin, '');
+      await pinIs('thenutpub.com'); const t = await reads(who); assert.equal(t.pin, 'thenutpub.com'); assert.deepEqual([t.messages, t.tipped, t.goals], [[], 0, []]); // and nothing else with it
+      await pinIs(''); assert.equal((await reads(who)).pin, '');
+    }
+  }
+  await setShow({ comments: false }); await db(() => kv.set('stage', 'closed')); await pinIs('longy.com'); // no comments on this gig: it was never on the page
+  assert.equal((await reads({})).pin, '');
+});

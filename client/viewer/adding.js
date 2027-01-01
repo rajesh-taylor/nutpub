@@ -47,7 +47,8 @@ export function paperOf({ eye, onclick = () => {} }) {
 export function adder({ player, under, eye, wallet, minutes: byMinute, most = () => Infinity, rate, cost, fees, toEnd, cash, left, test, mint, phone, inTab, landed, moved = () => {}, paste: paste_ = (text) => wallet.paste(text) }) {
   let minutes = byMinute(); let S = stepOf(minutes); let need = 0; // need: sats for one thing, the replay, whatever the night costs a minute
   const TIPS = 5000;
-  let box = null; let keep = null; let done = null; let held = false; let kind = 'end'; let custom = S.first; let end = 0; let request = ''; let said = null; let adding = false;
+  let box = null; let keep = null; let done = null; let held = false; let kind = 'end'; let custom = S.first; let end = 0; let request = ''; let onShow = ''; let said = null; let adding = false;
+  let handed = false; let going = 0; // the invoice on show was opened in a wallet, or copied; sats on their way in, Add sats closed or not
   const units = () => (kind === 'custom' ? custom : minutes ? end : need || TIPS);
   const worth = () => (minutes ? Math.min(units() * cost(), Math.max(1, most())) : units());
   const leftWords = (m) => (m < 1 ? 'Under a minute left' : `About ${m} minute${m === 1 ? '' : 's'} left`);
@@ -61,12 +62,18 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
   const poke = () => { if (!document.hidden) keep?.poke(); }; // back from the wallet app
   function watching(show) {
     request = '';
-    keep = invoices({ wallet: test ? forShow : wallet, landed: (s) => arrive(s), show: (x, e) => { request = x ? x.request : ''; show(x, e); } });
+    keep = invoices({ wallet: test ? forShow : wallet, landed: (s) => arrive(s), show: (x, e) => { request = x ? x.request : ''; onShow = x?.id || ''; show(x, e); } });
     keep.ask(worth());
     document.addEventListener('visibilitychange', poke); addEventListener('focus', poke);
   }
+  // Closed: whoever scanned it may have paid a moment ago, so the mint is asked before anybody's told they've finished (finished.js), and
+  // a few times when it's known to be in their wallet. One that lands later still does, and takes the thanks away by itself.
+  const during = async (job) => { going += 1; try { return await job; } finally { going -= 1; moved(); } };
+  const late = async (id, times) => { for (let i = 1; !(await wallet.topupDone(id).catch(() => false)) && i < times; i += 1) await new Promise((r) => setTimeout(r, 2000)); };
   function shut(sats = 0) {
     if (!box) return;
+    if (!sats && onShow && !test) during(late(onShow, handed ? 4 : 1));
+    handed = false;
     keep?.close(); keep = null;
     document.removeEventListener('visibilitychange', poke); removeEventListener('focus', poke);
     const b = box; box = null; held = false; adding = false;
@@ -91,7 +98,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
     const sats = worth(); const mine = box; const was = [...b.childNodes];
     b.disabled = true; b.replaceChildren(el('b', { textContent: 'Adding…' }));
     let ok = false;
-    try { const { id } = await wallet.topup(sats); for (let i = 0; i < 40 && !ok; i += 1) { ok = await wallet.topupDone(id); if (!ok) await new Promise((r) => setTimeout(r, 750)); } } catch {}
+    await during((async () => { const { id } = await wallet.topup(sats); for (let i = 0; i < 40 && !ok; i += 1) { ok = await wallet.topupDone(id); if (!ok) await new Promise((r) => setTimeout(r, 750)); } })().catch(() => {}));
     if (box !== mine) return; // shut meanwhile: the wallet has them all the same
     adding = false; b.disabled = false;
     if (ok) return arrive(sats);
@@ -128,7 +135,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
     const show = () => { clearTimeout(t); ways.replaceChildren(way('copy', 'Copy', 'Any wallet', copy), way('paste', 'Paste sats', 'Cashu wallet', paste), ...(onQr ? [way('qr', 'QR', 'Another phone', onQr)] : [])); };
     async function copy() {
       if (!request) return;
-      try { await navigator.clipboard.writeText(request); } catch { return ways.firstElementChild.replaceWith(el('p', { className: 'did not', role: 'status' }, icon('copy'), words('Can’t copy here', 'Scan it instead'))); }
+      try { await navigator.clipboard.writeText(request); handed = true; } catch { return ways.firstElementChild.replaceWith(el('p', { className: 'did not', role: 'status' }, icon('copy'), words('Can’t copy here', 'Scan it instead'))); }
       ways.firstElementChild.replaceWith(did('Copied', 'Paste in your wallet'));
       clearTimeout(t); t = setTimeout(() => ways.querySelector('.did') && show(), 5000);
     }
@@ -140,7 +147,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
     async function land(text) {
       const mine = box;
       clearTimeout(t); ways.replaceChildren(el('p', { role: 'status' }, icon('paste'), words('Adding…', 'One moment')));
-      const { sats, no } = await paste_(text).catch(() => ({ no: 'signal' }));
+      const { sats, no } = await during(paste_(text).catch(() => ({ no: 'signal' })));
       if (box !== mine) return; // shut meanwhile: in the wallet, if they were good
       if (!sats) return field(PASTE[no] || PASTE.bad);
       ways.replaceChildren(did(`${n(sats)} sats`, 'Yours to spend here'));
@@ -160,7 +167,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
   }
 
   function onFilm(words) {
-    const { paper, turn, put } = paperOf({ eye, onclick: test ? (e) => { e.preventDefault(); testSats(go); } : undefined });
+    const { paper, turn, put } = paperOf({ eye, onclick: test ? (e) => { e.preventDefault(); testSats(go); } : () => { handed = true; } });
     const { read, keys } = amountPart(() => { turn(); keep.ask(worth()); });
     const go = test ? el('button', { type: 'button', className: 'btn primary', onclick: () => testSats(go) }, el('b', { textContent: 'Add test sats' })) : null;
     said = el('h3', { className: 'of-why', textContent: words });
@@ -174,7 +181,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
   // A phone's Wallet tab: Open my wallet first, and the QR behind a press, for a wallet on another phone.
   function inCard() {
     inTab();
-    const { paper, turn, put } = paperOf({ eye });
+    const { paper, turn, put } = paperOf({ eye, onclick: () => { handed = true; } });
     const { read, keys } = amountPart(() => { turn(); go.removeAttribute?.('href'); keep.ask(worth()); });
     const go = test ? el('button', { type: 'button', className: 'btn primary', onclick: () => testSats(go) }, el('b', { textContent: 'Add test sats' }))
       : el('a', { className: 'btn primary', onclick: () => opening(go) }, el('b', { textContent: 'Open my wallet' }));
@@ -184,7 +191,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
     under.append(card);
     watching((x, e) => { put(x?.request); if (test) return; if (x) go.href = `lightning:${x.request}`; else go.removeAttribute('href'); go.firstElementChild.textContent = x ? 'Open my wallet' : offWhy(e); });
   }
-  const opening = (a) => { const b = a.querySelector('b'); const was = b.textContent; if (!a.hasAttribute('href')) return; b.textContent = 'Opening your wallet…'; setTimeout(() => { if (b.isConnected) b.textContent = was; }, 4000); };
+  const opening = (a) => { const b = a.querySelector('b'); const was = b.textContent; if (!a.hasAttribute('href')) return; handed = true; b.textContent = 'Opening your wallet…'; setTimeout(() => { if (b.isConnected) b.textContent = was; }, 4000); };
   // On a picture too small for the QR: why, and one press.
   function onPicture(words) {
     kind = 'end';
@@ -203,6 +210,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
 
   return {
     get on() { return !!box; },
+    get out() { return going > 0; }, // a payment that hasn't landed yet
     // words: why it's asked, or it says so itself. hold: Play was pressed, so the film goes on when they land. The sats added, or 0: shut.
     // need: offered first, in place of the usual amount.
     open(words = '', { hold = false, need: wants = 0 } = {}) {

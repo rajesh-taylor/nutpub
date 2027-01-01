@@ -13,12 +13,13 @@
     <h1 class="wordmark">THE NUTPU<span class="nb" aria-hidden="true">₿</span><span class="sr">B</span></h1>
     <p class="role fan" id="role">Fan wallet</p>
     <p class="big"><span id="balance">…</span> <small>sats</small></p>
-    <!-- Move to Cashu.me (as on Takings): the whole wallet as one note, handed over after the # (never sent to a server). -->
+    <!-- Move to my own wallet (Cashu.me, as on Takings): the whole wallet as one note, handed over after the # (never sent to a server). -->
     <div class="move" id="move" hidden>
-      <button type="button" class="btn primary move-go" id="cashu-me">Move to Cashu.me</button>
-      <p class="move-note">Cashu.me asks to add the test mint: say yes.</p>
+      <button type="button" class="btn primary move-go" id="cashu-me">Move to my own wallet</button>
+      <p class="move-note">In Cashu.me, say yes to the test mint, then Receive.</p>
     </div>
-    <p class="buttons"><a class="btn" href="/" id="back">← Back to set</a><button class="btn" id="home" hidden>Move sats out</button><button class="btn" id="receive" hidden>Receive ecash</button></p>
+    <p class="more-left" id="more-left" hidden><span id="more-words"></span> <button type="button" class="btn" id="more-show">Show them</button></p>
+    <p class="buttons"><a class="btn" href="/" id="back">← Back to set</a><button class="btn" id="home" hidden>Copy the sats</button><button class="btn" id="receive" hidden>Receive ecash</button></p>
     <!-- Receive ecash: a note from any Cashu wallet (Minibits, cashu.me), into this one. Same mint only. -->
     <div class="paste" id="paste" hidden>
       <textarea id="paste-token" rows="3" placeholder="Paste a note here (cashuB…)" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Ecash note to receive"></textarea>
@@ -31,9 +32,8 @@
     <p class="status" id="status" role="status"></p>
     <ul class="notes" id="where-note" hidden>
       <li>Your sats live in this browser, at <b id="where"></b>.</li>
-      <li>Closing the tab is fine. Clearing your browsing data, a private window, another browser or phone,
-        or (on iPhone) 7 days without a visit lose them.</li>
-      <li><b>Move them out first.</b></li>
+      <li>Move them within 7 days.</li>
+      <li>For private browser windows, move them now before closing the window.</li>
     </ul>
   </main>
   <script type="module" src="/js/wallet-page.js"></script>

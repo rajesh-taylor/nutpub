@@ -15,8 +15,8 @@ import { pounds } from './received.js';
 import { goalStart, goalPlus } from './goal.js';
 import { glide } from './glide.js';
 import { WHISTLE, PIN } from './pints.js';
-import { walletHas, drawTaps } from './tiprow.js';
-import { fullStart, purseIs, filmSays } from './full.js';
+import { walletHas, drawTaps, cardGoing } from './tiprow.js';
+import { fullStart, filmSays } from './full.js';
 import { capped, budget, setBudget, buying, playing, goOn, limitWith, leaveFull } from './player.js';
 import { YOURS as ALL, amount, countWords, limitFrom } from './count.js';
 import { moveOut, CASHU_ME } from './moveout.js';
@@ -25,6 +25,10 @@ import { DEMO_WORDS as W } from '../demo.js';
 import { costOf, restOf, endsAt, toTheEnd, minutesLeft, lowAt } from '../topping.js';
 import { adder } from './adding.js';
 import { leftover } from './leftover.js';
+import { kept, oneAtATime } from '../paying.js';
+import { markLeft, nightKey } from '../left.js';
+import { stillPaying, cardSays, cardIs } from './finished.js';
+import { finish, thanks, saw } from './again.js';
 
 const NARROW = matchMedia('(max-width: 759px)');
 const plain = (n) => Number(n).toLocaleString('en-GB');
@@ -53,19 +57,32 @@ function purse() {
   part.big = el('b', { className: 'w-big' });
   part.small = el('small');
   part.line = el('p', { className: 'w-line', role: 'status' });
-  part.move = b('Move sats out', async () => { if (REAL) return sendOut(); await during(move()); if (over && !spare) TRY?.moved(); });
+  part.move = b(MOVE, async () => { if (REAL) return sendOut(); await during(move()); if (over && !spare) TRY?.moved(); });
+  part.hide = el('button', { type: 'button', className: 'linkish', textContent: 'Hide', ariaLabel: 'Hide what’s in the wallet', onclick: () => hideIt(true) });
+  part.show = b('Show them', () => hideIt(false));
   part.add = b('Add sats', () => during(addSats()));
-  part.give = b(`Give to ${show.artist}`, () => remains.give());
+  part.give = b('Tip the rest', () => remains.give());
   part.skip = el('button', { type: 'button', className: 'linkish w-skip', textContent: W.on, hidden: true, onclick: () => TRY.now() }); // neither: the way on, while it waits
-  part.move.hidden = part.give.hidden = true; // until the wallet says there's something in it
+  part.move.hidden = part.give.hidden = part.hide.hidden = part.show.hidden = true; // until the wallet says there's something in it
   part.keep = el('button', { type: 'button', className: 'btn giving', hidden: true, onclick: () => remains.keep() }, el('span'));
   part.tipped = el('b');
   part.row = el('p', { className: 'w-row', hidden: !byMinute }, el('span', { textContent: 'Tipped tonight' }), part.tipped);
   part.card = el('section', { className: 'w-card w-purse', ariaLabel: 'Your wallet' },
-    el('div', { className: 'w-top' }, el('h2', { textContent: 'Your wallet' }), el('span', { className: 'w-cur', role: 'group', ariaLabel: 'Show amounts in' }, part.sats, part.cash)),
-    el('p', { className: 'w-sum' }, part.big, ' ', part.small), ...(byMinute ? [counts()] : []), part.line, el('div', { className: 'w-btns' }, part.add, part.move, part.give, part.keep), ...(REAL ? [outNow()] : []), part.skip, part.row);
+    el('div', { className: 'w-top' }, el('h2', { textContent: 'Your wallet' }), el('span', { className: 'ty-two' }, part.hide, part.cur = el('span', { className: 'w-cur', role: 'group', ariaLabel: 'Show amounts in' }, part.sats, part.cash))),
+    part.sum = el('p', { className: 'w-sum' }, part.big, ' ', part.small), ...(byMinute ? [counts()] : []), part.line, part.seven = el('p', { className: 'w-line ty-7', hidden: true }), el('div', { className: 'w-btns' }, part.add, part.move, part.give, part.keep, part.show), ...(REAL ? [outNow()] : []), part.skip, part.row);
   return part.card;
 }
+const MOVE = 'Move to my own wallet';
+// Hide (ty01b): only that there are sats, on the card and on its tab, in this browser until Show them. For a laptop with a room behind it.
+const HID = `nutpub-hide${KEEP}`;
+let shy = false; try { shy = !!localStorage.getItem(HID); } catch {}
+function hideIt(on) {
+  shy = on;
+  try { if (on) localStorage.setItem(HID, '1'); else localStorage.removeItem(HID); } catch {}
+  drawWallet();
+  (on ? part.show : part.hide).focus({ preventScroll: true });
+}
+addEventListener('storage', (e) => { if (e.key === HID) { shy = !!e.newValue; drawWallet(); } });
 const during = (job) => (TRY ? TRY.during(job) : job); // a demo's last page waits for it (wayon.js)
 // £, and pressed again, $ and then €, as the page has always had.
 const CASH = ['gbp', 'usd', 'eur'];
@@ -95,7 +112,9 @@ export function walletIs(n, now = false, most = n) {
   if (have === null) delete part.line?.dataset.said; // it had said it wouldn't open
   have = n;
   spare = most;
-  if (more) { said(''); if (!over) word.replaceChildren(); }
+  if (!TRY) markLeft(KEEP, spare, nightKey(show), health.mint.url);
+  if (n) hadIs(true);
+  if (more) said('');
   drawWallet();
   walletHas(n);
 }
@@ -104,9 +123,21 @@ export const walletHolds = (n) => have !== null && spare >= n; // the mint's cha
 export function endedIs(on, all) {
   if (ended === on && theirs === (on && all)) return;
   ended = on; theirs = on && all;
-  if (part.count) part.count.hidden = on;
   drawWallet();
 }
+// Sats in here tonight, kept for whoever opens the page again afterwards: their card stays, and nobody else has one.
+const HAD = `nutpub-tonight${KEEP}`;
+let held = false; try { held = localStorage.getItem(HAD) === nightKey(show); } catch {}
+function hadIs(on) { if (held === on || TRY) return; held = on; try { localStorage.setItem(HAD, nightKey(show)); } catch {} }
+function hasCard() {
+  if (!part.card) return;
+  const is = have === null ? !ended || held : cardIs({ over: ended, sats: !!have, note: !!out?.note, had: held });
+  part.card.hidden = !is;
+  document.body.classList.toggle('ty-none', !is);
+}
+// What finished.js asks, for the last screen and the thanks (again.js).
+export const restIs = () => ({ how, half, done, enough: canPay(), known: have !== null, sats: !!spare || !!out?.note, here: !!spare, note: !!out?.note, shy,
+  paying: stillPaying({ minute: how === 'stopping' || buying(), tip: remains.state, card: cardGoing(), adding: adds.on || adds.out, kept: kept(`nutpub${KEEP}`) }) });
 // The wallet that won't open: said on its own card, and nothing there to press until it does.
 export function walletShut(text) {
   if (!part.big || have !== null) return;
@@ -118,30 +149,38 @@ const OUT = 'Your sats ran out';
 const lowNow = () => byMinute && playing && !over && freeNow() <= 0 && have !== null && have < restNow() && lowAt(have, minute());
 const leftIs = () => { const m = minutesLeft(have, minute()); return m < 1 ? 'Under a minute left' : `About ${m} minute${m === 1 ? '' : 's'} left`; };
 function drawWallet() {
-  if (!part.big || have === null) return;
+  hasCard();
+  if (!part.big || have === null) return wordIs();
+  const note = !!out?.note; const hid = shy && (!!have || note);
   const money = cash(have).replace(/^(\D)0\.00$/, '$10');
-  part.big.textContent = inFiat() ? money : plain(have);
-  part.small.replaceChildren(inFiat() ? `${plain(have)} sats` : 'sats', ...(!inFiat() && have && money && !money.startsWith('<') ? [el('span', { className: 'w-about', textContent: ` · about ${money}` })] : []));
-  const now = (over || (theirs && !playing)) && !!spare && !ready; // stopped, or over: what's left goes to the artist or home, and that's the next press
+  part.big.textContent = hid ? '' : inFiat() ? money : plain(have);
+  part.small.replaceChildren(hid ? '' : inFiat() ? `${plain(have)} sats` : 'sats', ...(!hid && !inFiat() && have && money && !money.startsWith('<') ? [el('span', { className: 'w-about', textContent: ` · about ${money}` })] : []));
+  const now = (over || (ended && !playing)) && !!spare && !ready && !hid; // stopped, or over: what's left goes to their own wallet or the artist, and that's the next press
   const giving = remains.state === 'giving' || remains.state === 'going';
   part.card.classList.toggle('now', now);
-  part.add.hidden = now || giving || theirs;
-  part.move.hidden = !spare || giving;
-  part.give.hidden = !now || giving || ended || spare < MIN_TIP;
-  part.keep.hidden = !giving;
+  part.card.classList.toggle('ty-hid', hid);
+  part.sum.hidden = part.cur.hidden = hid; part.hide.hidden = hid || (!have && !note); part.show.hidden = !hid;
+  if (part.count) part.count.hidden = ended || hid;
+  part.add.hidden = now || giving || ended || hid;
+  part.move.hidden = !spare || giving || hid;
+  part.give.hidden = !now || giving || spare < MIN_TIP;
+  part.keep.hidden = !giving || hid;
   part.skip.hidden = !TRY || !now || giving;
   part.keep.classList.toggle('going', remains.state === 'going');
   part.move.classList.toggle('primary', now);
   part.add.classList.toggle('primary', byMinute && !ended && freeNow() <= 0 && !spare && !adds.on && !(over && out?.note)); // nothing plays without them
-  if (!part.line.dataset.said) part.line.textContent = now ? YOURS : have || (ended && !theirs) ? '' : theirs ? 'Nothing left in here.' : byMinute ? (out?.note || count.spent ? '' : freeNow() > 0 ? '' : FIRST) : demoCard || cardTipsOn ? 'Tip by card, or add sats to tip in Bitcoin.' : 'Add sats to tip in Bitcoin.';
+  const says = cardSays({ over: ended, sats: hid ? !!have : now, note, shy: hid });
+  if (hid) part.line.textContent = says.line; else part.line.textContent = part.line.dataset.said || (now ? says.line : have ? '' : ended ? 'Nothing left in here.' : byMinute ? (out?.note || count.spent ? '' : freeNow() > 0 ? '' : FIRST) : demoCard || cardTipsOn ? 'Tip by card, or add sats to tip in Bitcoin.' : 'Add sats to tip in Bitcoin.');
   part.line.hidden = !part.line.textContent;
-  $('tab-balance').textContent = have ? (inFiat() ? fiat(have) : plain(have)) : '';
+  part.seven.hidden = !says.seven || giving; if (says.seven && !part.seven.childElementCount) part.seven.append(...says.seven.map((textContent) => el('span', { textContent }))); // once, where the sats are
+  $('tab-balance').textContent = have && !hid ? (inFiat() ? fiat(have) : plain(have)) : '';
   if (byMinute) countIs();
   if (REAL) drawOut();
+  if (hid) { part.out && (part.out.hidden = true); part.move.parentElement.hidden = false; }
   adds.draw();
+  wordIs();
 }
 const FIRST = 'Add sats first, then press Play.'; // by the minute there's no ticket: the wallet pays as it plays
-const YOURS = 'These sats are yours. Move them out before you go.';
 const said = (text) => { part.line.dataset.said = text; part.line.textContent = text; drawWallet(); };
 // What this browser has tipped tonight: its sats, and its card's pounds beside them.
 export function tippedIs(sats, pence) {
@@ -195,7 +234,7 @@ export function wholeSays() {
   part.stops.className = 'c-yours'; part.meter.style.width = '100%';
   part.form.hidden = part.change.hidden = part.low.hidden = true; part.limit.hidden = false;
   filmSays('');
-  if (over) word.replaceChildren();
+  stopText = [];
   ready = !playing && !ended; $('big-play').classList.toggle('next', ready);
   drawWallet();
 }
@@ -205,7 +244,8 @@ export function wholeSays() {
 let out = null; // set in outNow()
 let copied = false; let asking = 0;
 function outNow() {
-  out = moveOut({ wallet, key: `nutpub-note${KEEP}` });
+  out = moveOut({ wallet, key: `nutpub-note${KEEP}`, lock: oneAtATime(`nutpub${KEEP}`, 'note') });
+  addEventListener('storage', (e) => { if (e.key === `nutpub-note${KEEP}`) { out.look(); balance().catch(() => {}); } }); // another tab moved them, or heard they'd landed
   part.again = el('a', { className: 'btn', target: '_blank', rel: 'noopener noreferrer', textContent: 'Open Cashu.me' });
   part.copy = el('button', { type: 'button', className: 'btn', textContent: 'Copy the sats', onclick: async () => {
     try { await navigator.clipboard.writeText(out.note.token); copied = true; said('Copied. Paste them in any Cashu wallet.'); } catch { said('This browser won’t copy. Open Cashu.me instead.'); }
@@ -218,7 +258,7 @@ export const noteOut = () => (!!out?.note && !copied) || (over && !!spare); // a
 function drawOut() {
   const n = out?.note;
   part.out.hidden = !n;
-  const gone = !!n && !have && over; // nothing left to stop; opened again, Add sats is there
+  const gone = !!n && !have && (over || ended); // nothing left to stop; opened again, Add sats is there
   part.move.parentElement.hidden = gone;
   if (part.limit) part.limit.hidden = gone || !part.form.hidden;
   if (!n) return;
@@ -229,6 +269,7 @@ function drawOut() {
     const landed = document.hidden ? 0 : await out.taken(); // said when they're back here to read it
     if (!landed) return drawOut();
     copied = false;
+    if (over) done = 'moved';
     said(`${plain(landed)} sats moved to your own wallet.`);
     if (over && !spare) TRY?.moved();
   }, 2500);
@@ -260,7 +301,7 @@ const addsStart = (under) => adder({
 });
 export const addSats = (words = '', hold = false, need = 0) => adds.open(words, { hold, need });
 // For the replay: what's missing, the mint's charge in it, to the next hundred.
-export const addFor = (price) => addSats(`${plain(price)} sats to watch it again`, true, Math.ceil((price + charge * 2 - (have || 0)) / 100) * 100);
+export const addFor = (price, again = true) => addSats(`${plain(price)} sats to watch it${again ? ' again' : ''}`, true, Math.ceil((price + charge * 2 - (have || 0)) / 100) * 100);
 // They're here. The limit moves up with them, or the show would stop with sats still to spend; and if they'd run out, or Play was
 // pressed, the film goes on by itself.
 async function landed(sats, hold) {
@@ -289,7 +330,7 @@ const remainsStart = () => leftover({
   says: (state, n) => {
     if (state === 'giving') { part.keep.firstElementChild.textContent = `Giving ${plain(n)} to ${show.artist}. Keep them`; said(''); }
     if (state === 'going') part.keep.firstElementChild.textContent = `Giving ${plain(n)} to ${show.artist}…`;
-    if (state === 'given') said('Cheers!');
+    if (state === 'given') { if (over) done = 'tipped'; said('Cheers!'); }
     drawWallet();
     if (state === 'giving') part.keep.focus({ preventScroll: true });
     if (state === 'given') TRY?.moved();
@@ -301,31 +342,43 @@ async function move() {
   try {
     const out = await remains.move();
     await balance();
-    if (out) said(`${plain(out.amount)} sats moved to your own wallet.`);
+    if (out) { if (over) done = 'moved'; said(`${plain(out.amount)} sats moved to your own wallet.`); }
   } catch { said('No signal. Press again.'); }
   part.move.disabled = false;
-  part.move.textContent = 'Move sats out';
+  part.move.textContent = MOVE;
 }
 
 // ---- Stopped, or over (player.js): the picture dimmed with Play in a ring, then the sats. how: 'stopping' while ten seconds are
 // still being paid for, 'stopped', 'limit' (the fan's own, by the minute), 'end' (it came to its own end: no word), or null (playing).
 // free: nothing was being charged.
+// inReplay: the night's over, and it's the replay that stopped.
 let over = false; let word; let from = ''; // from: the tab that was open, for Play to go back to
-export function stopIs(how, free = true) {
-  over = !!how;
+let how = null; let half = false; let done = ''; let stopText = []; let wordWas = ''; // done: what's left has gone, or they ran out and closed Add sats (finished.js)
+export function stopIs(is, free = true, inReplay = false) {
+  how = is; over = !!how; half = over && inReplay; done = '';
   document.body.classList.toggle('stopped', over);
   ready = false; $('big-play').classList.remove('next');
-  if (!over) remains.keep();
+  if (!over) { remains.keep(); saw(); }
   const text = { stopping: 'Stopping…', stopped: 'Stopped', limit: 'Your limit', empty: OUT }[how] || '';
   const small = how === 'limit' ? `Stopped before ${plain(budget())} sats. Nothing more is charged.` : over && how !== 'stopping' && !free ? 'Nothing more is charged.' : '';
-  word.replaceChildren(...(text ? [el('b', { textContent: text })] : []), ...(small ? [el('span', { textContent: small })] : []));
+  stopText = [text, small];
   if (over && how !== 'stopping' && part.line.dataset.said) said(''); else drawWallet();
-  purseIs(over, !!spare);
   const writing = $('say-text').value || $('say-sats').value; // not from under somebody's thumbs
   if (!over && from) { choose(from); from = ''; }
   if (over && spare && NARROW.matches && !writing && !document.body.classList.contains('full') && document.body.dataset.tab !== 'wallet') { from = document.body.dataset.tab; choose('wallet'); }
   if (over && spare && !document.body.classList.contains('full')) requestAnimationFrame(() => intoView(part.card)); // a low window: the next press is in sight
-  if (how === 'empty') during(addSats(OUT, true)); // what's next, over the picture
+  // What's next, over the picture. Closed with nothing added: that's them finished, unless Play was pressed meanwhile.
+  if (how === 'empty') during(addSats(OUT, true)).then((sats) => { if (!sats && how === 'empty') { done = 'out'; drawWallet(); } });
+}
+// Under Play: how it stopped, or their thanks once they've finished (again.js). At the end the last screen has the picture.
+export function wordIs() {
+  const cheers = finish() === 'thanks';
+  if (!word) return;
+  const now = JSON.stringify(cheers ? [thanks()] : over ? stopText : []);
+  if (now === wordWas) return;
+  wordWas = now;
+  const [text, small] = JSON.parse(now);
+  word.replaceChildren(...(cheers ? [el('span', { className: 'ty' }, el('b', { textContent: text }))] : [...(text ? [el('b', { textContent: text })] : []), ...(small ? [el('span', { textContent: small })] : [])]));
 }
 
 // ---- The tabs, on a phone. Goal keeps the comment box under it, so a tip is one press away.
@@ -334,7 +387,7 @@ function openMenu(on) {
   menu.hidden = !on;
   $('w-more').setAttribute('aria-expanded', String(on));
 }
-function choose(tab) {
+export function choose(tab) {
   document.body.dataset.tab = tab;
   for (const b of $('tabs').querySelectorAll('[data-tab]')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
 }

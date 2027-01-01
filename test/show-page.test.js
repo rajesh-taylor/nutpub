@@ -120,6 +120,33 @@ test('with a ticket: the ticket page until the day, then here', () => {
   assert.equal(at({ show: night('ticket'), stage: 'doors', ticket: true }), '');
   assert.equal(at({ ticket: true }), '');
 });
+test('the night’s over, the plain link again: the side they watched on, where their sats and their replay are', () => {
+  const end = (over) => at({ stage: 'closed', ...over });
+  for (const mode of ['free', 'pay', 'ticket']) {
+    assert.equal(end({ show: night(mode), there: 2 }), 'home', mode); // sats left from watching online
+    assert.equal(end({ show: night(mode), there: 1 }), 'home', mode); // watched online, and none left
+    assert.equal(end({ show: night(mode), here: 1, there: 2 }), 'home', mode); // sats come before having watched
+    assert.equal(end({ show: night(mode), here: 2, there: 2 }), '', mode);
+    assert.equal(end({ show: night(mode), here: 1, there: 1 }), '', mode);
+    assert.equal(end({ as: 'home', show: night(mode), there: 2 }), 'room', mode);
+    assert.equal(end({ show: night(mode), ticket: true, there: 2 }), '', mode); // the replay’s free here
+    assert.equal(end({ show: night(mode), there: 2, framed: true }), '', mode);
+    assert.equal(end({ show: night(mode), there: 2, mod: { name: 'Mo' } }), '', mode);
+  }
+  assert.equal(end({ show: night('ticket'), other: true }), 'home'); // they bought the whole show: never asked to pay for its replay
+  assert.equal(end({ show: night('ticket'), other: true, here: 1 }), 'home');
+  assert.equal(end({ show: night('ticket'), other: true, here: 2 }), ''); // but never away from their sats
+  assert.equal(end({ show: night('off'), there: 2 }), ''); // nothing was online
+  assert.equal(end({ as: 'home', show: night('free', NONE), there: 2 }), ''); // no room to go to: the plain link comes straight back here
+});
+test('it never sends anybody back and forth', () => {
+  for (const mode of Object.keys(MODES)) for (const room of [PAID, NONE]) for (const stage of ['doors', 'open', 'on', 'closed']) for (let n = 0; n < 36; n += 1) {
+    const [r, h, rt, ht] = [n % 3, Math.floor(n / 3) % 3, !!(Math.floor(n / 9) % 2), !!(Math.floor(n / 18) % 2)]; const show = night(mode, room);
+    if (show.stream.mode === 'off' && !show.ticket.on) continue;
+    const side = (as) => { const about = { as, show, ticket: as === 'room' ? rt : ht, mod: null }; return at({ ...about, stage, other: otherCounts(about) && (as === 'room' ? ht : rt), here: as === 'room' ? r : h, there: as === 'room' ? h : r }); };
+    assert.ok(!(side('room') === 'home' && side('home') === 'room'), JSON.stringify([mode, room === PAID, stage, r, h, rt, ht]));
+  }
+});
 test('a mod stays, on every kind of night; so does everybody once it’s over', () => {
   for (const mode of Object.keys(MODES)) for (const as of ['room', 'home']) {
     assert.equal(at({ as, show: night(mode), mod: { name: 'Mo' } }), '', mode);
@@ -204,13 +231,15 @@ test('a name too long for one line gets lines of its own, from the first moment'
 });
 
 // ---- After End night, with a replay.
-test('the replay: its price and terms once, nothing to pay with a ticket or once bought, and why it’s gone; its last day is the UK’s', () => {
+test('the replay: one press with its price, none for whoever has it already, and why it’s gone; its last day is the UK’s', () => {
   const r = { state: 'on', price: 10400, pence: 400, until: '2027-01-09T23:30:00.000Z' };
-  assert.deepEqual(replayWords({ replay: r, mine: false }), { title: 'Watch it again', press: 'Watch · 10,400 sats', cash: ' · £4', small: 'Twice through, until Saturday 9 January. It starts at once, so you can’t cancel it.' });
-  assert.deepEqual(replayWords({ replay: r, mine: true }), { mine: true, small: 'Yours to watch twice, until Saturday 9 January.' });
-  assert.equal(replayWords({ replay: { ...r, until: '2027-07-09T23:30:00.000Z' }, mine: true }).small, 'Yours to watch twice, until Saturday 10 July.'); // half past midnight there
-  assert.equal(replayWords({ replay: { ...r, pence: 0 }, mine: false }).cash, '');
-  for (const mine of [true, false]) assert.deepEqual(replayWords({ replay: { ...r, state: 'gone' }, mine, artist: 'Longy' }), { gone: true, title: 'The replay has gone', small: 'Replays stay for 7 days.' });
-  assert.equal(replayWords({ replay: { ...r, state: 'deleted' }, mine: true, artist: 'Longy' }).small, 'Longy took it down.');
+  assert.deepEqual(replayWords({ replay: r, mine: false }), { press: 'Watch it again', cost: ' · 10,400 sats · £4', small: 'Until 9 January. No refunds.' });
+  assert.equal(replayWords({ replay: r, mine: false, seen: false }).press, 'Watch it'); // never watched the show
+  assert.deepEqual(replayWords({ replay: r, mine: true }), { mine: true, press: 'Watch it again', cost: '', small: 'Until 9 January' });
+  assert.equal(replayWords({ replay: { ...r, until: '2027-07-09T23:30:00.000Z' }, mine: true }).small, 'Until 10 July'); // half past midnight there
+  assert.equal(replayWords({ replay: { ...r, pence: 0 }, mine: false }).cost, ' · 10,400 sats');
+  assert.equal(replayWords({ replay: { ...r, pence: 450 }, mine: false }).cost, ' · 10,400 sats · £4.50');
+  for (const mine of [true, false]) assert.deepEqual(replayWords({ replay: { ...r, state: 'gone' }, mine, artist: 'Longy' }), { small: 'The replay has gone.' });
+  assert.equal(replayWords({ replay: { ...r, state: 'deleted' }, mine: true, artist: 'Longy' }).small, 'Longy took the replay down.');
   assert.equal(replayWords({ replay: null, mine: false }), null);
 });

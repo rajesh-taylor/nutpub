@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { getDecodedToken } from '@cashu/cashu-ts';
+import { getDecodedToken, getEncodedToken, Wallet } from '@cashu/cashu-ts';
 import { mint, MINT } from '../test/mint-kit.js';
 import { quiet } from './quiet.js';
 
@@ -88,6 +88,8 @@ async function engineRun(engine) {
     return { ctx, tag, lost, phone, open, show, go, have, is, scan, worth, oops, end: async () => { eq(oops.filter((x) => !/^ResizeObserver loop/.test(x)), [], 'the page threw'); await ctx.close(); } };
   };
   const invoice = (text) => { const r = /^LIGHTNING:(LNBC.+)$/.exec(text)?.[1].toLowerCase(); if (!r) throw new Error(`the QR reads “${text.slice(0, 30)}”`); return r; };
+  // Sats from any wallet of this mint's, as a note to paste.
+  const some = async (sats) => { const w = new Wallet(theirs.mint.url, { unit: 'sat' }); await w.loadMint(); const q = await w.createMintQuoteBolt11(sats); m.scan(q.request); return getEncodedToken({ mint: theirs.mint.url, unit: 'sat', proofs: await w.mintProofsBolt11(sats, q.quote) }); };
   const adds = (p) => p.locator('.ad-worth').first().textContent().then(num);
   const wallet = (p) => { const u = new URL(p.url()); return `${u.origin}/wallet.html?as=home`; };
   const ticket = (p) => { const u = new URL(p.url()); return `${u.origin}/ticket?as=home`; };
@@ -168,10 +170,22 @@ async function engineRun(engine) {
       await no('hello', 'No sats in that'); await no(m.token(m.coins(64)), 'another mint'); await paste(token); await p.locator('body.playing').waitFor(); const got = await f.have(p); eq(got <= n && got >= n - 14, true, `${got} landed of ${n}`);
       await f.go(p, '.w-btns .btn:has-text("Add sats")'); await p.locator('.on-film:not(.opening)').waitFor(); await no(token, 'used already'); await g.end(); await f.end();
     },
+    // ty01b: their sats ran out, and Add sats is closed. Thanks for watching, but never while a payment is still out, and gone again if it lands.
+    'the sats ran out and Add sats closed: the thanks wait for a payment still out, and go when it lands': async (fan) => {
+      // One pays and closes it; the other only closes it.
+      const out = async (name) => { const f = await fan(name, 1280, { real: true }); const p = await f.show(); await f.go(p, '#big-play'); const token = await some(24); await p.locator('.adds:not(.opening) button', { hasText: 'Paste sats' }).click(); await p.locator('.adds:not(.opening) input[aria-label="Paste your sats here"]').fill(token); await p.locator('body.playing').waitFor(); await p.locator('body.stopped .on-film .ad-paper[href]').waitFor({ timeout: 60_000 }); eq(/^Your sats ran out/i.test(await p.locator('.of-why').innerText()), true, 'ran out');
+        return { f, p, says: () => p.locator('.w-stopped').innerText().then((t) => t.trim()), shut: () => p.evaluate(() => document.querySelector('.of-shut').click()) }; };
+      await Promise.all([out('ranout').then(async ({ f, p, says, shut }) => {
+        const request = (await p.locator('.on-film .ad-paper[href]').getAttribute('href')).replace('lightning:', ''); await p.evaluate(() => { navigator.clipboard.writeText = async () => {}; }); await p.locator('.on-film button', { hasText: 'Copy' }).click(); await shut(); await nap(300); const seen = [await says()]; eq(m.scan(request), true, 'paid'); for (let i = 0; i < 24; i += 1) { await nap(250); seen.push(await says()); }
+        eq(seen.filter((x) => /Thanks/i.test(x)), [], 'thanked while it was still out'); eq(await f.have(p) > 50, true, 'and it landed'); await f.end();
+      }), out('closed').then(async ({ f, p, says, shut }) => {
+        await shut(); await p.waitForFunction(() => /^Thanks for watching$/i.test(document.querySelector('.w-stopped').innerText.trim()), null, { timeout: 8000 }).catch(async () => { throw new Error(`no thanks: ${await says()}`); }); eq(await p.locator('#big-play').isVisible(), true, 'Play still there'); await f.end();
+      })]);
+    },
     'Give and Move pressed together: the wallet is emptied once': async (fan) => {
       const f = await fan('both', 1280); const p = await f.show(); await f.ctx.route('https://wallet.cashu.me/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'Cashu.me' }));
-      await f.go(p, '#big-play'); await f.go(p, '.ad-keys [data-k="custom"]'); await f.go(p, '.on-film .btn.primary'); await p.locator('body.playing:not(.starting)').waitFor(); await p.evaluate(() => document.querySelector('#play').click()); await p.locator('.w-purse.now').waitFor(); await p.locator('.w-btns .btn:visible', { hasText: 'Give to' }).waitFor(); const left = await f.have(p); let given = 0; p.on('response', (r) => { const t = /\/api\/tip\/(\d+)/.exec(r.url()); if (t && r.ok()) given += Number(t[1]); });
-      await p.evaluate(() => { const b = [...document.querySelectorAll('.w-btns .btn')].filter((x) => x.offsetWidth); b.find((x) => /^Give to/.test(x.textContent)).click(); b.find((x) => /Move sats out/.test(x.textContent)).click(); });
+      await f.go(p, '#big-play'); await f.go(p, '.ad-keys [data-k="custom"]'); await f.go(p, '.on-film .btn.primary'); await p.locator('body.playing:not(.starting)').waitFor(); await p.evaluate(() => document.querySelector('#play').click()); await p.locator('.w-purse.now').waitFor(); await p.locator('.w-btns .btn:visible', { hasText: 'Tip the rest' }).waitFor(); const left = await f.have(p); let given = 0; p.on('response', (r) => { const t = /\/api\/tip\/(\d+)/.exec(r.url()); if (t && r.ok()) given += Number(t[1]); });
+      await p.evaluate(() => { const b = [...document.querySelectorAll('.w-btns .btn')].filter((x) => x.offsetWidth); b.find((x) => /^Tip the rest/.test(x.textContent)).click(); b.find((x) => /Move to my own wallet/.test(x.textContent)).click(); });
       for (let i = 0; i < 80 && !given && !(await p.locator('.w-out a[href*="#token="]').count()); i += 1) await nap(500); // five seconds to change your mind, then this mint's answer: slow with every check at once
       await nap(1500); const href = await p.locator('.w-out a[href*="#token="]').getAttribute('href', { timeout: 500 }).catch(() => null);
       const out = href ? f.worth(href.split('#token=')[1]) : 0; eq([!!given !== !!out, given + out > left - 3], [true, true], `one of them, once (${given} given, ${out} out, of ${left})`); await f.end(); return out ? `${out} moved out` : `${given} given`;

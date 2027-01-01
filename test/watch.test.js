@@ -186,7 +186,6 @@ test('₿ or £ is a switch: one side always lit, its own three amounts over it,
   assert.match(js, /pick\(card && !door\.ticketSats \? 'card' : 'sats'\); \/\/ as they paid/);
   assert.match(js, /function pick\(to, value = ''\)/); assert.match(js, /onclick = \(\) => \{ if \(mode !== m\) pick\(m\); \}/); // a side pressed fills nothing in
   assert.match(js, /if \(have < n\) return short\(\);/); assert.match(js, /\['Add sats', async/); // no sats: Add sats, there and then
-  assert.match(page('client/viewer/watch.js'), /'These sats are yours\. Move them out before you go\.'/);
 });
 
 // ---- The wallet, and the chat's glide.
@@ -194,8 +193,9 @@ test('the wallet card is there however the ticket was paid: nothing hides it', (
   const js = page('client/viewer/watch.js'), css = page('public/watch.css');
   assert.match(js, /w-purse/);
   assert.doesNotMatch(js, /purse\.hidden/);
+  assert.match(js, /const is = have === null \? !ended \|\| held : cardIs\(/); // ty01b: only after the show, and only for somebody who had none (finished.test.js)
   const fans = css.replace(/^\.housing .*$/gm, ''); // the NutPub, looking in (np01), pays for nothing and has none
-  assert.doesNotMatch(fans.replace(/@media \(max-width: 759px\)[\s\S]*?\n\}\n/, ''), /w-purse[^{]*\{[^}]*display: none/); // a phone has it on its own tab
+  assert.doesNotMatch(fans.replace(/@media \(max-width: 759px\)[\s\S]*?\n\}\n/, '').replace(/^\.w-purse\[hidden\].*$/m, ''), /w-purse[^{]*\{[^}]*display: none/); // a phone has it on its own tab
 });
 test('a comment glides under 2 px a frame, never backwards, and stops', () => {
   for (const [rise, fps] of [[40, 60], [70, 60], [400, 60], [70, 30], [70, 120]]) {
@@ -230,13 +230,14 @@ test('a real gig opens the demos’ page, and the one before it only with ?old',
 });
 
 // Rajesh, 27 Dec: never "sats home", never "take". What a fan's own button does is said once, the same on every page.
-test('Move sats out, on every page a fan or a judge reads: the old words are gone', () => {
+test('moving sats to their own wallet, on every page a fan or a judge reads: the old words are gone', () => {
   const pages = ['public/wallet.html', 'public/index.html', 'public/judge-line.js', 'client/wallet-page.js', 'client/viewer/replay.js', 'client/viewer/watch.js', 'client/viewer/adding.js'];
   for (const f of pages) {
     const said = readFileSync(f, 'utf8').split('\n').map((l) => l.replace(/(^|\s)\/\/ .*$/, '')).join('\n').replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(said, /take (sats|them|it) home|move my sats|sats home|goes home to|to take home/i, f);
   }
-  assert.match(readFileSync('public/wallet.html', 'utf8'), /id="home" hidden>Move sats out<\/button>/);
+  assert.match(readFileSync('public/wallet.html', 'utf8'), /id="cashu-me">Move to my own wallet<\/button>/);
+  assert.match(readFileSync('client/viewer/watch.js', 'utf8'), /const MOVE = 'Move to my own wallet';/);
   assert.match(readFileSync('public/index.html', 'utf8'), /id="take-home" hidden>Move sats out<\/a>/);
 });
 

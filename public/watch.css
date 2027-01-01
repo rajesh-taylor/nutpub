@@ -236,7 +236,7 @@ body:not(.full) .w-say:has(> .cardbox) { min-height: 0; overflow: hidden auto; }
 .gone { color: var(--soft); } .gone .linkish { padding: 8px 4px; margin: -8px 0; color: var(--cream); font-size: inherit; font-weight: 600; }
 .pinbox textarea { display: block; width: 100%; height: 82px; padding: 11px 13px; border: 1px solid rgb(242 229 202 / .28); border-radius: 14px; background: var(--deep); color: var(--cream); font: 400 16px/1.35 var(--body); resize: none; }
 .pinbox textarea:focus-visible { outline: 2px solid rgb(242 229 202 / .6); outline-offset: 0; } .modding .feed > li { scroll-margin: 44px 0 12px; }
-.pinbox .two { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .pinbox .btn:disabled { opacity: .5; }
+.pin-stays { margin: 0; color: var(--soft); font-size: 15px; } .pinbox .two { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .pinbox .btn:disabled { opacity: .5; }
 /* On the picture, top left: a short word about it. */
 .rb { position: absolute; z-index: 2; left: 20px; top: 20px; padding: 6px 9px; border: 1px solid rgb(242 229 202 / .55); border-radius: 4px; background: rgb(4 7 14 / .7); font: 600 14px/1 var(--body); }
 
@@ -328,7 +328,7 @@ body:not(.full) .w-say:has(> .cardbox) { min-height: 0; overflow: hidden auto; }
 .turned .player video { animation: f-turn .3s; } @keyframes f-turn { 0%, 40% { opacity: 0; } } /* an iPhone moves the film a moment after the page: out of sight until it's there */
 .full:not([data-look="lap"]) .ov-mark { display: none; } /* a phone has the bubble and the way out in that corner */
 .full .w-over { position: absolute; z-index: 3; inset: 0; display: block; pointer-events: none; }
-.full .w-over :is(.f-foot > *, .feed-hold, .w-purse, .received) { pointer-events: auto; }
+.full .w-over :is(.f-foot > *, .feed-hold, .received) { pointer-events: auto; }
 .f-talk svg { fill: none !important; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .f-talk .i-hush, .hush .f-talk .i-hush { stroke-linecap: round; } body:not(.hush) .i-hush { display: none; }
 .full .f-talk { display: grid; }
@@ -380,9 +380,6 @@ body:not(.full) .w-say:has(> .cardbox) { min-height: 0; overflow: hidden auto; }
 .full .received { left: auto; top: auto; right: var(--row-r); bottom: var(--said); max-width: 400px; text-wrap: balance; padding: 9px 12px; border-color: rgb(140 196 154 / .5); }
 .received.quick :is(b, .btn) { display: none; }
 .full .cardbox { position: absolute; z-index: 2; right: 0; bottom: 0; width: min(340px, 100%); border: 1px solid var(--edge); border-radius: 16px; box-shadow: 0 12px 34px rgb(0 0 0 / .6); }
-.full .w-purse { position: absolute; right: 20px; border-width: 1px; border-radius: 12px; width: 316px; align-content: start; gap: 12px; padding: 15px 18px 16px; }
-.purse-out .feed-hold { display: none; }
-.purse-out .w-top h2 { font-size: 21px; } .purse-out .w-big { font-size: 46px; } .purse-out .w-line { font-size: 15.5px; } .purse-out .w-purse .btn { min-height: 44px; font-size: 15.5px; } .purse-out .w-row { display: none; }
 
 .full:has(.w-over .received:not([hidden])) .feed-hold { bottom: calc(var(--said) + var(--thanks, 60px) + 10px) !important; }
 
@@ -396,7 +393,6 @@ body:not(.full) .w-say:has(> .cardbox) { min-height: 0; overflow: hidden auto; }
 [data-look="lap"] .f-top { max-width: 22vw; } [data-look="lap"] .f-name { font-size: 40px; line-height: 1; }
 [data-look="lap"] .bar { left: 14px; right: 14px; bottom: 126px; }
 [data-look="lap"] .feed-hold { top: 34%; bottom: 186px; width: 250px; }
-[data-look="lap"] .w-purse { bottom: 186px; }
 [data-look="lap"].stopped .bar { display: flex; } [data-look="lap"].stopped .bar :is(#play, #mute, #vol) { visibility: hidden; }
 .idle .bar { opacity: 0; transition: opacity .4s; }
 [data-look="lap"].idle:not(.foot-clear) .f-foot { opacity: 0; transition: opacity .4s; } [data-look="lap"].idle:not(.foot-clear) .feed-hold { bottom: 24px; }
@@ -426,9 +422,7 @@ body:not(.full) .w-say:has(> .cardbox) { min-height: 0; overflow: hidden auto; }
 [data-look="side"] .feed-hold { top: 15%; bottom: 80px; width: min(250px, 34%); }
 [data-look="side"]:is(.tipping, .gifted) .feed-hold { bottom: 132px; }
 [data-look="side"]:has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: 130px; } [data-look="side"]:is(.tipping, .gifted):has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: 178px; }
-[data-look="side"] .w-purse { bottom: 76px; } [data-look="side"] .w-purse:has(.w-count) { gap: 7px; padding: 11px 18px 12px; } [data-look="side"].purse-out .w-purse:has(.w-count) .w-big { font-size: 40px; } /* under the two buttons at the top */
 [data-look="side"] .taps button { padding: 0 13px; }
-[data-look="side"].purse-out :is(.big-play, .w-stopped) { left: 30%; }
 
 [data-look="up"] { --row-r: 16px; --said: 78px; }
 [data-look="up"] .player::after { inset: 0; background: linear-gradient(rgb(3 6 12 / .72), transparent 14%), linear-gradient(transparent 60%, rgb(3 6 12 / .9) 86%), linear-gradient(90deg, transparent 40%, rgb(3 6 12 / .5) 82%); }
@@ -441,7 +435,6 @@ body:not(.full) .w-say:has(> .cardbox) { min-height: 0; overflow: hidden auto; }
 [data-look="up"]:has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: 206px; } [data-look="up"]:is(.tipping, .gifted):has(.w-say :is(.say-thanks, .status):not([hidden], :empty)) .feed-hold { bottom: 258px; }
 [data-look="up"] .feed-box { mask: linear-gradient(transparent 3%, rgb(0 0 0 / .72) 15%, #000 27%); }
 [data-look="up"] .feed { gap: 12px; } [data-look="up"] .fx { font-size: 15.5px; } [data-look="up"] .n1 { justify-content: flex-start; gap: 8px; } [data-look="up"] .tp { font-size: 13.5px; }
-[data-look="up"].purse-out :is(.w-goal, .w-say) { display: none; } [data-look="up"] .w-purse { left: 16px; right: 16px; bottom: 20px; width: auto; }
 .stopped:is(.full, .turned) .player::after { background: rgb(4 7 14 / .62); }
 /* The comments hidden: the film alone, in the middle, nothing on it. The buttons come back with a tap, and on a phone the name and Live
    with them; not under the finger that made it. */
@@ -582,8 +575,9 @@ dialog.ask::backdrop { background: rgb(5 9 20 / .75); }
 .big-play.next { border-color: var(--amber); background: rgb(217 149 58 / .18); } .big-play.next svg { fill: var(--amber); }
 /* What's left after Stop: two choices, then five seconds to change your mind. */
 .w-btns > [hidden] { display: none; }
-.w-purse.now .w-btns { grid-auto-flow: row; }
-@media (min-width: 1160px) { .w-purse.now .w-btns { grid-auto-flow: column; } .w-purse.now .w-btns .btn { padding: 0 8px; } }
+/* Side by side where both fit whole, else one under the other: a button's words are never cut (Rajesh, 31 Dec). */
+.w-purse .w-btns:not([hidden]) { display: flex; flex-wrap: wrap; } .w-purse .w-btns .btn { flex: 1 1 auto; width: auto; min-width: max-content; padding: 0 12px; white-space: nowrap; } .w-purse .w-btns .giving { flex-basis: 100%; min-width: 0; white-space: normal; }
+@media (min-width: 760px) and (max-width: 1159px) { .w-purse.now { order: -1; } } /* one card a row: the sats first */
 .giving { position: relative; overflow: hidden; } .giving::before { content: ""; position: absolute; inset: 0; background: rgb(242 229 202 / .14); transform-origin: 0 0; animation: give 5s linear both; } .giving span { position: relative; } .giving.going::before { animation: none; }
 @keyframes give { from { transform: scaleX(0); } }
 .g-plus { display: inline-block; margin-left: 9px; padding: 4px 8px; border-radius: 11px; background: rgb(247 147 26 / .2); color: var(--sats); font: 600 14px/1 var(--body); vertical-align: 1px; }
@@ -598,21 +592,34 @@ dialog.ask::backdrop { background: rgb(5 9 20 / .75); }
 .waiting .player::after { inset: 30% 0 0; background: linear-gradient(transparent, rgb(4 7 14 / .86)); }
 .waiting :is(.bar, .big-play, .live-badge) { display: none; }
 
-/* After End night, with a replay (again.js): what it costs, or that it's theirs, on the picture. */
+/* ---- Finished watching (session ty01b, drawn in ty01; client/viewer/again.js). Their thanks over Play while the show's still on. */
 .replay-badge { position: absolute; z-index: 3; left: 20px; top: 20px; padding: 6px 9px; border: 1px solid rgb(242 229 202 / .55); border-radius: 4px; background: rgb(4 7 14 / .7); font: 600 14px/1 var(--body); }
-.rp { position: absolute; z-index: 2; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 44px 20px 16px; background: rgb(4 7 14 / .62); text-align: center; }
-.rp h2 { font: 400 40px/1 var(--poster); letter-spacing: .05em; }
-.rp .btn { display: flex; align-items: center; gap: .3em; min-height: 52px; padding: 0 22px; font-size: 18px; white-space: nowrap; } .rp .btn span { font-weight: 500; }
-.rp p { max-width: 25em; font-size: 16px; line-height: 1.35; text-wrap: balance; }
-.rp.low { inset: auto 0 0; display: block; padding: 40px 20px 24px; background: linear-gradient(transparent, rgb(4 7 14 / .86)); } .rp.low p { max-width: none; margin: 0 auto; }
-.after .live-badge, .after:not(.playing):not(.stopped) .bar, .after:is(.after-pay, .after-gone) .big-play, .after.playing .rp { display: none; }
-
-.w-bye { display: none; padding: 18px 16px 20px; border-top: 1px solid var(--edge); text-align: center; font-size: 16px; }
-.w-bye b { display: block; margin-top: 7px; font: 400 32px/1 var(--poster); letter-spacing: .05em; overflow-wrap: anywhere; }
-.after .w-bye { display: block; } .after :is(.w-say, .mr, .chat > .pin, #im-mod, #nostr-in, #w-more, .f-talk) { display: none; }
-.after:not(.after-talk):not(.full) .w-lap { grid-template-columns: minmax(0, 1fr); max-width: min(1080px, max(560px, calc((100dvh - 330px) * var(--ratio, 1.893)))); } /* nobody's comments to read: the picture and the wallet alone */
-.after:not(.after-talk) :is(#tabs, .w-drop) { display: none; }
-@media (max-width: 759px) { .rp { gap: 9px; padding: 44px 14px 10px; } .rp h2 { font-size: 30px; } .rp p { font-size: 14.5px; } .rp .btn { min-height: 46px; font-size: 16.5px; } .rp.low { padding: 30px 16px 16px; } .replay-badge { left: 16px; top: 16px; } [data-tab="goal"] .w-bye { display: none; } }
+.ty { display: grid; justify-items: center; gap: 6px; text-shadow: 0 1px 10px rgb(4 7 14 / .8); } .w-stopped .ty b, .ty > b { font: 400 50px/1 var(--poster); letter-spacing: .04em; white-space: nowrap; }
+.ty :is(.ty-who, .ty-kept) { display: none; }
+/* The night's over: the artist's own picture, whole, the words low on the left as the countdown's are. */
+.player > .ty { display: none; } .ty-end .player > .ty { position: absolute; z-index: 2; left: 24px; right: 24px; bottom: 18px; display: grid; justify-items: start; } .ty-end .ty > b { font-size: 64px; }
+:is(.ty-end, .ty-wait) .player :is(video, .big-play, .bar, .replay-badge), .ty-end .w-stopped { display: none; } .ty-end .player::after, .stopped.ty-end .player::after { inset: 40% 0 0; background: linear-gradient(transparent, rgb(4 7 14 / .86)); } .stopped.ty-end .ov-mark { opacity: 1; }
+.ty-re { display: flex; align-items: center; gap: 16px; } .ty-re small { font-size: 15px; line-height: 1.3; }
+.ty-re .btn { display: flex; align-items: center; flex: none; min-height: 48px; padding: 0 18px; text-shadow: none; white-space: nowrap; } .ty-re .btn:not(.primary) { background: rgb(4 7 14 / .6); } .ty-re .btn span { font-weight: 500; white-space: pre; }
+.after .live-badge { display: none; } .after :is(.w-say, .mr, #im-mod, #nostr-in, #w-more, .f-talk), .after #pin:not(:has(a)) { display: none; }
+/* The comments and the goal stay for whoever the replay belongs to. Nobody's to read: the picture and the wallet alone, both in sight. */
+.after:not(.after-talk) :is(#tabs, .w-drop, .w-goal) { display: none; }
+.after:not(.after-talk):not(.full) .w-lap { grid-template-columns: minmax(0, 1fr); max-width: min(1080px, max(560px, calc((100dvh - var(--under, 330px)) * var(--ratio, 1.893)))); height: auto; } :is(.after:not(.after-talk), .ty-none):not(.full) .w-under { grid-template-columns: minmax(0, 1fr); }
+.after:has(.ty-pin:not([hidden])) { --under: 392px; }
+/* Nobody without sats tonight has a wallet card afterwards. */
+.w-purse[hidden], .ty-none #tabs [data-tab="wallet"], .ty-none.after:not(.after-talk) .w-under:not(:has(> .adds)) { display: none; }
+/* The artist's own link, out of the comments. */
+.pin.ty-pin { margin: 0 0 12px; padding: 12px 18px; border: 1px solid var(--edge); border-radius: 14px; } .ty-pin #pin-text { overflow: visible; white-space: normal; }
+/* Hide, beside the switch; and what's true of sats left in a browser, a line each. */
+.ty-two { display: inline-flex; align-items: center; gap: 14px; } .ty-two .linkish { padding: 10px 2px; color: var(--cream); font: 500 15px/1 var(--body); text-decoration: underline; text-underline-offset: 3px; } .ty-hid .w-row { display: none; }
+.ty-7 span { display: block; text-wrap: pretty; }
+@media (max-width: 899px) { .ty-re { flex-direction: column; align-items: flex-start; gap: 6px; } .ty-re small { font-size: 13.5px; } .ty-end .ty > b { font-size: 50px; } }
+@media (max-width: 759px) { .replay-badge { left: 16px; top: 16px; } .pin.ty-pin { margin: 0 16px 12px; padding: 10px 14px; } .w-stopped .ty b { font-size: 38px; } .ty-end .player > .ty { left: 16px; right: 16px; bottom: 12px; } .ty-end .ty > b { font-size: 42px; } .ty-re .btn { min-height: 44px; font-size: 16px; } .w-purse .w-btns .btn { flex-basis: 100%; } .after .tabs { grid-template-columns: 62px 1fr 1.2fr; } .ty-none.after .tabs { grid-template-columns: 1fr 1fr; } }
+/* Full screen, whatever its size: every word is measured against the screen, both ways, as nobody can scroll a TV. Clear of the edges, which some TVs hide. */
+.full { --u: min(100vh / 1080, 100vw / 1920); } .full .w-stopped .ty b { font-size: clamp(38px, calc(var(--u) * 150), 88px); }
+.full.ty-end .player > .ty { left: 5vw; right: 5vw; bottom: 6vh; gap: calc(var(--u) * 12); } .full.ty-end .ty > b { font-size: max(38px, calc(var(--u) * 150)); line-height: .9; } .full .ty-re, .full .w-over:has(~ .ty) { display: none; }
+.full .ty .ty-who { display: block; font: 500 max(17px, calc(var(--u) * 42))/1.2 var(--body); } .full .ty .ty-kept:not([hidden]) { display: block; margin-top: calc(var(--u) * 16); padding-right: 64px; font: 400 max(14px, calc(var(--u) * 30))/1.35 var(--body); color: rgb(242 229 202 / .86); } .ty-kept span { display: block; }
+.full.ty-end .player .bar { display: flex; justify-content: flex-end; left: auto; right: 4vw; bottom: 5vh; width: auto; } .full.ty-end .player .bar > :not(#full) { display: none; } .full.ty-end .player #full { position: static; }
 
 /* The free minutes are over: one question on the picture, and its press. */
 .free-over { position: absolute; z-index: 4; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 16px; background: rgb(4 7 14 / .82); text-align: center; }

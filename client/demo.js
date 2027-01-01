@@ -19,7 +19,7 @@ export const DEMO_WALLET = 50_000; // test sats in the wallet of a visitor who p
 
 // What this browser keeps of a demo: gone when it's opened from its own address, or with Back to Demo. Sats on their way out aren't
 // in the list (viewer/moveout.js): they're somebody's until they've landed.
-export const DEMO_KEYS = ['nutpub-pass', 'nutpub-pass-home', 'nutpub-card-home', 'nutpub-unit', 'nutpub-budget-home', 'nutpub-fees-home'];
+export const DEMO_KEYS = ['nutpub-pass', 'nutpub-pass-home', 'nutpub-card-home', 'nutpub-unit', 'nutpub-budget-home', 'nutpub-fees-home', 'nutpub-hide-home'];
 export const DEMO_WATCHED = 'nutpub-watched'; // this tab has seen the show: its last screens are next
 export function forgetHere() { try { for (const k of DEMO_KEYS) localStorage.removeItem(k); sessionStorage.removeItem(DEMO_WATCHED); } catch {} }
 

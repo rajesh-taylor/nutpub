@@ -103,7 +103,10 @@ export function walletHas(n) {
 }
 
 // ---- By card: the box over the comment box. The chat above it gets shorter; the card keeps its height.
+let going = false; // Pay pressed, and no answer yet
+export const cardGoing = () => going;
 function shut() {
+  going = false;
   if (!box) return;
   box.remove(); box = null;
   document.body.classList.remove('by-card');
@@ -124,8 +127,8 @@ async function openCard(p) {
   $('say').hidden = true;
   $('say').after(box);
   const done = (out) => { shut(); sayBox.clear(); clearTip(); cardPaid(out.pence); received({ line: W.tip(pounds(out.pence), show.artist, !!text) }); };
-  const again = (why) => { pay.disabled = cancel.disabled = false; pay.textContent = `Pay ${pounds(p)}`; said.textContent = why; said.scrollIntoView({ block: 'nearest' }); };
-  const paying = () => { pay.disabled = cancel.disabled = true; // on its way: no leaving it halfway
+  const again = (why) => { going = false; pay.disabled = cancel.disabled = false; pay.textContent = `Pay ${pounds(p)}`; said.textContent = why; said.scrollIntoView({ block: 'nearest' }); };
+  const paying = () => { going = true; pay.disabled = cancel.disabled = true; // on its way: no leaving it halfway
     pay.textContent = DEMO_PAY.paying; said.textContent = ''; };
   if (TRY) {
     pay.onclick = () => during((async () => {

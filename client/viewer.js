@@ -22,6 +22,7 @@ import { countdown } from './viewer/countdown.js';
 import { tippedIs, countIs, noteOut, wholeSays } from './viewer/watch.js';
 import { again } from './viewer/again.js';
 import { byTheMinute, otherCounts, whereTo } from './viewer/who.js';
+import { nightKey, stakeIn } from './left.js';
 import { sellsBoth, wholeLeft, wholeHeard } from './ways.js';
 import { waiting } from './viewer/waiting.js';
 import { atDoor } from './viewer/atdoor.js';
@@ -205,7 +206,8 @@ const otherKeep = AS === 'home' ? '' : '-home';
 const otherTicket = async () => { const p = passHere(otherKeep); return !!p && isTicket(p, ask, otherKeep ? null : keptMe(p)); };
 const belongs = async (mine, s) => {
   const about = { as: AS, show, ticket: !!mine.ticket, mod: seesFree() };
-  return whereTo({ ...about, stage: s.stage, live: !!s.live, today: ukNow().slice(0, 10), other: otherCounts(about) && await otherTicket(), framed: top !== self });
+  const [here, there] = [KEEP, otherKeep].map((k) => stakeIn(k, nightKey(show)));
+  return whereTo({ ...about, here, there, stage: s.stage, live: !!s.live, today: ukNow().slice(0, 10), other: otherCounts(about) && await otherTicket(), framed: top !== self });
 };
 const goTo = (to) => moveTo(to === 'ticket' ? `/ticket${AS === 'home' ? '?as=home' : ''}` : `${location.pathname}${to === 'home' ? '?as=home' : ''}`);
 if (doorAsked) {
@@ -363,7 +365,7 @@ function render() {
   // A Bar collab's drink (session 85c): on the door QR once the door lets them in (viewer/ticket.js withTicket).
   const drinkHeld = room && ticket && !closed && !TICKET_VIEW && !!door.drink;
   // One screen: no drink card of its own and no full-window room view: the drink and the door live on the Ticket tab.
-  const after = WATCH && closed && !!replay && !CLOSING_VIEW; // the new page after End night, while there's a replay or word of one: the page stays
+  const after = WATCH && closed && !CLOSING_VIEW; // the new page after End night: the last screen, with a replay or without (again.js)
   $('closing').hidden = !closed || after;
   $('door').hidden = been || !room || !show.ticket.on || ticket;
   $('inside').hidden = closed || !room || !ticket;

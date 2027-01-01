@@ -184,7 +184,7 @@ test('sats a wallet wouldn’t take, pasted back here, are in this wallet again:
   const no = await m.back(m.note.token, async () => ({ no: 'signal' })); assert.equal(no.no, 'signal'); assert.ok(m.note); // still theirs
   await assert.rejects(m.back(m.note.token, async () => { throw new Error('no signal'); })); w.take(); assert.equal(await m.taken(), 1000);
   assert.match(page('client/viewer/watch.js'), /paste: \(text\) => \(out \? out\.back\(text, \(\) => wallet\.paste\(text\)\) : wallet\.paste\(text\)\)/);
-  assert.match(page('client/viewer/adding.js'), /await paste_\(text\)/);
+  assert.match(page('client/viewer/adding.js'), /await during\(paste_\(text\)/);
 });
 test('no signal: nothing is lost and nothing is said to have landed', async () => {
   const w = out(1000); const m = w.open(); w.off = true;

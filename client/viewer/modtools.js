@@ -69,7 +69,7 @@ function pinBox() {
   text.oninput = ready;
   text.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (!go.disabled) go.click(); } };
   part.pin = el('section', { className: 'cardbox pinbox', ariaLabel: 'Pinned message' },
-    el('div', { className: 'cb-top' }, el('h3', { textContent: 'Pinned message' }), btn('Cancel', shut, 'linkish')), text,
+    el('div', { className: 'cb-top' }, el('h3', { textContent: 'Pinned message' }), btn('Cancel', shut, 'linkish')), text, el('p', { className: 'pin-stays', textContent: 'A link stays up after the show.' }),
     el('div', { className: 'two' }, ...(pinNow ? [btn('Take it down', put(() => ''))] : []), go));
   part.pin.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } };
   ready();
