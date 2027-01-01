@@ -12,7 +12,7 @@ import { json } from './http.js';
 import { cashuGate, gigNow } from './gate.js';
 import { artistKey } from './takings.js';
 import { recordings, signToken, filmPlays, isStopped } from './live.js';
-import { paidSoFar } from './whole.js';
+import { paidSoFar, lateSql } from './whole.js';
 
 const DAY = 86_400_000;
 const KEEP = 7 * DAY;
@@ -126,8 +126,10 @@ export async function minutesKept() {
   return [sql(`INSERT INTO replay_minutes (pass, sats) SELECT pass, SUM(sats) FROM (${MINUTES}) WHERE true GROUP BY pass ON CONFLICT(pass) DO UPDATE SET sats = sats + excluded.sats`, start)];
 }
 // One paid for as the night ended, and sent after it (/api/late): it counts too, if it was this replay's night. at: when it was paid, in ms.
+// The night still on, or ended with no replay yet: it counts with that night's others, towards the whole show as well (fz01a).
 export async function lateMinute(pass, at, sats) {
   const [r, start] = [await kv.get('replay', null), await kv.get('nightStart', '')];
+  if (pass && at >= (Date.parse(start) || 0) && (r?.start !== start || r.off)) return lateSql((await currentShow()).show, pass, sats);
   if (!r || !pass || !(at >= (Date.parse(r.start) || 0)) || (r.start !== start && at >= Date.parse(start))) return [];
   return [sql('INSERT INTO replay_minutes (pass, sats) SELECT id, ? FROM passes WHERE id = ? ON CONFLICT(pass) DO UPDATE SET sats = sats + excluded.sats', sats, pass)];
 }

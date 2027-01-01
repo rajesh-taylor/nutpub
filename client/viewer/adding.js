@@ -51,6 +51,10 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
   let handed = false; let going = 0; // the invoice on show was opened in a wallet, or copied; sats on their way in, Add sats closed or not
   const units = () => (kind === 'custom' ? custom : minutes ? end : need || TIPS);
   const worth = () => (minutes ? Math.min(units() * cost(), Math.max(1, most())) : units());
+  // One figure for what's shown, its invoice and what a press puts in (fz01a): worked out on a press, and again when what a minute costs is
+  // known better than when this opened (the page has heard the stream is live, the mint's charge has come).
+  let sum = 0; let by = 0; let redraw = null;
+  const figure = () => { by = cost(); sum = worth(); return sum; };
   const leftWords = (m) => (m < 1 ? 'Under a minute left' : `About ${m} minute${m === 1 ? '' : 's'} left`);
   const why = () => (minutes ? (left() != null ? leftWords(left()) : rate()) : 'Add sats to tip');
   // The test mint's own, asked for past the wallet: only to be looked at.
@@ -63,7 +67,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
   function watching(show) {
     request = '';
     keep = invoices({ wallet: test ? forShow : wallet, landed: (s) => arrive(s), show: (x, e) => { request = x ? x.request : ''; onShow = x?.id || ''; show(x, e); } });
-    keep.ask(worth());
+    keep.ask(sum);
     document.addEventListener('visibilitychange', poke); addEventListener('focus', poke);
   }
   // Closed: whoever scanned it may have paid a moment ago, so the mint is asked before anybody's told they've finished (finished.js), and
@@ -76,7 +80,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
     handed = false;
     keep?.close(); keep = null;
     document.removeEventListener('visibilitychange', poke); removeEventListener('focus', poke);
-    const b = box; box = null; held = false; adding = false;
+    const b = box; box = null; held = false; adding = false; redraw = null;
     if (!sats || !b.classList.contains('adds') || !b.classList.contains('on-film')) b.remove();
     else { b.classList.add('opening'); b.inert = true; setTimeout(() => b.remove(), 750); } // the two halves open like doors, and the film's behind them
     document.body.classList.remove('asking');
@@ -91,14 +95,14 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
     landed(sats, was);
   }
   const shutKey = (cls, textContent) => el('button', { type: 'button', className: cls, textContent, ariaLabel: 'Close', onclick: () => shut() });
-  // On the test mint: one press, and they're in.
+  // On the test mint: one press, and they're in. Pressed again after No signal: the same invoice, which may be paid already, never a second (fz01a).
   async function testSats(b) {
     if (adding) return;
     adding = true;
-    const sats = worth(); const mine = box; const was = [...b.childNodes];
+    const sats = sum; const mine = box; const was = [...b.childNodes];
     b.disabled = true; b.replaceChildren(el('b', { textContent: 'Adding…' }));
     let ok = false;
-    await during((async () => { const { id } = await wallet.topup(sats); for (let i = 0; i < 40 && !ok; i += 1) { ok = await wallet.topupDone(id); if (!ok) await new Promise((r) => setTimeout(r, 750)); } })().catch(() => {}));
+    await during((async () => { const { id } = await wallet.topup(sats, { again: true }); for (let i = 0; i < 40 && !ok; i += 1) { ok = await wallet.topupDone(id); if (!ok) await new Promise((r) => setTimeout(r, 750)); } })().catch(() => {}));
     if (box !== mine) return; // shut meanwhile: the wallet has them all the same
     adding = false; b.disabled = false;
     if (ok) return arrive(sats);
@@ -113,9 +117,9 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
     const key = (k, textContent) => { const b = el('button', { type: 'button', textContent, onclick: () => { kind = k; draw(); changed(); } }); b.dataset.k = k; return b; };
     const keys = el('div', { className: 'ad-keys', role: 'group', ariaLabel: 'How much' }, key('end', minutes ? 'To the end' : `${n(need || TIPS)} sats`), key('custom', 'Custom'));
     function draw() {
-      const money = cash(worth());
+      const money = cash(figure());
       num.textContent = n(units());
-      sub.replaceChildren(...(minutes ? [el('span', { textContent: `${n(worth())} sats` }), ...(fees() ? [' ', el('span', { textContent: 'with fees' })] : []), ...(money ? [el('span', { className: 'ad-cash', textContent: ` · ${money}` })] : [])] : [money]));
+      sub.replaceChildren(...(minutes ? [el('span', { textContent: `${n(sum)} sats` }), ...(fees() ? [' ', el('span', { textContent: 'with fees' })] : []), ...(money ? [el('span', { className: 'ad-cash', textContent: ` · ${money}` })] : [])] : [money]));
       read.classList.toggle('custom', kind === 'custom');
       for (const b of keys.children) b.setAttribute('aria-pressed', String(b.dataset.k === kind));
       less.disabled = custom <= S.least; more.disabled = custom >= S.most;
@@ -123,6 +127,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
     const step = (by) => { custom = Math.min(S.most, Math.max(S.least, custom + by)); draw(); changed(); };
     less.onclick = () => step(-S.step); more.onclick = () => step(S.step);
     draw();
+    redraw = () => { draw(); changed(); };
     return { read, keys };
   }
   // Copy, and Paste sats: one press each. Paste reads what was copied; if the browser won't, or there are no sats in it, a place to paste opens there.
@@ -168,7 +173,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
 
   function onFilm(words) {
     const { paper, turn, put } = paperOf({ eye, onclick: test ? (e) => { e.preventDefault(); testSats(go); } : () => { handed = true; } });
-    const { read, keys } = amountPart(() => { turn(); keep.ask(worth()); });
+    const { read, keys } = amountPart(() => { turn(); keep.ask(sum); });
     const go = test ? el('button', { type: 'button', className: 'btn primary', onclick: () => testSats(go) }, el('b', { textContent: 'Add test sats' })) : null;
     said = el('h3', { className: 'of-why', textContent: words });
     const no = el('p', { className: 'ad-off', role: 'status' });
@@ -182,7 +187,7 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
   function inCard() {
     inTab();
     const { paper, turn, put } = paperOf({ eye, onclick: () => { handed = true; } });
-    const { read, keys } = amountPart(() => { turn(); go.removeAttribute?.('href'); keep.ask(worth()); });
+    const { read, keys } = amountPart(() => { turn(); go.removeAttribute?.('href'); keep.ask(sum); });
     const go = test ? el('button', { type: 'button', className: 'btn primary', onclick: () => testSats(go) }, el('b', { textContent: 'Add test sats' }))
       : el('a', { className: 'btn primary', onclick: () => opening(go) }, el('b', { textContent: 'Open my wallet' }));
     said = null;
@@ -195,10 +200,11 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
   // On a picture too small for the QR: why, and one press.
   function onPicture(words) {
     kind = 'end';
-    const sub = el('small', { textContent: `${n(worth())} sats${cash(worth()) ? ` · ${cash(worth())}` : ''}` });
+    const sub = el('small');
+    const draw = () => { const money = cash(figure()); sub.textContent = minutes ? `${n(sum)} sats${money ? ` · ${money}` : ''}` : money; };
+    draw(); redraw = () => { draw(); go.removeAttribute?.('href'); keep.ask(sum); };
     const label = el('b', { textContent: minutes ? 'To the end' : `${n(need || TIPS)} sats` });
     const go = test ? el('button', { type: 'button', className: 'btn primary', onclick: () => testSats(go) }, label, sub) : el('a', { className: 'btn primary', onclick: () => opening(go) }, label, sub);
-    if (!minutes) sub.textContent = cash(worth());
     said = el('h3', { className: 'of-why', textContent: words });
     const other = () => { const was = held; const ok = done; done = null; shut(); done = ok; held = was; kind = 'custom'; inCard(); document.body.classList.toggle('asking', !phone()); moved(); };
     box = el('section', { className: 'on-film small', ariaLabel: 'Add sats' }, said, el('div', { className: 'os-keys' }, go, el('button', { type: 'button', className: 'btn', onclick: other }, el('b', { textContent: 'Custom' }))), shutKey('of-shut', '✕'));
@@ -225,6 +231,9 @@ export function adder({ player, under, eye, wallet, minutes: byMinute, most = ()
     },
     shut: () => shut(),
     // What's left has changed while it's open.
-    draw() { if (said && box && /left$/.test(said.textContent)) said.textContent = why(); },
+    draw() {
+      if (said && box && /left$/.test(said.textContent)) said.textContent = why();
+      if (box && redraw && minutes && !adding && cost() !== by) { end = toEnd(); redraw(); }
+    },
   };
 }

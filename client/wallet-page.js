@@ -52,7 +52,9 @@ async function taken() {
   show();
 }
 await show();
-if (out.note && !$('status').textContent) say(`${plain(out.note.amount)} sats are on their way.`);
+const onWay = () => { if (out.note && !$('status').textContent) say(`${plain(out.note.amount)} sats are on their way.`); };
+onWay();
+out.find().then((n) => n && show().then(onWay)); // one made here that no page kept
 wallet.on('proofs:saved', show);
 addEventListener('storage', (e) => { if (e.key === NOTE(KEEP)) show(); }); // another tab
 $('home').hidden = $('receive').hidden = $('where-note').hidden = $('move').hidden = false;

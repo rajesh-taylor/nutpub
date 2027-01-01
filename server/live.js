@@ -19,7 +19,7 @@ import { closesAt } from './stages.js';
 import { sitDown, half, heldUp, BUSY } from './limits.js';
 import { recordingDeleted } from './replay.js';
 import { nextPrice, sellsBoth } from '../client/ways.js';
-import { wholeHere, wholeSql, towards, paying } from './whole.js';
+import { minuteSent, minuteAsked, wholeSql, towards, paying } from './whole.js';
 
 let ACCOUNT = '';
 let TOKEN = '';
@@ -328,7 +328,7 @@ export function mountLive(route, admin, pass, crew = admin) { // crew: the artis
       const last = await one('SELECT until, sats FROM live_paid WHERE pass = ?', c.pass);
       const left = last ? last.until - SLACK - seconds() : 0;
       if (left > 0) return json({ url: await liveLink(show, last.until), every: left, spent: last.sats });
-      const whole = await wholeHere(show, c.pass); // both ways on sale (ww01): theirs already, or being paid for just now
+      const whole = await (c.req.headers.get('X-Cashu') ? minuteSent : minuteAsked)(show, c.pass); // both ways on sale (ww01): theirs already, or being paid for just now
       if (whole === 'in') return json({ url: await liveLink(show, seconds() + FREE_FOR), every: 30, whole: true });
       if (whole) return paying();
       return null;

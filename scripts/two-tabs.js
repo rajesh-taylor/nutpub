@@ -3,6 +3,7 @@
 // while the show, the wallet page and the ticket page open on the same wallet in others; the QR read off the screen as it's drawn,
 // another one before it runs out, the old one paid late, a note pasted, and paid while the page was away.
 //   1. the local site, on this mint:   … wrangler dev --port 8791 --var MINT_URL:http://localhost:8799
+//   EVENINGS=12: random evenings instead (evenings.js), one at a time; SEED=<n> runs one again.
 //   2. SITE=http://localhost:8791 npm run two-tabs        ENGINES=webkit: one engine. ONLY='pasted': one check. SHOTS=<folder>: a picture of each page when one fails.
 // Playwright as scripts/pages.js finds it. Localhost only. No sound.
 import http from 'node:http';
@@ -14,6 +15,7 @@ import { build } from 'esbuild';
 import { getDecodedToken, getEncodedToken, Wallet } from '@cashu/cashu-ts';
 import { mint, MINT } from '../test/mint-kit.js';
 import { quiet } from './quiet.js';
+import { evenings } from './evenings.js';
 
 net.setDefaultAutoSelectFamilyAttemptTimeout(3000); // this Mac can be slow to answer itself (scripts/show-page.js)
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -32,7 +34,7 @@ http.createServer(async (req, res) => {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': '*', 'Cache-Control': 'no-store' };
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
   let body = ''; try { for await (const d of req) body += d; } catch { return res.destroy(); } // the browser went half way
-  const tag = req.headers['x-check'];
+  const tag = req.headers['x-check']; if (m.away) return res.destroy();
   try {
     if (req.url === '/v1/swap') await holds.get(tag)?.('asked');
     const r = await m.fetch(MINT + req.url, { method: req.method, body: body || undefined }); const text = await r.text();
@@ -109,7 +111,8 @@ async function engineRun(engine) {
     await st.api('POST', '/api/admin/stage', { stage: 'doors' }); const { show, path } = await st.api('GET', '/api/show'); const it = { ...show, stream: { ...show.stream, mode: 'pay', whole: true, perMinute, freeMinutes: null }, online: { ...show.online, price: whole, fiat: null }, ticket: { ...show.ticket, on: true, free: false, price: 5000 }, ...more };
     for (const x of [{ ...show, date: day(5) }, { ...it, date: day(5) }, { ...it, date: day() }]) { const put = await st.api('PUT', '/api/admin/show', x); eq(put.status, 200, `the night (${put.detail || put.error})`); }
     for (const stage of ['open', 'on']) await st.api('POST', '/api/admin/stage', { stage });
-    return { ...st, path, taken: async () => { const { locked } = await st.api('GET', '/api/admin/takings'); return ['piece', 'ticket'].reduce((n, k) => n + (locked[k]?.waiting || 0) + (locked[k]?.collected || 0), 0); } };
+    const to = async (stage) => { const r = await st.api('POST', '/api/admin/stage', { stage }); if (r.status !== 200) throw new Error(`${stage}: ${r.detail || r.error}`); };
+    return { ...st, path, to, taken: async () => { const { locked } = await st.api('GET', '/api/admin/takings'); return ['piece', 'ticket'].reduce((n, k) => n + (locked[k]?.waiting || 0) + (locked[k]?.collected || 0), 0); } };
   };
   const mine = new Map(); // whose window it is, for a picture when a check fails
   const checks = {
@@ -259,10 +262,10 @@ async function engineRun(engine) {
     // A live stream on this laptop answers as the server does (test/two-ways.test.js), one minute after another: only the page is looked at.
     'both ways on sale, live: it waits while the whole show is being paid for, and at its price nothing more is asked': async (fan) => {
       await Promise.all([850, 412].map(async (size) => {
-        const f = await fan(`live${size}`, size); const st = await bothOf(f, { whole: 300, perMinute: 150 }); const g = await fan(`livefan${size}`, size); let n = 0; let told = 0; const url = 'https://stream.test/token/manifest/video.m3u8';
+        const f = await fan(`live${size}`, size); const st = await bothOf(f, { whole: 300, perMinute: 150 }); const g = await fan(`livefan${size}`, size); let n = 0; const url = 'https://stream.test/token/manifest/video.m3u8';
         const said = [{ url, every: 3, spent: 150 }, null, { url, every: 3, spent: 300, whole: true }, { url, every: 3, whole: true }]; await g.ctx.route('https://stream.test/**', () => {}); // a stream that never answers
-        await g.ctx.route('**/api/live/token*', (r) => { const x = said[Math.min(n, said.length - 1)]; n += 1; return r.fulfill(x ? { json: x } : { status: 409, json: { error: 'paying' } }); }); for (const path of ['stage*', 'tick?*']) await g.ctx.route(`**/api/${path}`, async (r) => { let a = null; for (let i = 0; !a && i < 4; i += 1) a = await r.fetch().catch((e) => { if (/closed|disposed/.test(e.message)) i = 4; else console.log(`  (${size}: lost on this Mac, asked again: ${new URL(r.request().url()).pathname} ${String(e.message).split('\n')[0].slice(0, 90)})`); return null; }); if (!a) return r.abort(); await r.fulfill({ response: a, json: { ...(await a.json()), live: true } }); told += 1; });
-        const p = await g.open(st.at(`${st.path}?new&as=home`)); await p.waitForFunction(() => document.querySelector('#play').disabled === false); for (let w = 0; told < 2 && w < 60; w += 1) await nap(500); await nap(3500); /* it’s heard it’s live: before that a payment is ten seconds of film, and the mint’s charge comes to 12, not 2 */ await g.go(p, '#big-play'); eq(await p.locator('.on-film .btn.primary small, .ad-worth').first().textContent().then(num), 302, `${size}: To the end`); await g.go(p, '.on-film .btn.primary'); await p.locator('body.playing.live-video').waitFor();
+        await g.ctx.route('**/api/live/token*', (r) => { const x = said[Math.min(n, said.length - 1)]; n += 1; return r.fulfill(x ? { json: x } : { status: 409, json: { error: 'paying' } }); }); for (const path of ['stage*', 'tick?*']) await g.ctx.route(`**/api/${path}`, async (r) => { let a = null; for (let i = 0; !a && i < 4; i += 1) a = await r.fetch().catch((e) => { if (/closed|disposed/.test(e.message)) i = 4; else console.log(`  (${size}: lost on this Mac, asked again: ${new URL(r.request().url()).pathname} ${String(e.message).split('\n')[0].slice(0, 90)})`); return null; }); if (!a) return r.abort(); await r.fulfill({ response: a, json: { ...(await a.json()), live: true } }); });
+        const p = await g.open(st.at(`${st.path}?new&as=home`)); await p.waitForFunction(() => document.querySelector('#play').disabled === false); await g.go(p, '#big-play'); const end = p.locator('.on-film .btn.primary small, .ad-worth').first(); for (let w = 0; w < 24 && num(await end.textContent()) !== 302; w += 1) await nap(500); /* a demo’s film is paid for in tens of seconds, 312, till the page hears the stream is on: then it puts itself right */ eq(num(await end.textContent()), 302, `${size}: To the end`); await g.go(p, '.on-film .btn.primary'); await p.locator('body.playing.live-video').waitFor();
         const count = (words) => p.waitForFunction((w) => document.querySelector('.w-count').textContent.includes(w), words, { timeout: 12_000 }); const says = () => p.locator('#status').textContent(); await count('150 so far'); await count('Never more than 300'); await p.waitForFunction(() => document.querySelector('#status').textContent === 'Your ticket is being paid for.'); eq(await p.locator('body.playing').count(), 1, `${size}: waits, and never stops`);
         await count('The whole show is yours.'); eq([await says(), await p.locator('body.playing').count(), await p.locator('.adds:visible').count()], ['', 1, 0], `${size}: the line gone, still playing`); const was = n; await nap(4000); eq([n > was, await p.locator('body.playing').count()], [true, 1], `${size}: it goes on asking for the picture`); await g.end(); await f.end();
       }));
@@ -304,10 +307,11 @@ async function engineRun(engine) {
       await f.end(); return `${left.status === 200 ? 'left' : 'back'} won the last race, ${got} of 2,100 moved out`;
     },
   };
-  const todo = Object.entries(checks).filter(([name]) => ONLY.test(name)); // four at a time an engine: all of them opening at once, and a page now and then never came
-  await Promise.all([1, 2, 3, 4].map(async () => { for (let next = todo.shift(); next; next = todo.shift()) { const [name, fn] = next;
+  const many = Number(process.env.EVENINGS) || 0; const SEED = Number(process.env.SEED) || Math.floor(Math.random() * 1e9);
+  const todo = Object.entries(many ? evenings({ m, bothOf, nap, num, mintUrl: theirs.mint.url, count: many, seed: SEED }) : checks).filter(([name]) => ONLY.test(name)); // four at a time an engine: all of them opening at once, and a page now and then never came
+  await Promise.all((many ? [1] : [1, 2, 3, 4]).map(async () => { for (let next = todo.shift(); next; next = todo.shift()) { const [name, fn] = next;
     const t = performance.now(); let why = ''; let ok = true; const all = [];
-    try { why = await fn(async (...a) => { const f = await fan(...a); mine.set(f.ctx, name); all.push(f); return f; }) || ''; } catch (e) { ok = false; why = String(e.message || e).split('\n').slice(0, 3).join(' ').slice(0, 260); const lost = all.flatMap((f) => f.lost); if (lost.length) why += ` · never answered: ${lost.slice(0, 3).join(', ')}`;
+    try { why = await fn(async (...a) => { const f = await fan(...a); mine.set(f.ctx, name); all.push(f); return f; }) || ''; } catch (e) { ok = false; why = String(e.message || e).split('\n').slice(0, 3).join(' ').slice(0, many ? 2500 : 260); const lost = all.flatMap((f) => f.lost); if (lost.length) why += ` · never answered: ${lost.slice(0, 3).join(', ')}`;
       if (SHOTS) for (const c of browser.contexts().filter((x) => mine.get(x) === name)) for (const [i, p] of c.pages().entries()) await p.screenshot({ path: `${SHOTS}/${engine}-${name.slice(0, 12).replace(/\W+/g, '-')}-${browser.contexts().indexOf(c)}-${i}.png` }).catch(() => {}); }
     results.push(ok); console.log(`${ok ? '✓' : '✕'} ${engine.padEnd(8)} ${name}${why ? `: ${why}` : ''} (${Math.round((performance.now() - t) / 1000)} s)`);
   } }));

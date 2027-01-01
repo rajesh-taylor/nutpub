@@ -13,9 +13,9 @@ import { coinsFor, madeFrom, takeMade } from './gate.js';
 import { artistKey } from './takings.js';
 import { gigKey, hasTicket, signedSql, signedFor } from './tickets.js';
 import { holdPlace, half, heldUp, BUSY } from './limits.js';
-import { ticketSplit } from './shows.js';
+import { ticketSplit, showOf } from './shows.js';
 import { wholeLeft } from '../client/ways.js';
-import { towards } from './whole.js';
+import { towards, minuteHere, notComing } from './whole.js';
 
 export const ASKED_MS = 2 * 60_000; // from asking the price
 export const PAYING_MS = 5 * 60_000; // from naming the coins; then the mint is asked
@@ -54,6 +54,7 @@ export async function keepPlace(c, { show, kind, blind = null }) {
     if (await roomFull(show, c.pass)) return soldOut();
     if (show.capacity && (await holdPlace(c, Date.now() + ASKED_MS, half(show.capacity))).share) { await heldUp(c, 'places'); return json({ error: 'busy', detail: BUSY.card(60_000) }, 429); }
   }
+  if (kind === 'home') await minuteHere(show, c.pass); // one on its way comes off too (fz01a)
   const sats = (kind === 'home' ? wholeLeft(show, await towards(show, c.pass)) : ticketSplit(show).artist) || NEVER; // less what the minutes have paid (ww01)
   return (await takePlace(c, { show, kind, sats, blind: kind === 'room' ? blind : null })) ? null : soldOut();
 }
@@ -124,8 +125,13 @@ export function mountPlaces(route, pass) {
     const coins = await coinsFor(b.coins, { amount: p.sats, pubkey: await artistKey() }).catch(() => undefined);
     if (coins === undefined) return json({ error: 'mint_unreachable', detail: 'The mint isn’t answering.' }, 502);
     if (!coins) return json({ error: 'bad_coins', detail: 'Not a payment for this ticket.' }, 400);
-    const until = Date.now() + PAYING_MS;
-    const { meta } = await run('UPDATE places SET coins = ?, until = ? WHERE pass = ? AND coins IS ?', JSON.stringify(coins), until, c.pass, p.coins);
+    const keep = () => run(`UPDATE places SET coins = ?, until = ? WHERE pass = ? AND coins IS ? AND (kind != 'home' OR ${notComing.text})`, JSON.stringify(coins), Date.now() + PAYING_MS, c.pass, p.coins, ...notComing.values(c.pass));
+    let { meta } = await keep();
+    if (meta.changes !== 1 && p.kind === 'home') { // a minute on its way (whole.js): once it's here the price is less, and is asked again
+      await minuteHere(await showOf(c), c.pass);
+      if (!(await placeOf(c.pass))) return json({ error: 'ask_again', detail: 'Ask the price again first.' }, 409);
+      ({ meta } = await keep());
+    }
     if (meta.changes !== 1) return json({ error: 'paying', detail: 'Your Bitcoin payment is still going through.' }, 409);
     return json({ until: PAYING_MS });
   });

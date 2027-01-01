@@ -156,7 +156,7 @@ function out(sats = DEMO_WALLET, mem = store()) {
     balance: async () => w.balance,
     takeHome: async () => { await net(); if (!w.balance) return null; const n = { amount: w.balance, token: `cashuB${(w.made += 1)}` }; w.notes.set(n.token, n.amount); w.balance = 0; return n; },
     landed: async (t) => { await net(); return !w.notes.has(t); },
-    receive: async (t) => { await net(); assert.ok(w.notes.has(t)); w.balance += w.notes.get(t); w.notes.delete(t); },
+    receive: async (t) => { await net(); if (!w.notes.has(t)) throw new Error('That note was already spent.'); w.balance += w.notes.get(t); w.notes.delete(t); },
   };
   return Object.assign(w, { mem, open: () => moveOut({ wallet, key: 'nutpub-note-home', store: mem }), take: () => w.notes.clear() }); // take: Cashu.me has it
 }

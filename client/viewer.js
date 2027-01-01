@@ -20,7 +20,7 @@ import { wallet, balance, fill, paidFetch, refusal, trouble, walletStart, resume
 import { body, tab, showTab, layoutStart1, layoutStart2, layoutStart3 } from './viewer/layout.js';
 import { cardHere, cardTicketBox, refundSaid, refundLine, cardStart1, cardStart2 } from './viewer/card.js';
 import { countdown } from './viewer/countdown.js';
-import { tippedIs, countIs, noteOut, wholeSays } from './viewer/watch.js';
+import { tippedIs, countIs, noteOut, wholeSays, liveNow } from './viewer/watch.js';
 import { again } from './viewer/again.js';
 import { byTheMinute, otherCounts, whereTo, lendsTo } from './viewer/who.js';
 import { nightKey, stakeIn } from './left.js';
@@ -613,7 +613,9 @@ async function tick() {
   shownAt = now.updated;
   tickEvery = TRY ? 1.5 : now.every || 2;
   const next = takeStage(now);
+  const was = liveOn;
   liveIs(!!now.live && (opened || seesFree()), nightOver, now.stopped);
+  if (was !== liveOn) liveNow();
   if (HOUSE && now.house === false) { try { sessionStorage.removeItem(HOUSE_KEY); } catch {} location.replace(STAGE_ID ? `${FRONT}/landlord` : '/landlord'); return; } // twelve hours are up, or signed out: back to its list
   if (HOUSE) houseSees?.(now.stopped);
   whenLine();

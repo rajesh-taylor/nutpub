@@ -55,6 +55,7 @@ async function payTicket(pay) {
       { tries: 8, made: (id) => { try { localStorage.setItem(cardKey(), JSON.stringify({ id, at: Date.now() })); } catch {} } });
     cardBusy(false);
     if (!out.in && out.refused === 'cheaper') { await lessNow(); return; }
+    if (!out.in && out.refused === 'have_one') await resumeCard(); // the last press did go through, and its answer was lost (fz01a)
     if (!out.in) { $('card-note').textContent = out.error || 'That didn’t go through. Try again in a minute.'; return; }
     try { localStorage.removeItem(cardKey()); } catch {}
     $('card-note').textContent = '';

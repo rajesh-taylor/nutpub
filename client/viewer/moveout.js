@@ -15,19 +15,24 @@ export function moveOut({ wallet, key, store = globalThis.localStorage, lock = (
   const look = () => { if (!only) note = read(); return note; }; // another tab's may be newer
   // Done with this one. Another tab may have put a newer one in its place since: that's somebody's money, so it stays, and this tab has it now.
   const done = (n) => { if (!only && read() && read().token !== n.token) { look(); return false; } keep(null); return true; };
+  // One this browser's wallet made and no page kept: the tab closed just then (fz01a). It's their money, so it's the note again.
+  async function seek() { const n = await wallet.stray?.(); if (n && !look()) keep(n); return note; }
   async function make() {
     look();
     const has = await wallet.balance();
-    if (note && has) { // more sats since: the old note first, taken or put back, so there's never a second one
-      if (!(await wallet.landed(note.token))) await wallet.receive(note.token);
+    if (note && has) { // more sats since: the old note first, taken or put back, so there's never a second one. Put back is asked first: if its
+      try { await wallet.receive(note.token); } catch (e) { if (!/spent/i.test(e.message)) throw e; } // answer was lost last time, the mint calls it spent, and it's ours (fz01a)
       done(note);
     }
+    if (!note) await seek();
     if (!note) { const out = await wallet.takeHome(); if (out) keep(out); }
     return note;
   }
   return {
     get note() { return note; },
     look,
+    // As the page opens: the note, or one nobody kept.
+    find: () => Promise.resolve(lock(async () => look() || seek())).catch(() => null),
     // The note to hand over: { amount, token }, or null with nothing to move. Pressed twice: the same one.
     out() { job ??= Promise.resolve(lock(make)).finally(() => { job = null; }); return job; },
     // Has it been taken? Its sats, once; 0 while it hasn't, or while nobody can say.

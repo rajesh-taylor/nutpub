@@ -37,9 +37,10 @@ export let comments = null; // how they come in (glide.js)
 let have = null; // sats in the wallet, once it has opened
 let spare = 0; // what of them can go anywhere: less the mint's charge (client/wallet.js most)
 let charge = 0; // the mint's, on each payment: in every sum of what a minute costs (Rajesh, 28 Dec)
-const minute = () => costOf(show.stream.perMinute, charge, liveOn);
+const byLive = () => liveOn || !film; // one payment a minute. Opened before it has heard the stream is on, there's nothing else it could be for where no film stands in (fz01a)
+const minute = () => costOf(show.stream.perMinute, charge, byLive());
 const freeNow = () => (byMinute && (liveOn || !opened || !film) ? freeLeft() : 0); // seconds of the first minutes, free on some nights: Infinity until they start. Of the stream alone, never of a film
-const once = () => (liveOn ? show.stream.perMinute : Math.ceil(show.stream.perMinute / 6)); // one payment, without it
+const once = () => (byLive() ? show.stream.perMinute : Math.ceil(show.stream.perMinute / 6)); // one payment, without it
 const nextCost = () => nextPrice(show, once(), toward) + charge; // the last one is what's left to the whole show (ww01)
 const restNow = () => (sellsBoth(show) && show.online?.price ? restOf(wholeToPay(), once(), charge) : Infinity); // from here to all of it
 export const canPay = () => have === null || freeNow() > 0 || have >= nextCost();
@@ -248,6 +249,7 @@ let copied = false; let asking = 0;
 function outNow() {
   out = moveOut({ wallet, key: `nutpub-note${KEEP}`, lock: oneAtATime(`nutpub${KEEP}`, 'note') });
   addEventListener('storage', (e) => { if (e.key === `nutpub-note${KEEP}`) { out.look(); balance().catch(() => {}); } }); // another tab moved them, or heard they'd landed
+  out.find().then((n) => n && drawWallet());
   part.again = el('a', { className: 'btn', target: '_blank', rel: 'noopener noreferrer', textContent: 'Open Cashu.me' });
   part.copy = el('button', { type: 'button', className: 'btn', textContent: 'Copy the sats', onclick: async () => {
     try { await navigator.clipboard.writeText(out.note.token); copied = true; said('Copied. Paste them in any Cashu wallet.'); } catch { said('This browser won’t copy. Open Cashu.me instead.'); }
@@ -457,6 +459,7 @@ export function watchStart() {
 }
 // The wallet has opened: what its mint charges on each payment is known, and goes into every sum.
 export const chargeIs = (c) => { charge = c; limitWith(c); drawWallet(); };
+export const liveNow = () => drawWallet(); // the stream has come on, or gone: a minute is paid for in one, or in tens of seconds
 // The sign's ₿ glints once when a Bitcoin tip lands.
 export function glint() {
   const b = document.querySelector('.ov-mark .nb');

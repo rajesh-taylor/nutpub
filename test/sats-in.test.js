@@ -101,7 +101,7 @@ test('an invoice that runs out while somebody pays it: both land, each once', as
   const b = browser({ invoice: 1000 }), w = await b.tab();
   const old = await w.topup(500), now = await w.topup(500, { again: true });
   assert.notEqual(old.request, now.request); // the old one had run out of time to show again
-  b.m.scan(old.request, { late: true }); b.m.scan(now.request);
+  b.m.scan(old.request, { late: true }); b.m.scan(now.request, { late: true }); // its second, too, can be up by now
   await until(async () => (await Promise.all([w.topupDone(old.id), w.topupDone(now.id)])).every(Boolean));
   await b.right(w); assert.equal(await w.balance(), 1000);
 });
@@ -200,4 +200,9 @@ test('the same note pasted twice at once, in two tabs: added once', async () => 
   const { token } = await g.takeHome(); b.m.hold = () => nap(40);
   const got = await Promise.all([one.paste(token), two.paste(token)]); b.m.hold = null;
   assert.equal(got.filter((x) => x.sats === 300).length, 1); assert.equal(got.filter((x) => x.no === 'spent').length, 1); await b.right(one);
+});
+
+test('enough for the price and not for the mint’s charge: it says so in words the pages know, and nothing is paid', async () => {
+  const b = browser({ ppk: 1000 }), w = await b.tab(); await b.fund(w, 128);
+  await assert.rejects(w.prepare(lock(128)), (e) => /insufficient|not enough|balance/i.test(e.message)); assert.equal(await w.balance(), 128);
 });

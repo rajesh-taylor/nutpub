@@ -31,7 +31,7 @@ import { gigKey, signedSql, signedFor, hasTicket } from './tickets.js';
 import { roomFull, placeOf, keepPlace, settlePlaces, ROOM_LEFT } from './places.js';
 import { FREE_WORDS, nightIsOver, ukTime } from '../client/ticketview.js';
 import { sellsWhole, sellsBoth, penceLeft } from '../client/ways.js';
-import { towards } from './whole.js';
+import { towards, minuteHere } from './whole.js';
 
 // A card ticket's price in pence, from the £ price the artist set in Plan gig; null where there's no card ticket.
 // room: the venue ticket (its one price); home: the Watch online ticket. £1 to £500.
@@ -147,14 +147,17 @@ export async function stopCardPayments() {
 
 // The other way about (session fx04): this phone pressed Pay by Card, never heard the end of it, and now asks to pay in
 // Bitcoin. Stripe is asked first: paid, its ticket is made; not paid, that payment is stopped. Throws if Stripe can't say.
-export async function settleCards(pass) {
-  const open = await all("SELECT key FROM kv WHERE key LIKE 'cardTicket:%' AND json_extract(value, '$.back') IS NULL AND json_extract(value, '$.pass') = ? LIMIT 5", pass);
+// Pay by Card pressed again (fz01a): the same is asked, so nobody's card is charged twice; one not paid yet is left alone (stop: false), as it
+// may be in another tab's card form.
+export async function settleCards(pass, { stop = true } = {}) {
+  const open = await all("SELECT key FROM kv WHERE key LIKE 'cardTicket:%' AND json_extract(value, '$.back') IS NULL AND json_extract(value, '$.pass') = ? ORDER BY json_extract(value, '$.at') DESC LIMIT 5", pass);
   const account = open.length ? await payAccount() : null;
   if (!account) return;
   for (const { key } of open) {
     const id = key.slice('cardTicket:'.length);
     const pi = await stripe('GET', `/v1/payment_intents/${id}?expand[]=latest_charge.balance_transaction`, { account });
     if (pi.status === 'succeeded') { await landTicket(pi, account); continue; }
+    if (pi.status !== 'canceled' && !stop) continue;
     if (pi.status !== 'canceled') await stripe('POST', `/v1/payment_intents/${id}/cancel`, { account });
     await run('DELETE FROM kv WHERE key = ?', key);
   }
@@ -177,12 +180,15 @@ export async function ticketRefunded(pi, feeBack) {
 export function mountCardTickets(route, pass) {
   // Pay by card, pressed: checked as a sats ticket is (on sale, not sold out, the blinded ticket for the venue), and a place
   // kept. An answer to give (a Response), or what the payment is for.
-  const ready = async (c) => {
-    const b = (await body(c)) || {};
+  const ready = async (c, shown = 0) => {
+    const b = { ...((await body(c)) || {}), ...(shown ? { pence: shown } : {}) };
     const kind = KIND(b.as);
     const blind = String(b.blind || '').toLowerCase();
     const { show, path } = await current(c);
-    const pence = cardTicketPence(show, kind, kind === 'home' ? await towards(show, c.pass) : 0);
+    try { await settleCards(c.pass, { stop: false }); } catch (e) { return json({ error: 'stripe', detail: e.message }, 502); } // paid by card already, and the page never heard
+    if (kind === 'home') await minuteHere(show, c.pass); // a minute on its way comes off too (fz01a)
+    const paid = kind === 'home' ? await towards(show, c.pass) : 0;
+    const pence = cardTicketPence(show, kind, paid);
     const account = await payAccount();
     if (kind === 'home' && (await hasTicket(c.pass))) return json({ error: 'have_one', detail: 'You already have a ticket.' }, 409); // before its price: the minutes may have paid for all of it
     if (!pence || !account || !(await cardTipsOn())) return json({ error: 'not_ready', detail: 'No ticket by card on this gig.' }, 409);
@@ -210,7 +216,7 @@ export function mountCardTickets(route, pass) {
     const may = await startCard(c); // one internet address starts so many (limits.js)
     if (may.wait) { await heldUp(c, 'cards'); return json({ error: 'busy', detail: BUSY.card(may.wait) }, 429); }
     const no = await keepPlace(c, { show, kind, blind }); // two minutes to pay: nobody is charged for a place somebody else is paying for
-    return no || { kind, blind, show, path, pence, account };
+    return no || { kind, blind, show, path, pence, account, paid };
   };
   // The payment made on the artist's account, and the note of what it's for.
   const makePayment = async (c, { kind, blind, show, path, pence, account }, more = {}) => {
@@ -233,6 +239,15 @@ export function mountCardTickets(route, pass) {
     if (it instanceof Response) return it;
     try {
       const pi = await makePayment(c, it);
+      // From here no minute is asked for. One asked for while Stripe was making this payment comes off as well: this one is stopped, and the
+      // page says the price it is now (fz01a).
+      if (it.kind === 'home') await minuteHere(it.show, c.pass);
+      if (it.kind === 'home' && (await towards(it.show, c.pass)) !== it.paid) {
+        await stripe('POST', `/v1/payment_intents/${pi.id}/cancel`, { account: it.account });
+        await run('DELETE FROM kv WHERE key = ?', `cardTicket:${pi.id}`);
+        const again = await ready(c, it.pence);
+        return again instanceof Response ? again : json({ error: 'cheaper', detail: 'The price has changed. Press again.' }, 409);
+      }
       return json({ secret: pi.client_secret, id: pi.id, pence: it.pence });
     } catch (e) { return json({ error: 'stripe', detail: e.message }, 502); }
   });

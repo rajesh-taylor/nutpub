@@ -20,7 +20,7 @@ import { json, body, randomHex, now } from './http.js';
 import { filmPlays, isStopped, NOT_LIVE, STOPPED } from './live.js';
 import { houseOf } from './house.js';
 import { nextPrice } from '../client/ways.js';
-import { wholeHere, wholeSql, towards, paying } from './whole.js';
+import { minuteSent, minuteAsked, wholeSql, towards, paying } from './whole.js';
 import { lateMinute, lateReplay, replayGig, replayPlaying, replayPieceOk, replayPieceSeen, replayPieceNext, replayPieceKeep } from './replay.js';
 
 const MAX_PIECE = 100_000; // the set loops; n counts pieces played, n % pieces() is the file
@@ -109,7 +109,7 @@ export function mountSet(route) {
       if ((await free(c)) || (await hasTicket(c.pass)) || (await hasPaid(c.pass, c.piece)) || (await modOf(c)) || (await houseOf(c))) return send(c, 'audio');
       if (stream.mode === 'ticket') return json({ error: 'ticket_needed', detail: 'Buy Watch online first: one price for the whole show.' }, 403);
       if (!stream.perMinute) return json({ error: 'not_ready', detail: 'No price a minute set yet.' }, 409);
-      const whole = await wholeHere(await showOf(c), c.pass); // both ways on sale (ww01), as a live minute's
+      const whole = await (c.req.headers.get('X-Cashu') ? minuteSent : minuteAsked)(await showOf(c), c.pass); // both ways on sale (ww01), as a live minute's
       return whole === 'in' ? send(c, 'audio') : whole ? paying() : null;
     },
     cashuGate(async (c) => { const show = await showOf(c); return nextPrice(show, piecePrice(show), await towards(show, c.pass)); }, async (c) => `${(await showOf(c)).title || 'The set'}: 10 seconds`, { lockTo: artistKey, kind: 'piece', place: () => 'home',

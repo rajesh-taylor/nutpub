@@ -61,7 +61,7 @@ const night = async (over = BOTH, { stage = 'on', more = {} } = {}) => {
 };
 // A practice stage: the film stands in for a stream, on the test mint.
 const practiceNight = async (over = BOTH, o) => { practice = true; k.stage.kept = false; delete k.stage.mint; k.env.PAID_STAGES = ''; await night(over, o); };
-const token = (sats) => (practice ? m.pay(sats) : getEncodedToken({ mint: REAL, unit: 'sat', proofs: getDecodedToken(m.pay(sats), [KEYSET]).proofs }));
+const token = (sats, t = m.pay(sats)) => (practice ? t : getEncodedToken({ mint: REAL, unit: 'sat', proofs: getDecodedToken(t, [KEYSET]).proofs }));
 const later = (ms) => mock.timers.tick(ms);
 const rows = (t) => k.on(() => count(t));
 const says = (r) => [r.status, r.error];
@@ -159,12 +159,20 @@ test('the minutes stop at the whole show’s price, to the sat, and then it’s 
 });
 // The page's own payment rules (client/paying.js), several tabs of one browser on one wallet, against this server: the notes and the lock are
 // shared, as localStorage and the browser's locks are.
-const tabs = (f, count) => {
+// slow: a minute's payment held for so many ms, where it says. sent: it has left the page. lost: the signal goes there.
+const tabs = (f, count, { slow = null, lost = '' } = {}) => {
   const notes = new Map(); const store = { get length() { return notes.size; }, key: (i) => [...notes.keys()][i] ?? null, getItem: (x) => notes.get(x) ?? null, setItem: (x, v) => { notes.set(x, String(v)); }, removeItem: (x) => { notes.delete(x); } };
   const lock = oneAtATime(`tabs-${f.pass.slice(0, 8)}`); const ops = new Map(); const w = { made: 0, notes };
-  const wallet = async () => ({ prepare: async (creq) => { const sats = decodePaymentRequest(creq).amount; const op = `op${ops.size + 1}`; ops.set(op, Number(sats)); return { op, sats: Number(sats), fee: 0, coins: [{ secret: op }], first: op }; }, cancel: async (op) => { ops.delete(op); },
-    make: async (op) => { w.made += ops.get(op); return token(ops.get(op)); }, made: async () => null, done: async () => {} });
-  const ask = async (url, o) => k.raw(o.method || 'GET', url, o.headers, o.body);
+  const wallet = async () => ({ prepare: async (creq) => { const sats = decodePaymentRequest(creq).amount; const op = `op${ops.size + 1}`; const coins = m.coins(Number(sats)); ops.set(op, { sats: Number(sats), coins }); return { op, sats: Number(sats), fee: 0, coins: coins.map(({ B_, ...c }) => c), first: coins[0].secret }; }, cancel: async (op) => { ops.delete(op); },
+    make: async (op) => { const { sats, coins } = ops.get(op); w.made += sats; return token(sats, m.token(coins)); }, made: async () => null, done: async () => {} });
+  let gone; w.sent = new Promise((ok) => { gone = ok; }); const nap = () => new Promise((ok) => setTimeout(ok, slow.ms));
+  const ask = async (url, o) => {
+    if (lost === 'all' ? o.headers['X-Cashu'] : lost && o.headers['X-Cashu'] && url.startsWith('/api/live/')) { if (lost === 'the answer') await k.raw(o.method || 'GET', url, o.headers, o.body); throw new TypeError('no signal'); }
+    if (!slow || !o.headers['X-Cashu'] || !url.startsWith('/api/live/')) return k.raw(o.method || 'GET', url, o.headers, o.body);
+    gone(); if (slow.where === 'on its way there') await nap();
+    if (slow.where === 'being checked there') { m.slow = slow.ms; setTimeout(() => { m.slow = 0; }, slow.ms); }
+    const res = await k.raw(o.method || 'GET', url, o.headers, o.body); if (slow.where === 'its answer on the way back') await nap(); return res;
+  };
   w.tabs = Array.from({ length: count }, () => payments({ name: 'nutpub-home', wallet, pass: () => f.pass, headers: () => ({ 'X-Screen': f.h['X-Screen'] }), live: () => true, store, ask, lock, wait: (ms) => (ms > 10_000 ? new Promise(() => {}) : Promise.resolve()) })); return w;
 };
 test('several tabs pay for the last sats at the same moment: never a sat past the whole show’s price, and nothing is left on its way', async () => {
@@ -208,6 +216,46 @@ test('a minute that lands between the price and the payment: the price is asked 
   assert.equal((await f.name(380)).status, 200);
   assert.equal((await f.ask({ 'X-Cashu': token(380) })).in, true); assert.equal(await taken(), 500);
 });
+// Found by two-tabs on 1 Jan, 510 sats for a 500 show (fz01a): the minute's sats are the artist's the moment the mint makes them, so the whole
+// show's price has to wait for a minute on its way, or it's asked as if that minute had never been paid.
+const WHOLE_TICKET = { what: 'ticket', url: '/api/door/ticket?as=home' };
+test('the whole show bought while a minute is on its way to the NutPub: the minute comes off first, and 500 is all that’s paid', async () => {
+  for (const where of ['on its way there', 'being checked there', 'its answer on the way back']) for (const ms of [50, 400]) {
+    await night(); const f = await fan(); await f.minute(); later(61_000); const w = tabs(f, 2, { slow: { where, ms } });
+    const minute = w.tabs[0].pay({ what: 'minute', url: '/api/live/token' }); await w.sent; // made, and sent
+    const got = await (await w.tabs[1].pay(WHOLE_TICKET)).json(); assert.equal(got.in, true, where); await minute;
+    assert.deepEqual([await taken(), w.made, w.notes.size], [500, 440, 0], `${where}, ${ms} ms`);
+  }
+});
+test('a minute whose signal went, then the whole show bought: the minute is sent first, and comes off', async () => {
+  for (const lost of ['the payment', 'the answer']) {
+    await night(); const f = await fan(); await f.minute(); later(61_000); const w = tabs(f, 2, { lost });
+    await assert.rejects(w.tabs[0].pay({ what: 'minute', url: '/api/live/token' }), { code: 'waiting' }); assert.equal(w.notes.size, 1);
+    assert.equal((await (await w.tabs[1].pay(WHOLE_TICKET)).json()).in, true); assert.deepEqual([await taken(), w.made, w.notes.size], [500, 440, 0], lost);
+  }
+  await night(); const f = await fan(); await f.minute(); later(61_000); const w = tabs(f, 2, { lost: 'all' }); // no signal at all: nothing more is paid for
+  await assert.rejects(w.tabs[0].pay({ what: 'minute', url: '/api/live/token' }), { code: 'waiting' }); await assert.rejects(w.tabs[1].pay(WHOLE_TICKET), { code: 'nothing' }); assert.equal(w.made, 60);
+});
+test('a page from before today, and a wallet of its own: the server waits for the minute by itself, before the price and before the coins', async () => {
+  for (const at of ['price', 'coins']) {
+    await night(); const f = await fan(); await f.minute(); later(61_000); let price;
+    if (at === 'coins') price = (await f.ask()).amount; // asked before the minute was
+    assert.equal((await f.live()).amount, 60); const minute = new Promise((ok) => setTimeout(ok, 300)).then(() => f.live({ 'X-Cashu': token(60) }));
+    if (at === 'price') price = (await f.ask()).amount; else { assert.equal((await f.name(price)).error, 'ask_again'); price = (await f.ask()).amount; }
+    await minute; assert.equal(price, 380, at); assert.equal((await f.name(price)).status, 200); assert.equal((await f.ask({ 'X-Cashu': token(price) })).in, true); assert.equal(await taken(), 500, at);
+  }
+});
+test('a minute asked for and never paid holds nobody up for long, and by card the minute on its way comes off too', async () => {
+  await night(); const f = await fan(); await f.minute(); later(61_000); await f.live(); later(11_000); const t = performance.now(); assert.equal((await f.ask()).amount, 440); assert.ok(performance.now() - t < 1000);
+  await practiceNight(); const g = await fan(); await g.minute(); later(61_000); await g.live(); const minute = new Promise((ok) => setTimeout(ok, 300)).then(() => g.live({ 'X-Cashu': token(60) }));
+  const dear = await g.card(440); await minute; assert.equal(dear.error, 'cheaper'); const pi = await g.card(380); assert.equal(pi.pence, 380);
+});
+test('a minute asked for while Stripe is making the card payment: that payment is stopped, and the price asked again is less', async () => {
+  await practiceNight(); const f = await fan(); await f.minute(); later(61_000); const was = globalThis.fetch; let minute;
+  globalThis.fetch = async (u, o) => { const url = String(u?.url || u); if (/payment_intents$/.test(url) && !minute) { const a = await f.live(); assert.equal(a.amount, 60); minute = new Promise((ok) => setTimeout(ok, 250)).then(() => f.live({ 'X-Cashu': token(60) })); } return was(u, o); };
+  const dear = await f.card(440); assert.equal((await minute).cost ?? 60, 60); assert.deepEqual(says(dear), [409, 'cheaper']); assert.equal(s.cancelled.length, 1);
+  const pi = await f.card(380); assert.equal(pi.pence, 380); assert.equal(await taken(), 120); assert.equal(await k.on(async () => (await one("SELECT COUNT(*) AS n FROM kv WHERE key LIKE 'cardTicket:%'")).n), 1);
+});
 test('while the whole show is being paid for in Bitcoin no minute is charged; never made, the minutes go on; made, it’s theirs', async () => {
   await night(); const f = await fan(); await f.minute();
   await f.ask(); await f.name(440);
@@ -215,6 +263,7 @@ test('while the whole show is being paid for in Bitcoin no minute is charged; ne
   assert.deepEqual(says(await f.live()), [409, 'paying']);
   assert.deepEqual(says(await f.live({ 'X-Cashu': token(60) })), [409, 'paying'], 'sats sent all the same are not taken'); assert.equal(await taken(), 60);
   later(5 * 60_000); assert.deepEqual([(await f.live()).status, (await f.live()).amount], [402, 60]); // the mint never made them
+  later(9000); // asked for twice and never paid: the whole show waits no longer for it
   await f.ask(); await f.name(440); m.sign(f.coins); // it did, and the tab closed
   const t = await f.live(); assert.ok(t.url); assert.equal(t.whole, true); assert.deepEqual([await taken(), await rows('tickets')], [500, 1]);
 });

@@ -26,6 +26,7 @@ const wallet = {
   get lastProofs() { return realWallet?.lastProofs || []; },
   takeHome: () => walletReady.then((w) => w.takeHome()),
   receive: (token) => walletReady.then((w) => w.receive(token)),
+  stray: () => walletReady.then((w) => w.stray()),
   landed: (token) => walletReady.then((w) => w.landed(token)),
   forgettable: () => walletReady.then((w) => w.forgettable()),
   forget: () => walletReady.then((w) => w.forget()),
@@ -92,7 +93,7 @@ const refusal = async (res) => {
   return T.refused[body.error] || body.detail || body.error || `Refused (${res.status})`;
 };
 export function walletStart() {
-  walletReady = openWallet(health.mint.url, `nutpub${KEEP}`).then((w) => (realWallet = w));
+  walletReady = openWallet(health.mint.url, `nutpub${KEEP}`).then((w) => (realWallet = w), (e) => { throw Object.assign(new Error(SHUT), { cause: e }); }); // whatever is pressed says so, never the library's own words (fz01a)
   // Every coin here checked against the mint's public keys, offline (session 78): a bad one is said once, in the console
   // and on the page; nothing is stopped, the fan can still move them.
   walletReady.then((w) => w.checkCoins()).then(({ checked, bad }) => {
@@ -103,7 +104,7 @@ export function walletStart() {
   // Until the wallet answers, say so: an empty balance would look like lost sats.
   $('balance').classList.add('opening');
   $('balance').textContent = '';
-  walletReady.catch((e) => { // Safari with Block All Cookies, for one, refuses a site its storage
+  walletReady.catch(({ cause: e }) => { // Safari with Block All Cookies, for one, refuses a site its storage
     walletFailed = true;
     // The error can come wrapped (Coco's own Error with "SecurityError ..." in its message), so read both.
     const blocked = /SecurityError|security context|insecure/i.test(`${e.name} ${e.message}`);

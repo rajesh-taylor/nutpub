@@ -260,9 +260,10 @@ test('random evenings: the price shown is the price asked, nobody pays past the 
         else if (what === 'watch' && x.theirs) assert.notEqual((await x.f.watch(0)).status, 402);
         else if (what === 'buy' || what === 'both') {
           const shown = await x.f.sees(); const before = x.w.made; const most = shown.price; const note = await of();
+          const had = await taken('piece'); // a minute whose signal went is sent first, and comes off too (fz01a)
           const all = await Promise.all((what === 'both' ? x.w.tabs : [x.w.tabs[0]]).map((t) => t.pay({ ...WANT, most, note }).then((r) => r.json(), (err) => err)));
-          const gone = x.w.made - before; x.replay += gone; const waiting = all.some((r) => r.code === 'waiting');
-          if (shown.bought) assert.equal(gone, 0, 'asked for what was theirs'); else if (gone) assert.equal(gone, shown.price, 'paid other than what was shown');
+          const gone = x.w.made - before; x.replay += gone; const coming = await taken('piece') - had; const waiting = all.some((r) => r.code === 'waiting' || r.code === 'nothing');
+          if (shown.bought) assert.equal(gone, 0, 'asked for what was theirs'); else if (gone) assert.equal(gone, Math.max(0, shown.price - coming), 'paid other than what was shown, less the minutes on their way');
           if (!waiting) { assert.ok(all.every((r) => r.bought), JSON.stringify(all)); x.theirs = true; }
         }
         // Added up, for everybody.

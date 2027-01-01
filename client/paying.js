@@ -102,9 +102,22 @@ export function payments({ name, wallet, pass = () => '', headers = () => ({}), 
   const same = (e, want) => !e.gone && e.what === want.what && e.pass === pass()
     && (e.what !== 'tip' || (e.url === want.url && (e.extra?.['X-Message'] || '') === (want.keep?.['X-Message'] || '')));
 
+  // A minute comes off the whole show's price, and the replay's: one paid for and not answered yet (on its way from another tab, or its signal
+  // went) gets there first, or both would be paid in full (fz01a). No answer about it: nothing else is paid for meanwhile.
+  const lessMinutes = (want) => want.what === 'replay' || (want.what === 'ticket' && want.url.includes('as=home'));
+  async function minutesFirst() {
+    const out = () => list().filter((e) => forPlay(e) && !e.gone && e.pass === pass());
+    for (let i = 0; i < 12 && out().some((e) => e.token && now() - e.at < TRY_MS); i += 1) await wait(250); // its own tab hears first
+    for (const e of out()) {
+      const it = await made(e).catch(() => { throw nothing(); });
+      if (it && (await giveLate(it)) === null) throw nothing();
+    }
+  }
+
   // Inside the lock: one kept from before (a minute's pays for the minute asked for now, whichever that is), or a new one. { e } with its coins, or { res }: nothing to pay.
   async function start(want, s) {
     for (const old of list().filter((e) => same(e, want))) { s.about(old); const e = await made(old); if (e) return { e: forPlay(e) ? { ...e, url: want.url } : e }; s.about(null); }
+    if (lessMinutes(want)) await minutesFirst();
     const res = await get(want.url, { method: want.method || 'GET', headers: { ...(pass() ? { 'X-Pass': pass() } : {}), ...headers(), ...want.keep, ...want.extra } }).catch(() => { throw nothing(); });
     if (res.status !== 402) return { res };
     const dearer = (asks) => Object.assign(new Error(W.dearer(satsWords(asks))), { code: 'dearer', asks });

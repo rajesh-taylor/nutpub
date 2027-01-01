@@ -5,7 +5,7 @@ import { Manager, normalizeMintUrl } from '@cashu/coco-core';
 import { IndexedDbRepositories } from '@cashu/coco-indexeddb';
 import { Wallet, getEncodedToken, getTokenMetadata, decodePaymentRequest } from '@cashu/cashu-ts';
 import { badCoins } from './coin-check.js';
-import { kept, KEPT, oneAtATime } from './paying.js';
+import { kept, KEPT, NOTHING, oneAtATime } from './paying.js';
 import { chargeOf, lifeOf } from './topping.js';
 
 const MAX_COINS = 500; // in one swap to the mint
@@ -135,6 +135,7 @@ export async function openWallet(mintUrl, name = 'nutpub', { repo = new IndexedD
   await repo.init();
   walletStep.now = 'coco';
   const alone = oneAtATime(name, 'wallet');
+  const takeIn = (token) => alone(() => coco.wallet.receive(token)); // what an artist is paid, locked to a key in here: collect, collectAll, reclaim
   const coco = await start(repo, name);
   walletStep.now = 'mint';
   await coco.mint.addMint(mintUrl, { trusted: true });
@@ -146,11 +147,24 @@ export async function openWallet(mintUrl, name = 'nutpub', { repo = new IndexedD
     for (const op of old) await settle(coco, op.id);
     return { noted, old: old.length };
   };
+  // Coco gives up on a note whose tab closed as it was being made, and leaves its coins marked as on their way out, with nothing they're in:
+  // gone from the balance for good (2.0.0, fz01a). Back in it, once the mint says nobody has had them.
+  const freed = async () => {
+    const at = normalizeMintUrl(mintUrl); let loose = (await repo.proofRepository.getInflightProofs([at])).filter((p) => !p.usedByOperationId && !/^\[/.test(p.secret)); // never one locked to somebody: that's the artist's
+    if (!loose.length) return;
+    const cut = new Set((await repo.sendOperationRepository.getByState('rolled_back')).filter((op) => op.method === 'default' && !op.needsSwap).flatMap((op) => op.inputProofSecrets || []));
+    loose = loose.filter((p) => cut.has(p.secret));
+    if (!loose.length) return;
+    const w = new Wallet(mintUrl, { unit: 'sat' }); await w.loadMint();
+    const states = await w.checkProofsStates(loose); const free = loose.filter((p, i) => states[i]?.state === 'UNSPENT').map((p) => p.secret);
+    if (free.length) await repo.proofRepository.setProofState(at, free, 'ready');
+  };
   const tidy = async () => {
     const { old } = await settleOld(); // first, or the mint is asked about each of them in turn
     await coco.ops.send.recovery.run();
     await coco.ops.melt.recovery.run();
     await coco.recoverPendingPaymentRequestReceiveAttempts(); // a pasted note cut off halfway, too
+    await freed().catch(() => {});
     const { noted } = await settleOld();
     // Prepared, then the tab closed before the mint was asked: its coins go back to the balance.
     for (const op of await coco.ops.send.listPrepared().catch(() => [])) if (!noted.has(op.id) && Date.now() - op.updatedAt > OLD_MS) await coco.ops.send.cancel(op.id).catch(() => {});
@@ -218,9 +232,28 @@ export async function openWallet(mintUrl, name = 'nutpub', { repo = new IndexedD
       const fees = Object.fromEntries((await repo.keysetRepository.getKeysetsByMintUrl(normalizeMintUrl(mintUrl))).map((k) => [k.id, k.feePpk || 0]));
       return Math.max(0, coins.reduce((t, p) => t + num(p.amount), 0) - Math.ceil(coins.reduce((t, p) => t + (fees[p.id] || 0), 0) / 1000));
     },
-    receive: (token) => alone(() => coco.wallet.receive(token)),
+    // A note put back in here, by a fan: never one locked to an artist (that's takeIn). One whose answer was lost the time before is settled first (paste): its sats are here, or on their way here.
+    // Thrown: 'already spent', somebody has it; or no signal. One the mint's charge would take whole is let go of: nobody could ever move it,
+    // and it would keep everything after it from leaving (fz01a).
+    async receive(token) {
+      const { no } = await this.paste(token);
+      if (no && no !== 'charge') throw new Error({ spent: 'That note was already spent.', signal: NOTHING }[no] || 'That note couldn’t be added.');
+    },
+    // A note made here that no page kept: the tab was closed in that very moment (fz01a). { amount, token }, or null. One that was only got
+    // ready goes back to the balance. Asked behind the note's own lock (viewer/moveout.js), so never while another tab is making one.
+    stray: () => alone(async () => {
+      for (const op of await coco.ops.send.listPrepared()) if (op.method === 'default') await coco.ops.send.cancel(op.id).catch(() => {});
+      const ppk = Object.fromEntries((await repo.keysetRepository.getKeysetsByMintUrl(normalizeMintUrl(mintUrl))).map((k) => [k.id, k.feePpk || 0]));
+      for (const op of await coco.ops.send.listInFlight()) {
+        if (op.method !== 'default' || op.state !== 'pending' || !op.token || op.mintUrl !== normalizeMintUrl(mintUrl)) continue;
+        const token = coco.wallet.encodeToken(op.token); const fee = Math.ceil(op.token.proofs.reduce((t, p) => t + (ppk[p.id] || 0), 0) / 1000);
+        if (num(op.amount) > fee && !(await me.landed(token))) return { amount: num(op.amount), token };
+        await settle(coco, op.id);
+      }
+      return null;
+    }),
     // A pasted note from any Cashu wallet: { sats }, as they arrive here, or { no }: 'none' (there's no note in it), 'mint'
-    // (another mint's, or not sats), 'locked' (to somebody's key), 'spent', 'signal' (nobody can say yet: paste it again).
+    // (another mint's, or not sats), 'locked' (to somebody's key), 'spent', 'signal' (nobody can say yet: paste it again), 'charge' (the mint would take it all).
     async paste(text) {
       const token = String(text).match(/cashu[AB][\w+/=-]+/)?.[0];
       let m;
@@ -235,7 +268,7 @@ export async function openWallet(mintUrl, name = 'nutpub', { repo = new IndexedD
         const op = await coco.ops.receive.prepare({ token });
         await coco.ops.receive.execute(op.id);
         return { sats: num(op.amount) - num(op.fee) };
-      }).catch((e) => ({ no: e?.code === 11001 || /already spent/i.test(e?.message) ? 'spent' : /network|fetch|timed? ?out|mint said|HTTP/i.test(`${e?.name} ${e?.message}`) ? 'signal' : 'bad' }));
+      }).catch((e) => ({ no: /not sufficient after fees/i.test(e?.message) ? 'charge' : e?.code === 11001 || /already spent/i.test(e?.message) ? 'spent' : /network|fetch|timed? ?out|mint said|HTTP/i.test(`${e?.name} ${e?.message}`) ? 'signal' : 'bad' }));
     },
     // Top up over Lightning (NUT-04). Coco keeps the quote in IndexedDB and mints it once it's paid, even after
     // a reload, so the page never owns a paid invoice on its own. topupDone() asks now instead of waiting.
@@ -267,7 +300,7 @@ export async function openWallet(mintUrl, name = 'nutpub', { repo = new IndexedD
     async takeHome() {
       return alone(async () => {
         const amount = await this.balance();
-        if (!amount) return null;
+        if (!amount || !(await this.most())) return null; // a sat or two the mint's charge would take whole: no wallet could take that note (fz01a)
         const prepared = await coco.ops.send.prepare({ mintUrl, amount });
         const { token } = await coco.ops.send.execute(prepared);
         return { amount, token: coco.wallet.encodeToken(token) };
@@ -293,7 +326,7 @@ export async function openWallet(mintUrl, name = 'nutpub', { repo = new IndexedD
       const p = await alone(() => coco.ops.send.prepare({
         mintUrl, amount: Number(amount),
         target: { type: 'p2pk', options: { kind: 'P2PK', data: lock.data, ...(locktime ? { locktime, refundKeys: tag('refund') } : {}) } },
-      }));
+      })).catch((e) => { throw /not sufficient after fees/i.test(e?.message) ? new Error('Not enough sats with the mint’s charge') : e; }); // enough but for its charge: Add sats, as any wallet that's short, never Coco's own words (fz01a)
       this.lastFee = num(p.fee);
       const coins = p.outputData.send.map((o) => ({ amount: num(o.blindedMessage.amount), id: o.blindedMessage.id, secret: text(o.secret), r: String(o.blindingFactor).padStart(64, '0') }));
       return { op: p.id, sats: Number(amount), fee: num(p.fee), coins, first: coins[0].secret };
@@ -351,14 +384,14 @@ export async function openWallet(mintUrl, name = 'nutpub', { repo = new IndexedD
     async collect(token, pubkey, signer = pubkey) {
       try {
         if (signer !== pubkey) throw new Error('refund path');
-        return await this.receive(token);
+        return await takeIn(token);
       } catch (e) {
         const pair = await coco.keyring.getKeyPair(signer);
         if (!pair || /spent/i.test(e.message)) throw e;
         const w = new Wallet(mintUrl, { unit: 'sat' });
         await w.loadMint();
         const proofs = await w.receive(token, { privkey: hex(pair.secretKey) });
-        await this.receive(getEncodedToken({ mint: mintUrl, unit: 'sat', proofs }));
+        await takeIn(getEncodedToken({ mint: mintUrl, unit: 'sat', proofs }));
       }
     },
     // Many payments locked to keys in this browser, in as few swaps as possible: the mint's fee is per coin, rounded up
@@ -387,7 +420,7 @@ export async function openWallet(mintUrl, name = 'nutpub', { repo = new IndexedD
       if (out.spent.length) await saved(out.spent);
       const swap = async (list) => {
         try {
-          await this.receive({ mint: mintUrl, unit: 'sat', proofs: list.flatMap((p) => p.proofs) });
+          await takeIn({ mint: mintUrl, unit: 'sat', proofs: list.flatMap((p) => p.proofs) });
           out.swapped.push(...list.map((p) => p.id));
           await saved(list.map((p) => p.id));
           progress(done += list.length, parts.length);
@@ -460,7 +493,7 @@ export async function openWallet(mintUrl, name = 'nutpub', { repo = new IndexedD
       for (const p of loadPledges()) {
         try {
           const proofs = await w.receive(p.token, { privkey: p.sk });
-          await this.receive(getEncodedToken({ mint: mintUrl, unit: 'sat', proofs }));
+          await takeIn(getEncodedToken({ mint: mintUrl, unit: 'sat', proofs }));
           back += p.amount;
           savePledges(loadPledges().filter((q) => q.token !== p.token));
         } catch (e) {

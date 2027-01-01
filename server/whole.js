@@ -21,7 +21,39 @@ export const towards = async (show, pass) => (sellsBoth(show) && show.online?.pr
 export async function wholeSql(show, pass) {
   if (!sellsBoth(show) || !show.online?.price) return [];
   return [sql(`INSERT OR IGNORE INTO tickets (pass, sats, at, kind, code) SELECT ?, 0, ?, 'home', ? WHERE ${PAID} >= ?`, pass, now(), randomHex(12), pass, pass, await from(), show.online.price),
-    sql("DELETE FROM places WHERE pass = ? AND kind = 'home' AND coins IS NULL", pass)];
+    sql("DELETE FROM places WHERE pass = ? AND kind = 'home' AND coins IS NULL", pass), sql('DELETE FROM kv WHERE key = ?', COMING + pass)];
+}
+
+// ---- A minute on its way (fz01a). Its sats are the artist's the moment the mint makes them, so a whole show priced, or paid for, before the
+// NutPub has heard of them is paid past its price: 510 sats for 500 (two-tabs, 1 Jan). So asking for a minute is marked, and the whole show
+// waits for that minute, COMING_MS at most: most are asked for and here within a second, and one never paid holds nobody up for longer.
+// The mark goes down before the place is looked at, and a place's coins are only kept where there's no mark (places.js): one of the two
+// always sees the other.
+const COMING = 'minute:';
+const COMING_MS = 8000;
+export const notComing = { text: `NOT EXISTS (SELECT 1 FROM kv WHERE key = '${COMING}' || ? AND CAST(value AS INTEGER) > ?)`, values: (pass) => [pass, Date.now() - COMING_MS] };
+// wholeHere, for a minute that's being asked for: marked, and let go of again if it isn't to be paid.
+export async function minuteAsked(show, pass) {
+  if (!sellsBoth(show) || !show.online?.price) return '';
+  await run('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', COMING + pass, String(Date.now()));
+  const whole = await wholeHere(show, pass);
+  if (whole) await run('DELETE FROM kv WHERE key = ?', COMING + pass);
+  return whole;
+}
+// The payment for a minute, sent. One asked for before the card payment was being made (its mark is still there) is let in, and that payment is
+// then stopped and priced again (cardticket.js): turned away, its sats would be the artist's and count for nothing.
+export async function minuteSent(show, pass) {
+  const whole = await wholeHere(show, pass);
+  if (whole !== 'paying' || (await placeOf(pass))?.coins) return whole;
+  return (await one(`SELECT 1 AS x WHERE ${notComing.text}`, ...notComing.values(pass))) ? whole : '';
+}
+export async function minuteHere(show, pass) {
+  if (!sellsBoth(show)) return;
+  for (let i = 0; i < COMING_MS / 200 && !(await one(`SELECT 1 AS x WHERE ${notComing.text}`, ...notComing.values(pass))); i += 1) await new Promise((ok) => setTimeout(ok, 200));
+}
+// A minute whose signal went, sent late while the night's still on (/api/late): it counts as any other, without being watched.
+export async function lateSql(show, pass, sats) {
+  return [sql('INSERT INTO live_paid (pass, until, sats) SELECT id, 0, ? FROM passes WHERE id = ? ON CONFLICT(pass) DO UPDATE SET sats = sats + excluded.sats', sats, pass), ...(await wholeSql(show, pass))];
 }
 
 // Before a minute is asked for, or the whole show sold: 'in', it's theirs already (its price came down under what they've paid, or a

@@ -47,6 +47,10 @@ export function mint({ quick = false, clock = Date.now, named = false } = {}) {
     return { id: c.id, amount: c.amount, secret: c.secret, C: unblindSignature(secp256k1.Point.fromHex(g.C_), BigInt(`0x${c.r}`), secp256k1.Point.fromHex(KEYS[c.amount])).toHex(true), dleq: { ...g.dleq, r: c.r } };
   }) }); };
   m.pay = (n, key) => m.token(m.coins(n, key));
+  // A note of somebody else's, to be pasted: coins locked to nobody. { token, secrets }.
+  m.plain = (n) => { const coins = m.split(n).map((amount) => { const secret = hex(crypto.getRandomValues(new Uint8Array(32))); const { B_, r } = blindMessage(text.encode(secret)); return { amount, id: ID, secret, r: r.toString(16).padStart(64, '0'), B_: B_.toHex(true) }; });
+    return { token: m.token(coins), secrets: coins.map((c) => c.secret) }; };
+  m.blinds = (n) => m.split(n).map((amount) => ({ amount, id: ID, B_: blindMessage(text.encode(hex(crypto.getRandomValues(new Uint8Array(32))))).B_.toHex(true) })); // what somebody else's wallet asks to be signed
   m.spend = (coins) => { for (const c of coins) spent.add(hashToCurve(text.encode(c.secret)).toHex(true)); };
   // ---- Moving sats out (ms01a).
   const pending = new Map(), kept = new Set(); // a coin's Y → the payment it's in; blanks waiting for change

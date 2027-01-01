@@ -180,3 +180,20 @@ test('a browser whose card ticket was refunded isnâ€™t sold another (it couldnâ€
   const again = await call('/api/card-ticket', 'p1', { as: 'room', blind: (await ticketFrom(new Uint8Array(32).fill(32))).B_ });
   assert.equal(again.error, 'refunded_here');
 });
+
+// fz01a: the card went through, the page never heard (no signal, a closed tab), and Pay by Card is pressed again.
+test('paid by card and the answer lost, then Pay by Card again: no second payment, the ticket is there', async () => {
+  for (const as of ['home', 'room']) {
+    const b = as === 'room' ? { blind: (await ticketFrom(new Uint8Array(32).fill(5))).B_ } : {}; const made = stripe.made;
+    if (as === 'home') await saveGig(gig({ stream: { mode: 'ticket' }, online: { fiat: 12.5 } }));
+    const first = await call('/api/card-ticket', `twice-${as}`, { as, ...b }); assert.ok(first.id, JSON.stringify(first)); stripe.pis[first.id].status = 'succeeded';
+    const again = await call('/api/card-ticket', `twice-${as}`, { as, ...b }); assert.deepEqual([again.status, again.error], [409, 'have_one'], as);
+    assert.equal(stripe.made - made, 1); assert.equal(stripe.refunds.length, 0); assert.equal((await all('SELECT pi FROM card_tickets WHERE pass = ?', `twice-${as}`)).length, 1);
+    assert.equal((await call('/api/card-ticket/check', `twice-${as}`, { id: first.id })).in, true, 'and the page hears of it when it asks');
+  }
+});
+test('Pay by Card pressed again with the first not paid: another payment, and the first can still be paid in its own tab', async () => {
+  await saveGig(gig({ stream: { mode: 'ticket' }, online: { fiat: 12.5 } }));
+  const a = await call('/api/card-ticket', 'two-tabs', { as: 'home' }), b = await call('/api/card-ticket', 'two-tabs', { as: 'home' }); assert.ok(a.id && b.id && a.id !== b.id);
+  stripe.pis[a.id].status = 'succeeded'; assert.equal((await call('/api/card-ticket/check', 'two-tabs', { id: a.id })).in, true);
+});
