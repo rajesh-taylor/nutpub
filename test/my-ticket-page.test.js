@@ -4,41 +4,46 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const { blank } = await import('../server/shows.js');
-const { nextOf, saidOf, stateOf, priced, doorsLate, daysTo, today, FIELDS, OK, ORDER } = await import('../client/myticket/steps.js');
+const { nextOf, saidOf, stateOf, paidFor, doorsLate, daysTo, today, FIELDS, OK, orderOf } = await import('../client/myticket/steps.js');
 const { dayFrom, dayWords } = await import('../client/myticket/when.js');
 
 const far = (() => { const d = new Date(Date.parse(`${today()}T12:00Z`) + 60 * 86_400_000); return d.toISOString().slice(0, 10); })();
-const night = (over = {}, info = {}) => ({ show: { ...blank(), artist: 'Pudding Lane Bakers', date: far, streams: '19:00', venue: 'The Burnt Crust', capacity: 40, ...over, ticket: { ...blank().ticket, on: true, free: true, ...over.ticket }, stream: { ...blank().stream, mode: 'off', ...over.stream } }, updated: 'x', making: { said: [...ORDER] }, pictures: {}, ...info });
+const night = (over = {}, info = {}) => ({ show: { ...blank(), artist: 'Pudding Lane Bakers', date: far, streams: '19:00', venue: 'The Burnt Crust', capacity: 40, ...over, ticket: { ...blank().ticket, on: true, free: true, ...over.ticket }, stream: { ...blank().stream, mode: 'off', ...over.stream } }, updated: 'x', making: { said: [...ROOM] }, pictures: {}, ...info });
+const ROOM = orderOf({ kind: 'room' }), BOTH = orderOf({ kind: 'both' });
 
 test('the page opens where it was left: the start, the first question not answered, or the ticket', () => {
   assert.equal(nextOf(stateOf({ show: { ...blank(), artist: 'Kat' }, updated: null, making: null })), 'start', 'the invite’s name alone is no answer');
-  for (let i = 1; i < ORDER.length; i += 1) assert.equal(nextOf(stateOf(night({}, { making: { said: ORDER.slice(0, i) } }))), ORDER[i]);
+  for (let i = 1; i < ROOM.length; i += 1) assert.equal(nextOf(stateOf(night({}, { making: { said: ROOM.slice(0, i) } }))), ROOM[i]);
   assert.equal(nextOf(stateOf(night())), 'made');
   assert.equal(nextOf(stateOf(night({ date: '2020-01-01' }))), 'when', 'a date that’s gone is asked again');
   assert.equal(nextOf(stateOf(night({ venue: '' }))), 'when');
   assert.equal(nextOf(stateOf(night({ artist: ' ' }))), 'name');
-  assert.equal(nextOf(stateOf(night({ ticket: { free: false } }))), 'price', 'a price goes on, on Plan gig');
-  assert.equal(nextOf(stateOf(night({ stream: { mode: 'ticket' }, ticket: { free: false } }))), 'price');
+  assert.equal(nextOf(stateOf(night({ ticket: { free: false } }))), 'price', 'a price not typed yet');
+  const both = { stream: { mode: 'ticket' }, ticket: { free: false, fiat: 50, price: 100 }, online: { fiat: 10, price: 20 }, lastOrders: '22:00' };
+  for (let i = 1; i < BOTH.length; i += 1) assert.equal(nextOf(stateOf(night(both, { making: { said: BOTH.slice(0, i) } }))), BOTH[i], 'the room first, then people at home');
+  assert.equal(nextOf(stateOf(night(both, { making: { said: BOTH } }))), 'made');
+  assert.equal(nextOf(stateOf(night({ ...both, lastOrders: '' }, { making: { said: BOTH } }))), 'when', 'streamed: it asks when it ends');
+  assert.equal(nextOf(stateOf(night({ ...both, online: {} }, { making: { said: BOTH } }))), 'home');
 });
 
 test('a free night begun on Plan gig: its boxes are its answers', () => {
   assert.deepEqual(saidOf(night({}, { making: null })), ['who', 'name', 'when', 'price']);
   assert.deepEqual(saidOf(night({ venue: '' }, { making: null, pictures: { logo: {} } })), ['who', 'name', 'price', 'pic']);
-  assert.deepEqual(saidOf(night({}, { making: { open: true } })), ORDER);
+  assert.deepEqual(saidOf(night({}, { making: { open: true } })), ROOM);
 });
 
-test('a price, or people at home, is never written here; back to the room, it’s free again if it was', () => {
+test('what’s written is pounds and never a ticket’s sats; back to the room, it’s free again if it was', () => {
   const s = stateOf(night());
-  assert.equal(priced(s), false);
+  assert.equal(paidFor(s), false);
   s.kind = 'both';
-  assert.equal(priced(s), true); assert.equal(OK.price(s), false);
+  assert.equal(paidFor(s), true); assert.equal(OK.price(s), false, 'a free room beside a stream waits for fr02');
   assert.deepEqual(FIELDS.kind(s), { kind: 'both' });
+  s.room = '50'; assert.equal(OK.price(s), true); assert.deepEqual(FIELDS.room(s), { free: false, pounds: '50' });
   s.kind = 'room';
   assert.deepEqual(FIELDS.kind(s), { kind: 'room', free: true });
   s.free = null;
   assert.deepEqual(FIELDS.kind(s), { kind: 'room' }); assert.equal(OK.price(s), false, 'not answered yet');
-  assert.deepEqual(Object.keys(FIELDS), ['kind', 'free', 'name', 'what', 'expect', 'over18', 'date', 'time', 'doors', 'ends', 'place', 'town', 'post', 'cap']);
-  for (const f of Object.values(FIELDS)) assert.ok(!('price' in f(s)) && !('ticket' in f(s)));
+  for (const f of Object.values(FIELDS)) for (const k of ['price', 'ticket', 'online', 'stream', 'replay', 'sats', 'fiat']) assert.ok(!(k in f(s)), k);
 });
 
 test('doors: before the start, or in the evening for one past midnight, as the server has it', () => {
@@ -122,9 +127,41 @@ test('a meetup never says artist, stage, gig, tonight, night or stream, and nobo
 
 test('the five words (up01, his yes 28 Dec), on the pages that say them', () => {
   const page = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-  assert.match(page('client/myticket.js'), /btn\('Get my link', 'next', openNow, \{ id: 'open' \}\)/);
+  assert.match(page('client/myticket.js'), /btn\(paidFor\(S\) \? 'Put it on sale' : 'Get my link', 'next', openNow, \{ id: 'open' \}\)/);
   assert.match(page('public/join.html'), /✓ Yours\. Or type another\./);
   assert.match(page('public/crew.html'), /<title>You’re helping · The NutPub<\/title>/, 'what a helper’s link says before it’s pressed');
   assert.match(page('public/ticket.html'), /id="wallet-note">Keep a reminder\.</);
   for (const f of ['client/myticket.js', 'public/my-ticket.html', 'client/myticket/door.js', 'client/myticket/plans.js']) assert.doesNotMatch(page(f), /Open for tickets/, f);
+});
+
+// Settled with Rajesh 2 Jan: three lines that go together.
+test('at home, once tickets are sold: what the minutes come to, the price they paid, and what stays on', async () => {
+  const { keptPrice, whatStays, minutesSay } = await import('../client/myticket/money.js');
+  assert.equal(minutesSay('After 1 h 29 min they’ve paid for the whole show, and pay no more.'), 'With pay by minute, after 1 h 29 min they’ve paid for the whole show and pay no more.');
+  assert.equal(minutesSay('3 hours: 45,000 sats.'), '3 hours: 45,000 sats.');
+  assert.equal(keptPrice(3), 'The 3 tickets sold keep the price they paid.'); assert.equal(keptPrice(1), 'The ticket sold keeps its price.'); assert.equal(keptPrice(0), '');
+  const both = { whole: true, again: true };
+  assert.equal(whatStays({ home: 3, ...both }), 'They include the whole show and Watch again, so those two stay on.');
+  assert.equal(whatStays({ home: 1, ...both }), 'It includes the whole show and Watch again, so those two stay on.');
+  assert.equal(whatStays({ home: 3, whole: true }), 'They include the whole show, so it stays on.');
+  assert.equal(whatStays({ room: 34, again: true }), 'Tickets for the room include Watch again, so it stays on.');
+  assert.equal(whatStays({ minutes: true, again: true }), 'Somebody has paid by the minute, so that and Watch again stay on.');
+  assert.equal(whatStays({ home: 3, ...both, minutes: true }), 'They include the whole show and Watch again, so those two stay on. By the minute stays too: somebody has paid that way.');
+  assert.equal(whatStays({ ...both }), 'Somebody’s paying now, so what’s in the ticket stays on.'); assert.equal(whatStays({}), '');
+});
+
+test('tickets are sold on a night with a price, and taken on a free one', () => {
+  const paid = { ...gigOn(9), free: false };
+  assert.equal(nightOf({ S: paid, taken: 4, door: nobody }).head, '4 of 15 tickets sold'); assert.equal(nightOf({ S: paid, taken: 15, door: nobody }).say, 'All 15 tickets sold.');
+  assert.equal(nightOf({ S: gigOn(9), taken: 4, door: nobody }).head, '4 of 15 tickets taken');
+});
+
+test('watching online is called that all over Your ticket, as on the ticket itself: they may be on a train, not at home', () => {
+  const files = ['../client/myticket.js', ...['guest', 'money', 'night', 'plans', 'steps', 'when'].map((f) => `../client/myticket/${f}.js`), '../client/ticketpage/look.js'];
+  const words = files.map((f) => readFileSync(new URL(f, import.meta.url), 'utf8').split('\n').map((l) => l.replace(/(^|\s)\/\/.*$/, '')).join('\n'));
+  for (const [i, text] of words.entries()) assert.doesNotMatch(text, /\bat home\b/i, files[i]);
+  for (const said of ['Set room price', 'Set watch online price', 'The room, and people online', 'People online', 'Watch online price']) assert.ok(words[0].includes(`'${said}'`), said);
+  const both = { ...gigOn(9), kind: 'both', free: false, room: '50', pay: 'paid', whole: true, home: '10' };
+  assert.equal(nightOf({ S: both, taken: 4, atHome: 3, door: nobody }).say, '3 more will watch online.');
+  assert.match(nightOf({ S: both, taken: 4, atHome: 3, came: 4, door: nobody, over: true }).say, /3 had a ticket to watch online\.$/);
 });

@@ -113,9 +113,9 @@ test('nothing answered yet: a guest’s page all the same, each part said faintl
   assert.equal(viewOf({ show: i.show, kind: 'room', draft: i.draft, anyNumber: i.anyNumber, preview: true }), 'buy');
 });
 test('the room and people at home, or only home, before its price: the page for that, and no price made up', () => {
-  const both = typed({ kind: 'both', free: null, said: ['who'] }); const home = typed({ kind: 'home', free: null, said: ['who'] });
-  assert.deepEqual([both.show.ticket.on, both.show.stream.mode, both.blank.includes('price')], [true, 'ticket', true]);
-  assert.deepEqual([home.show.ticket.on, home.show.stream.mode, home.blank.includes('price')], [false, 'ticket', true]);
+  const both = typed({ kind: 'both', free: null, whole: true, said: ['who'] }); const home = typed({ kind: 'home', free: null, whole: true, said: ['who'] });
+  assert.deepEqual([both.show.ticket.on, both.show.stream.mode, both.blank.includes('price'), both.blank.includes('home')], [true, 'ticket', true, true]);
+  assert.deepEqual([home.show.ticket.on, home.show.stream.mode, home.blank.includes('home'), home.blank.includes('price')], [false, 'ticket', true, false]);
   assert.equal(home.blank.includes('place'), false, 'nowhere to go');
   // Demo is on a night with a price, on test money, and never on a free one or before anybody's said which.
   const test_ = night({}, { mint: { test: true } }); const marked = (over) => typed({ said: ['who'], ...over }, test_).testMoney;
@@ -149,10 +149,18 @@ test('Your ticket has no paper ticket of its own any more, and the demos keep th
   assert.match(page('client/ticketpage/try.js') + page('client/ticketpage/sofa.js'), /paper\.js/);
   void today;
 });
-test('a night with a price: the button answers the question, and nothing else is said', () => {
-  const js = page('client/myticket.js');
-  assert.doesNotMatch(js, /goes with you|Demo for now|free tickets close|Sell tickets or stream it/);
-  assert.match(js, /onward \? btn\('Set the price', 'next', toPlanGig\)/);
+test('a price as it’s typed is the one on the page, its sats by today’s Bitcoin; one that’s saved keeps its own', () => {
+  const at = (over, info = night()) => typed({ free: false, ...over }, info, { gbp: 50_000 });
+  const fifty = at({ room: '50' }); assert.deepEqual([fifty.show.ticket.fiat, fifty.show.ticket.price, fifty.blank], [50, 100_000, []]);
+  const both = at({ kind: 'both', room: '12.50', pay: 'paid', whole: true, home: '10', minutes: true, each: '300', ends: '22:00' });
+  assert.deepEqual([both.show.ticket.fiat, both.show.online.price, both.show.stream.mode, both.show.stream.whole, both.show.stream.perMinute, both.blank], [12.5, 20_000, 'pay', true, 300, []]);
+  assert.equal(at({ kind: 'home', pay: 'free' }).show.stream.mode, 'free');
+  const theirs = night({ ticket: { free: false, price: 81_234, fiat: 50 } });
+  assert.equal(typed({}, theirs, { gbp: 50_000 }).show.ticket.price, 81_234); assert.equal(typed({ room: '51' }, theirs, { gbp: 50_000 }).show.ticket.price, 102_000);
+  const inSats = night({ ticket: { free: false, price: 777, fiat: null } });
+  assert.deepEqual([typed({}, inSats).show.ticket.price, typed({}, inSats).show.ticket.fiat, typed({}, inSats).blank], [777, null, []]);
+  assert.deepEqual(typed({ refunds: '3' }, theirs).refunds, { mode: 'until', days: 3 });
+  assert.doesNotMatch(page('client/myticket.js'), /goes with you|Demo for now|free tickets close|Sell tickets or stream it|You get £/);
 });
 test('the way in to Your ticket is plain and brown: an artist’s own stage says so before anything’s painted, a demo’s doesn’t', async () => {
   const top = async () => (await (await k.raw('GET', '/')).text()).match(/<html[^>]*>/)[0];

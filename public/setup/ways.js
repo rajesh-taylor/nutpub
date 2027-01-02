@@ -3,7 +3,7 @@
 import { sellsMinutes, sellsWhole, sumWords } from '/js/ways.js';
 import { $, show, form } from './main.js';
 
-const USUAL = 150; // sats a minute, until the artist says
+const USUAL = 300; // sats a minute, until the artist says
 const mode = (v) => { form.querySelector(`[data-path="stream.mode"][value="${v}"]`).checked = true; };
 const both = () => form.querySelector('[data-path="stream.whole"]');
 let last = { whole: true, minutes: false }; // the ticks, kept while the stream is free or there's none

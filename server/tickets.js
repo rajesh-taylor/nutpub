@@ -16,6 +16,7 @@ import { noStreamYet } from './live.js';
 import { roomFull, keepPlace, myPlace, ticketSql, settlePlaces, mountPlaces, ROOM_LEFT } from './places.js';
 import { sellsWhole, sellsBoth } from '../client/ways.js';
 import { wholeHere, paidSoFar } from './whole.js';
+import { pricesNow } from './follow.js';
 import { takeTicket, ticketBack, holdPlace, half, heldUp, BUSY } from './limits.js';
 
 // A Bar collab's drink (session 85c): poured once per ticket, by the ticket's fingerprint (Y, as the door's list), so
@@ -108,7 +109,7 @@ export function mountTickets(route, pass) {
   mountPlaces(route, pass);
   // A venue ticket's 402 carries the blinded ticket (X-Blind): checked before any payment. Paid already: the signature
   // again, for the same blinded ticket.
-  route('GET', '/api/door/ticket', pass, ticketOn,
+  route('GET', '/api/door/ticket', pass, pricesNow, ticketOn,
     async (c) => ((await hasTicket(c.pass)) ? inNow(c) : null),
     dated,
     async (c) => (!home(c) && !isPoint(blindOf(c)) ? json({ error: 'no_blind', detail: 'Reload the page, then buy the ticket again.' }, 400) : null),

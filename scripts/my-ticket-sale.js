@@ -172,7 +172,7 @@ export async function sale({ engine, joiner, launch, SITE, ADMIN, ok, look, ask,
 
     // Its date gone, and End night never pressed: the tickets can still go with it. (The site's answer is the check's own here:
     // no date can be typed that has already gone.)
-    await p.route('**/api/admin/sold', (r) => r.fulfill({ json: { room: 1, over: true, came: 0, closed: false } }));
+    await p.route('**/api/admin/sold', (r) => r.fulfill({ json: { room: 1, over: true, came: 0, closed: false, holds: { any: true, room: true } } }));
     await go(p, s, 'That’s your night'); ok('over: how many, of what', (await p.locator('.say').textContent()) === '1 ticket taken.'); await look(p, 'date-gone'); await button(p, 'It moved?').click(); await settle(p, 'When and where?');
     ok('it moved: a new date, from empty', (await p.locator('[data-k="date"]').inputValue()) === '' && /keeps every ticket/.test(await p.locator('#ask').textContent()));
     await button(p, 'Back').click(); await settle(p, 'That’s your night'); await p.unroute('**/api/admin/sold');

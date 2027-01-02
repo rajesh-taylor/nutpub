@@ -7,7 +7,7 @@ import { kv, stageDb } from './db.js';
 import { UPFRONT } from './config.js';
 import { mintTest } from './mint.js';
 import { held } from './onsale.js';
-import { current, showOf, saveShow, stageNow, freeStatus } from './shows.js';
+import { current, showOf, saveShow, stageNow, freeStatus, notOpen } from './shows.js';
 import { one, all, run, sql } from './db.js';
 import { cashuGate } from './gate.js';
 import { artistKey } from './takings.js';
@@ -111,6 +111,7 @@ export async function stopPractice() {
 // ---- Stopped by the NutPub (np01, landlord.js): nothing of this stage's plays, sells or is paid for until it's put back: the stream, a
 // film in its place, the replay. It outlasts the gig, so a new one doesn't lift it. The stream itself is switched off at Stream too,
 // and if Stream can't say it has, it's asked again. off: it has.
+export const NOT_OPEN = { error: 'not_open', detail: 'This gig isn’t on sale yet.' };
 export const isStopped = async () => !!(await kv.get('houseStop'));
 export const STOPPED = { error: 'stopped', detail: 'The stream has stopped.' };
 const inputs = async () => (await all("SELECT value FROM kv WHERE key LIKE 'live:%'")).map((r) => JSON.parse(r.value)).filter(Boolean);
@@ -308,6 +309,7 @@ export function mountLive(route, admin, pass, crew = admin) { // crew: the artis
       if ((await modOf(c)) || (await houseOf(c))) return json({ url: await liveLink(show, seconds() + FREE_FOR), every: 30 }); // and so does the NutPub (np01)
       // Before the start time the artist may be streaming (a sound check): nobody watches it, so nobody pays for it.
       if (stage === 'doors') return json({ error: 'soon', detail: 'The stream hasn’t started yet.' }, 409);
+      if (notOpen(await current(c))) return json(NOT_OPEN, 409); // its time has come, and it isn't on sale yet (myticket.js)
       if (show.stream.mode === 'off') return json({ error: 'not_streamed', detail: 'This gig isn’t streamed.' }, 409);
       if (show.stream.mode === 'free' && !(await freeStatus(show)).covered) return json({ error: 'unpaid_stream', detail: 'This free stream hasn’t been paid for yet.' }, 409);
       const ticketed = await hasTicket(c.pass);

@@ -62,7 +62,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS tickets_code ON tickets (code);
 -- fx04: a place kept while a ticket is paid for in Bitcoin (server/places.js). until: ms. coins: the ones the phone is having
 -- made, locked to the artist (JSON), so the mint can say whether it paid. gig: the gig's key id. Gone once the ticket is made.
 CREATE TABLE IF NOT EXISTS places (pass TEXT PRIMARY KEY, kind TEXT NOT NULL, sats INTEGER NOT NULL, until INTEGER NOT NULL,
-  blind TEXT, gig TEXT NOT NULL, coins TEXT) WITHOUT ROWID;
+  blind TEXT, gig TEXT NOT NULL, coins TEXT, told INTEGER, pounds REAL, since INTEGER) WITHOUT ROWID; -- told, pounds, since: the price it was told, in sats and pounds, and when first (or01c)
 -- Tickets bought by card (session 80, server/cardticket.js): one row per Stripe payment, so one payment makes one ticket
 -- (pi: Stripe's payment id) and a browser holds one ticket (pass). The ticket itself is the row in tickets (sats 0);
 -- this keeps its pounds, the NutPub's 5% and Stripe's own figures for Takings. Cleared with the night's tickets.

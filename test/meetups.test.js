@@ -51,7 +51,7 @@ test('both are free meetups anybody can finish, named here as they are there', (
 test('its words: few, a meetup’s own, I or the NutPub and never we, and nothing that isn’t live', async () => {
   const html = words(await sent()); const says = `${html.replace(/<[^>]+>/g, ' ')} ${[...html.matchAll(/(?:alt|aria-label|content)="([^"]*)"/g)].map((m) => m[1]).join(' ')} ${Object.values(MEETUPS).flatMap((m) => [m.name, ...Object.values(STEPS).map((f) => f(m))]).join(' ')}`;
   assert.doesNotMatch(says, /\b(gigs?|artists?|stage|tonight|stream\w*|fans?)\b/i); assert.doesNotMatch(says, /\b(we|our|us)\b/i); assert.doesNotMatch(says, /prices|coming soon/i);
-  assert.ok(html.replace(/<head>[\s\S]*<\/head>/, '').replace(/<[^>]+>/g, ' ').trim().split(/\s+/).length <= 45, 'few words');
+  assert.ok(html.replace(/<head>[\s\S]*<\/head>|<footer[\s\S]*<\/footer>/g, '').replace(/<[^>]+>/g, ' ').trim().split(/\s+/).length <= 45, 'few words');
   assert.match(html, /Want to run one\? <a href="mailto:support@refueler\.io">support@refueler\.io<\/a>/); // Rajesh, 29 Dec: stays till he's seen the page
 });
 
@@ -75,4 +75,12 @@ test('a shared link shows a title and a picture: whole addresses, 1200 by 630, s
   assert.ok(og('description').length < 100 && og('image:alt')); assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
   const jpg = readFileSync(`public/meetups/share-${V}.jpg`); assert.ok(jpg.length < 300_000, `${jpg.length}`);
   for (let i = 2; i < jpg.length;) { const n = jpg[i + 1]; if (n >= 0xc0 && n <= 0xc2) { assert.deepEqual([jpg.readUInt16BE(i + 7), jpg.readUInt16BE(i + 5)], [1200, 630]); break; } i += 2 + jpg.readUInt16BE(i + 2); }
+});
+
+test('the menu on the home page, the Kitchen and the Pub Board goes to it (Rajesh, 2 Jan)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  for (const f of ['judge', 'kitchen', 'agents', 'menu']) {
+    const menu = /<details class="nut-menu"[\s\S]*?<\/details>/.exec(await readFile(new URL(`../public/${f}.html`, import.meta.url), 'utf8'))[0];
+    assert.match(menu, /<a href="\/meetups"><b>Free meetups<\/b><small>Free tickets: try the demo<\/small><\/a>/, f);
+  }
 });

@@ -79,12 +79,15 @@ export const paying = () => json(PAYING, 409);
 // ---- Neither way comes off sale once somebody has it (shows.js saveShow). A Demo's hold nothing, as its tickets don't.
 // Values: now, in ms. Somebody asked for the price, or whose payment is on its way, counts: their ticket is as good as sold.
 const WHOLE_OUT = "(EXISTS (SELECT 1 FROM tickets WHERE kind = 'home') OR EXISTS (SELECT 1 FROM places WHERE kind = 'home' AND (until > ? OR coins IS NOT NULL)))";
+// Any ticket at all, and the room's: what was told to whoever bought one stays too (or01c). Values: now, in ms.
+const OUT = (room) => `(EXISTS (SELECT 1 FROM tickets${room ? " WHERE kind = 'room'" : ''}) OR EXISTS (SELECT 1 FROM places WHERE ${room ? "kind = 'room' AND " : ''}(until > ? OR coins IS NOT NULL)))`;
 // Values: the night's start.
 const MINUTES_OUT = '(EXISTS (SELECT 1 FROM live_paid) OR EXISTS (SELECT 1 FROM paid WHERE at >= ?))';
 export async function waysOut(show) {
-  if (demoGig(show)) return { whole: false, minutes: false };
-  const r = await one(`SELECT ${WHOLE_OUT} AS whole, ${MINUTES_OUT} AS minutes`, Date.now(), await from());
-  return { whole: !!r.whole, minutes: !!r.minutes };
+  if (demoGig(show)) return { whole: false, minutes: false, any: false, room: false };
+  const at = Date.now(), r = await one(`SELECT ${WHOLE_OUT} AS whole, ${MINUTES_OUT} AS minutes, ${OUT()} AS anybody, ${OUT(true)} AS room`, at, await from(), at, at);
+  return { whole: !!r.whole, minutes: !!r.minutes, any: !!r.anybody, room: !!r.room };
 }
-// The same, inside the statement that saves the gig. whole, minutes: that way is being taken off sale. The words and their values.
-export const stillNobody = async ({ whole, minutes }) => ({ text: `(? OR NOT ${WHOLE_OUT}) AND (? OR NOT ${MINUTES_OUT})`, values: [whole ? 0 : 1, Date.now(), minutes ? 0 : 1, await from()] });
+// The same, inside the statement that saves the gig. whole, minutes: that way is being taken off sale; any, room: something everybody with a
+// ticket, or one for the room, was told. The words and their values.
+export const stillNobody = async ({ whole, minutes, any = false, room = false }) => { const at = Date.now(); return { text: `(? OR NOT ${WHOLE_OUT}) AND (? OR NOT ${MINUTES_OUT}) AND (? OR NOT ${OUT()}) AND (? OR NOT ${OUT(true)})`, values: [whole ? 0 : 1, at, minutes ? 0 : 1, await from(), any ? 0 : 1, at, room ? 0 : 1, at] }; };

@@ -312,7 +312,8 @@ async function engineRun(engine) {
   await Promise.all((many ? [1] : [1, 2, 3, 4]).map(async () => { for (let next = todo.shift(); next; next = todo.shift()) { const [name, fn] = next;
     const t = performance.now(); let why = ''; let ok = true; const all = [];
     try { why = await fn(async (...a) => { const f = await fan(...a); mine.set(f.ctx, name); all.push(f); return f; }) || ''; } catch (e) { ok = false; why = String(e.message || e).split('\n').slice(0, 3).join(' ').slice(0, many ? 2500 : 260); const lost = all.flatMap((f) => f.lost); if (lost.length) why += ` · never answered: ${lost.slice(0, 3).join(', ')}`;
-      if (SHOTS) for (const c of browser.contexts().filter((x) => mine.get(x) === name)) for (const [i, p] of c.pages().entries()) await p.screenshot({ path: `${SHOTS}/${engine}-${name.slice(0, 12).replace(/\W+/g, '-')}-${browser.contexts().indexOf(c)}-${i}.png` }).catch(() => {}); }
+      if (SHOTS) for (const c of browser.contexts().filter((x) => mine.get(x) === name)) for (const [i, p] of c.pages().entries()) await p.screenshot({ path: `${SHOTS}/${engine}-${name.slice(0, 12).replace(/\W+/g, '-')}-${browser.contexts().indexOf(c)}-${i}.png` }).catch(() => {});
+      if (many) for (const f of all) await f.ctx.close().catch(() => {}); } // its tabs would go on paying, and the next evenings share its mint: one that failed made eleven more look wrong (2 Jan)
     results.push(ok); console.log(`${ok ? '✓' : '✕'} ${engine.padEnd(8)} ${name}${why ? `: ${why}` : ''} (${Math.round((performance.now() - t) / 1000)} s)`);
   } }));
   await browser.close();

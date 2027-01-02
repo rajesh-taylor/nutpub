@@ -33,11 +33,12 @@ const each = async (many, fn) => { for (let i = 0; i < many; i += 1) { const see
 const day = (n) => new Date(Date.parse(`${today()}T12:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 const WORDS = ['', ' ', 'Kat', 'Pudding Lane Bakers', 'Pudding Lane Bakers Bitcoin Meetup No 12', '<b>Kat</b>', '"; alert(1)//', '$& $1 $`', '₿🍞🧈', 'Ünïcode Ölé', '\u202Eevil', 'a'.repeat(200), '  spaces  ', '</script>', 'null', '0'];
+const PRICES = ['', '0', '50', '12.50', '0.99', '501', 'abc', '<b>5</b>', '1e2']; const good = (v) => ['50', '12.50'].includes(v);
 const TIMES = ['', '00:00', '05:59', '06:00', '19:00', '23:59'];
 const typedBy = (r) => ({
   said: ORDER.filter(() => r.yes(.6)), kind: r.pick(['', 'room', 'both', 'home']), what: r.pick(['gig', 'event']), name: r.pick(WORDS), expect: r.pick(WORDS), over18: r.yes(.3),
   date: r.yes(.2) ? '' : day(r.n(80) - 3), time: r.pick(TIMES), doors: r.pick(TIMES), ends: r.pick(TIMES), place: r.pick(WORDS), town: r.pick(WORDS), post: r.pick(WORDS), cap: r.pick(['', '0', '1', '40', '999999']),
-  free: r.pick([null, true, false]), pic: '',
+  free: r.pick([null, true, false]), pic: '', room: r.pick(PRICES), home: r.pick(PRICES), pay: r.pick(['', 'free', 'paid']), whole: r.yes(.6), minutes: r.yes(.4), each: r.pick(['', '0', '300']), again: r.yes(.5), refunds: r.pick(['none', '1', '7']), was: { room: '', home: '' },
 });
 const savedBy = (r) => {
   const s = blank(); const p = (id) => ({ url: `/api/show/photo/${id}`, small: `/api/show/photo/${id}/small`, id });
@@ -55,15 +56,17 @@ test(`random nights: what's typed is what's shown, and nothing else (${MANY})`, 
   assert.deepEqual([show.artist, show.venue, show.streams, show.doors, show.lastOrders, show.description, show.meetup, show.age], [S.name.trim(), S.kind === 'home' ? '' : S.place.trim(), S.time, S.doors, S.ends, S.expect, S.what === 'event', S.over18 ? 18 : null]);
   assert.equal(show.date, S.date || today()); assert.ok(show.capacity === null || show.capacity > 0);
   // Not answered is said, and only that.
-  assert.deepEqual([...g.blank].sort(), [!S.kind && 'who', !S.name.trim() && 'name', !S.date && 'date', S.kind !== 'home' && !S.place.trim() && 'place', !(['', 'room'].includes(S.kind) && S.free === true) && 'price'].filter(Boolean).sort());
+  assert.deepEqual([...g.blank].sort(), [!S.kind && 'who', !S.name.trim() && 'name', !S.date && 'date', S.kind !== 'home' && !S.place.trim() && 'place', S.kind !== 'home' && !(S.kind !== 'both' && (S.free === true || (S.free === false && S.room === '0'))) && !((S.kind === 'both' || S.free === false) && (good(S.room) || (!S.room && S.roomSats))) && 'price',
+    ['both', 'home'].includes(S.kind) && S.pay !== 'free' && !(S.pay === 'paid' && (S.whole || S.minutes) && (!S.whole || good(S.home)) && (!S.minutes || S.each === '300')) && 'home'].filter(Boolean).sort());
+  const typedPrice = (on, v, p) => { if (on && good(v)) assert.equal(p.fiat, Number(v)); }; typedPrice(S.kind === 'both' || (S.kind === 'room' && S.free === false), S.room, show.ticket); typedPrice(['both', 'home'].includes(S.kind), S.home, show.online);
   // Which of the three: never torn but after, never the door's while it's made or more than a day away.
-  assert.equal(g.v === 'torn', view === 'after');
+  assert.equal(g.v === 'torn', view === 'after' && S.kind !== 'home'); // only at home: nothing was torn
   if (g.v === 'after') assert.ok(!making && view !== 'off' && (S.date || day(9)) <= day(1), 'the door’s ticket, from the day before');
-  if (!making && !['off', 'after'].includes(view)) assert.equal(g.v, S.date && S.date <= day(1) ? 'after' : 'before'); // no date: what the link opens
+  if (!making && !['off', 'after'].includes(view)) assert.equal(g.v, S.kind !== 'home' && S.date && S.date <= day(1) ? 'after' : 'before'); // no date: what the link opens
   if (making) assert.deepEqual([g.v, g.full, g.called], ['before', false, null]);
   assert.equal(g.live, ['made', 'sale'].includes(view)); assert.ok(!g.hole || (g.bare && draft));
   assert.ok(!g.full || (taken >= show.capacity && show.capacity > 0));
-  assert.ok(!g.testMoney || (info.mint.test && !show.ticket.free), 'Demo: with a price, on test money');
+  assert.ok(!g.testMoney || (info.mint.test && !(show.ticket.free && show.stream.mode === 'off')), 'Demo: with a price, on test money');
   const cap = capOf({ view, S }); assert.equal(cap, view === 'made' ? 'What your link opens' : view === 'sale' ? (g.v === 'before' ? 'What your link opens' : 'What they show at the door') : '');
   // On the guest's page: only the night, and one it can draw.
   const i = JSON.parse(JSON.stringify(info)); putOn(i, { ...JSON.parse(JSON.stringify(g)), artistKey: 'evil', role: 'evil', demo: { id: 'evil' }, cardTickets: {} });

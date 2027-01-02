@@ -1,8 +1,7 @@
 // Your ticket (/my-ticket, or01b) from the invite to the open page, typed by hand, key by key, in Chrome's engine and
 // Safari's, on stages of its own on a running local server; npm run pages runs it. The five questions with the keyboard, then
-// on a phone by touch; typing a whole date over one that's there; closed halfway; no signal; odd names; a price going on to
-// Plan gig; Plan gig saying it isn't open; no picture and no borrowed one; each part of the ticket pressed, by key; one amber press at a time; nothing off the side.
-// Then once it's out, scripts/my-ticket-sale.js: the presses counted, the door, plans changed and the next one.
+// on a phone by touch; typing a whole date over one that's there; closed halfway; no signal; odd names; Plan gig saying it isn't open; no picture and no borrowed one; each part of the ticket pressed, by key; one amber press at a time; nothing off the side.
+// A night with a price: scripts/my-ticket-prices.js. Then once it's out, scripts/my-ticket-sale.js: the presses counted, the door, plans changed and the next one.
 //   SITE=http://localhost:8841 node scripts/my-ticket.js   (ENGINES=webkit: one engine; SHOTS=<folder>: pictures of each step)
 import net from 'node:net';
 import http from 'node:http';
@@ -11,6 +10,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { invited } from './invited.js';
 import { sale } from './my-ticket-sale.js';
+import { prices } from './my-ticket-prices.js';
 import { quiet } from './quiet.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -166,10 +166,10 @@ async function run(engine, joiner) {
     ok('a time typed over a time', (await val(p, 'time')) === '8pm', await val(p, 'time'));
     await p.locator('[data-k="cap"]').click(); await p.keyboard.press('Enter');
 
-    // ---- A price goes on to Plan gig, and is never set here.
+    // ---- A price pressed by mistake, and back to free.
     ok('the price', (await h1(p)) === 'How much is a ticket?');
     await press('[data-pick="free:false"]');
-    ok('a price: on to Plan gig', (await p.locator('#go').textContent()) === 'Set the price' && !(await p.locator('#ask input').count())); await look(p, 'price');
+    ok('a price: one box, and Next waits for it', (await p.locator('#ask input').count()) === 1 && await p.locator('#go').isDisabled()); await look(p, 'price');
     await press('[data-pick="free:true"]'); await press('#go');
     await look(p, 'picture');
     await p.locator('#ask .plain', { hasText: 'Later' }).click(); await p.locator('#open').waitFor();
@@ -250,11 +250,6 @@ async function run(engine, joiner) {
       const right = await sizes(''); ok('the phone is whole, and its parts can be pressed', right.phone[1] + right.phone[3] <= 800 && right.parts.length > 0, right);
       for (const [say, late] of [['the page’s styles', '**/my-ticket.css*'], ['the ticket’s styles', '**/ticket.css*'], ['both pages’ letters', '**/fonts/*']]) { const r = await sizes(late); ok(`${say} come last: the phone and its parts are the same size, in the same place`, JSON.stringify(r) === JSON.stringify(right), [r, right]); }
     }
-    // ---- People at home: on to Plan gig with what's been typed.
-    const u = await open(LAPTOP); await go(u); await part(u, 'who').click(); await u.locator('[data-pick="kind:home"]').click(); await u.locator('#go').click(); await u.locator('#go', { hasText: 'Set the price' }).waitFor(); await look(u, 'at-home');
-    await u.locator('#go').click(); await u.waitForURL(/\/setup/); at = await saved();
-    ok('on to Plan gig: what’s typed goes too, no price, and nothing on sale', at.show.artist === 'Kat' && at.show.date === `${YEAR}-03-11` && !at.show.ticket.on && at.show.stream.mode === 'ticket' && at.draft === true, [at.show.artist, at.show.date, at.show.ticket, at.show.stream.mode, at.draft]);
-    await u.context().close();
   } finally { await browser.close(); }
 }
 
@@ -263,8 +258,9 @@ const joiner = await quiet(playwright.chromium.launch({ args: [QUICK] }));
 const says = [];
 const caught = (e) => (err) => { bad += 1; console.log(`✕ ${e}: ${String(err.stack || err).split('\n').slice(0, 6).join('\n   ')}`); };
 const second = (e) => { const ok = oks(e); return sale({ engine: e, joiner, launch: () => launch(e), SITE, ADMIN, ok, look: looker(e, ok, '-sale'), ask, sizes: { LAPTOP, WINDOW, PHONE, SMALL } }).then((list) => says.push(...list)); };
-const PART = process.env.PART || ''; // PART=make or PART=sale: that half only
-await Promise.all(ENGINES.flatMap((e) => [PART === 'sale' ? null : run(e, joiner).catch(caught(e)), PART === 'make' ? null : second(e).catch(caught(`${e}, on sale`))]));
+const third = (e) => { const ok = oks(e); return prices({ engine: e, joiner, launch: () => launch(e), SITE, ADMIN, ok, look: looker(e, ok, '-prices'), ask, sizes: { LAPTOP, WINDOW, PHONE, SMALL } }).then((list) => says.push(...list)); };
+const PART = process.env.PART || ''; // PART=make, sale or prices: that part only; prices only when it's asked for, as it wants a site to itself
+await Promise.all(ENGINES.flatMap((e) => Object.entries({ make: () => run(e, joiner), sale: () => second(e), prices: () => third(e) }).filter(([part]) => (PART ? part === PART : part !== 'prices')).map(([part, go]) => go().catch(caught(`${e}, ${part}`)))));
 await joiner.close();
 const secs = ((Date.now() - started) / 1000).toFixed(0);
 for (const line of says) console.log(`  ${line}`);

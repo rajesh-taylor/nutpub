@@ -64,7 +64,7 @@ export function plansScreens(P) {
       }
       return ['solo', [h1('Cancelled'), p('say', c.undo ? `Undo until ${dayShort(new Date(c.undo).toLocaleDateString('en-CA', { timeZone: 'Europe/London' }))}, ${atClock(c.undo)}.` : c.auto ? 'It went 90 days with no new date. The ticket page says it’s cancelled.' : 'The ticket page says so.'),
         el('div', { className: 'nav flat stack' }, btn('Share the news', 'next', news), c.undo ? undo('undo-cancel', 'Undo', 'second') : null),
-        links(btn('Plan the next one', '', () => show('next')))]];
+        links(P.allFree() ? btn('Plan the next one', '', () => show('next')) : P.link('Your takings', '', '/takings'))]]; // a priced one: what's been paid is settled there first
     },
     next: () => {
       const go = btn('Plan the next one', 'next', () => P.planNext(go));

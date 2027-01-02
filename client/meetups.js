@@ -3,7 +3,7 @@
 // the first four are there. They're photographs of the live pages: scripts/meetup-pictures.js takes them, V is in their names.
 export const V = 'v1';
 export const WIDTHS = [618, 927]; // a laptop's phone, and the sharpest phones'
-export const SIZES = '(max-width: 760px) 284px, 264px';
+export const SIZES = '(max-width: 760px) 284px, (min-width: 1440px) and (min-height: 960px) 324px, 264px';
 export const MEETUPS = {
   ravens: { name: 'Late Night Ravens', logo: '/logos/late-night-ravens.svg', came: 54 },
   bakers: { name: 'Pudding Lane Bakers', logo: '/logos/pudding-lane-bakers.svg', came: 31 },

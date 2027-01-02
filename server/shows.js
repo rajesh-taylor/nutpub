@@ -12,6 +12,7 @@ import { demoGig } from './onsale.js';
 import { dearer, pricesOf } from './rules.js';
 import { sellsWhole, sellsMinutes } from '../client/ways.js';
 import { waysOut, stillNobody } from './whole.js';
+import { followSave } from './follow.js';
 import { EXPECT_MAX, expectOf, nightIsOver, ukTime } from '../client/ticketview.js';
 
 export const LANGUAGES = ['en', 'de', 'es', 'fr', 'pt'];
@@ -110,11 +111,15 @@ export function clean(input = {}) {
     const n = Math.floor(Number(v));
     return Number.isFinite(n) && n >= 1 && n <= 1_000_000 ? n : null;
   };
+  const price = (v) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n >= 1 && n <= 10_000_000 ? n : null; }; // a £500 ticket is over a million sats once a bitcoin is under £50,000
   const on = (v) => v === true;
   const pounds = (v) => { // £0.01 to £100,000, to the penny
     const p = Math.round(Number(v) * 100);
     return v !== null && v !== '' && Number.isFinite(p) && p >= 1 && p <= 10_000_000 ? p / 100 : null;
   };
+
+  // Typed on Your ticket (or01c): its sats follow the pounds (follow.js). Said only where they do, so a gig from Plan gig reads as it always has.
+  const follows = (from, p) => (on(from?.follows) && !p.locked && p.fiat ? { ...p, follows: true } : p);
 
   // A free ticket (wn15): room only, so it never opens a paid stream; no price left behind, the door on, no Bar collab.
   const free = on(input.ticket?.on) && on(input.ticket?.free) && input.stream?.mode === 'off';
@@ -151,12 +156,12 @@ export function clean(input = {}) {
     // a minute) come back as 'on' at the minimum.
     replay: {
       mode: ['ticket', 'pay'].includes(input.stream?.mode) && ['on', '25', '50', 'own'].includes(input.replay?.mode) ? 'on' : 'off',
-      price: input.replay?.perMinute == null ? sats(input.replay?.price) : null,
+      price: input.replay?.perMinute == null ? price(input.replay?.price) : null,
       fiat: input.replay?.perMinute == null ? pounds(input.replay?.fiat) : null,
       locked: on(input.replay?.locked),
     },
     free: { viewers: (() => { const n = Math.floor(Number(input.free?.viewers)); return n >= 1 && n <= FREE_MAX ? n : null; })() },
-    online: { price: sats(input.online?.price), fiat: pounds(input.online?.fiat), locked: on(input.online?.locked) },
+    online: follows(input.online, { price: price(input.online?.price), fiat: pounds(input.online?.fiat), locked: on(input.online?.locked) }),
     tip: { label: text(input.tip?.label, 40), price: sats(input.tip?.price) },
     cardTip: [0, 1].map((i) => { const n = Number(input.cardTip?.[i]); return Number.isInteger(n) && n >= 2 && n <= 100 ? n : null; }),
     goal: {
@@ -175,7 +180,7 @@ export function clean(input = {}) {
     streams: TIME.test(input.streams) ? input.streams : '',
     starts: TIME.test(input.starts) ? input.starts : '',
     lastOrders: TIME.test(input.lastOrders) ? input.lastOrders : '',
-    ticket: { on: on(input.ticket?.on), free, price: free ? null : sats(input.ticket?.price), fiat: free ? null : pounds(input.ticket?.fiat), locked: !free && on(input.ticket?.locked) },
+    ticket: follows(input.ticket, { on: on(input.ticket?.on), free, price: free ? null : price(input.ticket?.price), fiat: free ? null : pounds(input.ticket?.fiat), locked: !free && on(input.ticket?.locked) }),
     // Bar collab pours on the door QR, so a ticket with it always scans at the door (8 Dec: the switch could be left off).
     door: { on: free || on(input.door?.on) || (['artist', 'venue'].includes(input.drink?.mode) && on(input.ticket?.on)), reentry: REENTRY.includes(input.door?.reentry) ? input.door.reentry : 'stamp' },
     poster: posterOf(input.poster),
@@ -198,6 +203,7 @@ export function clean(input = {}) {
     languages: LANGUAGES.filter((l) => (input.languages || []).includes(l)),
     language: LANGUAGES.includes(input.language) ? input.language : 'en',
   };
+  if (show.replay.mode === 'on' && on(input.replay?.follows) && !show.replay.locked) show.replay.follows = true; // Watch again costs what the show does
   if (!show.languages.length) show.languages = ['en'];
   if (!show.languages.includes(show.language)) show.language = show.languages[0];
 
@@ -228,7 +234,7 @@ export async function currentShow() {
   const [row, c, making] = await Promise.all([one("SELECT settings, updated FROM shows WHERE id = 'current'"), kv.get('called', null), id ? kv.get('making', null) : null]);
   // Nothing saved yet: the name an invite was made for is on the ticket already (or01b, ar29).
   const { show, problems: all_ } = clean(row ? JSON.parse(row.settings) : { ...blank(), artist: stageDb()?.who || '' });
-  const problems = making ? all_.filter((p) => p !== 'capacity') : all_; // Your ticket: no number of places is no limit
+  const problems = making ? all_.filter((p) => p !== 'capacity' && !(p === 'venue' && !show.ticket.on)) : all_; // Your ticket: no number of places is no limit, and nobody's asked for the venue of a night only at home
   // No page name yet: on Longy's site the home page; on a stage (whose / is the setlist) /gig, so Plan gig's phone and
   // the fan's tab show the ticket, not the setlist (Rajesh 15 Nov).
   return { show, problems, called: c, making, updated: row?.updated ?? null, path: show.page ? `/${show.page}` : id ? '/gig' : '/' };
@@ -269,7 +275,7 @@ export async function clearGig() {
   await keepGigLine((await kv.get('endedAt')) || undefined);
   await keepOldKey();
   const at = now();
-  await batch([...(await minutesKept()), kv.setSql('nightStart', at), sql('DELETE FROM tickets'), sql('DELETE FROM gift_takers'), sql('DELETE FROM places WHERE coins IS NULL'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM nutzaps'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'houseQuiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom', 'called', 'pricesOn', 'making')"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'seats:%'"), sql("DELETE FROM kv WHERE key LIKE 'minute:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1, house = 0'), ...endPasses()]); // nightStart: Takings counts this gig from here
+  await batch([...(await minutesKept()), kv.setSql('nightStart', at), sql('DELETE FROM tickets'), sql('DELETE FROM gift_takers'), sql('DELETE FROM places WHERE coins IS NULL'), sql('DELETE FROM card_tickets'), sql('DELETE FROM card_tips'), sql('DELETE FROM blinded'), sql('DELETE FROM door_in'), sql('DELETE FROM door_words'), sql('DELETE FROM door_log'), sql('DELETE FROM pours'), sql('DELETE FROM passkeys'), sql('DELETE FROM nostr'), sql('DELETE FROM nutzaps'), sql('DELETE FROM drinks'), sql('DELETE FROM live_paid'), sql('DELETE FROM watchers'), sql("DELETE FROM kv WHERE key IN ('freePaid', 'freeFrom', 'liveFrom', 'onAirFrom', 'endedAt', 'stageTimes', 'reachedAt', 'moved', 'gigKey', 'quiet', 'houseQuiet', 'slowAuto', 'slowHeld', 'modSeen', 'cardTips', 'drinkSaid', 'doorFrom', 'called', 'pricesOn', 'making')"), sql("UPDATE kv SET value = json_remove(value, '$.sold', '$.floor') WHERE key = 'refunds'"), sql("DELETE FROM kv WHERE key LIKE 'seal:%'"), sql("DELETE FROM kv WHERE key LIKE 'pourHold:%'"), sql("DELETE FROM kv WHERE key LIKE 'seats:%'"), sql("DELETE FROM kv WHERE key LIKE 'minute:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardSaid:%'"), sql("DELETE FROM kv WHERE key LIKE 'cardTicket:%'"), sql('UPDATE messages SET deleted = 1, house = 0'), ...endPasses()]); // nightStart: Takings counts this gig from here
   if (calledOff({ called }) === 'cancelled' && called.was >= ukDate()) await kv.set('called', { state: 'next', was: called.was, line: '', at }); // whoever had a ticket still reads that the night is off
   await kv.set('stage', 'doors');
   await kv.set('stageAt', at);
@@ -304,7 +310,7 @@ export async function nextGig({ here = false } = {}) { // here: pressed on Your 
   await clearGig();
   // One from Your ticket: the same ticket with no date, and not open until it's pressed again.
   const mine = here || !!was.making;
-  if (mine) await kv.set('making', { said: ['who', 'name', 'price', 'pic'] });
+  if (mine) await kv.set('making', { said: ['who', 'name', 'price', ...(was.show.stream.mode === 'off' ? [] : ['home']), 'pic'] });
   if (mine || calledOff(was) || was.problems.includes('date.past')) { // after a cancelled one: no date until the artist gives it
     const show = { ...was.show, date: mine || calledOff(was) ? '' : ukDate() };
     await run("UPDATE shows SET settings = ?, updated = ? WHERE id = 'current'", JSON.stringify(show), now());
@@ -316,12 +322,15 @@ export async function nextGig({ here = false } = {}) { // here: pressed on Your 
 // Plan gig saves as it's typed, so 45 is 4 for a moment: for two minutes after a price first comes down, it may go back to
 // what it was. The fan's own browser never pays more than the price it shows, whatever is saved here.
 const TYPING_MS = 2 * 60_000;
-async function neverDearer(was, show) {
-  const stage = await stageNow(was);
-  if (!['open', 'on'].includes(stage) || nightIsOver(was, stage, ukTime())) return;
-  const typed = await kv.get('pricesOn', null);
-  const typing = typed && Date.now() - typed.at < TYPING_MS;
-  const before = typing ? typed.prices : pricesOf(was);
+// The prices a save is held to while it's on: null before, after, and for one that isn't on sale yet (Your ticket), whose start may go by
+// while it's being typed.
+async function pricesHeld(settled) {
+  const { show } = settled, stage = await stageNow(show);
+  if (notOpen(settled) || !['open', 'on'].includes(stage) || nightIsOver(show, stage, ukTime())) return null;
+  const typed = await kv.get('pricesOn', null), typing = !!typed && Date.now() - typed.at < TYPING_MS;
+  return { typing, before: typing ? typed.prices : pricesOf(show) };
+}
+async function neverDearer({ typing, before }, show) {
   const up = dearer(before, show);
   const off = (up === 'stream.mode' && before.stream.mode !== 'free') || up === 'stream.whole'; // a way to watch taken off sale (ww01)
   if (up) throw Object.assign(new Error(off ? 'it stays on sale while the show is on.' : 'prices can’t go up while the show is on.'), { extra: { dearer: up } });
@@ -378,28 +387,36 @@ export async function saveShow(input, { keep = false, here = false } = {}) {
     input = { ...input, stream: { ...input.stream, mode: minutes ? 'pay' : 'ticket', whole: minutes && whole } };
     ({ show, problems } = clean(input));
   }
+  // Nor does watching from home, which a room ticket has too, nor Watch again: both are part of what anybody with a ticket was told (or01c).
+  if (out.any && was.show.stream.mode !== 'off' && show.stream.mode === 'off') { input = { ...input, stream: was.show.stream, online: was.show.online }; ({ show, problems } = clean(input)); }
+  if ((out.any || out.minutes) && was.show.replay.mode === 'on' && show.replay.mode !== 'on') {
+    input = { ...input, ...(['ticket', 'pay'].includes(show.stream.mode) ? {} : { stream: was.show.stream, online: was.show.online }), replay: was.show.replay }; // it needs a stream that's paid for
+    ({ show, problems } = clean(input));
+  }
   // Once a ticket has sold the name and the address are fixed until New night: posters and saved links depend on them.
-  if (off || (await ticketsOut(was.show))) {
+  const fixed = off || !!(await ticketsOut(was.show));
+  if (fixed || out.any) {
     const before = (await currentShow()).show;
     // Free or paid is fixed too (wn15): nobody who paid sees it turn free, and a free ticket never turns into a paid night's.
     // And the room stays, while anybody holds a ticket for it (or01b): Live stream only would leave them at a shut door.
-    if (show.ticket.free !== before.ticket.free || (before.ticket.on && !show.ticket.on && (await roomOut(before)))) ({ show, problems } = clean({ ...input, ticket: before.ticket, ...(before.ticket.free ? { stream: before.stream } : {}) }));
-    show.artist = before.artist;
-    show.page = before.page;
+    if (show.ticket.free !== before.ticket.free || (before.ticket.on && !show.ticket.on && (out.room || (await roomOut(before))))) ({ show, problems } = clean({ ...input, ticket: before.ticket, ...(before.ticket.free ? { stream: before.stream } : {}) }));
+    if (fixed) { show.artist = before.artist; show.page = before.page; }
   }
-  if (!fresh) await neverDearer(was.show, show); // from midnight to 6am the last gig still counts as on: the next one's prices are its own (dr01)
+  const held = fresh ? null : await pricesHeld(was);
+  await followSave(show, held ? held.before : was.show, { live: !!held });
+  if (held) await neverDearer(held, show); // from midnight to 6am the last gig still counts as on: the next one's prices are its own (dr01)
   // Taking the room away, or changing free to paid: only if still nobody has a ticket as it's written. Somebody took one
   // since we looked: asked again from the start, and now it's fixed. (The other way round: tickets.js, door/free.)
   const flips = show.ticket.free !== was.show.ticket.free, shuts = was.show.ticket.on && !show.ticket.on;
   const anyway = !(flips || shuts) || demoGig(was.show);
   // The same for a way to watch online: only if still nobody has it.
   const demo = demoGig(was.show);
-  const nobody = await stillNobody({ whole: !demo && sellsWhole(was.show) && !sellsWhole(show), minutes: !demo && sellsMinutes(was.show) && !sellsMinutes(show) });
+  const noAgain = !demo && was.show.replay.mode === 'on' && show.replay.mode !== 'on';
+  const nobody = await stillNobody({ whole: !demo && sellsWhole(was.show) && !sellsWhole(show), minutes: !demo && ((sellsMinutes(was.show) && !sellsMinutes(show)) || noAgain),
+    any: !demo && (flips || noAgain || (was.show.stream.mode !== 'off' && show.stream.mode === 'off')), room: !demo && shuts });
   const { meta } = await run(`INSERT INTO shows (id, settings, updated) SELECT 'current', ?, ? WHERE (? OR NOT EXISTS (SELECT 1 FROM tickets WHERE kind = 'room' OR ?)) AND ${nobody.text}
              ON CONFLICT(id) DO UPDATE SET settings = excluded.settings, updated = excluded.updated`, JSON.stringify(show), now(), anyway ? 1 : 0, flips ? 1 : 0, ...nobody.values);
   if (!meta.changes) return saveShow(asked, { keep, here });
-  // Begun on Your ticket, given a price or a stream and saved on Plan gig: Plan gig's from here. A free one stays held.
-  if (!here && notOpen(was) && !show.ticket.free) await run("DELETE FROM kv WHERE key = 'making'");
   return currentShow();
 }
 

@@ -19,6 +19,7 @@ import { towards, minuteHere, notComing } from './whole.js';
 
 export const ASKED_MS = 2 * 60_000; // from asking the price
 export const PAYING_MS = 5 * 60_000; // from naming the coins; then the mint is asked
+const TOLD_MS = 60 * 60_000; // the price somebody was told is theirs for this long, while Bitcoin moves (follow.js): their own wallet may take a while
 const AGAIN_MS = 30_000; // the mint didn't answer: not asked again before this
 
 const LIVE = '(until > ? OR coins IS NOT NULL)';
@@ -38,12 +39,13 @@ export const ROOM_LEFT = `(? IS NULL OR ${TAKEN} < ?)`;
 export const placeOf = (pass) => one('SELECT * FROM places WHERE pass = ?', pass);
 
 // One place for this phone, or false: sold out. Its own place, coins and all, stays as it was.
-export async function takePlace(c, { show, kind, sats, blind = null }) {
+// told: the price this phone has been told, in pounds and sats, and when first.
+export async function takePlace(c, { show, kind, sats, blind = null, told = {} }) {
   const cap = kind === 'room' ? show.capacity || null : null;
   const at = Date.now();
-  const { meta } = await run(`INSERT INTO places (pass, kind, sats, until, blind, gig) SELECT ?, ?, ?, ?, ?, ? WHERE ${ROOM_LEFT}
-    ON CONFLICT(pass) DO UPDATE SET kind = excluded.kind, sats = excluded.sats, until = excluded.until, blind = excluded.blind, gig = excluded.gig WHERE places.coins IS NULL`,
-  c.pass, kind, sats, at + ASKED_MS, blind, (await gigKey()).id, cap, c.pass, at, cap);
+  const { meta } = await run(`INSERT INTO places (pass, kind, sats, until, blind, gig, told, pounds, since) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${ROOM_LEFT}
+    ON CONFLICT(pass) DO UPDATE SET kind = excluded.kind, sats = excluded.sats, until = excluded.until, blind = excluded.blind, gig = excluded.gig, told = excluded.told, pounds = excluded.pounds, since = excluded.since WHERE places.coins IS NULL`,
+  c.pass, kind, sats, at + ASKED_MS, blind, (await gigKey()).id, told.price ?? null, told.fiat ?? null, told.since ?? null, cap, c.pass, at, cap);
   return meta.changes === 1 || !!(await placeOf(c.pass))?.coins;
 }
 // Somebody is about to pay, in Bitcoin or by card: everything in the way is said now, before a sat or a penny moves, and a
@@ -55,8 +57,17 @@ export async function keepPlace(c, { show, kind, blind = null }) {
     if (show.capacity && (await holdPlace(c, Date.now() + ASKED_MS, half(show.capacity))).share) { await heldUp(c, 'places'); return json({ error: 'busy', detail: BUSY.card(60_000) }, 429); }
   }
   if (kind === 'home') await minuteHere(show, c.pass); // one on its way comes off too (fz01a)
-  const sats = (kind === 'home' ? wholeLeft(show, await towards(show, c.pass)) : ticketSplit(show).artist) || NEVER; // less what the minutes have paid (ww01)
-  return (await takePlace(c, { show, kind, sats, blind: kind === 'room' ? blind : null })) ? null : soldOut();
+  const told = await toldTo(c.pass, show, kind);
+  const at = { ...show, [kind === 'home' ? 'online' : 'ticket']: { ...show[kind === 'home' ? 'online' : 'ticket'], price: told.price } };
+  const sats = (kind === 'home' ? wholeLeft(at, await towards(show, c.pass)) : ticketSplit(at).artist) || NEVER; // less what the minutes have paid (ww01)
+  return (await takePlace(c, { show, kind, sats, blind: kind === 'room' ? blind : null, told })) ? null : soldOut();
+}
+// The price for this phone: the one it was told first, where only Bitcoin has moved since and it's less than now's; or now's.
+async function toldTo(pass, show, kind) {
+  const { price, fiat, follows } = kind === 'home' ? show.online : show.ticket;
+  const p = follows ? await placeOf(pass) : null;
+  const same = p?.told && p.kind === kind && p.pounds === fiat && p.gig === (await gigKey()).id && Date.now() - p.since < TOLD_MS;
+  return same ? { price: Math.min(p.told, price), fiat, since: p.since } : { price, fiat, since: Date.now() };
 }
 const NEVER = 1e12; // a gig sold by card only: no payment in sats is ever enough
 // The payment is here: this phone's place, a minute more while the mint is asked about it. Null: it has none (any more).

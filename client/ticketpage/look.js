@@ -7,9 +7,9 @@ import { styled } from '../styled.js';
 import { standIn } from '../ticket.js';
 
 // Each part of the page and what Your ticket calls it.
-const BEFORE = { pic: '.tp-hero, .lk-pic', name: '.tp-name, .tp-expect', when: '.tp-phone-day, .tp-phone-when, .tp-phone-where', price: '.tp-price-top, #tp-buy', who: '.tp-chips' };
+const BEFORE = { pic: '.tp-hero, .lk-pic', name: '.tp-name, .tp-expect', when: '.tp-phone-day, .tp-phone-when, .tp-phone-where', price: '.tc[data-kind="room"], .tp-price-top, #tp-buy', home: '.tc[data-kind="home"]', who: '.tp-chips' };
 const AFTER = { pic: '.tk-photo', name: '.tk-artist', when: '.tk-when, #tk-times, .tk-place, .tk-address, #tk-address', who: '.tk-kind' };
-const SAYS = { who: 'who it’s for', name: 'the name', when: 'when and where', price: 'the price', pic: 'the picture' };
+const SAYS = { who: 'who it’s for', name: 'the name', when: 'when and where', price: 'the price', home: 'the watch online price', pic: 'the picture' };
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const make = (tag, className, textContent = '') => Object.assign(document.createElement(tag), { className, textContent });
 
@@ -21,7 +21,7 @@ export const lookDoor = async (g) => (g.v === 'before' ? { soldOut: !!g.full } :
 // The night as it's typed, in place of the saved one: these and nothing else.
 export function putOn(info, g) {
   info.show = { ...info.show, ...g.show };
-  for (const k of ['pictures', 'colours', 'bare', 'called', 'testMoney']) if (k in g) info[k] = g[k];
+  for (const k of ['pictures', 'colours', 'bare', 'called', 'testMoney', 'refunds']) if (k in g) info[k] = g[k];
   info.draft = false; info.anyNumber = true;
 }
 
@@ -64,10 +64,16 @@ export async function dress(g) {
   if (no('date')) { faint($('tp-phone-day'), 'The date'); faint($('tp-phone-when')); }
   if (no('place')) faint($('tp-phone-where'), 'The place');
   if (no('who')) faint($('tp-chips'));
-  if (no('price')) {
+  const cards = !$('tp-cards').hidden;
+  if (cards) for (const [q, k] of [['price', 'room'], ['home', 'home']]) { // two tickets: each says £ until it's answered
+    const card = no(q) && document.querySelector(`.tc[data-kind="${k}"]`);
+    if (!card) continue;
+    faint(card);
+    for (const b of card.querySelectorAll('.tc-price b')) b.textContent = '£';
+    for (const s of card.querySelectorAll('.tc-price span, .tc-pays small')) s.textContent = '';
+  }
+  if (!cards && (no('price') || no('home'))) {
     faint($('tp-price-top'), '£'); faint($('tp-buy')); $('tp-pounds').textContent = '£'; $('tp-sats').textContent = $('tp-sats-top').textContent = '';
-    for (const b of document.querySelectorAll('.tc-price b')) b.textContent = '£';
-    for (const s of document.querySelectorAll('.tc-price span, .tc-pays small')) s.textContent = '';
   }
   if (g.hole) document.querySelector('.tp-main').before(make('div', 'lk-pic', 'Your picture'));
   if (g.v === 'torn') torn(g);
@@ -75,7 +81,7 @@ export async function dress(g) {
   // The letters and the picture in, so nothing moves once it's on show. A picture that's slow isn't waited on for ever.
   await Promise.race([Promise.all([styled().then(() => document.fonts.ready), ...[...document.images].filter((i) => i.src && i.offsetParent).map((i) => i.decode().catch(() => {})), after && g.v !== 'torn' ? drawn($('tk-qr-img')) : null]), wait(2500)]);
   whole();
-  const map = after ? AFTER : BEFORE; const where = {};
+  const map = after ? AFTER : g.show.ticket.on ? BEFORE : { ...BEFORE, price: `${BEFORE.price}, .tp-state` }; const where = {}; // only at home, free or by the minute: nothing to buy, and a line says how it's watched
   for (const [go, sel] of Object.entries(map)) {
     const all = [...document.querySelectorAll(sel)].filter((e) => e.offsetParent && !e.classList.contains('lk-cut'));
     if (!all.length) continue;

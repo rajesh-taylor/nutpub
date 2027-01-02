@@ -76,7 +76,7 @@ export function timeField({ label, k, value, after = () => '', set, wrong }) {
     native.addEventListener('input', () => set(native.value));
     return field(label, native);
   }
-  const box = wordBox({ label, eg: 'e.g. 8pm', value, read: (t) => timeFrom(t, after()), words: clock, set, wrong });
+  const box = wordBox({ label, eg: `e.g. ${{ doors: '7pm', ends: '11pm' }[k] || '8pm'}`, value, read: (t) => timeFrom(t, after()), words: clock, set, wrong });
   box.dataset.k = k;
   return field(label, box);
 }

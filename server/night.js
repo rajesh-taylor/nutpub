@@ -14,6 +14,8 @@ import { doorsNow } from './door-open.js';
 import { stopCardPayments } from './cardticket.js';
 import { chatIsHushed, endsTooSoon, midnightAfter } from './rules.js';
 import { dayShort } from '../client/ticketview.js';
+import { pricesNow } from './follow.js';
+import { waysOut } from './whole.js';
 
 // The replay as the gig page needs it: and whether this pass watches it free (a ticket at End night) or has bought it.
 const replayFor = async (show, c) => replayOf(await replayNow(show), c.req.headers.get('X-Pass'));
@@ -24,6 +26,7 @@ export function mountNight(route, crew) {
   // The stage, whether the artist's stream is coming in (the live light), when it opens by itself, and the server's
   // clock, so every countdown ends at the same moment whatever the phone's own clock says.
   route('GET', '/api/stage', async (c) => {
+    await pricesNow(c); // an open ticket page asks this every half minute, and hears that there's a new price
     const { show, updated } = await current(c); // updated: an open ticket page asks for the news when it changes
     const [stage, live, times, reached, stopped] = await Promise.all([stageNow(show), liveNow(show.page), kv.get('stageTimes', {}), kv.get('reachedAt'), isStopped()]);
     const replay = await replayFor(show, c);
@@ -47,6 +50,7 @@ export function mountNight(route, crew) {
         return json({ error: 'too_soon', detail: off === 'postponed' ? 'This gig is postponed. See Plan gig.' : date ? `People have tickets for ${dayShort(date)}. ${{ open: 'Start stream', on: 'Start show', closed: 'End night' }[stage]} works from that day.` : 'People have tickets, and this gig has no date. Set it on Plan gig.' }, 409);
       }
     }
+    if (stage !== 'doors') await pricesNow(c); // from here the prices stay
     await kv.set('stageAt', now()); // pages ask every 2 s for the next half hour: a rehearsal feels live
     // Show Time's step line: when each step began ("The show is on, since 19:05"). Going back drops the later ones.
     const times = await kv.get('stageTimes', {});
@@ -65,7 +69,7 @@ export function mountNight(route, crew) {
 
   // Tickets sold since the last New night: New night cancels them, and the artist should see that before pressing it.
   route('GET', '/api/admin/sold', crew, async (c) => json({ ...Object.fromEntries(
-    (await all('SELECT kind, COUNT(*) AS n FROM tickets GROUP BY kind')).map((r) => [r.kind, r.n])), over: await gigOver(await current(c)), came: (await counts()).came, closed: (await kv.get('stage')) === 'closed', doors: await doorsNow() })); // came: people let in; doors: opened or closed, and by whom (Your ticket)
+    (await all('SELECT kind, COUNT(*) AS n FROM tickets GROUP BY kind')).map((r) => [r.kind, r.n])), over: await gigOver(await current(c)), came: (await counts()).came, closed: (await kv.get('stage')) === 'closed', doors: await doorsNow(), holds: await waysOut((await current(c)).show) })); // came: people let in; doors: opened or closed, and by whom (Your ticket)
 }
 export function mountTick(route, crew) {
   // The gig page's one request (every 2 s or once a minute: `every`, see pollEvery): the stage, the live light, the chat since `after`, the show if it has

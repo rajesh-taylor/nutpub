@@ -45,7 +45,8 @@ import { filled } from './standing.js';
 import { setlist, finished, again, cue, cueTimes, tryNow, judged, judgedNow, showAfresh, FAN_DEMOS, tryAt } from './setlist.js';
 import { keepMoved } from './closing.js';
 import { holdFree, demoGig, held } from './onsale.js';
-import { current, stageNow, notOpen, publicShow, replayPrice, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
+import { pricesNow } from './follow.js';
+import { current, stageNow, notOpen, publicShow, replayPrice, replayMinPence, freeStatus, saveShow, nextGig, listTemplates, saveTemplate, loadTemplate, deleteTemplate } from './shows.js';
 
 const routes = [];
 // route(method, '/exact/path' or /regex with (?<named>) groups/, ...steps)
@@ -168,6 +169,7 @@ const attempt = (fn) => async (c) => {
 // What every viewer page reads: the show's settings, the photo and the owners' public keys (every payment is locked
 // to one). The artist's Lightning address and the stream's server and key go to the host's pages only.
 route('GET', '/api/show', async (c) => {
+  await pricesNow(c);
   const now = await current(c);
   const role = await roleOf(c);
   // A producer's pages: the stream's details, never the splits or the artist's Lightning address.
@@ -179,7 +181,7 @@ route('GET', '/api/show', async (c) => {
   // gig: which judge's gig ('pickle' is gig 3, the night at the venue: its one optional passkey step, session 39).
   // bare: no picture of its own, on Your ticket or an invited artist's stage: none, never Longy's (sp01).
   // draft, anyNumber: a gig from Your ticket, not opened yet; one with no number of places typed (myticket.js).
-  return json({ ...now, making: role === 'artist' ? now.making : undefined, draft: notOpen(now), anyNumber: !!now.making && !now.show.capacity, bare: (!!now.making || !!stageDb().kept) && !Object.values(pictures).some(Boolean), called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, demo: await tryNow(), asDemo: demoGig(now.show), testMoney: mintTest() && !isFree(now.show), film: filmPlays(), cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), demoCard: await demoCard(), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role ? { free: await freeStatus(now.show), role, freeOnly: held(), practice: (await practiceGig()) || demoGig(now.show) } : {}) });
+  return json({ ...now, making: role === 'artist' ? now.making : undefined, draft: notOpen(now), anyNumber: !!now.making && !now.show.capacity, bare: (!!now.making || !!stageDb().kept) && !Object.values(pictures).some(Boolean), called: role ? plansFor(now.called) : calledForAll(now.called), show: shown, photo, photos, shelf, roles, pictures, colours, artistKey: artist, nutzap: await nutzapInfo(artist), judge, gig: judge ? list.at ?? null : null, demo: await tryNow(), asDemo: demoGig(now.show), testMoney: mintTest() && !isFree(now.show), film: filmPlays(), cues: await cueTimes(), cardTips: await cardTipsInfo(), cardTickets: await cardTicketsInfo(now.show), demoCard: await demoCard(), refunds: await refundsInfo(), mint: { url: mintUrl(), test: mintTest() }, walletCards: { apple: !!(PASS_KEY && PASS_CERT), google: !!GWALLET_KEY }, replay: await replayPrice(now.show), fee: FEE_PERCENT, ...(role === 'artist' ? { least: replayMinPence(now.show) } : {}), ...(role ? { free: await freeStatus(now.show), role, freeOnly: held(), practice: (await practiceGig()) || demoGig(now.show) } : {}) });
 });
 // The show page's link as a QR code (posters, the screen in the room). Public: so is the link. ?to=ticket: the ticket
 // page's own (its Or scan to buy on your phone, 8 Dec: after the start time the gig's link opens the night, not the

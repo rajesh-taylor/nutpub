@@ -1,39 +1,44 @@
 /* Free meetups (fm01), as drawn in up01: my-ticket.css's dark table, four phones, and one amber press. Everything is sized here from
    the window alone, with nothing measured by a script, so the page is right the first time it's painted. */
-.top { padding-top: 16px; }
+.top { padding-top: 16px; max-width: var(--wide); }
 .nut-menu { position: relative; --deep: #211a13; --body: var(--plex); --amber: #d9953a; } .nut-menu summary { padding: 0; }
 .menu-btn { min-height: 44px; padding: 0 14px 0 10px; border: 1px solid rgb(239 227 200 / .4); border-radius: 10px; gap: 8px; } .menu-btn b { display: block; font-size: 16px; } .menu-btn svg { height: 24px; }
 .nut-menu ul { right: 0; min-width: 200px; } .nut-menu a { min-height: 44px; align-items: center; }
 
 /* --w: a phone, as wide as the window lets it be with the two buttons in sight. --rest: everything else down to their foot, and a little air. */
-.meet { --cap: clamp(40px, 5.4vw, 64px); --gap: clamp(12px, 3vw, 48px); --rest: calc(228px + var(--cap) * .95); --most: 280px;
-  --w: clamp(140px, min((100vh - var(--rest)) * .4703 + 8px, (min(100vw, 1160px) - 44px - 3 * var(--gap)) / 4), var(--most));
-  flex: 1; width: 100%; max-width: 1160px; margin: 0 auto; padding: 26px 20px 22px; text-align: center; }
-@supports (height: 100svh) { .meet { --w: clamp(140px, min((100svh - var(--rest)) * .4703 + 8px, (min(100vw, 1160px) - 44px - 3 * var(--gap)) / 4), var(--most)); } }
+/* --wide: the top and the footer, in line with the four once a big window makes those wider than 1160. */
+body { --cap: clamp(40px, 5.4vw, 64px); --gap: clamp(12px, 3vw, 48px); --rest: calc(228px + var(--cap) * .95); --most: 340px; --drop: 16px; --under: 16px; --wide: max(1160px, 4 * var(--w) + 3 * var(--gap) + 40px);
+  --w: clamp(140px, min((100vh - var(--rest)) * .4703 + 8px, (100vw - 44px - 3 * var(--gap)) / 4), var(--most)); }
+.meet { flex: 1; width: 100%; max-width: var(--wide); margin: 0 auto; padding: 26px 20px 22px; text-align: center; }
+@supports (height: 100svh) { body { --w: clamp(140px, min((100svh - var(--rest)) * .4703 + 8px, (100vw - 44px - 3 * var(--gap)) / 4), var(--most)); } }
 .meet h1 { margin: 0; font: 400 var(--cap)/.95 var(--bebas); letter-spacing: .02em; }
-.four { display: flex; justify-content: center; gap: var(--gap); margin: 16px 0 0; }
+.four { display: flex; justify-content: center; gap: var(--gap); margin: var(--drop) 0 0; }
 .four figure { flex: 0 1 max(var(--w), 190px); margin: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .four figcaption { font: 600 17px/20px var(--plex); white-space: nowrap; } .four figcaption b { color: var(--smoke); font-weight: 600; }
 .glass { width: var(--w); border: 8px solid #0b0d12; border-radius: calc(var(--w) * .14); overflow: hidden; background: #1c1611; box-shadow: 0 0 0 1.5px rgb(242 229 202 / .28), 0 34px 60px rgb(0 0 0 / .55); }
 .glass img { display: block; width: 100%; height: auto; aspect-ratio: 412 / 876; }
-.two { display: flex; justify-content: center; gap: 12px; margin-top: 16px; } .two .next { min-width: 200px; }
+.two { display: flex; justify-content: center; gap: 12px; margin-top: var(--under); } .two .next { min-width: 200px; }
 .two .second { width: 276px; padding: 0 18px 0 12px; gap: 10px; } .two .second span { flex: 1; } .two .second img { flex: none; width: 34px; height: 34px; border-radius: 8px; }
 .said { margin: 10px 0 0; font-size: 16px; } .said:empty { display: none; }
 .meet .hint { margin: 16px 0 0; text-wrap: balance; } .hint a { color: inherit; white-space: nowrap; text-underline-offset: 3px; }
+/* The same three as under every ticket. */
+.foot { width: 100%; max-width: var(--wide); margin: 0 auto; padding: 14px 20px 18px; display: flex; flex-wrap: wrap; gap: 0 24px; } .foot a { padding: 6px 0; font-size: 14px; color: var(--smoke); text-decoration: none; } .foot a:hover { color: var(--cream); } .foot a:first-child { margin-right: auto; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* The small line: wholly on the first screen when there's room for it, wholly under it when there isn't, never cut in half. */
 .one { min-height: calc(100vh - 86px); min-height: calc(100svh - 86px); }
-@media (min-width: 761px) and (min-height: 740px), (min-width: 761px) and (max-width: 900px) and (min-height: 690px) { .meet { --rest: calc(265px + var(--cap) * .95); } .one { min-height: 0; } }
+@media (min-width: 761px) and (min-height: 740px), (min-width: 761px) and (max-width: 900px) and (min-height: 690px) { body { --drop: clamp(30px, 5vh, 60px); --under: clamp(28px, 4vh, 44px); --foot: 0px; --rest: calc(232px + var(--foot) + var(--drop) + var(--under) + var(--cap) * .95); } .one { min-height: 0; } .meet { padding-bottom: 12px; } } /* air under the title and over the buttons (Rajesh, 2 Jan) */
+/* The footer: just under the screen on a laptop, as the phones need its room; in sight in a big window. */
+@media (min-width: 761px) and (min-height: 900px) { body { --foot: 42px; } .foot { padding: 0 20px 10px; } }
 
 /* A phone: the four are swiped, one in the middle and the next one's edge in sight. */
 @media (max-width: 760px) {
   .top { padding-top: 12px; }
-  .meet { --cap: 40px; --gap: 16px; --rest: 244px; --most: 300px; --w: clamp(150px, (100vh - var(--rest)) * .4703 + 8px, var(--most)); padding: 20px 0 14px; } .meet > .hint { padding: 0 20px; }
+  body { --cap: 40px; --gap: 16px; --rest: 244px; --most: 300px; --wide: 1160px; --w: clamp(150px, (100vh - var(--rest)) * .4703 + 8px, var(--most)); } .meet { padding: 20px 0 14px; } .meet > .hint { padding: 0 20px; }
   .one { min-height: calc(100vh - 76px); min-height: calc(100svh - 76px); }
   .four { justify-content: flex-start; margin: 12px 0 -30px; padding: 2px calc((100vw - var(--w)) / 2) 30px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } .four::-webkit-scrollbar { display: none; }
   .four figure { flex: none; width: var(--w); scroll-snap-align: center; } .glass { box-shadow: 0 0 0 1.5px rgb(242 229 202 / .28), 0 14px 26px rgb(0 0 0 / .4); }
   .two { position: relative; gap: 10px; padding: 0 16px; } .two .next { flex: 1 1 0; min-width: 0; max-width: 160px; padding: 0 12px; } .two .second { flex: 0 0 184px; width: auto; line-height: 1.15; white-space: normal; text-align: left; }
 }
-@supports (height: 100svh) { @media (max-width: 760px) { .meet { --w: clamp(150px, (100svh - var(--rest)) * .4703 + 8px, var(--most)); } } }
+@supports (height: 100svh) { @media (max-width: 760px) { body { --w: clamp(150px, (100svh - var(--rest)) * .4703 + 8px, var(--most)); } } }
 @media (max-width: 760px) and (min-height: 904px) { .one { min-height: 0; } }

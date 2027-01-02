@@ -87,27 +87,27 @@ test('Open for tickets: only a whole free night in a room, still to come, and on
   assert.equal((await open()).status, 200);
 });
 
-test('no price is ever set here, and a priced gig from Plan gig isn’t changed here', async () => {
+test('a price is only ever pounds here, and a priced gig from Plan gig keeps its own sats when something else is changed', async () => {
   await type({ ...NIGHT, free: false, ticket: { on: true, price: 900, fiat: 9 }, online: { price: 500 }, stream: { mode: 'free' }, price: 900, fiat: 9 });
   let { show } = await k.call('GET', '/api/show', P.artist);
   assert.deepEqual([show.ticket.price, show.ticket.fiat, show.online.price, show.stream.mode], [null, null, null, 'off']);
-  await plan({ ticket: { free: false, price: 900, fiat: 9 } });
-  const r = await type({ artist: 'Somebody else', free: true });
-  assert.equal(r.status, 409, r.text);
-  assert.equal(r.error, 'plan_gig');
+  await k.on(async () => { await run('DELETE FROM shows'); await run("DELETE FROM kv WHERE key = 'making'"); });
+  await plan({ artist: 'Pudding Lane Bakers', date: day(9), streams: '19:00', venue: 'The Burnt Crust', capacity: 40, ticket: { on: true, free: false, price: 900, fiat: 9 }, stream: { mode: 'off' } });
+  assert.equal((await type({ venue: 'The Last Perch' })).status, 200);
   ({ show } = await k.call('GET', '/api/show', P.artist));
-  assert.deepEqual([show.artist, show.ticket.price], ['Pudding Lane Bakers', 900]);
+  assert.deepEqual([show.venue, show.ticket.price, show.ticket.fiat], ['The Last Perch', 900, 9]);
 });
 
-test('Plan gig: a free night stays held until it’s pressed; a priced one is Plan gig’s own from its first save', async () => {
+test('Plan gig: a night begun here stays held until it’s pressed, free or at a price', async () => {
   await type(NIGHT);
   const kept = await plan({ town: 'London' });
   assert.equal(kept.draft, true);
   assert.equal((await take()).status, 409, 'saved on Plan gig, still not opened');
   await type({ kind: 'both' });
   const theirs = await plan({ ticket: { price: 500, fiat: 5 }, online: { price: 300, fiat: 3 }, streams: '19:00', lastOrders: '22:00' });
-  assert.equal(theirs.draft, false);
+  assert.equal(theirs.draft, true);
   assert.equal(theirs.show.venue, 'The Burnt Crust', 'what was typed went with it');
+  const f = await fan(); assert.equal((await k.call('GET', '/api/door/ticket', { ...f.h, 'X-Blind': f.blind })).status, 409);
 });
 
 test('no number of places typed: no limit. A number: its last place goes to one, and raising it opens it again', async () => {

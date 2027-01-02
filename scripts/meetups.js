@@ -18,7 +18,7 @@ const dir = [process.env.PLAYWRIGHT, `${ROOT}node_modules/playwright`, `${ROOT}.
 if (!dir) { console.log('✕ Playwright not found (see scripts/pages.js)'); process.exit(1); }
 const playwright = (await import(pathToFileURL(createRequire(`${dir}/`).resolve(dir)).href)).default;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-const LAPTOPS = [[1280, 700], [1000, 700], [850, 700], [1280, 800], [1440, 789], [1512, 860], [1920, 970], [1280, 620], [1024, 768], [820, 1080]];
+const LAPTOPS = [[1280, 700], [1000, 700], [850, 700], [1280, 800], [1440, 789], [1512, 860], [1920, 970], [1280, 620], [1024, 768], [820, 1080], [1520, 1090], [2560, 1300]];
 const PHONES = [[375, 553], [375, 610], [390, 664], [402, 681], [430, 739], [440, 763], [360, 632], [412, 762], [412, 915], [375, 812], [448, 829], [744, 1026]]; // the main phones' real windows (scripts/door-open.js), and the two sizes every page is checked at
 const STEPS4 = Object.keys(STEPS); let bad = 0; let n = 0;
 
@@ -82,7 +82,7 @@ async function run(engine) {
         if (key === 'bakers') { await p.locator('#other').click(); await later(p, key); await p.waitForTimeout(250); }
         const at = await p.evaluate(() => {
           const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; }; const all = (q) => [...document.querySelectorAll(q)];
-          return { W: innerWidth, H: innerHeight, wide: document.documentElement.scrollWidth - innerWidth, glass: all('.glass').map(box), caps: all('.four figcaption').map((e) => ({ ...box(e), text: e.textContent })), hint: box(document.querySelector('.hint')), go: box(document.getElementById('go')), other: box(document.getElementById('other')),
+          return { W: innerWidth, H: innerHeight, wide: document.documentElement.scrollWidth - innerWidth, glass: all('.glass').map(box), caps: all('.four figcaption').map((e) => ({ ...box(e), text: e.textContent })), hint: box(document.querySelector('.hint')), foot: all('.foot a').map(box), title: box(document.querySelector('h1')), top: [box(document.querySelector('.mark')).l, box(document.querySelector('.menu-btn')).r], tall: document.documentElement.scrollHeight, go: box(document.getElementById('go')), other: box(document.getElementById('other')),
             cut: all('h1, figcaption, .two > *, .hint').filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim().slice(0, 30)), amber: all('a, button').filter((e) => getComputedStyle(e).backgroundColor === 'rgb(217, 149, 58)').length, soft: all('.four img').map((i) => (Number(/-(\d+)\.webp/.exec(i.currentSrc)[1]) / (i.getBoundingClientRect().width * devicePixelRatio)).toFixed(2)) };
         });
         const what = `${name}, ${key}`; const phone = size[0] <= 760; ok(`${what}: nothing off the side`, at.wide <= 0, at.wide); ok(`${what}: no words cut`, !at.cut.length, at.cut); ok(`${what}: one amber press`, at.amber === 1, at.amber);
@@ -90,6 +90,9 @@ async function run(engine) {
         ok(`${what}: four alike, above the buttons`, new Set(at.glass.map((g) => `${Math.round(g.w)} ${Math.round(g.h)} ${Math.round(g.t)}`)).size === 1 && at.glass[0].b <= at.go.t - 8, at.glass); ok(`${what}: the captions apart, on one line`, at.caps.every((c, i) => c.h < 24 && (!i || c.l >= at.caps[i - 1].r + 6)), at.caps.map((c) => [c.l, c.r]));
         ok(`${what}: sharp`, at.soft.every((x) => Number(x) >= 0.99), at.soft);
         if (phone) { const [a, b] = at.glass; ok(`${what}: the first in the middle, the next one’s edge in sight`, Math.abs((a.l + a.r) / 2 - at.W / 2) <= 1.5 && b.l < at.W - 12, [a.l, a.r, b.l]); } else ok(`${what}: all four in sight`, at.glass[0].l >= 0 && at.glass[3].r <= at.W, at.glass);
+        ok(`${what}: the footer, in line with the top, under everything`, at.foot.length === 3 && Math.abs(at.foot[0].l - at.top[0]) <= 1 && at.foot.every((f) => f.r <= at.top[1] + 1 && f.t >= at.hint.b + 8 && f.b <= at.tall), [at.foot, at.top]);
+        if (!phone && (size[1] >= 740 || size[0] <= 900)) ok(`${what}: air under the title and over the buttons, and the footer in sight, or wholly under a laptop’s screen`, at.caps[0].t - at.title.b >= 30 && at.go.t - at.glass[0].b >= 27 && (size[1] >= 900 ? at.tall <= at.H : at.hint.b <= at.H && at.foot.every((f) => f.t >= at.H || f.b <= at.H)), [at.caps[0].t - at.title.b, at.go.t - at.glass[0].b, at.foot[0].b, at.tall, at.H]); // his, 2 Jan
+        if (size[0] === 1520) ok(`${what}: as wide as a big window lets it`, at.glass[3].r - at.glass[0].l > 1380 && at.foot[0].b <= at.H, [at.glass[0].l, at.glass[3].r]); // his window, 2 Jan
         if (SHOTS) await p.screenshot({ path: `${SHOTS}/${engine}-${size.join('x')}-${key}.png` });
       }
       if (size[0] <= 760) { await p.evaluate(() => { document.getElementById('four').scrollLeft = 9999; }); await p.waitForTimeout(300); const r = await p.evaluate(() => { const g = [...document.querySelectorAll('.glass')].at(-1).getBoundingClientRect(); return [Math.round((g.left + g.right) / 2 - innerWidth / 2)]; }); ok(`${name}: the last one swipes to the middle`, Math.abs(r[0]) <= 2, r); await p.locator('#other').click(); await later(p, 'ravens'); await p.waitForTimeout(100); ok(`${name}: a press goes back to the first`, (await p.evaluate(() => document.getElementById('four').scrollLeft)) < 2); }

@@ -6,7 +6,7 @@
 import { ASSETS } from './config.js';
 import { one, run, sql, stageDb } from './db.js';
 import { cashuGate, gigNow } from './gate.js';
-import { showOf, piecePrice, freeStatus } from './shows.js';
+import { current, showOf, piecePrice, freeStatus, notOpen } from './shows.js';
 import { artistKey } from './takings.js';
 import { hasTicket } from './tickets.js';
 import { messageSql, tipMessage, noGuestLinks } from './messages.js';
@@ -17,7 +17,7 @@ import { MIN_TIP } from './chat.js';
 import { tipFrom } from './gifts.js';
 import { noBadWords, caught, extraWords, NOT_WELCOME } from './wordlist.js';
 import { json, body, randomHex, now } from './http.js';
-import { filmPlays, isStopped, NOT_LIVE, STOPPED } from './live.js';
+import { filmPlays, isStopped, NOT_LIVE, NOT_OPEN, STOPPED } from './live.js';
 import { houseOf } from './house.js';
 import { nextPrice } from '../client/ways.js';
 import { minuteSent, minuteAsked, wholeSql, towards, paying } from './whole.js';
@@ -64,6 +64,7 @@ export function mountSet(route) {
     if (!Number.isInteger(n) || n < 0 || n > MAX_PIECE) return json({ error: 'bad_piece' }, 400);
     if (stageDb()?.id && n >= PRACTICE_PIECES) return json({ error: 'practice_over', detail: 'Practice sets stop after 20 minutes.' }, 410);
     if (!(await pieces(c))) return json({ error: 'no_set', detail: 'Run scripts/cut-set.sh first.' }, 404);
+    if (notOpen(await current(c)) && !(await replayPlaying(c))) return json(NOT_OPEN, 409); // not on sale yet; the last gig's replay may still be on
     c.piece = n;
     return null;
   };

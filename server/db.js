@@ -79,10 +79,11 @@ export const ADDED_COLUMNS = [['messages', 'pence', 'INTEGER NOT NULL DEFAULT 0'
   ['locked', 'place', 'TEXT'], ['locked', 'gift', 'TEXT'], ['locked', 'gig', 'TEXT'],
   ['locked', 'fee', 'INTEGER'], ['locked', 'round', 'TEXT'], ['messages', 'gift', 'TEXT'], // as01c: tips for the chat
   ['messages', 'house', 'INTEGER NOT NULL DEFAULT 0'], // np01: taken down by the NutPub
+  ['places', 'told', 'INTEGER'], ['places', 'pounds', 'REAL'], ['places', 'since', 'INTEGER'], // or01c: the price it was told
   ['card_tips', 'price', 'REAL']]; // sp01: the price when it was paid, for the goal
 // And a table Longy's D1 lacks (a stage runs schema.sql when it wakes): made here, so a deploy needs no step by hand.
 const ADDED_TABLES = ['CREATE TABLE IF NOT EXISTS gift_takers (round TEXT NOT NULL, pass TEXT NOT NULL, locked INTEGER NOT NULL UNIQUE, at TEXT NOT NULL, PRIMARY KEY (round, pass)) WITHOUT ROWID', // as01c
-  'CREATE TABLE IF NOT EXISTS places (pass TEXT PRIMARY KEY, kind TEXT NOT NULL, sats INTEGER NOT NULL, until INTEGER NOT NULL, blind TEXT, gig TEXT NOT NULL, coins TEXT) WITHOUT ROWID', // fx04
+  'CREATE TABLE IF NOT EXISTS places (pass TEXT PRIMARY KEY, kind TEXT NOT NULL, sats INTEGER NOT NULL, until INTEGER NOT NULL, blind TEXT, gig TEXT NOT NULL, coins TEXT, told INTEGER, pounds REAL, since INTEGER) WITHOUT ROWID', // fx04
   'CREATE TABLE IF NOT EXISTS door_log (id TEXT PRIMARY KEY, kind TEXT NOT NULL, at TEXT NOT NULL, who TEXT, seen INTEGER NOT NULL DEFAULT 0, seen_by TEXT) WITHOUT ROWID',
   'CREATE TABLE IF NOT EXISTS moves (id TEXT PRIMARY KEY, at TEXT NOT NULL, sats INTEGER NOT NULL, fee INTEGER NOT NULL DEFAULT 0, gig TEXT) WITHOUT ROWID', // kp01
   'CREATE TABLE IF NOT EXISTS moving (one INTEGER PRIMARY KEY CHECK (one = 1), id TEXT NOT NULL, at INTEGER NOT NULL, gig TEXT, sats INTEGER NOT NULL, fee INTEGER NOT NULL, finger TEXT NOT NULL, parts TEXT)', // ms01a
